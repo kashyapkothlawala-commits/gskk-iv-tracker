@@ -9,6 +9,7 @@ create table if not exists public.members (
   added_on   timestamptz not null default now()
 );
 alter table public.members enable row level security;
+grant select, insert, update, delete on public.members to authenticated;
 
 -- current user's email from the login token
 create or replace function public.my_email() returns text
@@ -42,6 +43,8 @@ create policy "members: read own or admin" on public.members
 drop policy if exists "members: admin writes" on public.members;
 create policy "members: admin writes" on public.members
   for all to authenticated using (is_admin()) with check (is_admin());
+
+grant execute on function public.my_email(), public.is_admin(), public.has_access(), public.my_access() to authenticated;
 
 -- 2) Private storage bucket for all website data
 insert into storage.buckets (id, name, public) values ('data', 'data', false)
