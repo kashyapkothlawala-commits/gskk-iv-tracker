@@ -1,0 +1,29 @@
+# GSKK · NSE F&O ATM IV Tracker
+
+Darek trading day e 9:30, 10:30, 11:30, 12:30, 1:30, 2:30 ane 3:25 (IST) vagye
+badhi NSE F&O scripts ni **ATM IV** (current month, CE ane PE nu average) Angel One SmartAPI
+mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
+
+## Folder
+- `docs/` — website (`index.html`) ane data (`docs/data/sym/<SCRIPT>.json`, `docs/data/latest.json`)
+- `collector/fetch_iv.py` — Angel One mathi IV lave chhe
+- `collector/build_summary.py` — website ni main table banave chhe
+- `tools/import_excel.py` — juni Excel ("VOL DATA" sheet) no data ek vaar import karva
+- `data/results.csv` — result dates (aa file edit karine navi result date nakho)
+- `data/moves.csv`, `data/sectors.csv` — Excel mathi lidhela move ane sector
+
+## Ek vaar setup
+1. Angel One SmartAPI ma "Trading API" app banavo ane **API Key** lo.
+2. Angel One ma TOTP enable karo: authenticator QR niche je **secret code** dekhay e copy karo.
+3. GitHub repo ma **Settings → Secrets and variables → Actions → New repository secret** ma aa 4 nakho:
+   - `ANGEL_API_KEY`
+   - `ANGEL_CLIENT_CODE` (tamaro Angel client ID)
+   - `ANGEL_PIN` (login PIN)
+   - `ANGEL_TOTP_SECRET` (TOTP secret)
+   Aa values kyarey chat, email ke code ma na lakhvi. GitHub ene encrypted rakhe chhe, ane koi ne pachhi dekhati nathi.
+4. **Settings → Pages**: Source = "Deploy from a branch", Branch = `main`, folder = `/docs`.
+5. **Actions → Collect ATM IV → Run workflow** (force = true) thi ek test run karo.
+
+## Setting
+- `ROLL_DAYS` (workflow env): expiry ni ketla divas pehla next month par javu. Default 0 = expiry na divase pan current month.
+- Result date badalvi hoy to `data/results.csv` edit karo.

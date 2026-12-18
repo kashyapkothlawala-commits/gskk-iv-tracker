@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GSKK IV Tracker</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#6b7280;--line:#e5e7eb;--up:#0f8a4b;--down:#c62828;--acc:#2856d8;--hi:#fff1e6;--lo:#e9f6ef}
+  @media (prefers-color-scheme:dark){:root{--bg:#11141a;--card:#1a1f28;--ink:#e8ebf0;--mute:#9aa3b2;--line:#2b3240;--up:#4cc38a;--down:#ff6b6b;--acc:#7aa2ff;--hi:#3a2a1c;--lo:#183026}}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
+  h1{font-size:18px;margin:0}
+  .sub{color:var(--mute);font-size:12px}
+  .tools{display:flex;gap:8px;flex-wrap:wrap}
+  input,select,button{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+  button{cursor:pointer}
+  button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  main{padding:14px 18px;display:grid;gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .wrap{overflow:auto;max-height:calc(100vh - 140px)}
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th{position:sticky;top:0;background:var(--card);cursor:pointer;font-size:12px;color:var(--mute);user-select:none}
+  th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+  th:first-child{z-index:2}
+  tbody tr{cursor:pointer}
+  tbody tr:hover td{background:color-mix(in srgb,var(--acc) 8%,var(--card))}
+  td.iv{font-weight:600}
+  .up{color:var(--up)} .down{color:var(--down)} .mute{color:var(--mute)}
+  .nearhi{background:var(--hi)!important} .nearlo{background:var(--lo)!important}
+  .bar{display:inline-block;width:60px;height:6px;border-radius:3px;background:var(--line);position:relative;vertical-align:middle}
+  .bar i{position:absolute;top:-2px;width:3px;height:10px;background:var(--acc);border-radius:2px}
+  #panel{display:none;padding:14px}
+  #panel h2{margin:0 0 4px;font-size:16px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  svg{width:100%;height:300px;display:block}
+  .today td,.today th{text-align:center}
+  .legend{font-size:12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>GSKK · NSE F&amp;O ATM IV</h1>
+    <div class="sub" id="upd">Loading…</div>
+  </div>
+  <div class="tools">
+    <input id="q" placeholder="Script shodho…" autocomplete="off">
+    <select id="sec"><option value="">Badha sector</option></select>
+    <button id="dl">Excel (CSV) download</button>
+  </div>
+</header>
+<main>
+  <section class="card" id="panel">
+    <div class="row">
+      <div><h2 id="ptitle"></h2><div class="sub" id="pinfo"></div></div>
+      <div class="tools" id="ranges"></div>
+    </div>
+    <svg id="chart" role="img" aria-label="IV chart"></svg>
+    <div class="legend">Line: ATM IV · Dotted lines: chhella 90 readings nu MIN / AVG / MAX</div>
+    <div class="wrap" style="max-height:none;margin-top:10px"><table class="today" id="hours"></table></div>
+    <div class="row" style="margin-top:10px"><span class="sub">Aakhi history (darek kalak) download karo</span><button id="dl1">Aa script nu CSV</button></div>
+  </section>
+  <section class="card">
+    <div class="wrap">
+      <table id="t"><thead><tr id="hdr"></tr></thead><tbody id="body"></tbody></table>
+    </div>
+  </section>
+</main>
+<script>
+const SLOTS=['09:30','10:30','11:30','12:30','13:30','14:30','15:25'];
+const COLS=[
+  ['s','Script'],['iv','IV'],['chg','Change'],...SLOTS.map(s=>['h'+s,s]),
+  ['min','Min'],['avg','Avg'],['max','Max'],['pos','Range'],['res','Result'],['dor','DOR'],
+  ['mv0','Move 2'],['mv1','Move 5'],['mv2','Move 10'],['mv3','Move 120']];
+let rows=[],sortKey='s',sortDir=1,cur=null,curRange='1Y';
+const $=id=>document.getElementById(id);
+const f=v=>v==null||v===''?'':(+v).toFixed(2).replace(/\.?0+$/,'');
+
+fetch('data/latest.json?'+Date.now()).then(r=>r.json()).then(d=>{
+  $('upd').textContent='Chhelli update: '+d.updated+' IST · '+d.rows.length+' scripts';
+  rows=d.rows.map(r=>{
+    const o={...r,chg:r.prev!=null?+(r.iv-r.prev).toFixed(2):null,
+      pos:r.max>r.min?(r.iv-r.min)/(r.max-r.min):null};
+    SLOTS.forEach(s=>o['h'+s]=r.day[s]);
+    r.mv.forEach((m,i)=>o['mv'+i]=m===''?null:+m);
+    return o});
+  [...new Set(rows.map(r=>r.sec).filter(Boolean))].sort().forEach(s=>$('sec').add(new Option(s,s)));
+  $('hdr').innerHTML=COLS.map(([k,l])=>`<th data-k="${k}">${l}</th>`).join('');
+  render();
+  const h=decodeURIComponent(location.hash.slice(1)); if(h) open(h);
+});
+
+function render(){
+  const q=$('q').value.trim().toUpperCase(),sec=$('sec').value;
+  const list=rows.filter(r=>(!q||r.s.includes(q))&&(!sec||r.sec===sec));
+  list.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];
+    if(x==null||x==='')return 1; if(y==null||y==='')return -1;
+    return (x>y?1:x<y?-1:0)*sortDir});
+  $('body').innerHTML=list.map(r=>{
+    const cls=r.pos==null?'':r.pos>=.9?'nearhi':r.pos<=.1?'nearlo':'';
+    const chg=r.chg==null?'':`<span class="${r.chg>0?'up':r.chg<0?'down':'mute'}">${r.chg>0?'+':''}${f(r.chg)}</span>`;
+    const bar=r.pos==null?'':`<span class="bar"><i style="left:${Math.max(0,Math.min(1,r.pos))*57}px"></i></span>`;
+    const dor=r.dor==null?'':r.dor<0?`<span class="mute">${r.dor}</span>`:r.dor;
+    return `<tr data-s="${r.s}"><td>${r.s}</td><td class="iv ${cls}">${f(r.iv)}</td><td>${chg}</td>`+
+      SLOTS.map(s=>`<td>${f(r['h'+s])}</td>`).join('')+
+      `<td>${f(r.min)}</td><td>${f(r.avg)}</td><td>${f(r.max)}</td><td>${bar}</td>`+
+      `<td>${r.res?r.res.split('-').reverse().join('-'):''}</td><td>${dor}</td>`+
+      [0,1,2,3].map(i=>`<td>${f(r['mv'+i])}</td>`).join('')+'</tr>'}).join('');
+}
+$('q').oninput=render; $('sec').onchange=render;
+$('hdr').onclick=e=>{const k=e.target.dataset.k;if(!k)return;
+  sortDir=sortKey===k?-sortDir:(k==='s'||k==='res'?1:-1);sortKey=k;render()};
+$('body').onclick=e=>{const tr=e.target.closest('tr');if(tr)open(tr.dataset.s)};
+
+$('dl').onclick=()=>{
+  const head=['Script','IV','Change',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
+  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.chg,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map(v=>v==null?'':v).join(',')));
+  save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
+function save(name,text){const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
+
+function open(sym){
+  fetch('data/sym/'+sym.replace(/[^A-Z0-9_-]/g,'_')+'.json?'+Date.now()).then(r=>r.json()).then(d=>{
+    cur=d; location.hash=sym; $('panel').style.display='block';
+    const r=rows.find(x=>x.s===sym)||{};
+    $('ptitle').textContent=sym+'  ·  IV '+f(r.iv);
+    $('pinfo').textContent=`Min ${f(r.min)} · Avg ${f(r.avg)} · Max ${f(r.max)}`+(r.res?` · Result ${r.res.split('-').reverse().join('-')}`:'')+` · ${d.iv.length} readings`;
+    $('ranges').innerHTML=['1M','3M','6M','1Y','All'].map(x=>`<button class="${x===curRange?'on':''}" data-r="${x}">${x}</button>`).join('');
+    draw(r); hours(d);
+    $('panel').scrollIntoView({behavior:'smooth'});
+  })}
+$('ranges').onclick=e=>{const x=e.target.dataset.r;if(!x||!cur)return;curRange=x;
+  [...$('ranges').children].forEach(b=>b.classList.toggle('on',b.dataset.r===x));
+  draw(rows.find(r=>r.s===cur.symbol)||{})};
+$('dl1').onclick=()=>cur&&save(cur.symbol+'_IV.csv','Date,Time,IV\n'+cur.iv.map(([t,v])=>t.replace(' ',',')+','+v).join('\n'));
+
+function draw(r){
+  const days={'1M':31,'3M':92,'6M':183,'1Y':366,All:1e5}[curRange];
+  const last=new Date(cur.iv.at(-1)[0].slice(0,10));
+  const from=new Date(last-days*864e5).toISOString().slice(0,10);
+  const pts=cur.iv.filter(p=>p[0].slice(0,10)>=from);
+  const svg=$('chart'),W=svg.clientWidth||800,H=300,L=40,R=10,T=10,B=24;
+  if(!pts.length){svg.innerHTML='';return}
+  let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));
+  [r.min,r.max].forEach(v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}});
+  const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
+  const x=i=>L+i*(W-L-R)/Math.max(1,pts.length-1),y=v=>T+(hi-v)*(H-T-B)/(hi-lo);
+  const css=getComputedStyle(document.body),acc=css.getPropertyValue('--acc'),mute=css.getPropertyValue('--mute'),line=css.getPropertyValue('--line');
+  let g='';
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${line}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="${mute}">${v.toFixed(1)}</text>`}
+  const step=Math.max(1,Math.floor(pts.length/6));
+  for(let i=0;i<pts.length;i+=step)g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="${mute}">${pts[i][0].slice(2,10).split('-').reverse().join('-')}</text>`;
+  [['min',r.min],['avg',r.avg],['max',r.max]].forEach(([n,v])=>{if(v!=null)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${mute}" stroke-dasharray="4 4"/><text x="${W-R}" y="${y(v)-3}" text-anchor="end" font-size="10" fill="${mute}">${n} ${f(v)}</text>`});
+  g+=`<polyline fill="none" stroke="${acc}" stroke-width="1.8" points="${pts.map((p,i)=>x(i).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}"/>`;
+  g+=`<rect id="hit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/><g id="tip"></g>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+  svg.onmousemove=e=>{const bx=svg.getBoundingClientRect();const px=(e.clientX-bx.left)*W/bx.width;
+    const i=Math.max(0,Math.min(pts.length-1,Math.round((px-L)/(W-L-R)*(pts.length-1))));
+    const tx=Math.min(x(i)+8,W-150);
+    $('tip').innerHTML=`<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H-B}" stroke="${mute}"/><circle cx="${x(i)}" cy="${y(pts[i][1])}" r="4" fill="${acc}"/><text x="${tx}" y="${T+14}" font-size="12" fill="currentColor">${pts[i][0].split(' ')[0].split('-').reverse().join('-')} ${pts[i][0].split(' ')[1]} · ${f(pts[i][1])}</text>`};
+  svg.onmouseleave=()=>$('tip').innerHTML='';
+}
+function hours(d){
+  const byDay={};d.iv.forEach(([t,v])=>{(byDay[t.slice(0,10)]??={})[t.slice(11)]=v});
+  const ds=Object.keys(byDay).sort().reverse().slice(0,10);
+  $('hours').innerHTML='<tr><th>Date</th>'+SLOTS.map(s=>`<th>${s}</th>`).join('')+'</tr>'+
+    ds.map(dd=>`<tr><td>${dd.split('-').reverse().join('-')}</td>`+SLOTS.map(s=>`<td>${f(byDay[dd][s])}</td>`).join('')+'</tr>').join('');
+}
+</script>
+</body>
+</html>
