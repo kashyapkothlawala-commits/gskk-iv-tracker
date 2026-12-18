@@ -75,12 +75,12 @@ function table(el,cols,rows,opts={}){
 function bars(svg,obj,opts={}){
   const ks=Object.keys(obj);if(!ks.length){svg.style.height='30px';svg.innerHTML='<text x="10" y="20" font-size="12" fill="gray">Haju data ochho chhe</text>';return}
   const W=svg.clientWidth||400,H=opts.h||160,L=46,B=18,T=8,vals=ks.map(k=>obj[k]);
-  const mx=Math.max(...vals.map(Math.abs),0.01),bw=(W-L-4)/ks.length,y0=T+(H-T-B)/2;
+  const up=Math.max(0,...vals),dn=Math.max(0,...vals.map(v=>-v)),tot=(up+dn)||0.01,bw=(W-L-4)/ks.length,y0=T+(H-T-B)*up/tot;
   let g=`<line x1="${L}" x2="${W}" y1="${y0}" y2="${y0}" stroke="gray" stroke-width=".5"/>`;
   const u=opts.unit||'';
-  ks.forEach((k,i)=>{const v=obj[k],h=Math.abs(v)/mx*(H-T-B)/2,x=L+i*bw+1;
+  ks.forEach((k,i)=>{const v=obj[k],h=Math.abs(v)/tot*(H-T-B),x=L+i*bw+1;
     g+=`<rect x="${x}" y="${v>=0?y0-h:y0}" width="${Math.max(1,bw-2)}" height="${h}" fill="${(v>=0)!==!!opts.greenUp?'var(--down)':'var(--up)'}"><title>${opts.lab?k.split('-').reverse().join('-'):k}: ${f(Math.abs(v))}${u}${opts.greenUp?(v>=0?' (bhav vadhyo)':' (bhav ghatyo)'):''}</title></rect>`;
     const step=Math.ceil(ks.length/16);if(i%step==0)g+=`<text x="${x+bw/2}" y="${H-4}" font-size="10" text-anchor="middle" fill="gray">${opts.lab?opts.lab(k):k}</text>`});
-  g+=`<text x="${L-4}" y="${T+8}" font-size="10" text-anchor="end" fill="gray">▲${(+mx).toFixed(1)}${u}</text><text x="${L-4}" y="${y0+3}" font-size="10" text-anchor="end" fill="gray">0</text><text x="${L-4}" y="${H-B}" font-size="10" text-anchor="end" fill="gray">▼${(+mx).toFixed(1)}${u}</text>`;
+  g+=(up?`<text x="${L-4}" y="${T+8}" font-size="10" text-anchor="end" fill="gray">▲${up.toFixed(1)}${u}</text>`:'')+`<text x="${L-4}" y="${y0+3}" font-size="10" text-anchor="end" fill="gray">0</text>`+(dn?`<text x="${L-4}" y="${H-B}" font-size="10" text-anchor="end" fill="gray">▼${dn.toFixed(1)}${u}</text>`:'');
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';svg.innerHTML=g;
 }
