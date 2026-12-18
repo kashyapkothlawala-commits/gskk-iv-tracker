@@ -27,3 +27,12 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 ## Setting
 - Expiry niyam (Excel jevo j): expiry na chhella 5 trading days ma current ane next month banne ni IV save thay chhe. Expiry na divase current month ni IV nathi levati, fakt next month ni. 5 divas badalva hoy to workflow ma `NEXT_DAYS` env set karo.
 - Result date badalvi hoy to `data/results.csv` edit karo.
+
+## Login ane free/paid access (Supabase)
+1. https://supabase.com par free account ane navo project banavo (Region: Mumbai).
+2. Project → **SQL Editor** ma `supabase/setup.sql` paste karo, chhelli line ma `YOUR_EMAIL@gmail.com` ni jagya e tamaro email lakho, ane **Run** karo.
+3. Project → **Authentication → Sign In / Providers → Email**: "Confirm email" bandh karo (free email limit ochhi chhe; access to admin j aape chhe).
+4. Project → **Settings → API Keys**: 
+   - *Project URL* ane *Publishable key* → `docs/config.js` ma (aa public hoy to vandho nathi).
+   - *Secret key* → GitHub Secrets ma `SUPABASE_SECRET_KEY`, ane Project URL → `SUPABASE_URL`. Secret key kyarey bije na mukvi.
+5. Website par tamara email thi "Navu account" banavo. Admin page: `admin.html`.

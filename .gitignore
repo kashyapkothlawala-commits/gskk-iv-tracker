@@ -1,2 +1,3 @@
 __pycache__/
 *.pyc
+.store_mark.json

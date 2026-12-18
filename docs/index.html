@@ -37,6 +37,9 @@
     </div>
   </section>
 </main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
 <script>
 const SLOTS=['09:30','10:30','11:30','12:30','13:30','14:30','15:25'];
 const COLS=[
@@ -44,10 +47,8 @@ const COLS=[
   ['min','Min'],['avg','Avg'],['max','Max'],['pos','Range'],['res','Result'],['dor','DOR'],
   ['mv0','Move 2'],['mv1','Move 5'],['mv2','Move 10'],['mv3','Move 120']];
 let rows=[],sortKey='s',sortDir=1,cur=null,curRange='1Y';
-const $=id=>document.getElementById(id);
-const f=v=>v==null||v===''?'':(+v).toFixed(2).replace(/\.?0+$/,'');
 
-fetch('data/latest.json?'+Date.now()).then(r=>r.json()).then(d=>{
+getJSON('data/latest.json').then(d=>{
   $('upd').textContent='Chhelli update: '+d.updated+' IST · '+d.rows.length+' scripts';
   rows=d.rows.map(r=>{
     const o={...r,chg:r.prev!=null?+(r.iv-r.prev).toFixed(2):null,
@@ -91,7 +92,7 @@ function save(name,text){const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
 
 function open(sym){
-  fetch('data/sym/'+sym.replace(/[^A-Z0-9_-]/g,'_')+'.json?'+Date.now()).then(r=>r.json()).then(d=>{
+  getJSON('data/sym/'+safe(sym)+'.json').then(d=>{
     cur=d; location.hash=sym; $('panel').style.display='block';
     const r=rows.find(x=>x.s===sym)||{};
     $('ptitle').textContent=sym+'  ·  IV '+f(r.iv);

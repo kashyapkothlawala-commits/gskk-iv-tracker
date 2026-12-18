@@ -31,6 +31,19 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r collector/requirements.txt
+      - name: Restore data cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            docs/data
+            .store_mark.json
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Download data from private storage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/store.py pull
       - name: Daily OHLC from Angel One
         env:
           ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
@@ -48,12 +61,20 @@ jobs:
         run: python collector/fetch_results.py
       - run: python collector/build_summary.py && python collector/build_analytics.py
         if: ${{ !inputs.dry_run }}
+      - name: Upload data to private storage
+        if: ${{ !inputs.dry_run }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/store.py push
       - name: Save data
         if: ${{ !inputs.dry_run }}
         run: |
           git config user.name "iv-bot"
           git config user.email "iv-bot@users.noreply.github.com"
-          git add docs/data data
+          # with Supabase the data stays private and is not committed
+          if [ -z "${{ secrets.SUPABASE_URL }}" ]; then git add -f docs/data; fi
+          git add data
           git diff --cached --quiet && exit 0
           git commit -m "Daily data $(TZ=Asia/Kolkata date '+%Y-%m-%d')"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done

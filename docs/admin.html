@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · GSKK VolEdge</title><link rel="stylesheet" href="common.css">
+<style>.f{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.f input{width:auto}</style></head>
+<body>
+<header><div><h1><span class="mute">GSKK VolEdge ·</span> Admin: Members</h1><div class="sub" id="upd">Loading…</div></div>
+<nav><a href="index.html" data-p="index">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
+<div class="tools"><input id="q" placeholder="Email shodho…"><button id="dl">CSV download</button></div></header>
+<main>
+<section class="card box">
+  <b>Navo member / access badlo</b>
+  <div class="f" style="margin-top:8px">
+    <input id="em" type="email" placeholder="Email" style="min-width:240px">
+    <select id="pl"><option value="free">Free</option><option value="paid">Paid</option><option value="admin">Admin</option><option value="blocked">Block</option></select>
+    <input id="ex" type="date" title="Expiry (khali = kyarey puru nahi)">
+    <button data-d="30">+1 mahino</button><button data-d="90">+3 mahina</button><button data-d="365">+1 varsh</button><button data-d="0">Expiry nahi</button>
+    <input id="am" type="number" placeholder="Rakam ₹" style="width:110px">
+    <input id="nt" placeholder="Note (naam, phone…)" style="min-width:200px">
+    <button id="save" class="on">Save</button><span id="msg" class="sub"></span>
+  </div>
+  <div class="note" style="padding:8px 0 0">Member pote website par aa j email thi "Navu account" banave. Tame ahiya email umero etle tarat access malshe. Expiry puri thay etle access aapo-aap bandh.</div>
+</section>
+<section class="card"><div class="wrap"><table id="t"></table></div></section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+let rows=[];
+const today=new Date().toISOString().slice(0,10);
+async function load(){await ready;
+  if(!SB){$('upd').textContent='Supabase haju joDayu nathi (config.js)';return}
+  if(!ACCESS||ACCESS.plan!=='admin'){$('upd').textContent='Aa page fakt admin mate chhe';return}
+  const {data,error}=await SB.from('members').select('*').order('added_on',{ascending:false});
+  if(error){$('upd').textContent=error.message;return}
+  rows=data.map(r=>({...r,s:r.email,st:r.plan==='blocked'?'Block':(r.expires_on&&r.expires_on<today?'Puru':'Chalu')}));
+  const act=rows.filter(r=>r.st==='Chalu');
+  $('upd').textContent=rows.length+' members · chalu '+act.length+' (paid '+act.filter(r=>r.plan==='paid').length+', free '+act.filter(r=>r.plan==='free').length+')';
+  draw()}
+function draw(){const q=$('q').value.toLowerCase();
+  table($('t'),[['email','Email',null,'l'],['plan','Plan',v=>v.toUpperCase()],['st','Sthiti',v=>v==='Chalu'?'<span class="up">Chalu</span>':'<span class="down">'+v+'</span>'],
+    ['expires_on','Expiry',v=>v?dmy(v):'—'],['amount','₹',f],['note','Note',null,'l'],['added_on','Umeryu',dmy],
+    ['email','',()=>'<button class="ed">Badlo</button> <button class="rm">Kadho</button>']],rows.filter(r=>r.email.includes(q)),{sort:'added_on',dir:-1})}
+$('t').addEventListener('click',async e=>{const tr=e.target.closest('tr');if(!tr)return;const r=rows.find(x=>x.email===tr.dataset.s);if(!r)return;
+  if(e.target.classList.contains('ed')){$('em').value=r.email;$('pl').value=r.plan;$('ex').value=r.expires_on||'';$('am').value=r.amount??'';$('nt').value=r.note||'';scrollTo(0,0)}
+  if(e.target.classList.contains('rm')&&e.target.textContent==='Kadho'){e.target.textContent='Pakku?';return}
+  if(e.target.classList.contains('rm')){await SB.from('members').delete().eq('email',r.email);load()}});
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;
+  if(!d){$('ex').value='';return}const base=$('ex').value&&$('ex').value>today?new Date($('ex').value):new Date();
+  base.setDate(base.getDate()+d);$('ex').value=base.toISOString().slice(0,10)});
+$('save').onclick=async()=>{const email=$('em').value.trim().toLowerCase();if(!email.includes('@')){$('msg').textContent='Email baraabar nakho';return}
+  const rec={email,plan:$('pl').value,expires_on:$('ex').value||null,amount:$('am').value===''?null:+$('am').value,note:$('nt').value||null};
+  const {error}=await SB.from('members').upsert(rec);$('msg').textContent=error?error.message:'Save thayu: '+email;
+  if(!error){['em','ex','am','nt'].forEach(i=>$(i).value='');load()}};
+$('q').oninput=draw;
+$('dl').onclick=()=>saveCSV('members.csv',[['email','plan','expires_on','amount','note','added_on']].concat(rows.map(r=>[r.email,r.plan,r.expires_on,r.amount,r.note,r.added_on])));
+load();
+</script></body></html>

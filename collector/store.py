@@ -1,0 +1,92 @@
+"""Sync docs/data/ with the private Supabase Storage bucket 'data'.
+
+  python collector/store.py pull   -> download (skipped when the local cache is up to date)
+  python collector/store.py push   -> upload files changed since the last pull/push
+Env: SUPABASE_URL, SUPABASE_SECRET_KEY (GitHub Secrets). Without them nothing happens,
+so the site keeps working from the public docs/data folder.
+"""
+import json, os, sys, time
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOCAL = os.path.join(ROOT, 'docs', 'data')
+MARK = os.path.join(ROOT, '.store_mark.json')   # {stamp, time} of the last sync (kept in the Actions cache)
+BUCKET = 'data'
+
+
+def client():
+    url, key = os.environ.get('SUPABASE_URL'), os.environ.get('SUPABASE_SECRET_KEY')
+    if not url or not key:
+        return None
+    from supabase import create_client
+    return create_client(url, key).storage.from_(BUCKET)
+
+
+def list_all(b, prefix=''):
+    out, off = [], 0
+    while True:
+        items = b.list(prefix, {'limit': 1000, 'offset': off})
+        for it in items:
+            path = (prefix + '/' if prefix else '') + it['name']
+            if it.get('id') is None:          # folder
+                out += list_all(b, path)
+            else:
+                out.append(path)
+        if len(items) < 1000:
+            return out
+        off += 1000
+
+
+def remote_stamp(b):
+    try:
+        return json.loads(b.download('stamp.json'))['stamp']
+    except Exception:
+        return None
+
+
+def pull():
+    b = client()
+    if not b:
+        print('store: no Supabase secrets, using repo files'); return
+    stamp = remote_stamp(b)
+    if stamp and os.path.exists(MARK) and json.load(open(MARK)).get('stamp') == stamp:
+        print('store: cache up to date (%s)' % stamp)
+    else:
+        files = [p for p in list_all(b) if p != 'stamp.json']
+        def get(p):
+            dst = os.path.join(LOCAL, p)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with open(dst, 'wb') as f:
+                f.write(b.download(p))
+        with ThreadPoolExecutor(8) as ex:
+            list(ex.map(get, files))
+        print('store: downloaded %d files' % len(files))
+    json.dump({'stamp': stamp, 'time': time.time()}, open(MARK, 'w'))
+
+
+def push():
+    b = client()
+    if not b:
+        return
+    since = json.load(open(MARK))['time'] if os.path.exists(MARK) else 0
+    if remote_stamp(b) is None:      # first upload: send everything
+        since = 0
+    files = []
+    for d, _, fs in os.walk(LOCAL):
+        for name in fs:
+            p = os.path.join(d, name)
+            if os.path.getmtime(p) > since:
+                files.append(os.path.relpath(p, LOCAL).replace(os.sep, '/'))
+    def put(rel):
+        with open(os.path.join(LOCAL, rel), 'rb') as f:
+            b.upload(rel, f.read(), {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '60'})
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(put, files))
+    stamp = '%d' % (time.time() * 1000)
+    b.upload('stamp.json', json.dumps({'stamp': stamp}).encode(), {'content-type': 'application/json', 'upsert': 'true'})
+    json.dump({'stamp': stamp, 'time': time.time()}, open(MARK, 'w'))
+    print('store: uploaded %d files' % len(files))
+
+
+if __name__ == '__main__':
+    {'pull': pull, 'push': push}[sys.argv[1]]()
