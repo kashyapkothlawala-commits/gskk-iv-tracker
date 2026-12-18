@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scanner · GSKK VolEdge</title><link rel="stylesheet" href="common.css"></head>
+<title>Scanner · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script></head>
 <body>
-<header><div><h1><span class="mute">GSKK VolEdge ·</span> Option Scanner</h1><div class="sub" id="upd">Loading…</div></div>
+<header><div><h1>Option Scanner</h1><div class="sub" id="upd">Loading…</div></div>
 <nav><a href="index.html" data-p="index">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" class="on">Scanner</a></nav>
 <div class="tools"><input id="q" placeholder="Script shodho…">
 <select id="fs"><option value="">Badha</option><option value="SIG">Fakt signal vala</option><option>SHORT STRADDLE</option><option>SHORT STRANGLE</option><option>LONG STRADDLE</option><option>PRE-RESULT LONG VEGA</option><option>RESULT IV CRUSH</option><option>LONG SYNTHETIC</option><option>SHORT SYNTHETIC</option></select>
@@ -10,6 +10,7 @@
 <main>
 <section class="card" id="panel" style="display:none">
   <div class="box"><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div><div id="pw" style="margin-top:8px"></div></div>
+  <div class="note" style="padding:4px 14px 0">Badha chart ma <b class="up">lilo = IV vadhe</b>, <b class="down">laal = IV ghate</b>.</div>
   <div class="grid box">
     <div><b>Kalak pramane IV</b><div class="sub">9:30 ni sarkhamani ma darek kalake saraerash IV farak (21-12-2026 thi na live data parthi; jem divaso vadhshe em vadhu sachu thashe)</div><svg id="c1" style="width:100%"></svg><div class="sub" id="c1n"></div></div>
     <div><b>Expiry na ketla divas pehla IV vadhe/ghate</b><div class="sub">Trading days to expiry (0 = expiry) pramane roj no saraerash IV farak</div><svg id="c2" style="width:100%"></svg></div>

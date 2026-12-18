@@ -1,4 +1,26 @@
 // Shared helpers for all pages
+// ---- layout: sidebar navigation + light/dark theme
+(function(){
+  const ICON={index:'<path d="M3 17l5-6 4 4 7-9"/><path d="M3 21h18"/>',movement:'<path d="M6 4v16M12 7v10M18 3v18"/>',
+    results:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',scanner:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    admin:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>'};
+  const NAMES={index:'IV Dashboard',movement:'Movement',results:'Results',scanner:'Option Scanner',admin:'Admin'};
+  const page=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
+  const side=document.createElement('aside');side.className='side';
+  side.innerHTML='<div class="brand"><i>VE</i><div>GSKK VolEdge<small>NSE F&amp;O volatility</small></div></div>'+
+    ['index','movement','results','scanner'].map(p=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]}</svg>${NAMES[p]}</a>`).join('')+
+    '<a class="nl adm" href="admin.html" style="display:none"><svg viewBox="0 0 24 24">'+ICON.admin+'</svg>Admin</a>'+
+    '<div class="grow"></div><div class="foot"><div id="who"></div><button id="themeBtn"></button></div>';
+  document.body.prepend(side);document.body.classList.add('app');
+  if(page==='admin')side.querySelector('.adm').style.display='flex',side.querySelector('.adm').classList.add('on');
+  const h=document.querySelector('header');
+  if(h){const b=document.createElement('button');b.className='menu';b.textContent='☰';b.onclick=()=>document.body.classList.toggle('navopen');h.prepend(b)}
+  document.addEventListener('click',e=>{if(document.body.classList.contains('navopen')&&!e.target.closest('.side,.menu'))document.body.classList.remove('navopen')});
+  const tb=side.querySelector('#themeBtn');
+  const setT=t=>{document.documentElement.dataset.theme=t;localStorage.vt=t;tb.textContent=t==='dark'?'☀  Light theme':'☾  Dark theme'};
+  setT(localStorage.vt||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+  tb.onclick=()=>{setT(document.documentElement.dataset.theme==='dark'?'light':'dark');if(window.onTheme)window.onTheme()};
+})();
 const $=id=>document.getElementById(id);
 const f=v=>v==null||v===''?'':(+v).toFixed(2).replace(/\.?0+$/,'');
 const dmy=d=>d?d.slice(0,10).split('-').reverse().join('-'):'';
@@ -48,12 +70,12 @@ async function gate(){
           res()}};
       draw()});
   }}
-function addUserBar(a){const h=document.querySelector('header');if(!h)return;
-  const d=document.createElement('div');d.className='sub';d.style.textAlign='right';
+function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   const left=a.expires_on?Math.round((new Date(a.expires_on)-new Date())/864e5):null;
-  d.innerHTML=a.email+' · '+a.plan.toUpperCase()+(a.expires_on?' · '+dmy(a.expires_on)+' sudhi'+(left!=null&&left<=5?' <b class="down">('+left+' divas baaki)</b>':''):'')+
-    (a.plan==='admin'?' · <a href="admin.html">Admin</a>':'')+' · <a href="#" id="logout">Logout</a>';
-  h.appendChild(d);d.querySelector('#logout').onclick=e=>{e.preventDefault();SB.auth.signOut().then(()=>location.reload())}}
+  w.innerHTML='<div style="color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis">'+a.email+'</div>'+a.plan.toUpperCase()+
+    (a.expires_on?' · '+dmy(a.expires_on)+' sudhi'+(left!=null&&left<=5?' <b class="down">('+left+' divas baaki)</b>':''):'')+' · <a href="#" id="logout">Logout</a>';
+  if(a.plan==='admin')document.querySelector('.side .adm').style.display='flex';
+  w.querySelector('#logout').onclick=e=>{e.preventDefault();SB.auth.signOut().then(()=>location.reload())}}
 // password reset link lands here: let the user set a new password
 if(SB)SB.auth.onAuthStateChange(async(ev)=>{if(ev==='PASSWORD_RECOVERY'){const pw=prompt('Navo password (8+ akshar)');if(pw)await SB.auth.updateUser({password:pw});location.hash=''}});
 function saveCSV(name,rows){const t=rows.map(r=>r.map(v=>v==null?'':(''+v).includes(',')?`"${v}"`:v).join(',')).join('\n');
@@ -79,7 +101,7 @@ function bars(svg,obj,opts={}){
   let g=`<line x1="${L}" x2="${W}" y1="${y0}" y2="${y0}" stroke="gray" stroke-width=".5"/>`;
   const u=opts.unit||'';
   ks.forEach((k,i)=>{const v=obj[k],h=Math.abs(v)/tot*(H-T-B),x=L+i*bw+1;
-    g+=`<rect x="${x}" y="${v>=0?y0-h:y0}" width="${Math.max(1,bw-2)}" height="${h}" fill="${(v>=0)!==!!opts.greenUp?'var(--down)':'var(--up)'}"><title>${opts.lab?k.split('-').reverse().join('-'):k}: ${f(Math.abs(v))}${u}${opts.greenUp?(v>=0?' (bhav vadhyo)':' (bhav ghatyo)'):''}</title></rect>`;
+    g+=`<rect x="${x}" y="${v>=0?y0-h:y0}" width="${Math.max(1,bw-2)}" height="${h}" fill="${v>=0?'var(--up)':'var(--down)'}"><title>${opts.lab?k.split('-').reverse().join('-'):k}: ${f(Math.abs(v))}${u}${opts.greenUp?(v>=0?' (bhav vadhyo)':' (bhav ghatyo)'):''}</title></rect>`;
     const step=Math.ceil(ks.length/16);if(i%step==0)g+=`<text x="${x+bw/2}" y="${H-4}" font-size="10" text-anchor="middle" fill="gray">${opts.lab?opts.lab(k):k}</text>`});
   g+=(up?`<text x="${L-4}" y="${T+8}" font-size="10" text-anchor="end" fill="gray">▲${up.toFixed(1)}${u}</text>`:'')+`<text x="${L-4}" y="${y0+3}" font-size="10" text-anchor="end" fill="gray">0</text>`+(dn?`<text x="${L-4}" y="${H-B}" font-size="10" text-anchor="end" fill="gray">▼${dn.toFixed(1)}${u}</text>`:'');
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';svg.innerHTML=g;
