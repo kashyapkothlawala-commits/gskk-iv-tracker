@@ -453,6 +453,11 @@ def main():
     res_sum = results_pages(results, px, iv, tdays, today)
     scanner(iv, px, results, res_sum, tdays, today)
     print('analytics: iv %d, px %d, result symbols %d' % (len(iv), len(px), len(results)))
+    firsts = sorted(r[0][0][:4] for r in px.values() if r)
+    if firsts:
+        from collections import Counter
+        print('price history starts (year: scripts):', dict(sorted(Counter(firsts).items())))
+        print('NIFTY from', (px.get('NIFTY') or [['-']])[0][0], 'days', len(px.get('NIFTY') or []))
 
 
 if __name__ == '__main__':
