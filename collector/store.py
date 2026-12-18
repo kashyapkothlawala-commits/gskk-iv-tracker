@@ -37,6 +37,17 @@ def list_all(b, prefix=''):
         off += 1000
 
 
+def retry(fn, *a, tries=6):
+    for i in range(tries):
+        try:
+            return fn(*a)
+        except Exception as e:
+            if i == tries - 1:
+                raise
+            print('store: retry', a[0] if a else '', type(e).__name__)
+            time.sleep(2 * (i + 1))
+
+
 def remote_stamp(b):
     try:
         return json.loads(b.download('stamp.json'))['stamp']
@@ -52,13 +63,13 @@ def pull():
     if stamp and os.path.exists(MARK) and json.load(open(MARK)).get('stamp') == stamp:
         print('store: cache up to date (%s)' % stamp)
     else:
-        files = [p for p in list_all(b) if p != 'stamp.json']
+        files = [p for p in retry(list_all, b) if p != 'stamp.json']
         def get(p):
             dst = os.path.join(LOCAL, p)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             with open(dst, 'wb') as f:
-                f.write(b.download(p))
-        with ThreadPoolExecutor(8) as ex:
+                f.write(retry(b.download, p))
+        with ThreadPoolExecutor(4) as ex:
             list(ex.map(get, files))
         print('store: downloaded %d files' % len(files))
     json.dump({'stamp': stamp, 'time': time.time()}, open(MARK, 'w'))
@@ -79,8 +90,9 @@ def push():
                 files.append(os.path.relpath(p, LOCAL).replace(os.sep, '/'))
     def put(rel):
         with open(os.path.join(LOCAL, rel), 'rb') as f:
-            b.upload(rel, f.read(), {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '60'})
-    with ThreadPoolExecutor(8) as ex:
+            data = f.read()
+        retry(b.upload, rel, data, {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '60'})
+    with ThreadPoolExecutor(4) as ex:
         list(ex.map(put, files))
     stamp = '%d' % (time.time() * 1000)
     b.upload('stamp.json', json.dumps({'stamp': stamp}).encode(), {'content-type': 'application/json', 'upsert': 'true'})
