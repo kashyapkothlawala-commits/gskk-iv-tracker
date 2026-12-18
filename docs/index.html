@@ -10,14 +10,14 @@
 <body>
 <header>
   <div>
-    <h1>IV Dashboard <span class="mute" style="font-weight:500">· NSE F&amp;O ATM IV</span></h1>
-    <div class="sub" id="upd">Loading…</div>
+    <h1 data-en="IV Dashboard <span class=&quot;mute&quot; style=&quot;font-weight:500&quot;>· NSE F&amp;O ATM IV</span>">IV ડેશબોર્ડ <span class="mute" style="font-weight:500">· NSE F&amp;O ATM IV</span></h1>
+    <div class="sub" id="upd"></div>
   </div>
   <nav><a href="index.html" class="on">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
   <div class="tools">
-    <input id="q" placeholder="Script shodho…" autocomplete="off">
-    <select id="sec"><option value="">Badha sector</option></select>
-    <button id="dl">Excel (CSV) download</button>
+    <input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off">
+    <select id="sec"><option value="" data-en="All sectors">બધા સેક્ટર</option></select>
+    <button id="dl" data-en="Excel (CSV) download">Excel (CSV) ડાઉનલોડ</button>
   </div>
 </header>
 <main>
@@ -27,9 +27,9 @@
       <div class="tools" id="ranges"></div>
     </div>
     <svg id="chart" role="img" aria-label="IV chart"></svg>
-    <div class="legend">Blue: ATM IV · Orange: expiry week ma next month ni IV · Dotted lines: chhella 90 readings nu MIN / AVG / MAX</div>
+    <div class="legend" data-en="Blue: ATM IV · Orange: next-month IV in expiry week · Dotted lines: MIN / AVG / MAX of the last 90 readings">વાદળી: ATM IV · કેસરી: એક્સપાયરી વીકમાં નેક્સ્ટ મહિનાની IV · ટપકાંવાળી લાઇન: છેલ્લા 90 રીડિંગ્સનું MIN / AVG / MAX</div>
     <div class="wrap" style="max-height:none;margin-top:10px"><table class="today" id="hours"></table></div>
-    <div class="row" style="margin-top:10px"><span class="sub">Aakhi history (darek kalak) download karo</span><button id="dl1">Aa script nu CSV</button></div>
+    <div class="row" style="margin-top:10px"><span class="sub" data-en="Download the full history (every hour)">આખી હિસ્ટ્રી (દરેક કલાક) ડાઉનલોડ કરો</span><button id="dl1" data-en="CSV of this script">આ સ્ક્રિપ્ટનું CSV</button></div>
   </section>
   <section class="card">
     <div class="wrap">
@@ -43,13 +43,13 @@
 <script>
 const SLOTS=['09:30','10:30','11:30','12:30','13:30','14:30','15:25'];
 const COLS=[
-  ['s','Script'],['iv','IV'],['ivp','IVP'],['ivrk','IV Rank'],['nx','Next M'],['chg','Change'],...SLOTS.map(s=>['h'+s,s]),
-  ['min','Min'],['avg','Avg'],['max','Max'],['pos','Range'],['res','Result'],['dor','DOR'],
+  ['s',L('Script','સ્ક્રિપ્ટ')],['iv','IV'],['ivp','IVP'],['ivrk','IV Rank'],['nx',L('Next M','નેક્સ્ટ M')],['chg',L('Change','ફેરફાર')],...SLOTS.map(s=>['h'+s,s]),
+  ['min','Min'],['avg','Avg'],['max','Max'],['pos',L('Range','રેન્જ')],['res',L('Result','રિઝલ્ટ')],['dor','DOR'],
   ['mv0','Move 2'],['mv1','Move 5'],['mv2','Move 10'],['mv3','Move 120']];
 let rows=[],sortKey='s',sortDir=1,cur=null,curRange='1Y';
 
 getJSON('data/latest.json').then(d=>{
-  $('upd').textContent='Chhelli update: '+d.updated+' IST · '+d.rows.length+' scripts';
+  $('upd').textContent=L('Last update: ','છેલ્લું અપડેટ: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
   rows=d.rows.map(r=>{
     const o={...r,chg:r.prev!=null?+(r.iv-r.prev).toFixed(2):null,
       pos:r.max>r.min?(r.iv-r.min)/(r.max-r.min):null};
@@ -62,8 +62,12 @@ getJSON('data/latest.json').then(d=>{
   const h=decodeURIComponent(location.hash.slice(1)); if(h) open(h);
 });
 
-const TIPS={ivp:'IV Percentile (1 varsh): chhella 252 trading divas ma ketla % divaso e IV aaj karta ochhi hati. 80+ = IV mongi (option sell mate vichar), 20 thi ochhi = IV sasti (option buy mate vichar).',
-  ivrk:'IV Rank (1 varsh): aaj ni IV, 1 varsh na Low (0) ane High (100) ni vachche kya chhe. (IV − Low) ÷ (High − Low) × 100.'};
+const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when IV was lower than today. 80+ = IV expensive (consider selling options), below 20 = IV cheap (consider buying options).','IV પર્સેન્ટાઇલ (1 વર્ષ): છેલ્લા 252 ટ્રેડિંગ દિવસમાં કેટલા % દિવસે IV આજ કરતાં ઓછી હતી. 80+ = IV મોંઘી (ઓપ્શન વેચવાનો વિચાર), 20 થી ઓછી = IV સસ્તી (ઓપ્શન ખરીદવાનો વિચાર).'),
+  ivrk:L('IV Rank (1 year): where today\'s IV sits between the 1-year Low (0) and High (100). (IV − Low) ÷ (High − Low) × 100.','IV રેન્ક (1 વર્ષ): આજની IV, 1 વર્ષના Low (0) અને High (100) ની વચ્ચે ક્યાં છે. (IV − Low) ÷ (High − Low) × 100.'),
+  nx:L('Next-month IV, saved only in the last 5 days before expiry.','નેક્સ્ટ મહિનાની IV, ફક્ત એક્સપાયરીના છેલ્લા 5 દિવસમાં સેવ થાય છે.'),
+  min:L('Lowest IV of the last 90 readings (9:30 and 3:25).','છેલ્લા 90 રીડિંગ્સ (9:30 અને 3:25) ની સૌથી ઓછી IV.'),avg:L('Average IV of the last 90 readings.','છેલ્લા 90 રીડિંગ્સની સરેરાશ IV.'),max:L('Highest IV of the last 90 readings.','છેલ્લા 90 રીડિંગ્સની સૌથી વધુ IV.'),
+  pos:L('Where today\'s IV is between Min (left) and Max (right).','આજની IV, Min (ડાબે) અને Max (જમણે) ની વચ્ચે ક્યાં છે.'),dor:L('Days to result (negative = days since the last result).','રિઝલ્ટ સુધીના દિવસ (માઇનસ = છેલ્લા રિઝલ્ટને કેટલા દિવસ થયા).'),
+  mv0:L('Average move after results (from your Excel).','રિઝલ્ટ પછીનો સરેરાશ મૂવ (તમારી Excel માંથી).')};
 function ivpCell(v){if(v==null)return '';const c=v>=80?'down':v<=20?'up':'';return `<b class="${c}">${f(v)}</b>`}
 function render(){
   const q=$('q').value.trim().toUpperCase(),sec=$('sec').value;
@@ -87,7 +91,7 @@ $('hdr').onclick=e=>{const k=e.target.dataset.k;if(!k)return;
   sortDir=sortKey===k?-sortDir:(k==='s'||k==='res'?1:-1);sortKey=k;render()};
 $('body').onclick=e=>{const tr=e.target.closest('tr');if(tr)open(tr.dataset.s)};
 
-$('dl').onclick=()=>{
+$('dl').onclick=()=>{ 
   const head=['Script','IV','IVP','IVRank','NextMonth','Change',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
   const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.ivp,r.ivrk,r.nx,r.chg,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map(v=>v==null?'':v).join(',')));
   save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
@@ -142,7 +146,7 @@ function hours(d){
   const byDay={},nxDay={};d.iv.forEach(([t,v])=>{(byDay[t.slice(0,10)]??={})[t.slice(11)]=v});
   (d.nx||[]).forEach(([t,v])=>{(nxDay[t.slice(0,10)]??={})[t.slice(11)]=v});
   const ds=Object.keys(byDay).sort().reverse().slice(0,10);
-  $('hours').innerHTML='<tr><th>Date</th>'+SLOTS.map(s=>`<th>${s}</th>`).join('')+'</tr>'+
+  $('hours').innerHTML='<tr><th>'+L('Date','તારીખ')+'</th>'+SLOTS.map(s=>`<th>${s}</th>`).join('')+'</tr>'+
     ds.map(dd=>`<tr><td>${dd.split('-').reverse().join('-')}</td>`+SLOTS.map(s=>`<td>${f(byDay[dd][s])}${nxDay[dd]?.[s]!=null?` <span class="mute">/ ${f(nxDay[dd][s])}</span>`:''}</td>`).join('')+'</tr>').join('');
 }
 </script>

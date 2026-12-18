@@ -8,7 +8,7 @@ import datetime as dt, json, os, time
 from fetch_iv import Angel, load_master, safe, IST, ROOT, DRY_RUN
 
 PX_DIR = os.path.join(ROOT, 'docs', 'data', 'px')
-START = dt.date(2016, 1, 1)
+START = dt.date(2011, 1, 1)   # ~15 years (Angel gives as far back as it has)
 CHUNK = 1900   # API allows ~2000 days of daily candles per call
 
 

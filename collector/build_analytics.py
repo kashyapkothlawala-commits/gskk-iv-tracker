@@ -371,26 +371,28 @@ def scanner(iv, px, results, res_sum, tdays, today):
         cheap = h20 is None or cur / h20 <= 1.0
         if ivr is not None and ivr >= 70 and rich and not res_before_exp and (p_iv_down or 0) >= 55:
             sig.append('SHORT STRADDLE')
-            why.append('IV 1 varsh na %d%% thi upar, expiry pehla result nathi, aava %d case ma %d%% vaar 5 divas ma IV ghati' % (ivr, sim_n, p_iv_down))
+            why.append(['IV is above %d%% of the last year, no result before expiry; in %d similar cases IV fell within 5 days %d%% of the time' % (ivr, sim_n, p_iv_down),
+                        'IV 1 વર્ષના %d%% થી ઉપર, એક્સપાયરી પહેલા રિઝલ્ટ નથી, આવા %d કેસમાં %d%% વાર 5 દિવસમાં IV ઘટી' % (ivr, sim_n, p_iv_down)])
             if (p_calm or 0) >= 55 and em:
                 sig.append('SHORT STRANGLE %s / %s' % (round(spot - em), round(spot + em)))
-                why.append('%d%% case ma bhav IV na andaj karta ochho halyo' % p_calm)
+                why.append(['In %d%% of cases the price moved less than IV implied' % p_calm, '%d%% કેસમાં ભાવ IV ના અંદાજ કરતાં ઓછો હાલ્યો' % p_calm])
         if ivr is not None and ivr <= 15 and cheap and (res_before_exp or (p_iv_down is not None and p_iv_down <= 35 and sim_n >= 20)):
             sig.append('LONG STRADDLE')
-            why.append('IV sasti (%d%% rank)%s' % (ivr, ', expiry pehla result chhe' if res_before_exp else ', aava %d case ma %d%% vaar 5 divas ma IV vadhi' % (sim_n, 100 - p_iv_down)))
+            why.append(['IV is cheap (%d%% percentile)%s' % (ivr, ', result is before expiry' if res_before_exp else ', in %d similar cases IV rose within 5 days %d%% of the time' % (sim_n, 100 - p_iv_down)),
+                        'IV સસ્તી (%d%% પર્સેન્ટાઇલ)%s' % (ivr, ', એક્સપાયરી પહેલા રિઝલ્ટ છે' if res_before_exp else ', આવા %d કેસમાં %d%% વાર 5 દિવસમાં IV વધી' % (sim_n, 100 - p_iv_down))])
         if nres and rs.get('ramp') is not None and rs['ramp'] > 1 and 5 <= (nres - today).days <= 21:
             sig.append('PRE-RESULT LONG VEGA')
-            why.append('chhella results ma result pehla 5 divas ma IV saraerash +%s vadhi' % rs['ramp'])
+            why.append(['In recent results IV rose by +%s on average in the 5 days before the result' % rs['ramp'], 'છેલ્લા રિઝલ્ટમાં રિઝલ્ટ પહેલા 5 દિવસમાં IV સરેરાશ +%s વધી' % rs['ramp']])
         if nres and rs.get('crush') is not None and rs['crush'] < -2 and 0 <= (nres - today).days <= 3:
-            why.append('result pachhi IV saraerash %s ghate chhe, pan bhav saraerash %s%% hale chhe' % (rs['crush'], rs.get('mv')))
+            why.append(['After results IV changes by %s on average, but the price moves %s%% on average' % (rs['crush'], rs.get('mv')), 'રિઝલ્ટ પછી IV સરેરાશ %s ઘટે છે, પણ ભાવ સરેરાશ %s%% હાલે છે' % (rs['crush'], rs.get('mv'))])
             sig.append('RESULT IV CRUSH')
         if ma20 and ma50 and mom20 is not None:
             if closes[-1] > ma20 > ma50 and mom20 > 6:
                 sig.append('LONG SYNTHETIC (trend)')
-                why.append('bhav 20 ane 50 divas ni average upar, 20 divas ma +%.1f%%' % mom20)
+                why.append(['Price above its 20- and 50-day averages, +%.1f%% in 20 days' % mom20, 'ભાવ 20 અને 50 દિવસની એવરેજ ઉપર, 20 દિવસમાં +%.1f%%' % mom20])
             elif closes[-1] < ma20 < ma50 and mom20 < -6:
                 sig.append('SHORT SYNTHETIC (trend)')
-                why.append('bhav 20 ane 50 divas ni average niche, 20 divas ma %.1f%%' % mom20)
+                why.append(['Price below its 20- and 50-day averages, %.1f%% in 20 days' % mom20, 'ભાવ 20 અને 50 દિવસની એવરેજ નીચે, 20 દિવસમાં %.1f%%' % mom20])
 
         rows.append({
             's': sym, 'iv': cur, 'ivr': r2(ivr), 'hv': r2(h20), 'ivhv': r2(cur / h20) if h20 else None,

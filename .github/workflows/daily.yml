@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       backfill:
-        description: 'Download full history from 2016 (first time only)'
+        description: 'Download full history from 2011 (first time only)'
         type: boolean
         default: false
       dry_run:

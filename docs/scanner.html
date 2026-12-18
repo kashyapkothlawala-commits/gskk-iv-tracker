@@ -2,54 +2,55 @@
 <html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scanner · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script></head>
 <body>
-<header><div><h1>Option Scanner</h1><div class="sub" id="upd">Loading…</div></div>
+<header><div><h1 data-en="Option Scanner">ઓપ્શન સ્કેનર</h1><div class="sub" id="upd"></div></div>
 <nav><a href="index.html" data-p="index">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" class="on">Scanner</a></nav>
-<div class="tools"><input id="q" placeholder="Script shodho…">
-<select id="fs"><option value="">Badha</option><option value="SIG">Fakt signal vala</option><option>SHORT STRADDLE</option><option>SHORT STRANGLE</option><option>LONG STRADDLE</option><option>PRE-RESULT LONG VEGA</option><option>RESULT IV CRUSH</option><option>LONG SYNTHETIC</option><option>SHORT SYNTHETIC</option></select>
-<button id="dl">CSV download</button></div></header>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…">
+<select id="fs"><option value="" data-en="All">બધા</option><option value="SIG" data-en="Only with signal">ફક્ત સિગ્નલવાળા</option><option>SHORT STRADDLE</option><option>SHORT STRANGLE</option><option>LONG STRADDLE</option><option>PRE-RESULT LONG VEGA</option><option>RESULT IV CRUSH</option><option>LONG SYNTHETIC</option><option>SHORT SYNTHETIC</option></select>
+<button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
 <main>
 <section class="card" id="panel" style="display:none">
   <div class="box"><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div><div id="pw" style="margin-top:8px"></div></div>
-  <div class="note" style="padding:4px 14px 0">Badha chart ma <b class="up">lilo = IV vadhe</b>, <b class="down">laal = IV ghate</b>.</div>
+  <div class="note" style="padding:4px 14px 0"><span data-en="In all charts <b class=&quot;up&quot;>green = IV rises</b>, <b class=&quot;down&quot;>red = IV falls</b>.">બધા ચાર્ટમાં <b class="up">લીલો = IV વધે</b>, <b class="down">લાલ = IV ઘટે</b>.</span></div>
   <div class="grid box">
-    <div><b>Kalak pramane IV</b><div class="sub">9:30 ni sarkhamani ma darek kalake saraerash IV farak (21-12-2026 thi na live data parthi; jem divaso vadhshe em vadhu sachu thashe)</div><svg id="c1" style="width:100%"></svg><div class="sub" id="c1n"></div></div>
-    <div><b>Expiry na ketla divas pehla IV vadhe/ghate</b><div class="sub">Trading days to expiry (0 = expiry) pramane roj no saraerash IV farak</div><svg id="c2" style="width:100%"></svg></div>
-    <div><b>Mahina na kaya divase IV vadhu/ochhi</b><div class="sub">Te mahina ni average karta farak (1 thi 31 tarikh)</div><svg id="c3" style="width:100%"></svg></div>
-    <div><b>Kaya mahine IV vadhu/ochhi</b><div class="sub">Te varsh ni average karta farak (Jan thi Dec)</div><svg id="c4" style="width:100%"></svg></div>
+    <div><b data-en="IV by hour">કલાક પ્રમાણે IV</b><div class="sub" data-en="Average IV change at each hour vs 9:30 (from live data since 21-12-2026; gets more reliable as days add up)">9:30 ની સરખામણીમાં દરેક કલાકે સરેરાશ IV ફરક (21-12-2026 થી ના લાઇવ ડેટા પરથી; જેમ દિવસો વધશે તેમ વધુ સાચું થશે)</div><svg id="c1" style="width:100%"></svg><div class="sub" id="c1n"></div></div>
+    <div><b data-en="IV change by days to expiry">એક્સપાયરીના કેટલા દિવસ પહેલા IV વધે/ઘટે</b><div class="sub" data-en="Average daily IV change by trading days to expiry (0 = expiry day)">ટ્રેડિંગ દિવસ ટુ એક્સપાયરી (0 = એક્સપાયરી) પ્રમાણે રોજનો સરેરાશ IV ફરક</div><svg id="c2" style="width:100%"></svg></div>
+    <div><b data-en="IV by day of month">મહિનાના કયા દિવસે IV વધુ/ઓછી</b><div class="sub" data-en="Difference from that month's average (dates 1 to 31)">તે મહિનાની એવરેજ કરતાં ફરક (1 થી 31 તારીખ)</div><svg id="c3" style="width:100%"></svg></div>
+    <div><b data-en="IV by month">કયા મહિને IV વધુ/ઓછી</b><div class="sub" data-en="Difference from that year's average (Jan to Dec)">તે વર્ષની એવરેજ કરતાં ફરક (Jan થી Dec)</div><svg id="c4" style="width:100%"></svg></div>
   </div>
   <div class="box" id="sim"></div>
 </section>
 <section class="card"><div class="wrap"><table id="t"></table></div>
-<div class="note">IVP = IV Percentile: aaj ni IV chhella 1 varsh ni ketla % readings karta vadhu chhe. IV/HV = IV ane 20 divas ni actual volatility nu pramaan (1 thi vadhu = option mongha). EM = expiry sudhi no 1-SD andajit move. Straddle ≈ 0.8 × bhav × IV × √(divas/365); "live" = Angel thi aavelo sacho CE+PE premium. Similar = bhutkaal ma same IV-rank ane same result-sthiti hoy tyare: P(IV↓) = 5 divas ma IV ghati hoy e %, Calm = bhav IV na andaj karta ochho halyo hoy e %.<br><b>Dhyan:</b> aa signals juna data na aankda par aadharit chhe, guarantee nathi. Trade karta pehla pote check karo.</div></section>
+<div class="note" data-en="IVP = IV Percentile: % of the last 1 year of readings that are below today's IV. IV/HV = IV divided by actual 20-day volatility (above 1 = options expensive). EM = 1-SD expected move to expiry. Straddle ≈ 0.8 × price × IV × √(days/365); &quot;live&quot; = real CE+PE premium from Angel. Similar = past cases with the same IV-rank group and result situation: P(IV↓) = % of times IV fell within 5 days, Calm = % of times price moved less than IV implied.<br><b>Note:</b> signals are based on past statistics, not a guarantee. Check yourself before trading.">IVP = IV પર્સેન્ટાઇલ: આજની IV છેલ્લા 1 વર્ષના કેટલા % રીડિંગ્સ કરતાં વધુ છે. IV/HV = IV અને 20 દિવસની ખરેખર વોલેટિલિટીનું પ્રમાણ (1 થી વધુ = ઓપ્શન મોંઘા). EM = એક્સપાયરી સુધીનો 1-SD અંદાજિત મૂવ. Straddle ≈ 0.8 × ભાવ × IV × √(દિવસ/365); "live" = Angel થી આવેલું સાચું CE+PE પ્રીમિયમ. Similar = ભૂતકાળમાં એ જ IV-રેન્ક અને એ જ રિઝલ્ટ-સ્થિતિ હોય ત્યારે: P(IV↓) = 5 દિવસમાં IV ઘટી હોય તે %, Calm = ભાવ IV ના અંદાજ કરતાં ઓછો હાલ્યો હોય તે %.<br><b>ધ્યાન:</b> આ સિગ્નલ જૂના ડેટાના આંકડા પર આધારિત છે, ગેરંટી નથી. ટ્રેડ કરતા પહેલા પોતે ચેક કરો.</div></section>
 </main>
 <script src="supabase.js"></script>
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
 let all=[],tb;
+const W=w=>Array.isArray(w)?L(w[0],w[1]):w;
 const pill=s=>'<span class="pill '+(/SHORT|CRUSH/.test(s)?'sell':/LONG/.test(s)?'buy':'')+'">'+s+'</span>';
-const cols=[['s','Script',null,'l'],['sig','Signal',v=>v.map(pill).join(''),'l'],['iv','IV',f],['ivr','IVP %',f,'','IV Percentile 1 varsh: ketla % divaso e IV aaj karta ochhi hati'],['ivhv','IV/HV',f],['spot','Bhav',f],
-  ['dte','DTE'],['em','EM ±',f],['sta','Straddle ≈',f],['stl','Live',f],['res','Result',dmy],['rbe','Exp pehla?',v=>v?'<b>Haa</b>':''],
-  ['simn','Similar'],['pdn','P(IV↓)%',f],['div','Avg ΔIV',sgn],['pcalm','Calm %',f],['intr','9:30→3:25',sgn]];
+const cols=[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['sig',L('Signal','સિગ્નલ'),v=>v.map(pill).join(''),'l'],['iv','IV',f],['ivr','IVP %',f,'',L('IV Percentile (1 year): % of days IV was lower than today','IV પર્સેન્ટાઇલ (1 વર્ષ): કેટલા % દિવસે IV આજ કરતાં ઓછી હતી')],['ivhv','IV/HV',f,'',L('IV ÷ actual 20-day volatility. Above 1 = options expensive.','IV ÷ 20 દિવસની ખરેખર વોલેટિલિટી. 1 થી વધુ = ઓપ્શન મોંઘા.')],['spot',L('Price','ભાવ'),f],
+  ['dte','DTE',null,'',L('Days to expiry','એક્સપાયરી સુધીના દિવસ')],['em','EM ±',f,'',L('1-SD expected move till expiry','એક્સપાયરી સુધીનો 1-SD અંદાજિત મૂવ')],['sta','Straddle ≈',f,'',L('Approx ATM straddle premium (CE+PE)','અંદાજિત ATM સ્ટ્રેડલ પ્રીમિયમ (CE+PE)')],['stl','Live',f,'',L('Real straddle premium from Angel','Angel થી સાચું સ્ટ્રેડલ પ્રીમિયમ')],['res',L('Result','રિઝલ્ટ'),dmy],['rbe',L('Before exp?','એક્સપાયરી પહેલા?'),v=>v?'<b>'+L('Yes','હા')+'</b>':'','',L('Is the result before this expiry?','શું રિઝલ્ટ આ એક્સપાયરી પહેલા છે?')],
+  ['simn','Similar',null,'',L('Number of similar past cases','ભૂતકાળના સમાન કેસની સંખ્યા')],['pdn','P(IV↓)%',f,'',L('% of similar cases where IV fell in 5 days','સમાન કેસમાં 5 દિવસમાં IV ઘટી હોય તે %')],['div','Avg ΔIV',sgn,'',L('Average IV change in 5 days in similar cases','સમાન કેસમાં 5 દિવસમાં સરેરાશ IV ફેરફાર')],['pcalm','Calm %',f,'',L('% of similar cases where price moved less than IV implied','સમાન કેસમાં ભાવ IV ના અંદાજ કરતાં ઓછો હાલ્યો તે %')],['intr','9:30→3:25',sgn,'',L('Average IV change from 9:30 to 3:25','9:30 થી 3:25 સુધી સરેરાશ IV ફેરફાર')]];
 getJSON('data/scanner.json').then(d=>{all=d.rows.map(r=>({...r,ns:r.sig.length}));
-  $('upd').textContent='Aaj: '+dmy(d.today)+' · '+all.filter(r=>r.ns).length+' scripts ma signal';
+  $('upd').textContent=L('Today: ','આજ: ')+dmy(d.today)+' · '+all.filter(r=>r.ns).length+L(' scripts with signals',' સ્ક્રિપ્ટમાં સિગ્નલ');
   tb=table($('t'),cols,all,{sort:'ns',dir:-1,click:open});filt();
   const h=decodeURIComponent(location.hash.slice(1));if(h)open(h)});
 function filt(){const q=$('q').value.toUpperCase(),fs=$('fs').value;
   tb.set(all.filter(r=>r.s.includes(q)&&(!fs||(fs==='SIG'?r.ns:r.sig.some(x=>x.startsWith(fs))))))}
 $('q').oninput=filt;$('fs').onchange=filt;
-$('dl').onclick=()=>saveCSV('scanner.csv',[cols.map(c=>c[1]).concat(['Reasons'])].concat(all.map(r=>cols.map(c=>c[0]==='sig'?r.sig.join(' | '):r[c[0]]).concat([r.why.join(' | ')]))));
+$('dl').onclick=()=>saveCSV('scanner.csv',[cols.map(c=>c[1]).concat(['Reasons'])].concat(all.map(r=>cols.map(c=>c[0]==='sig'?r.sig.join(' | '):r[c[0]]).concat([r.why.map(W).join(' | ')]))));
 const MON=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function open(s){const r=all.find(x=>x.s===s);if(!r)return;location.hash=s;$('panel').style.display='block';
   $('pt').innerHTML=s+' · IV '+f(r.iv)+' · IVP '+f(r.ivr)+'% '+r.sig.map(pill).join('');
-  $('pi').textContent='Bhav '+f(r.spot)+' · Expiry '+dmy(r.exp)+' ('+r.dte+' divas) · EM ±'+f(r.em)+' · Straddle ≈'+f(r.sta)+(r.stl?' · live '+f(r.stl):'')+(r.res?' · Result '+dmy(r.res):'');
-  $('pw').innerHTML=r.why.length?'<ul style="margin:0;padding-left:18px">'+r.why.map(w=>'<li>'+w+'</li>').join('')+'</ul>':'<span class="mute">Aaje koi khas signal nathi.</span>';
-  bars($('c1'),r.prof);$('c1n').textContent=r.intr!=null?('Juna data ma 9:30 thi 3:25 sudhi saraerash IV farak '+f(r.intr)+', ane '+f(r.intrdn)+'% divaso ma IV sanje ghati'):'';
+  $('pi').textContent=L('Price ','ભાવ ')+f(r.spot)+' · Expiry '+dmy(r.exp)+' ('+r.dte+L(' days',' દિવસ')+') · EM ±'+f(r.em)+' · Straddle ≈'+f(r.sta)+(r.stl?' · live '+f(r.stl):'')+(r.res?' · Result '+dmy(r.res):'');
+  $('pw').innerHTML=r.why.length?'<ul style="margin:0;padding-left:18px">'+r.why.map(w=>'<li>'+W(w)+'</li>').join('')+'</ul>':'<span class="mute">'+L('No special signal today.','આજે કોઈ ખાસ સિગ્નલ નથી.')+'</span>';
+  bars($('c1'),r.prof);$('c1n').textContent=r.intr!=null?L('In past data the average IV change from 9:30 to 3:25 is '+f(r.intr)+', and IV fell by the close on '+f(r.intrdn)+'% of days','જૂના ડેટામાં 9:30 થી 3:25 સુધી સરેરાશ IV ફરક '+f(r.intr)+', અને '+f(r.intrdn)+'% દિવસોમાં IV સાંજે ઘટી'):'';
   const dp={};Object.keys(r.dtep).sort((a,b)=>b-a).forEach(k=>dp[k]=r.dtep[k]);bars($('c2'),dp);
   bars($('c3'),r.dom);const mo={};Object.keys(r.mon).forEach(k=>mo[MON[k]]=r.mon[k]);bars($('c4'),mo);
   const rs=r.rs||{};
-  $('sim').innerHTML='<b>Bhutkaal ma aavu j scenario</b> (same IV rank group'+(r.res?', result najik':'')+'): '+r.simn+' vaar · 5 divas ma IV ghati '+f(r.pdn)+'% · saraerash IV farak '+sgn(r.div)+
-    ' · bhav andaj karta ochho halyo '+f(r.pcalm)+'% · bhav vadhyo '+f(r.pup)+'%'+
-    (rs.ne?'<br><b>Result itihas</b>: '+rs.ne+' results · avg move '+f(rs.mv)+'% · up '+rs.up+'/'+rs.cnt+' · IV ramp '+sgn(rs.ramp)+' · IV crush '+sgn(rs.crush)+' · <a href="results.html#'+s+'">vigat</a>':'');
+  $('sim').innerHTML='<b>'+L('Same scenario in the past','ભૂતકાળમાં આવો જ સિનારિયો')+'</b> ('+L('same IV rank group','એ જ IV રેન્ક ગ્રુપ')+(r.res?L(', result near',', રિઝલ્ટ નજીક'):'')+'): '+r.simn+L(' times',' વાર')+' · '+L('IV fell in 5 days ','5 દિવસમાં IV ઘટી ')+f(r.pdn)+'% · '+L('avg IV change ','સરેરાશ IV ફરક ')+sgn(r.div)+
+    ' · '+L('price moved less than implied ','ભાવ અંદાજ કરતાં ઓછો હાલ્યો ')+f(r.pcalm)+'% · '+L('price rose ','ભાવ વધ્યો ')+f(r.pup)+'%'+
+    (rs.ne?'<br><b>'+L('Result history','રિઝલ્ટ ઇતિહાસ')+'</b>: '+rs.ne+' results · avg move '+f(rs.mv)+'% · up '+rs.up+'/'+rs.cnt+' · IV ramp '+sgn(rs.ramp)+' · IV crush '+sgn(rs.crush)+' · <a href="results.html#'+s+'">'+L('details','વિગત')+'</a>':'');
   $('panel').scrollIntoView({behavior:'smooth'})}
 </script></body></html>
