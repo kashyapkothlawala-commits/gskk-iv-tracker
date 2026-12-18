@@ -19,7 +19,7 @@
   <div class="box" id="sim"></div>
 </section>
 <section class="card"><div class="wrap"><table id="t"></table></div>
-<div class="note">IVR = aaj ni IV chhella 1 varsh ni ketla % readings karta vadhu chhe. IV/HV = IV ane 20 divas ni actual volatility nu pramaan (1 thi vadhu = option mongha). EM = expiry sudhi no 1-SD andajit move. Straddle ≈ 0.8 × bhav × IV × √(divas/365); "live" = Angel thi aavelo sacho CE+PE premium. Similar = bhutkaal ma same IV-rank ane same result-sthiti hoy tyare: P(IV↓) = 5 divas ma IV ghati hoy e %, Calm = bhav IV na andaj karta ochho halyo hoy e %.<br><b>Dhyan:</b> aa signals juna data na aankda par aadharit chhe, guarantee nathi. Trade karta pehla pote check karo.</div></section>
+<div class="note">IVP = IV Percentile: aaj ni IV chhella 1 varsh ni ketla % readings karta vadhu chhe. IV/HV = IV ane 20 divas ni actual volatility nu pramaan (1 thi vadhu = option mongha). EM = expiry sudhi no 1-SD andajit move. Straddle ≈ 0.8 × bhav × IV × √(divas/365); "live" = Angel thi aavelo sacho CE+PE premium. Similar = bhutkaal ma same IV-rank ane same result-sthiti hoy tyare: P(IV↓) = 5 divas ma IV ghati hoy e %, Calm = bhav IV na andaj karta ochho halyo hoy e %.<br><b>Dhyan:</b> aa signals juna data na aankda par aadharit chhe, guarantee nathi. Trade karta pehla pote check karo.</div></section>
 </main>
 <script src="supabase.js"></script>
 <script src="config.js"></script>
@@ -27,7 +27,7 @@
 <script>
 let all=[],tb;
 const pill=s=>'<span class="pill '+(/SHORT|CRUSH/.test(s)?'sell':/LONG/.test(s)?'buy':'')+'">'+s+'</span>';
-const cols=[['s','Script',null,'l'],['sig','Signal',v=>v.map(pill).join(''),'l'],['iv','IV',f],['ivr','IVR %',f],['ivhv','IV/HV',f],['spot','Bhav',f],
+const cols=[['s','Script',null,'l'],['sig','Signal',v=>v.map(pill).join(''),'l'],['iv','IV',f],['ivr','IVP %',f,'','IV Percentile 1 varsh: ketla % divaso e IV aaj karta ochhi hati'],['ivhv','IV/HV',f],['spot','Bhav',f],
   ['dte','DTE'],['em','EM ±',f],['sta','Straddle ≈',f],['stl','Live',f],['res','Result',dmy],['rbe','Exp pehla?',v=>v?'<b>Haa</b>':''],
   ['simn','Similar'],['pdn','P(IV↓)%',f],['div','Avg ΔIV',sgn],['pcalm','Calm %',f],['intr','9:30→3:25',sgn]];
 getJSON('data/scanner.json').then(d=>{all=d.rows.map(r=>({...r,ns:r.sig.length}));
@@ -40,7 +40,7 @@ $('q').oninput=filt;$('fs').onchange=filt;
 $('dl').onclick=()=>saveCSV('scanner.csv',[cols.map(c=>c[1]).concat(['Reasons'])].concat(all.map(r=>cols.map(c=>c[0]==='sig'?r.sig.join(' | '):r[c[0]]).concat([r.why.join(' | ')]))));
 const MON=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function open(s){const r=all.find(x=>x.s===s);if(!r)return;location.hash=s;$('panel').style.display='block';
-  $('pt').innerHTML=s+' · IV '+f(r.iv)+' · IVR '+f(r.ivr)+'% '+r.sig.map(pill).join('');
+  $('pt').innerHTML=s+' · IV '+f(r.iv)+' · IVP '+f(r.ivr)+'% '+r.sig.map(pill).join('');
   $('pi').textContent='Bhav '+f(r.spot)+' · Expiry '+dmy(r.exp)+' ('+r.dte+' divas) · EM ±'+f(r.em)+' · Straddle ≈'+f(r.sta)+(r.stl?' · live '+f(r.stl):'')+(r.res?' · Result '+dmy(r.res):'');
   $('pw').innerHTML=r.why.length?'<ul style="margin:0;padding-left:18px">'+r.why.map(w=>'<li>'+w+'</li>').join('')+'</ul>':'<span class="mute">Aaje koi khas signal nathi.</span>';
   bars($('c1'),r.prof);$('c1n').textContent=r.intr!=null?('Juna data ma 9:30 thi 3:25 sudhi saraerash IV farak '+f(r.intr)+', ane '+f(r.intrdn)+'% divaso ma IV sanje ghati'):'';

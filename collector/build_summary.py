@@ -38,6 +38,15 @@ def main():
             pv = [v for t, v in iv if t[:10] == prev_days[-1]]
             prev_close = pv[-1]
         nx = [v for t, v in d.get('nx', []) if t[:10] == last_day]
+        # IVP / IV Rank over the last 1 year (252 trading days, one closing reading per day)
+        daily = {}
+        for t, v in iv:
+            daily[t[:10]] = v
+        yr = [daily[k] for k in sorted(daily)[-252:]]
+        cur = iv[-1][1]
+        ivp = round(100.0 * sum(1 for x in yr[:-1] if x < cur) / max(1, len(yr) - 1), 1) if len(yr) > 20 else None
+        lo, hi = (min(yr), max(yr)) if yr else (None, None)
+        ivrank = round(100.0 * (cur - lo) / (hi - lo), 1) if yr and hi > lo else None
         res = (results.get(sym) or {}).get('result_date') or ''
         dor = (dt.date.fromisoformat(res) - today).days if res else None
         m = moves.get(sym) or {}
@@ -47,6 +56,7 @@ def main():
             'min': min(base) if base else None, 'avg': round(sum(base) / len(base), 2) if base else None,
             'max': max(base) if base else None, 'n': len(iv),
             'res': res, 'dor': dor,
+            'ivp': ivp, 'ivrk': ivrank, 'lo1y': lo, 'hi1y': hi,
             'mv': [m.get('move_2', ''), m.get('move_5', ''), m.get('move_10', ''), m.get('move_120', '')],
         })
     out = {'updated': last_ts, 'rows': rows}

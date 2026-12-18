@@ -43,7 +43,7 @@
 <script>
 const SLOTS=['09:30','10:30','11:30','12:30','13:30','14:30','15:25'];
 const COLS=[
-  ['s','Script'],['iv','IV'],['nx','Next M'],['chg','Change'],...SLOTS.map(s=>['h'+s,s]),
+  ['s','Script'],['iv','IV'],['ivp','IVP'],['ivrk','IV Rank'],['nx','Next M'],['chg','Change'],...SLOTS.map(s=>['h'+s,s]),
   ['min','Min'],['avg','Avg'],['max','Max'],['pos','Range'],['res','Result'],['dor','DOR'],
   ['mv0','Move 2'],['mv1','Move 5'],['mv2','Move 10'],['mv3','Move 120']];
 let rows=[],sortKey='s',sortDir=1,cur=null,curRange='1Y';
@@ -57,11 +57,14 @@ getJSON('data/latest.json').then(d=>{
     r.mv.forEach((m,i)=>o['mv'+i]=m===''?null:+m);
     return o});
   [...new Set(rows.map(r=>r.sec).filter(Boolean))].sort().forEach(s=>$('sec').add(new Option(s,s)));
-  $('hdr').innerHTML=COLS.map(([k,l])=>`<th data-k="${k}">${l}</th>`).join('');
+  $('hdr').innerHTML=COLS.map(([k,l])=>`<th data-k="${k}"${TIPS[k]?` title="${TIPS[k]}" style="cursor:help"`:''}>${l}${TIPS[k]?' <span class="mute" style="font-size:10px">ⓘ</span>':''}</th>`).join('');
   render();
   const h=decodeURIComponent(location.hash.slice(1)); if(h) open(h);
 });
 
+const TIPS={ivp:'IV Percentile (1 varsh): chhella 252 trading divas ma ketla % divaso e IV aaj karta ochhi hati. 80+ = IV mongi (option sell mate vichar), 20 thi ochhi = IV sasti (option buy mate vichar).',
+  ivrk:'IV Rank (1 varsh): aaj ni IV, 1 varsh na Low (0) ane High (100) ni vachche kya chhe. (IV − Low) ÷ (High − Low) × 100.'};
+function ivpCell(v){if(v==null)return '';const c=v>=80?'down':v<=20?'up':'';return `<b class="${c}">${f(v)}</b>`}
 function render(){
   const q=$('q').value.trim().toUpperCase(),sec=$('sec').value;
   const list=rows.filter(r=>(!q||r.s.includes(q))&&(!sec||r.sec===sec));
@@ -73,7 +76,7 @@ function render(){
     const chg=r.chg==null?'':`<span class="${r.chg>0?'up':r.chg<0?'down':'mute'}">${r.chg>0?'+':''}${f(r.chg)}</span>`;
     const bar=r.pos==null?'':`<span class="bar"><i style="left:${Math.max(0,Math.min(1,r.pos))*57}px"></i></span>`;
     const dor=r.dor==null?'':r.dor<0?`<span class="mute">${r.dor}</span>`:r.dor;
-    return `<tr data-s="${r.s}"><td>${r.s}</td><td class="iv ${cls}">${f(r.iv)}</td><td class="mute">${f(r.nx)}</td><td>${chg}</td>`+
+    return `<tr data-s="${r.s}"><td>${r.s}</td><td class="iv ${cls}">${f(r.iv)}</td><td>${ivpCell(r.ivp)}</td><td>${f(r.ivrk)}</td><td class="mute">${f(r.nx)}</td><td>${chg}</td>`+
       SLOTS.map(s=>`<td>${f(r['h'+s])}</td>`).join('')+
       `<td>${f(r.min)}</td><td>${f(r.avg)}</td><td>${f(r.max)}</td><td>${bar}</td>`+
       `<td>${r.res?r.res.split('-').reverse().join('-'):''}</td><td>${dor}</td>`+
@@ -85,8 +88,8 @@ $('hdr').onclick=e=>{const k=e.target.dataset.k;if(!k)return;
 $('body').onclick=e=>{const tr=e.target.closest('tr');if(tr)open(tr.dataset.s)};
 
 $('dl').onclick=()=>{
-  const head=['Script','IV','NextMonth','Change',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
-  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.nx,r.chg,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map(v=>v==null?'':v).join(',')));
+  const head=['Script','IV','IVP','IVRank','NextMonth','Change',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
+  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.ivp,r.ivrk,r.nx,r.chg,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map(v=>v==null?'':v).join(',')));
   save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
 function save(name,text){const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
@@ -96,7 +99,7 @@ function open(sym){
     cur=d; location.hash=sym; $('panel').style.display='block';
     const r=rows.find(x=>x.s===sym)||{};
     $('ptitle').textContent=sym+'  ·  IV '+f(r.iv);
-    $('pinfo').textContent=`Min ${f(r.min)} · Avg ${f(r.avg)} · Max ${f(r.max)}`+(r.res?` · Result ${r.res.split('-').reverse().join('-')}`:'')+` · ${d.iv.length} readings`;
+    $('pinfo').textContent=`IVP ${f(r.ivp)}% · IV Rank ${f(r.ivrk)} · 1Y Low ${f(r.lo1y)} / High ${f(r.hi1y)} · Min ${f(r.min)} · Avg ${f(r.avg)} · Max ${f(r.max)}`+(r.res?` · Result ${r.res.split('-').reverse().join('-')}`:'')+` · ${d.iv.length} readings`;
     $('ranges').innerHTML=['1M','3M','6M','1Y','All'].map(x=>`<button class="${x===curRange?'on':''}" data-r="${x}">${x}</button>`).join('');
     draw(r); hours(d);
     $('panel').scrollIntoView({behavior:'smooth'});
