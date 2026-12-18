@@ -63,7 +63,7 @@ def main():
             found[(e['symbol'].upper(), d.isoformat())] = e.get('purpose', '')
     # past board meetings, quarter by quarter (first run: from 2016; later: last 120 days)
     today = dt.date.today()
-    start = dt.date(2016, 1, 1) if not os.path.exists(OUT) or os.environ.get('BACKFILL') else today - dt.timedelta(days=120)
+    start = dt.date(2008, 1, 1) if not os.path.exists(OUT) or os.environ.get('BACKFILL') else today - dt.timedelta(days=120)
     a = start
     while a <= today + dt.timedelta(days=60):
         b = a + dt.timedelta(days=89)

@@ -9,6 +9,10 @@ on:
         description: 'Download full history from 2011 (first time only)'
         type: boolean
         default: false
+      results_backfill:
+        description: 'Re-download all NSE result dates from 2008'
+        type: boolean
+        default: false
       dry_run:
         description: 'Test only: print, save nothing'
         type: boolean
@@ -57,7 +61,7 @@ jobs:
       - name: Result dates from NSE
         continue-on-error: true
         env:
-          BACKFILL: ${{ inputs.backfill && '1' || '' }}
+          BACKFILL: ${{ (inputs.backfill || inputs.results_backfill) && '1' || '' }}
         run: python collector/fetch_results.py
       - run: python collector/build_summary.py && python collector/build_analytics.py
         if: ${{ !inputs.dry_run }}
