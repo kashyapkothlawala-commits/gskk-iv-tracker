@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results · GSKK</title><link rel="stylesheet" href="common.css">
+<style>.ev td{font-size:12px;padding:4px 6px}.ev td.d0,.ev th.d0{background:color-mix(in srgb,var(--acc) 12%,var(--card))}</style></head>
+<body>
+<header><div><h1>Results</h1><div class="sub" id="upd">Loading…</div></div>
+<nav><a href="index.html" data-p="index">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" class="on">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
+<div class="tools"><input id="q" placeholder="Script shodho…"><button id="dl">CSV download</button></div></header>
+<main>
+<section class="card">
+  <div class="tabs"><button data-t="up" class="on">Aavnara results</button><button data-t="old">Juna results</button><button data-t="scan">Result scanner</button>
+  <select id="win"><option value="30">Aavta 30 divas</option><option value="75" selected>Aa season (75 divas)</option><option value="400">Badha</option></select></div>
+  <div id="vup"><div class="wrap"><table id="tup"></table></div>
+    <div class="note">"Expected" = NSE par haju date aavi nathi, etle gaya varsh na same quarter ni date batavi chhe. Move = chhella 8 results ma result divas (ke bija divas) no saraerash % move. Up = ketli vaar bhav vadhyo. IV ramp = result pehla 5 divas ma IV ketli vadhi. IV crush = result pachhi IV ketli ghati.</div></div>
+  <div id="vold" style="display:none"><div class="wrap"><table id="told"></table></div></div>
+  <div id="vscan" style="display:none">
+    <div class="box"><span class="sub">Script par click karo (Aavnara/Juna list mathi) ke shodho. </span>
+      <button id="mIV" class="on">IV</button><button id="mP">Bhav % (result pehla na close thi)</button><button id="mHL">(H−L)/C %</button></div>
+    <div class="box" id="ssum"></div>
+    <div class="wrap"><table id="tev" class="ev"></table></div>
+    <div class="note">D0 = result no divas. D-5..D-1 = result pehla na trading days, D+1..D+5 = pachhi na. Bhav % = D-1 na close thi ketla % fare chhe.</div>
+  </div>
+</section>
+</main>
+<script src="common.js"></script>
+<script>
+let R,tab='up',mode='iv',scanSym=null,ev=null;
+const D=['D-5','D-4','D-3','D-2','D-1','D0','D+1','D+2','D+3','D+4','D+5'];
+getJSON('data/results.json').then(d=>{R=d;$('upd').textContent='Aaj: '+dmy(d.today)+' · '+d.upcoming.length+' aavnara · '+d.old.length+' juna results';draw();
+  const h=decodeURIComponent(location.hash.slice(1));if(h){setTab('scan');scan(h)}});
+document.querySelector('.tabs').onclick=e=>{const t=e.target.dataset.t;if(t)setTab(t)};
+function setTab(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  ['up','old','scan'].forEach(x=>$('v'+x).style.display=x===t?'block':'none');draw()}
+$('q').oninput=draw;$('win').onchange=draw;
+function draw(){if(!R)return;const q=$('q').value.trim().toUpperCase();
+  if(tab==='up'){const w=+$('win').value;
+    const rows=R.upcoming.filter(r=>r.days<=w&&(!q||r.s.includes(q))).map(r=>({...r,p1:r.prev.at(-1),p2:r.prev.at(-2),p3:r.prev.at(-3),p4:r.prev.at(-4),upc:r.cnt?r.up+'/'+r.cnt:''}));
+    table($('tup'),[['s','Script',null,'l'],['d','Result date',(v,r)=>dmy(v)+(r.exp?' <span class="pill">expected</span>':''),'l'],['days','Divas'],
+      ['p1','Pachhlu result',dmy],['p2','Ena pehla',dmy],['p3','',dmy],['p4','',dmy],
+      ['mv','Avg move %',f],['upc','Up'],['ramp','IV ramp',sgn],['crush','IV crush',sgn],['n','Purpose',v=>'<span class="mute">'+(v||'').slice(0,40)+'</span>','l']],rows,{sort:'d',dir:1,click:s=>{setTab('scan');scan(s)}})}
+  if(tab==='old'){const rows=R.old.filter(r=>!q||r[0].includes(q)).slice(0,3000).map(r=>({s:r[0],d:r[1],n:r[2]}));
+    table($('told'),[['s','Script',null,'l'],['d','Result date',dmy,'l'],['n','Note',null,'l']],rows,{sort:'d',dir:-1,click:s=>{setTab('scan');scan(s)}})}
+  if(tab==='scan'&&q&&q!==scanSym&&R.upcoming.concat(R.old.map(r=>({s:r[0]}))).some(r=>r.s===q))scan(q)}
+function scan(s){scanSym=s;location.hash=s;$('q').value=s;
+  getJSON('data/res/'+safe(s)+'.json').then(d=>{ev=d.ev;show()}).catch(()=>{ev=[];show()})}
+['mIV','mP','mHL'].forEach(id=>$(id).onclick=()=>{mode={mIV:'iv',mP:'p',mHL:'hl'}[id];['mIV','mP','mHL'].forEach(x=>$(x).classList.toggle('on',x===id));show()});
+function show(){if(!ev)return;
+  if(!ev.length){$('ssum').innerHTML='<b>'+scanSym+'</b>: juna result no data nathi';$('tev').innerHTML='';return}
+  const mv=ev.map(e=>e.mv).filter(x=>x!=null),cr=ev.map(e=>e.crush).filter(x=>x!=null),rp=ev.map(e=>e.ramp).filter(x=>x!=null);
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  $('ssum').innerHTML='<b>'+scanSym+'</b> · '+ev.length+' results · Avg |move| '+f(avg(mv.map(Math.abs)))+'% · Up '+mv.filter(x=>x>0).length+'/'+mv.length+
+    ' · Avg IV ramp '+sgn(avg(rp))+' · Avg IV crush '+sgn(avg(cr));
+  const k=mode;const fmt=k==='p'?sgn:f;
+  const rows=ev.map(e=>{const o={d:e.d,mv:e.mv,crush:e.crush};D.forEach((x,i)=>o[x]=e[k][i]);return o});
+  table($('tev'),[['d','Result',dmy,'l'],...D.map(x=>[x,x,fmt,x==='D0'?'d0':'']),['mv','Move %',sgn],['crush','IV crush',sgn]],rows,{sort:'d',dir:-1})}
+$('dl').onclick=()=>{if(tab==='up')saveCSV('upcoming_results.csv',[['Script','Date','Expected','Days','Prev','AvgMove','IVramp','IVcrush']].concat(R.upcoming.map(r=>[r.s,r.d,r.exp,r.days,r.prev.at(-1),r.mv,r.ramp,r.crush])));
+  else if(tab==='old')saveCSV('old_results.csv',[['Script','Date','Note']].concat(R.old));
+  else if(ev)saveCSV(scanSym+'_results.csv',[['Result',...D.map(x=>'IV '+x),...D.map(x=>'% '+x),'Move','Crush']].concat(ev.map(e=>[e.d,...e.iv,...e.p,e.mv,e.crush])))};
+</script></body></html>

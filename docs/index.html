@@ -4,40 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GSKK IV Tracker</title>
-<style>
-  :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#6b7280;--line:#e5e7eb;--up:#0f8a4b;--down:#c62828;--acc:#2856d8;--hi:#fff1e6;--lo:#e9f6ef}
-  @media (prefers-color-scheme:dark){:root{--bg:#11141a;--card:#1a1f28;--ink:#e8ebf0;--mute:#9aa3b2;--line:#2b3240;--up:#4cc38a;--down:#ff6b6b;--acc:#7aa2ff;--hi:#3a2a1c;--lo:#183026}}
-  *{box-sizing:border-box}
-  body{margin:0;font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-  header{padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
-  h1{font-size:18px;margin:0}
-  .sub{color:var(--mute);font-size:12px}
-  .tools{display:flex;gap:8px;flex-wrap:wrap}
-  input,select,button{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
-  button{cursor:pointer}
-  button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-  main{padding:14px 18px;display:grid;gap:14px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-  .wrap{overflow:auto;max-height:calc(100vh - 140px)}
-  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-  th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-  th{position:sticky;top:0;background:var(--card);cursor:pointer;font-size:12px;color:var(--mute);user-select:none}
-  th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
-  th:first-child{z-index:2}
-  tbody tr{cursor:pointer}
-  tbody tr:hover td{background:color-mix(in srgb,var(--acc) 8%,var(--card))}
-  td.iv{font-weight:600}
-  .up{color:var(--up)} .down{color:var(--down)} .mute{color:var(--mute)}
-  .nearhi{background:var(--hi)!important} .nearlo{background:var(--lo)!important}
-  .bar{display:inline-block;width:60px;height:6px;border-radius:3px;background:var(--line);position:relative;vertical-align:middle}
-  .bar i{position:absolute;top:-2px;width:3px;height:10px;background:var(--acc);border-radius:2px}
-  #panel{display:none;padding:14px}
-  #panel h2{margin:0 0 4px;font-size:16px}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
-  svg{width:100%;height:300px;display:block}
-  .today td,.today th{text-align:center}
-  .legend{font-size:12px;color:var(--mute)}
-</style>
+<link rel="stylesheet" href="common.css">
+
 </head>
 <body>
 <header>
@@ -45,6 +13,7 @@
     <h1>GSKK · NSE F&amp;O ATM IV</h1>
     <div class="sub" id="upd">Loading…</div>
   </div>
+  <nav><a href="index.html" class="on">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
   <div class="tools">
     <input id="q" placeholder="Script shodho…" autocomplete="off">
     <select id="sec"><option value="">Badha sector</option></select>

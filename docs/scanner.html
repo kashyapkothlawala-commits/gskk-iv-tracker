@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scanner · GSKK</title><link rel="stylesheet" href="common.css"></head>
+<body>
+<header><div><h1>Option Scanner</h1><div class="sub" id="upd">Loading…</div></div>
+<nav><a href="index.html" data-p="index">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" class="on">Scanner</a></nav>
+<div class="tools"><input id="q" placeholder="Script shodho…">
+<select id="fs"><option value="">Badha</option><option value="SIG">Fakt signal vala</option><option>SHORT STRADDLE</option><option>SHORT STRANGLE</option><option>LONG STRADDLE</option><option>PRE-RESULT LONG VEGA</option><option>RESULT IV CRUSH</option><option>LONG SYNTHETIC</option><option>SHORT SYNTHETIC</option></select>
+<button id="dl">CSV download</button></div></header>
+<main>
+<section class="card" id="panel" style="display:none">
+  <div class="box"><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div><div id="pw" style="margin-top:8px"></div></div>
+  <div class="grid box">
+    <div><b>Kalak pramane IV</b><div class="sub">9:30 ni sarkhamani ma darek kalake saraerash IV farak (21-12-2026 thi na live data parthi; jem divaso vadhshe em vadhu sachu thashe)</div><svg id="c1" style="width:100%"></svg><div class="sub" id="c1n"></div></div>
+    <div><b>Expiry na ketla divas pehla IV vadhe/ghate</b><div class="sub">Trading days to expiry (0 = expiry) pramane roj no saraerash IV farak</div><svg id="c2" style="width:100%"></svg></div>
+    <div><b>Mahina na kaya divase IV vadhu/ochhi</b><div class="sub">Te mahina ni average karta farak (1 thi 31 tarikh)</div><svg id="c3" style="width:100%"></svg></div>
+    <div><b>Kaya mahine IV vadhu/ochhi</b><div class="sub">Te varsh ni average karta farak (Jan thi Dec)</div><svg id="c4" style="width:100%"></svg></div>
+  </div>
+  <div class="box" id="sim"></div>
+</section>
+<section class="card"><div class="wrap"><table id="t"></table></div>
+<div class="note">IVR = aaj ni IV chhella 1 varsh ni ketla % readings karta vadhu chhe. IV/HV = IV ane 20 divas ni actual volatility nu pramaan (1 thi vadhu = option mongha). EM = expiry sudhi no 1-SD andajit move. Straddle ≈ 0.8 × bhav × IV × √(divas/365); "live" = Angel thi aavelo sacho CE+PE premium. Similar = bhutkaal ma same IV-rank ane same result-sthiti hoy tyare: P(IV↓) = 5 divas ma IV ghati hoy e %, Calm = bhav IV na andaj karta ochho halyo hoy e %.<br><b>Dhyan:</b> aa signals juna data na aankda par aadharit chhe, guarantee nathi. Trade karta pehla pote check karo.</div></section>
+</main>
+<script src="common.js"></script>
+<script>
+let all=[],tb;
+const pill=s=>'<span class="pill '+(/SHORT|CRUSH/.test(s)?'sell':/LONG/.test(s)?'buy':'')+'">'+s+'</span>';
+const cols=[['s','Script',null,'l'],['sig','Signal',v=>v.map(pill).join(''),'l'],['iv','IV',f],['ivr','IVR %',f],['ivhv','IV/HV',f],['spot','Bhav',f],
+  ['dte','DTE'],['em','EM ±',f],['sta','Straddle ≈',f],['stl','Live',f],['res','Result',dmy],['rbe','Exp pehla?',v=>v?'<b>Haa</b>':''],
+  ['simn','Similar'],['pdn','P(IV↓)%',f],['div','Avg ΔIV',sgn],['pcalm','Calm %',f],['intr','9:30→3:25',sgn]];
+getJSON('data/scanner.json').then(d=>{all=d.rows.map(r=>({...r,ns:r.sig.length}));
+  $('upd').textContent='Aaj: '+dmy(d.today)+' · '+all.filter(r=>r.ns).length+' scripts ma signal';
+  tb=table($('t'),cols,all,{sort:'ns',dir:-1,click:open});filt();
+  const h=decodeURIComponent(location.hash.slice(1));if(h)open(h)});
+function filt(){const q=$('q').value.toUpperCase(),fs=$('fs').value;
+  tb.set(all.filter(r=>r.s.includes(q)&&(!fs||(fs==='SIG'?r.ns:r.sig.some(x=>x.startsWith(fs))))))}
+$('q').oninput=filt;$('fs').onchange=filt;
+$('dl').onclick=()=>saveCSV('scanner.csv',[cols.map(c=>c[1]).concat(['Reasons'])].concat(all.map(r=>cols.map(c=>c[0]==='sig'?r.sig.join(' | '):r[c[0]]).concat([r.why.join(' | ')]))));
+const MON=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function open(s){const r=all.find(x=>x.s===s);if(!r)return;location.hash=s;$('panel').style.display='block';
+  $('pt').innerHTML=s+' · IV '+f(r.iv)+' · IVR '+f(r.ivr)+'% '+r.sig.map(pill).join('');
+  $('pi').textContent='Bhav '+f(r.spot)+' · Expiry '+dmy(r.exp)+' ('+r.dte+' divas) · EM ±'+f(r.em)+' · Straddle ≈'+f(r.sta)+(r.stl?' · live '+f(r.stl):'')+(r.res?' · Result '+dmy(r.res):'');
+  $('pw').innerHTML=r.why.length?'<ul style="margin:0;padding-left:18px">'+r.why.map(w=>'<li>'+w+'</li>').join('')+'</ul>':'<span class="mute">Aaje koi khas signal nathi.</span>';
+  bars($('c1'),r.prof);$('c1n').textContent=r.intr!=null?('Juna data ma 9:30 thi 3:25 sudhi saraerash IV farak '+f(r.intr)+', ane '+f(r.intrdn)+'% divaso ma IV sanje ghati'):'';
+  const dp={};Object.keys(r.dtep).sort((a,b)=>b-a).forEach(k=>dp[k]=r.dtep[k]);bars($('c2'),dp);
+  bars($('c3'),r.dom);const mo={};Object.keys(r.mon).forEach(k=>mo[MON[k]]=r.mon[k]);bars($('c4'),mo);
+  const rs=r.rs||{};
+  $('sim').innerHTML='<b>Bhutkaal ma aavu j scenario</b> (same IV rank group'+(r.res?', result najik':'')+'): '+r.simn+' vaar · 5 divas ma IV ghati '+f(r.pdn)+'% · saraerash IV farak '+sgn(r.div)+
+    ' · bhav andaj karta ochho halyo '+f(r.pcalm)+'% · bhav vadhyo '+f(r.pup)+'%'+
+    (rs.ne?'<br><b>Result itihas</b>: '+rs.ne+' results · avg move '+f(rs.mv)+'% · up '+rs.up+'/'+rs.cnt+' · IV ramp '+sgn(rs.ramp)+' · IV crush '+sgn(rs.crush)+' · <a href="results.html#'+s+'">vigat</a>':'');
+  $('panel').scrollIntoView({behavior:'smooth'})}
+</script></body></html>

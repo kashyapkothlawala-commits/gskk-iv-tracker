@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movement · GSKK</title><link rel="stylesheet" href="common.css"></head>
+<body>
+<header><div><h1>Daily Movement (6 mahina)</h1><div class="sub" id="upd">Loading…</div></div>
+<nav><a href="index.html" data-p="index">IV</a><a href="movement.html" class="on">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
+<div class="tools"><input id="q" placeholder="Script shodho…"><button id="dl">CSV download</button></div></header>
+<main>
+<section class="card" id="panel" style="display:none">
+  <div class="box"><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div></div>
+  <svg id="rbar" style="width:100%"></svg>
+  <div class="note">Darek bar = te divas nu (High−Low)/Close %. Laal = bhav vadhyo, leelo = ghatyo.</div>
+  <div class="wrap" style="max-height:420px"><table id="dt"></table></div>
+  <div class="box"><button id="dl1">Aa script nu 6 mahina nu CSV</button></div>
+</section>
+<section class="card"><div class="wrap"><table id="t"></table></div>
+<div class="note">Range = (High−Low)/Close %. Avg 5D/20D/6M = te samay ni saraerash range. Avg |Chg| = roj no saraerash % move (upar ke niche).</div></section>
+</main>
+<script src="common.js"></script>
+<script>
+let all=[],tb,cur;
+const cols=[['s','Script',null,'l'],['c','Close',f],['chg','Chg %',sgn],['rng','Range %',f],['r5','Avg 5D',f],['r20','Avg 20D',f],['r6m','Avg 6M',f],['rmax','Max 6M',f],['ac6m','Avg |Chg| 6M',f],['hi','6M High',f],['lo','6M Low',f]];
+getJSON('data/movement.json').then(d=>{all=d.rows;
+  $('upd').textContent=all.length?('Chhello divas: '+dmy(all[0].d)+' · '+all.length+' scripts'):'Bhav no data haju aavyo nathi';
+  tb=table($('t'),cols,all,{sort:'r20',dir:-1,click:open});
+  const h=decodeURIComponent(location.hash.slice(1));if(h)open(h)});
+$('q').oninput=()=>{const q=$('q').value.toUpperCase();tb.set(all.filter(r=>r.s.includes(q)))};
+$('dl').onclick=()=>saveCSV('movement.csv',[cols.map(c=>c[1])].concat(all.map(r=>cols.map(c=>r[c[0]]))));
+function open(s){getJSON('data/px/'+safe(s)+'.json').then(d=>{
+  location.hash=s;const from=new Date(Date.now()-183*864e5).toISOString().slice(0,10);
+  const rows=d.d.filter(r=>r[0]>=from).map((r,i,a)=>({dd:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5],
+    chg:i?(r[4]/a[i-1][4]-1)*100:null,rng:(r[2]-r[3])/r[4]*100}));
+  cur={s,rows};$('panel').style.display='block';
+  const m=all.find(x=>x.s===s)||{};
+  $('pt').textContent=s+' · Close '+f(m.c);
+  $('pi').textContent='Avg range: 5D '+f(m.r5)+'% · 20D '+f(m.r20)+'% · 6M '+f(m.r6m)+'% · Max '+f(m.rmax)+'%';
+  const obj={};rows.forEach(r=>obj[r.dd]=r.chg<0?-r.rng:r.rng);
+  bars($('rbar'),obj,{h:170,lab:k=>k.slice(8)+'/'+k.slice(5,7)});
+  table($('dt'),[['dd','Date',dmy,'l'],['o','Open',f],['h','High',f],['l','Low',f],['c','Close',f],['chg','Chg %',sgn],['rng','(H−L)/C %',f]],rows,{sort:'dd',dir:-1});
+  $('panel').scrollIntoView({behavior:'smooth'})}).catch(()=>{$('panel').style.display='block';$('pt').textContent=s;$('pi').textContent='Aa script no bhav data haju nathi'})}
+$('dl1').onclick=()=>cur&&saveCSV(cur.s+'_6M.csv',[['Date','Open','High','Low','Close','Chg%','Range%']].concat(cur.rows.map(r=>[r.dd,r.o,r.h,r.l,r.c,r.chg&&r.chg.toFixed(2),r.rng.toFixed(2)])));
+</script></body></html>

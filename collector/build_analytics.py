@@ -21,6 +21,7 @@ from collections import defaultdict
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+LIVE_START = '2026-12-21'   # hourly readings exist only from the live collector
 SLOTS = ['09:30', '10:30', '11:30', '12:30', '13:30', '14:30', '15:25']
 WIN = 5                 # days before / after a result
 TUESDAY_FROM = dt.date(2025, 9, 1)   # NSE monthly expiry moved from Thursday to Tuesday
@@ -212,7 +213,7 @@ def results_pages(results, px, iv, tdays, today):
             dump('res/%s.json' % safe(sym), {'symbol': sym, 'ev': events})
         last8 = events[-8:]
         sm = {
-            'n': len(events),
+            'ne': len(events),
             'mv': r2(mean([abs(e['mv']) for e in last8 if e['mv'] is not None])),
             'up': sum(1 for e in last8 if (e['mv'] or 0) > 0), 'cnt': sum(1 for e in last8 if e['mv'] is not None),
             'crush': r2(mean([e['crush'] for e in last8])), 'ramp': r2(mean([e['ramp'] for e in last8])),
@@ -288,7 +289,7 @@ def scanner(iv, px, results, res_sum, tdays, today):
         # hourly profile (only from live data): avg (slot - 9:30)
         prof = {}
         for sl in SLOTS[1:]:
-            diffs = [v - am[d] for d, v in data['slots'].get(sl, {}).items() if d in am]
+            diffs = [v - am[d] for d, v in data['slots'].get(sl, {}).items() if d in am and d >= LIVE_START]
             if len(diffs) >= 3:
                 prof[sl] = r2(mean(diffs))
         # 2) day of month: avg IV vs that month's average
@@ -366,15 +367,17 @@ def scanner(iv, px, results, res_sum, tdays, today):
         # --- signals with reasons (rules are transparent so the user can judge)
         sig, why = [], []
         rs = res_sum.get(sym, {})
-        if ivr is not None and ivr >= 70 and not res_before_exp and (p_iv_down or 0) >= 55:
+        rich = h20 is None or cur / h20 >= 1.1      # options expensive vs actual movement
+        cheap = h20 is None or cur / h20 <= 1.0
+        if ivr is not None and ivr >= 70 and rich and not res_before_exp and (p_iv_down or 0) >= 55:
             sig.append('SHORT STRADDLE')
             why.append('IV 1 varsh na %d%% thi upar, expiry pehla result nathi, aava %d case ma %d%% vaar 5 divas ma IV ghati' % (ivr, sim_n, p_iv_down))
             if (p_calm or 0) >= 55 and em:
                 sig.append('SHORT STRANGLE %s / %s' % (round(spot - em), round(spot + em)))
                 why.append('%d%% case ma bhav IV na andaj karta ochho halyo' % p_calm)
-        if ivr is not None and ivr <= 30 and (res_before_exp or (p_iv_down is not None and p_iv_down <= 45)):
+        if ivr is not None and ivr <= 15 and cheap and (res_before_exp or (p_iv_down is not None and p_iv_down <= 35 and sim_n >= 20)):
             sig.append('LONG STRADDLE')
-            why.append('IV sasti (%d%% rank)%s' % (ivr, ', expiry pehla result chhe' if res_before_exp else ''))
+            why.append('IV sasti (%d%% rank)%s' % (ivr, ', expiry pehla result chhe' if res_before_exp else ', aava %d case ma %d%% vaar 5 divas ma IV vadhi' % (sim_n, 100 - p_iv_down)))
         if nres and rs.get('ramp') is not None and rs['ramp'] > 1 and 5 <= (nres - today).days <= 21:
             sig.append('PRE-RESULT LONG VEGA')
             why.append('chhella results ma result pehla 5 divas ma IV saraerash +%s vadhi' % rs['ramp'])
