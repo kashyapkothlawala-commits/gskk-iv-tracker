@@ -19,6 +19,10 @@ on:
         description: 'Run even on a weekend / holiday (testing)'
         type: boolean
         default: false
+      dry_run:
+        description: 'Test only: print IVs, save nothing'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -45,9 +49,12 @@ jobs:
           ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
           SLOT: ${{ inputs.slot }}
           FORCE: ${{ inputs.force && '1' || '' }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: python collector/fetch_iv.py
       - run: python collector/build_summary.py
+        if: ${{ !inputs.dry_run }}
       - name: Save data
+        if: ${{ !inputs.dry_run }}
         run: |
           git config user.name "iv-bot"
           git config user.email "iv-bot@users.noreply.github.com"

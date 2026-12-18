@@ -25,6 +25,7 @@ SYM_DIR = os.path.join(ROOT, 'docs', 'data', 'sym')
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 BASE = 'https://apiconnect.angelone.in'
 SCRIP_MASTER = 'https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json'
+DRY_RUN = bool(os.environ.get('DRY_RUN'))  # test: print only, save nothing
 NEXT_DAYS = int(os.environ.get('NEXT_DAYS', '5'))
 SLOTS = ['09:30', '10:30', '11:30', '12:30', '13:30', '14:30', '15:25']
 INDEX_TOKENS = {'NIFTY': '99926000', 'BANKNIFTY': '99926009'}
@@ -202,6 +203,9 @@ def wait_until(slot):
 
 
 def save(sym, ts, iv, key='iv'):
+    if DRY_RUN:
+        print('DRY', sym, key, ts, iv)
+        return
     """key 'iv' = main series, 'nx' = next-month series (expiry week only)"""
     path = os.path.join(SYM_DIR, safe(sym) + '.json')
     data = {'symbol': sym, 'iv': []}
@@ -219,7 +223,8 @@ def main():
     if now.weekday() >= 5 and not os.environ.get('FORCE'):
         print('weekend, nothing to do'); return
     slot = current_slot(now)
-    wait_until(slot)
+    if not DRY_RUN:
+        wait_until(slot)
     today = dt.datetime.now(IST).date()
     ts = '%s %s' % (today.isoformat(), slot)
 
