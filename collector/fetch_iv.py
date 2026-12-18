@@ -100,12 +100,18 @@ def load_master():
     opts = defaultdict(set)
     spot = {}                     # name -> NSE cash token
     eq = {}
+    opt_tok = {}                  # (name, expiry, strike, 'CE'/'PE') -> NFO token
     for r in rows:
         seg, typ = r.get('exch_seg'), r.get('instrumenttype')
         if seg == 'NFO' and typ in ('OPTSTK', 'OPTIDX'):
             e = dt.datetime.strptime(r['expiry'], '%d%b%Y').date()
             if e >= today:
                 opts[r['name']].add(e)
+                try:
+                    k = round(float(r['strike']) / 100, 2)
+                    opt_tok[(r['name'], e, k, r['symbol'][-2:])] = r['token']
+                except (KeyError, ValueError):
+                    pass
         elif seg == 'NFO' and typ in ('FUTSTK', 'FUTIDX'):
             e = dt.datetime.strptime(r['expiry'], '%d%b%Y').date()
             if e >= today:
@@ -115,7 +121,7 @@ def load_master():
     names = sorted(n for n in opts if n in expiries)
     for n in names:
         spot[n] = INDEX_TOKENS.get(n) or eq.get(n)
-    return names, expiries, spot
+    return names, expiries, spot, opt_tok
 
 
 def parse_feed_day(v):
@@ -166,7 +172,7 @@ def atm_iv(chain, spot_price):
         if iv > 0:
             by_strike[k][g.get('optionType', '')[:2].upper()] = iv
     if not by_strike:
-        return None
+        return None, None
     if spot_price is None:  # fall back: strike whose CE delta is closest to 0.5
         best = min(chain, key=lambda g: abs(abs(float(g.get('delta') or 0)) - 0.5))
         strike = float(best['strikePrice'])
@@ -176,7 +182,7 @@ def atm_iv(chain, spot_price):
     v = sum(ivs) / len(ivs)
     if v < 3:   # API gave a fraction, convert to percent
         v *= 100
-    return round(v, 2)
+    return round(v, 2), strike
 
 
 def current_slot(now):
@@ -230,7 +236,7 @@ def main():
 
     api = Angel()
     api.login()
-    names, monthly, spot_tok = load_master()
+    names, monthly, spot_tok, opt_tok = load_master()
     print('F&O names:', len(names))
 
     quotes = api.ltp({'NSE': [t for t in spot_tok.values() if t]})
@@ -243,6 +249,7 @@ def main():
     save('INDIAVIX', ts, round(float(vix['ltp']), 2))
 
     ok = 0
+    atm = {}   # name -> (expiry, strike) of the main series
     for n in names:
         exp, nxt = pick_expiries(monthly[n], today)
         if not exp:
@@ -253,13 +260,28 @@ def main():
                 continue
             chain = api.greeks(n, e.strftime('%d%b%Y').upper())
             time.sleep(GREEK_GAP)
-            iv = atm_iv(chain, sp)
+            iv, strike = atm_iv(chain, sp)
             if iv:
                 save(n, ts, iv, key)
                 ok += key == 'iv'
+                if key == 'iv':
+                    atm[n] = (e, strike)
             else:
                 print('no IV for', n, e)
-    print('saved %d scripts for %s' % (ok, ts))
+    # spot price and ATM straddle premium (CE + PE) of the main expiry
+    want = {}
+    for n, (e, k) in atm.items():
+        ce, pe = opt_tok.get((n, e, round(k, 2), 'CE')), opt_tok.get((n, e, round(k, 2), 'PE'))
+        if ce and pe:
+            want[n] = (ce, pe)
+    prem = api.ltp({'NFO': [t for pair in want.values() for t in pair]})
+    for n in atm:
+        sp = quotes.get(spot_tok.get(n) or '')
+        if sp:
+            save(n, ts, round(sp, 2), 'px')
+        if n in want and want[n][0] in prem and want[n][1] in prem:
+            save(n, ts, round(prem[want[n][0]] + prem[want[n][1]], 2), 'st')
+    print('saved %d scripts for %s, straddles %d' % (ok, ts, len(want)))
     if ok == 0:
         sys.exit(1)
 

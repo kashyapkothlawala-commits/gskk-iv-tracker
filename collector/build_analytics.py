@@ -1,0 +1,425 @@
+"""Build the data behind the Movement, Results and Scanner pages.
+
+Inputs : docs/data/sym/*.json (IV history, plus spot 'px' / straddle 'st' from live runs)
+         docs/data/px/*.json  (daily OHLC from Angel One)
+         data/result_history.csv (Excel, 2016+), data/results_online.csv (NSE)
+Outputs: docs/data/movement.json, docs/data/results.json, docs/data/res/<S>.json,
+         docs/data/scanner.json
+All numbers are historical statistics. They are not predictions or advice.
+"""
+import bisect
+import csv
+import datetime as dt
+import glob
+import json
+import math
+import os
+import re
+import statistics as st
+from collections import defaultdict
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, 'docs', 'data')
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+SLOTS = ['09:30', '10:30', '11:30', '12:30', '13:30', '14:30', '15:25']
+WIN = 5                 # days before / after a result
+TUESDAY_FROM = dt.date(2025, 9, 1)   # NSE monthly expiry moved from Thursday to Tuesday
+
+
+def safe(sym):
+    return re.sub(r'[^A-Z0-9_-]', '_', sym)
+
+
+def r2(x):
+    return None if x is None or (isinstance(x, float) and math.isnan(x)) else round(x, 2)
+
+
+def load_json(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def dump(name, obj):
+    path = os.path.join(DATA, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as f:
+        json.dump(obj, f, separators=(',', ':'))
+
+
+def mean(xs):
+    xs = [x for x in xs if x is not None]
+    return sum(xs) / len(xs) if xs else None
+
+
+# ---------------------------------------------------------------- calendars
+
+def monthly_expiry(year, month, trading_days):
+    """last Thursday (before Sep 2025) / last Tuesday of the month, moved back over holidays"""
+    last = dt.date(year, month, 28)
+    while (last + dt.timedelta(days=1)).month == month:
+        last += dt.timedelta(days=1)
+    wd = 1 if dt.date(year, month, 1) >= TUESDAY_FROM else 3
+    d = last
+    while d.weekday() != wd:
+        d -= dt.timedelta(days=1)
+    if trading_days and trading_days[0] <= d <= trading_days[-1]:
+        while d not in trading_days and d > trading_days[0]:
+            d -= dt.timedelta(days=1)
+    return d
+
+
+def next_expiry(day, trading_days):
+    e = monthly_expiry(day.year, day.month, trading_days)
+    if e < day:
+        y, m = (day.year + (day.month == 12), day.month % 12 + 1)
+        e = monthly_expiry(y, m, trading_days)
+    return e
+
+
+# ---------------------------------------------------------------- loaders
+
+def load_iv():
+    """symbol -> {'daily': {date: close IV}, 'am': {date: 9:30 IV}, 'slots': {slot: [(date, iv)]}, raw}"""
+    out = {}
+    for p in glob.glob(os.path.join(DATA, 'sym', '*.json')):
+        d = load_json(p)
+        daily, am, slots = {}, {}, defaultdict(dict)
+        for ts, v in d.get('iv', []):
+            day, sl = ts[:10], ts[11:]
+            daily[day] = v           # sorted, so the last reading of the day wins
+            if sl == '09:30':
+                am[day] = v
+            slots[sl][day] = v
+        out[d['symbol']] = {'daily': daily, 'am': am, 'slots': slots, 'raw': d}
+    return out
+
+
+def load_px():
+    out = {}
+    for p in glob.glob(os.path.join(DATA, 'px', '*.json')):
+        d = load_json(p)
+        rows = [r for r in d['d'] if r[4]]
+        if rows:
+            out[d['symbol']] = rows
+    return out
+
+
+def load_results(today):
+    """symbol -> sorted list of (date, note). NSE dates win over Excel dates within 20 days."""
+    ev = defaultdict(dict)
+    def add(sym, d, note, prio):
+        for k in list(ev[sym]):
+            if abs((k - d).days) < 20:
+                if ev[sym][k][1] >= prio:
+                    return
+                del ev[sym][k]
+        ev[sym][d] = (note, prio)
+    for name, prio in (('result_history.csv', 1), ('results_online.csv', 2)):
+        path = os.path.join(ROOT, 'data', name)
+        if not os.path.exists(path):
+            continue
+        with open(path) as f:
+            for r in csv.DictReader(f):
+                try:
+                    d = dt.date.fromisoformat(r['date'])
+                except ValueError:
+                    continue
+                add(r['symbol'].strip().upper(), d, (r.get('note') or r.get('purpose') or '').strip(), prio)
+    # manual next result dates typed by the user (data/results.csv) count as upcoming
+    path = os.path.join(ROOT, 'data', 'results.csv')
+    if os.path.exists(path):
+        with open(path) as f:
+            for r in csv.DictReader(f):
+                try:
+                    d = dt.date.fromisoformat(r['result_date'])
+                except ValueError:
+                    continue
+                if d >= today:
+                    add(r['symbol'].strip().upper(), d, 'manual', 3)
+    return {s: sorted((d, n[0]) for d, n in v.items()) for s, v in ev.items()}
+
+
+# ---------------------------------------------------------------- movement
+
+def movement(px, today):
+    rows = []
+    for s, d in px.items():
+        six = [r for r in d if r[0] >= (today - dt.timedelta(days=183)).isoformat()]
+        if len(six) < 5:
+            continue
+        rng = [(r[2] - r[3]) / r[4] * 100 for r in six]
+        chg = [None] + [(six[i][4] / six[i - 1][4] - 1) * 100 for i in range(1, len(six))]
+        rows.append({
+            's': s, 'c': six[-1][4], 'd': six[-1][0],
+            'chg': r2(chg[-1]), 'rng': r2(rng[-1]),
+            'r5': r2(mean(rng[-5:])), 'r20': r2(mean(rng[-20:])), 'r6m': r2(mean(rng)),
+            'rmax': r2(max(rng)), 'ac6m': r2(mean([abs(x) for x in chg if x is not None])),
+            'hi': max(r[2] for r in six), 'lo': min(r[3] for r in six),
+        })
+    dump('movement.json', {'rows': rows})
+
+
+# ---------------------------------------------------------------- results
+
+def iv_on(daily_iv, days, i):
+    if 0 <= i < len(days):
+        return daily_iv.get(days[i].isoformat())
+    return None
+
+
+def result_events(sym, results, px, iv, tdays):
+    """per past result: IV and % price change from d-5 to d+5 (trading days)"""
+    rows = px.get(sym) or []
+    close = {dt.date.fromisoformat(r[0]): r for r in rows}
+    daily_iv = (iv.get(sym) or {}).get('daily', {})
+    events = []
+    for d, note in results:
+        i = bisect.bisect_left(tdays, d)
+        if i >= len(tdays) or i < WIN + 1:
+            continue
+        base_row = close.get(tdays[i - 1])
+        ivs = [iv_on(daily_iv, tdays, i + k) for k in range(-WIN, WIN + 1)]
+        pcts, hl = [], []
+        for k in range(-WIN, WIN + 1):
+            r = close.get(tdays[i + k]) if 0 <= i + k < len(tdays) else None
+            pcts.append(r2((r[4] / base_row[4] - 1) * 100) if (r and base_row) else None)
+            hl.append(r2((r[2] - r[3]) / r[4] * 100) if r else None)
+        if not base_row and not any(ivs):
+            continue
+        # move of the reaction day (results are often after market -> next day)
+        day_moves = []
+        for k in (0, 1):
+            a, b = close.get(tdays[i + k - 1]) if i + k - 1 >= 0 else None, close.get(tdays[i + k]) if i + k < len(tdays) else None
+            if a and b:
+                day_moves.append((b[4] / a[4] - 1) * 100)
+        react = max(day_moves, key=abs) if day_moves else None
+        pre, post = ivs[WIN - 1], ivs[WIN + 2] if len(ivs) > WIN + 2 else None
+        events.append({
+            'd': d.isoformat(), 'n': note, 'iv': ivs, 'p': pcts, 'hl': hl,
+            'mv': r2(react), 'crush': r2(post - pre) if (pre and post) else None,
+            'ramp': r2(ivs[WIN - 1] - ivs[0]) if (ivs[0] and ivs[WIN - 1]) else None,
+        })
+    return events
+
+
+def results_pages(results, px, iv, tdays, today):
+    upcoming, old_rows, summary = [], [], {}
+    for sym, evs in results.items():
+        past = [(d, n) for d, n in evs if d < today]
+        fut = [(d, n) for d, n in evs if d >= today]
+        events = result_events(sym, past, px, iv, tdays)
+        if events:
+            dump('res/%s.json' % safe(sym), {'symbol': sym, 'ev': events})
+        last8 = events[-8:]
+        sm = {
+            'n': len(events),
+            'mv': r2(mean([abs(e['mv']) for e in last8 if e['mv'] is not None])),
+            'up': sum(1 for e in last8 if (e['mv'] or 0) > 0), 'cnt': sum(1 for e in last8 if e['mv'] is not None),
+            'crush': r2(mean([e['crush'] for e in last8])), 'ramp': r2(mean([e['ramp'] for e in last8])),
+        }
+        summary[sym] = sm
+        for d, n in past:
+            old_rows.append([sym, d.isoformat(), n])
+        if fut:
+            d, n = fut[0]
+            upcoming.append({'s': sym, 'd': d.isoformat(), 'days': (d - today).days, 'exp': False, 'n': n, **sm,
+                             'prev': [p[0].isoformat() for p in past[-4:]]})
+        elif past:
+            # expected: same quarter one year ago + 1 year, if still ahead
+            cand = [d for d, _ in past if dt.date(d.year + 1, d.month, min(d.day, 28)) >= today]
+            if cand:
+                ly = cand[0]
+                d = dt.date(ly.year + 1, ly.month, min(ly.day, 28))
+                upcoming.append({'s': sym, 'd': d.isoformat(), 'days': (d - today).days, 'exp': True, 'n': 'expected (last year %s)' % ly.isoformat(),
+                                 **sm, 'prev': [p[0].isoformat() for p in past[-4:]]})
+    upcoming.sort(key=lambda r: r['d'])
+    old_rows.sort(key=lambda r: (r[1], r[0]), reverse=True)
+    dump('results.json', {'today': today.isoformat(), 'upcoming': upcoming, 'old': old_rows})
+    return summary
+
+
+# ---------------------------------------------------------------- scanner
+
+def pct_rank(hist, x):
+    if not hist:
+        return None
+    return 100.0 * sum(1 for h in hist if h <= x) / len(hist)
+
+
+def hv(closes, n=20):
+    if len(closes) < n + 1:
+        return None
+    rets = [math.log(closes[i] / closes[i - 1]) for i in range(len(closes) - n, len(closes))]
+    return st.pstdev(rets) * math.sqrt(252) * 100
+
+
+def scanner(iv, px, results, res_sum, tdays, today):
+    tset = set(tdays)
+    rows = []
+    for sym, data in iv.items():
+        daily = data['daily']
+        days = sorted(daily)
+        if not days or (today - dt.date.fromisoformat(days[-1])).days > 30:
+            continue
+        cur = daily[days[-1]]
+        hist = [daily[d] for d in days[-252:]]
+        ivr = pct_rank(hist, cur)
+        prow = px.get(sym) or []
+        closes = [r[4] for r in prow]
+        spot = closes[-1] if closes else None
+        raw = data['raw']
+        if raw.get('px'):
+            spot = raw['px'][-1][1]
+        h20 = hv(closes) if closes else None
+        exp = next_expiry(today, tdays)
+        dte = max(0, (exp - today).days)
+        nxt = [d for d, _ in results.get(sym, []) if d >= today]
+        nres = nxt[0] if nxt else None
+        res_before_exp = bool(nres and nres <= exp)
+        T = max(dte, 1) / 365
+        em = spot * cur / 100 * math.sqrt(T) if spot else None          # 1-SD expected move to expiry
+        st_approx = 0.8 * spot * cur / 100 * math.sqrt(T) if spot else None  # ATM straddle ~ 0.8*S*IV*sqrt(T)
+        st_live = raw['st'][-1][1] if raw.get('st') else None
+
+        # --- patterns from history
+        # 1) intraday: 9:30 vs close of the same day
+        am = data['am']
+        intr = [daily[d] - am[d] for d in days if d in am and daily[d] != am[d]]
+        # hourly profile (only from live data): avg (slot - 9:30)
+        prof = {}
+        for sl in SLOTS[1:]:
+            diffs = [v - am[d] for d, v in data['slots'].get(sl, {}).items() if d in am]
+            if len(diffs) >= 3:
+                prof[sl] = r2(mean(diffs))
+        # 2) day of month: avg IV vs that month's average
+        by_dom, by_mon = defaultdict(list), defaultdict(list)
+        month_avg = defaultdict(list)
+        for d in days:
+            month_avg[d[:7]].append(daily[d])
+        mavg = {k: mean(v) for k, v in month_avg.items()}
+        year_avg = defaultdict(list)
+        for k, v in mavg.items():
+            year_avg[k[:4]].append(v)
+        yavg = {k: mean(v) for k, v in year_avg.items()}
+        for d in days:
+            by_dom[int(d[8:])].append(daily[d] - mavg[d[:7]])
+        for k, v in mavg.items():
+            if len(month_avg[k]) >= 10:
+                by_mon[int(k[5:])].append(v - yavg[k[:4]])
+        dom = {k: r2(mean(v)) for k, v in sorted(by_dom.items()) if len(v) >= 5}
+        mon = {k: r2(mean(v)) for k, v in sorted(by_mon.items()) if len(v) >= 2}
+        # 3) IV by trading days to expiry: avg daily change
+        by_dte = defaultdict(list)
+        prev = None
+        for d in days:
+            dd = dt.date.fromisoformat(d)
+            if prev is not None:
+                e = next_expiry(dd, tdays)
+                k = sum(1 for x in tdays[bisect.bisect_left(tdays, dd):bisect.bisect_right(tdays, e)]) - 1
+                if 0 <= k <= 22:
+                    by_dte[k].append(daily[d] - prev)
+            prev = daily[d]
+        dte_prof = {k: r2(mean(v)) for k, v in sorted(by_dte.items()) if len(v) >= 5}
+
+        # 4) similar scenario: same IV-rank bucket, same "result within next 10 trading days" state
+        close_by = {dt.date.fromisoformat(r[0]): r[4] for r in prow}
+        res_dates = [d for d, _ in results.get(sym, [])]
+        def res_soon(dd):
+            j = bisect.bisect_left(res_dates, dd)
+            if j >= len(res_dates):
+                return False
+            k = bisect.bisect_left(tdays, dd)
+            return k + 10 < len(tdays) and res_dates[j] <= tdays[k + 10]
+        cur_bucket = int(min(ivr, 99.9) // 20) if ivr is not None else None
+        cur_res = bool(nres and nres <= (tdays[-1] if tdays else today) + dt.timedelta(days=14))
+        sim = []
+        for idx in range(252, len(days) - 5):
+            d0 = days[idx]
+            v0 = daily[d0]
+            win = [daily[x] for x in days[idx - 252:idx]]
+            b = int(min(pct_rank(win, v0), 99.9) // 20)
+            dd0 = dt.date.fromisoformat(d0)
+            if b != cur_bucket or res_soon(dd0) != cur_res:
+                continue
+            d5 = days[idx + 5]
+            dd5 = dt.date.fromisoformat(d5)
+            out = {'div': daily[d5] - v0}
+            c0, c5 = close_by.get(dd0), close_by.get(dd5)
+            if c0 and c5:
+                implied = v0 / 100 * math.sqrt(5 / 252)
+                out['ratio'] = abs(math.log(c5 / c0)) / implied if implied else None
+                out['ret'] = (c5 / c0 - 1) * 100
+            sim.append(out)
+        sim_n = len(sim)
+        p_iv_down = 100 * sum(1 for s_ in sim if s_['div'] < 0) / sim_n if sim_n else None
+        avg_div = mean([s_['div'] for s_ in sim])
+        rat = [s_['ratio'] for s_ in sim if s_.get('ratio') is not None]
+        p_calm = 100 * sum(1 for x in rat if x < 1) / len(rat) if rat else None
+        rets = [s_['ret'] for s_ in sim if s_.get('ret') is not None]
+        p_up = 100 * sum(1 for x in rets if x > 0) / len(rets) if rets else None
+
+        # trend for synthetic bias
+        ma20 = mean(closes[-20:]) if len(closes) >= 20 else None
+        ma50 = mean(closes[-50:]) if len(closes) >= 50 else None
+        mom20 = (closes[-1] / closes[-21] - 1) * 100 if len(closes) >= 21 else None
+
+        # --- signals with reasons (rules are transparent so the user can judge)
+        sig, why = [], []
+        rs = res_sum.get(sym, {})
+        if ivr is not None and ivr >= 70 and not res_before_exp and (p_iv_down or 0) >= 55:
+            sig.append('SHORT STRADDLE')
+            why.append('IV 1 varsh na %d%% thi upar, expiry pehla result nathi, aava %d case ma %d%% vaar 5 divas ma IV ghati' % (ivr, sim_n, p_iv_down))
+            if (p_calm or 0) >= 55 and em:
+                sig.append('SHORT STRANGLE %s / %s' % (round(spot - em), round(spot + em)))
+                why.append('%d%% case ma bhav IV na andaj karta ochho halyo' % p_calm)
+        if ivr is not None and ivr <= 30 and (res_before_exp or (p_iv_down is not None and p_iv_down <= 45)):
+            sig.append('LONG STRADDLE')
+            why.append('IV sasti (%d%% rank)%s' % (ivr, ', expiry pehla result chhe' if res_before_exp else ''))
+        if nres and rs.get('ramp') is not None and rs['ramp'] > 1 and 5 <= (nres - today).days <= 21:
+            sig.append('PRE-RESULT LONG VEGA')
+            why.append('chhella results ma result pehla 5 divas ma IV saraerash +%s vadhi' % rs['ramp'])
+        if nres and rs.get('crush') is not None and rs['crush'] < -2 and 0 <= (nres - today).days <= 3:
+            why.append('result pachhi IV saraerash %s ghate chhe, pan bhav saraerash %s%% hale chhe' % (rs['crush'], rs.get('mv')))
+            sig.append('RESULT IV CRUSH')
+        if ma20 and ma50 and mom20 is not None:
+            if closes[-1] > ma20 > ma50 and mom20 > 3:
+                sig.append('LONG SYNTHETIC (trend)')
+                why.append('bhav 20 ane 50 divas ni average upar, 20 divas ma +%.1f%%' % mom20)
+            elif closes[-1] < ma20 < ma50 and mom20 < -3:
+                sig.append('SHORT SYNTHETIC (trend)')
+                why.append('bhav 20 ane 50 divas ni average niche, 20 divas ma %.1f%%' % mom20)
+
+        rows.append({
+            's': sym, 'iv': cur, 'ivr': r2(ivr), 'hv': r2(h20), 'ivhv': r2(cur / h20) if h20 else None,
+            'spot': spot, 'exp': exp.isoformat(), 'dte': dte, 'em': r2(em),
+            'sta': r2(st_approx), 'stl': st_live, 'res': nres.isoformat() if nres else None,
+            'rbe': res_before_exp, 'intr': r2(mean(intr)), 'intrdn': r2(100 * sum(1 for x in intr if x < 0) / len(intr)) if intr else None,
+            'prof': prof, 'dom': dom, 'mon': mon, 'dtep': dte_prof,
+            'simn': sim_n, 'pdn': r2(p_iv_down), 'div': r2(avg_div), 'pcalm': r2(p_calm), 'pup': r2(p_up),
+            'mom': r2(mom20), 'sig': sig, 'why': why, 'rs': rs,
+        })
+    rows.sort(key=lambda r: (-len(r['sig']), r['s']))
+    dump('scanner.json', {'today': today.isoformat(), 'rows': rows})
+
+
+def main():
+    today = dt.datetime.now(IST).date()
+    iv, px = load_iv(), load_px()
+    # trading calendar: NIFTY price dates (fallback: IV dates), then future weekdays
+    base = px.get('NIFTY') or []
+    tdays = sorted({dt.date.fromisoformat(r[0]) for r in base} |
+                   {dt.date.fromisoformat(d) for d in (iv.get('NIFTY') or {}).get('daily', {})})
+    d = (tdays[-1] if tdays else today) + dt.timedelta(days=1)
+    while d <= today + dt.timedelta(days=120):
+        if d.weekday() < 5:
+            tdays.append(d)
+        d += dt.timedelta(days=1)
+    results = load_results(today)
+    movement(px, today)
+    res_sum = results_pages(results, px, iv, tdays, today)
+    scanner(iv, px, results, res_sum, tdays, today)
+    print('analytics: iv %d, px %d, result symbols %d' % (len(iv), len(px), len(results)))
+
+
+if __name__ == '__main__':
+    main()
