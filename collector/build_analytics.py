@@ -233,6 +233,34 @@ def results_pages(results, px, iv, tdays, today):
                 d = dt.date(ly.year + 1, ly.month, min(ly.day, 28))
                 upcoming.append({'s': sym, 'd': d.isoformat(), 'days': (d - today).days, 'exp': True, 'n': 'expected (last year %s)' % ly.isoformat(),
                                  **sm, 'prev': [p[0].isoformat() for p in past[-4:]]})
+    # verify Excel dates against NSE: 'ok' same day, '+3'/-2 days apart, 'nse-' not found on NSE, 'nse' from NSE only
+    ex, on = defaultdict(set), defaultdict(set)
+    for name, store in (('result_history.csv', ex), ('results_online.csv', on)):
+        path = os.path.join(ROOT, 'data', name)
+        if os.path.exists(path):
+            with open(path) as f:
+                for r in csv.DictReader(f):
+                    try:
+                        store[r['symbol'].strip().upper()].add(dt.date.fromisoformat(r['date']))
+                    except ValueError:
+                        pass
+    on_start = min((min(v) for v in on.values()), default=today)
+    for r in old_rows:
+        sym, d = r[0], dt.date.fromisoformat(r[1])
+        e = min(ex.get(sym, ()), key=lambda x: abs((x - d).days), default=None)
+        o = min(on.get(sym, ()), key=lambda x: abs((x - d).days), default=None)
+        e_near = e is not None and abs((e - d).days) < 20
+        o_near = o is not None and abs((o - d).days) < 20
+        if e_near and o_near:
+            k = (o - e).days
+            r.append('ok' if k == 0 else '%+d' % k)
+            r.append(e.isoformat())
+        elif e_near:
+            r.append('nse-' if d >= on_start else 'old')
+            r.append(e.isoformat())
+        else:
+            r.append('nse')
+            r.append('')
     upcoming.sort(key=lambda r: r['d'])
     old_rows.sort(key=lambda r: (r[1], r[0]), reverse=True)
     dump('results.json', {'today': today.isoformat(), 'upcoming': upcoming, 'old': old_rows})

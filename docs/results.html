@@ -12,7 +12,7 @@
   <select id="win"><option value="30" data-en="Next 30 days">આવતા 30 દિવસ</option><option value="75" selected data-en="This season (75 days)">આ સીઝન (75 દિવસ)</option><option value="400" data-en="All">બધા</option></select></div>
   <div id="vup"><div class="wrap"><table id="tup"></table></div>
     <div class="note" data-en="&quot;Expected&quot; = the date is not yet on NSE, so last year's same-quarter date is shown. Move = average % move on the result day (or the next day) over the last 8 results. Up = how many times the price rose. IV ramp = how much IV rose in the 5 days before the result. IV crush = how much IV fell after the result.">"Expected" = NSE પર હજુ તારીખ આવી નથી, એટલે ગયા વર્ષના એ જ ક્વાર્ટરની તારીખ બતાવી છે. Move = છેલ્લા 8 રિઝલ્ટમાં રિઝલ્ટના દિવસ (કે બીજા દિવસ) નો સરેરાશ % મૂવ. Up = કેટલી વાર ભાવ વધ્યો. IV ramp = રિઝલ્ટ પહેલા 5 દિવસમાં IV કેટલી વધી. IV crush = રિઝલ્ટ પછી IV કેટલી ઘટી.</div></div>
-  <div id="vold" style="display:none"><div class="wrap"><table id="told"></table></div></div>
+  <div id="vold" style="display:none"><div class="box"><select id="vf"><option value="" data-en="All">બધા</option><option value="diff" data-en="Only where Excel and NSE differ">ફક્ત જ્યાં Excel અને NSE માં ફરક છે</option><option value="ex" data-en="Only in Excel">ફક્ત Excel માં</option><option value="nse" data-en="Only from NSE">ફક્ત NSE માંથી</option><option value="ok" data-en="Same in both">બંનેમાં સરખી</option></select> <span class="sub" id="vsum"></span></div><div class="wrap"><table id="told"></table></div></div>
   <div id="vscan" style="display:none">
     <div class="box"><span class="sub" data-en="Click a script (from the upcoming/past list) or search. ">સ્ક્રિપ્ટ પર ક્લિક કરો (આવનારા/જૂના લિસ્ટમાંથી) કે શોધો. </span>
       <button id="mIV" class="on">IV</button><button id="mP" data-en="Price % (from pre-result close)">ભાવ % (રિઝલ્ટ પહેલાના ક્લોઝથી)</button><button id="mHL">(H−L)/C %</button></div>
@@ -28,21 +28,29 @@
 <script>
 let R,tab='up',mode='iv',scanSym=null,ev=null;
 const D=['D-5','D-4','D-3','D-2','D-1','D0','D+1','D+2','D+3','D+4','D+5'];
-getJSON('data/results.json').then(d=>{R=d;$('upd').textContent=L('Today: ','આજ: ')+dmy(d.today)+' · '+d.upcoming.length+L(' upcoming',' આવનારા')+' · '+d.old.length+L(' past results',' જૂના રિઝલ્ટ');draw();
+getJSON('data/results.json').then(d=>{R=d;$('upd').textContent=L('Today: ','આજ: ')+dmy(d.today)+' · '+d.upcoming.length+L(' upcoming',' આવનારા')+' · '+d.old.length+L(' past results',' જૂના રિઝલ્ટ');const vc={};d.old.forEach(r=>{const k=vkind(r[3]);vc[k]=(vc[k]||0)+1});
+  $('vsum').textContent=L('Check: ','ચેક: ')+(vc.ok||0)+L(' same, ',' સરખી, ')+(vc.diff||0)+L(' different, ',' ફરક, ')+(vc.ex||0)+L(' only in Excel, ',' ફક્ત Excel, ')+(vc.nse||0)+L(' only NSE',' ફક્ત NSE');
+  draw();
   const h=decodeURIComponent(location.hash.slice(1));if(h){setTab('scan');scan(h)}});
 document.querySelector('.tabs').onclick=e=>{const t=e.target.dataset.t;if(t)setTab(t)};
 function setTab(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   ['up','old','scan'].forEach(x=>$('v'+x).style.display=x===t?'block':'none');draw()}
-$('q').oninput=draw;$('win').onchange=draw;
+$('q').oninput=draw;$('win').onchange=draw;$('vf').onchange=draw;
 function draw(){if(!R)return;const q=$('q').value.trim().toUpperCase();
   if(tab==='up'){const w=+$('win').value;
     const rows=R.upcoming.filter(r=>r.days<=w&&(!q||r.s.includes(q))).map(r=>({...r,p1:r.prev.at(-1),p2:r.prev.at(-2),p3:r.prev.at(-3),p4:r.prev.at(-4),upc:r.cnt?r.up+'/'+r.cnt:''}));
     table($('tup'),[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['d',L('Result date','રિઝલ્ટ તારીખ'),(v,r)=>dmy(v)+(r.exp?' <span class="pill">expected</span>':''),'l'],['days',L('Days','દિવસ')],
       ['p1',L('Last result','છેલ્લું રિઝલ્ટ'),dmy],['p2',L('Before that','તેની પહેલા'),dmy],['p3','',dmy],['p4','',dmy],
       ['mv','Avg move %',f,'',L('Average % move on result day (last 8 results)','રિઝલ્ટના દિવસનો સરેરાશ % મૂવ (છેલ્લા 8 રિઝલ્ટ)')],['upc','Up',null,'',L('Times the price rose after results','રિઝલ્ટ પછી ભાવ કેટલી વાર વધ્યો')],['ramp','IV ramp',sgn,'',L('IV change in the 5 days before results','રિઝલ્ટ પહેલા 5 દિવસમાં IV ફેરફાર')],['crush','IV crush',sgn,'',L('IV change after results','રિઝલ્ટ પછી IV ફેરફાર')],['n',L('Purpose','હેતુ'),v=>'<span class="mute">'+(v||'').slice(0,40)+'</span>','l']],rows,{sort:'d',dir:1,click:s=>{setTab('scan');scan(s)}})}
-  if(tab==='old'){const rows=R.old.filter(r=>!q||r[0].includes(q)).slice(0,3000).map(r=>({s:r[0],d:r[1],n:r[2]}));
-    table($('told'),[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['d',L('Result date','રિઝલ્ટ તારીખ'),dmy,'l'],['n',L('Note','નોંધ'),null,'l']],rows,{sort:'d',dir:-1,click:s=>{setTab('scan');scan(s)}})}
+  if(tab==='old'){const rows=R.old.filter(r=>(!q||r[0].includes(q))&&(!$('vf')||!$('vf').value||vkind(r[3])===$('vf').value)).slice(0,3000).map(r=>({s:r[0],d:r[1],n:r[2],v:r[3],ex:r[4]}));
+    table($('told'),[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['d',L('Result date','રિઝલ્ટ તારીખ'),dmy,'l'],['v',L('Excel vs NSE check','Excel vs NSE ચેક'),vcell,'l',L('Your Excel date compared with the NSE board-meeting date','તમારી Excel ની તારીખ NSE ની બોર્ડ મીટિંગ તારીખ સાથે સરખાવી')],['n',L('Note','નોંધ'),null,'l']],rows,{sort:'d',dir:-1,click:s=>{setTab('scan');scan(s)}})}
   if(tab==='scan'&&q&&q!==scanSym&&R.upcoming.concat(R.old.map(r=>({s:r[0]}))).some(r=>r.s===q))scan(q)}
+function vkind(v){return v==='ok'?'ok':v==='nse'?'nse':v==='nse-'||v==='old'?'ex':'diff'}
+function vcell(v,r){if(v==='ok')return '<span class="up">✓ '+L('Same in Excel and NSE','Excel અને NSE માં સરખી')+'</span>';
+  if(v==='nse')return '<span class="mute">'+L('From NSE (not in Excel)','NSE માંથી (Excel માં નથી)')+'</span>';
+  if(v==='nse-')return '<span class="down">'+L('Only in Excel, not found on NSE','ફક્ત Excel માં, NSE પર નથી મળી')+'</span>';
+  if(v==='old')return '<span class="mute">'+L('Excel (before NSE data)','Excel (NSE ડેટા પહેલાની)')+'</span>';
+  return '<b class="down">'+L('Different: Excel ','ફરક: Excel ')+dmy(r.ex)+' · NSE '+dmy(r.d)+' ('+v+L(' days',' દિવસ')+')</b>'}
 function scan(s){scanSym=s;location.hash=s;$('q').value=s;
   getJSON('data/res/'+safe(s)+'.json').then(d=>{ev=d.ev;show()}).catch(()=>{ev=[];show()})}
 ['mIV','mP','mHL'].forEach(id=>$(id).onclick=()=>{mode={mIV:'iv',mP:'p',mHL:'hl'}[id];['mIV','mP','mHL'].forEach(x=>$(x).classList.toggle('on',x===id));show()});
@@ -56,6 +64,6 @@ function show(){if(!ev)return;
   const rows=ev.map(e=>{const o={d:e.d,mv:e.mv,crush:e.crush};D.forEach((x,i)=>o[x]=e[k][i]);return o});
   table($('tev'),[['d',L('Result','રિઝલ્ટ'),dmy,'l'],...D.map(x=>[x,x,fmt,x==='D0'?'d0':'']),['mv','Move %',sgn],['crush','IV crush',sgn]],rows,{sort:'d',dir:-1})}
 $('dl').onclick=()=>{if(tab==='up')saveCSV('upcoming_results.csv',[['Script','Date','Expected','Days','Prev','AvgMove','IVramp','IVcrush']].concat(R.upcoming.map(r=>[r.s,r.d,r.exp,r.days,r.prev.at(-1),r.mv,r.ramp,r.crush])));
-  else if(tab==='old')saveCSV('old_results.csv',[['Script','Date','Note']].concat(R.old));
+  else if(tab==='old')saveCSV('old_results.csv',[['Script','Date','Note','Check','ExcelDate']].concat(R.old));
   else if(ev)saveCSV(scanSym+'_results.csv',[['Result',...D.map(x=>'IV '+x),...D.map(x=>'% '+x),'Move','Crush']].concat(ev.map(e=>[e.d,...e.iv,...e.p,e.mv,e.crush])))};
 </script></body></html>
