@@ -22,13 +22,13 @@ function table(el,cols,rows,opts={}){
 }
 // tiny bar chart (SVG) for {label:value}
 function bars(svg,obj,opts={}){
-  const ks=Object.keys(obj);if(!ks.length){svg.innerHTML='<text x="10" y="20" font-size="12" fill="gray">Haju data ochho chhe</text>';return}
+  const ks=Object.keys(obj);if(!ks.length){svg.style.height='30px';svg.innerHTML='<text x="10" y="20" font-size="12" fill="gray">Haju data ochho chhe</text>';return}
   const W=svg.clientWidth||400,H=opts.h||160,L=30,B=18,T=8,vals=ks.map(k=>obj[k]);
   const mx=Math.max(...vals.map(Math.abs),0.01),bw=(W-L-4)/ks.length,y0=T+(H-T-B)/2;
   let g=`<line x1="${L}" x2="${W}" y1="${y0}" y2="${y0}" stroke="gray" stroke-width=".5"/>`;
   ks.forEach((k,i)=>{const v=obj[k],h=Math.abs(v)/mx*(H-T-B)/2,x=L+i*bw+1;
     g+=`<rect x="${x}" y="${v>=0?y0-h:y0}" width="${Math.max(1,bw-2)}" height="${h}" fill="${v>=0?'var(--down)':'var(--up)'}"><title>${k}: ${f(v)}</title></rect>`;
-    if(ks.length<=13||i%2==0)g+=`<text x="${x+bw/2}" y="${H-4}" font-size="10" text-anchor="middle" fill="gray">${opts.lab?opts.lab(k):k}</text>`});
+    const step=Math.ceil(ks.length/16);if(i%step==0)g+=`<text x="${x+bw/2}" y="${H-4}" font-size="10" text-anchor="middle" fill="gray">${opts.lab?opts.lab(k):k}</text>`});
   g+=`<text x="${L-4}" y="${T+8}" font-size="10" text-anchor="end" fill="gray">+${f(mx)}</text><text x="${L-4}" y="${H-B}" font-size="10" text-anchor="end" fill="gray">-${f(mx)}</text>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';svg.innerHTML=g;
 }

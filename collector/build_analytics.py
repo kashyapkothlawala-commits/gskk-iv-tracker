@@ -385,10 +385,10 @@ def scanner(iv, px, results, res_sum, tdays, today):
             why.append('result pachhi IV saraerash %s ghate chhe, pan bhav saraerash %s%% hale chhe' % (rs['crush'], rs.get('mv')))
             sig.append('RESULT IV CRUSH')
         if ma20 and ma50 and mom20 is not None:
-            if closes[-1] > ma20 > ma50 and mom20 > 3:
+            if closes[-1] > ma20 > ma50 and mom20 > 6:
                 sig.append('LONG SYNTHETIC (trend)')
                 why.append('bhav 20 ane 50 divas ni average upar, 20 divas ma +%.1f%%' % mom20)
-            elif closes[-1] < ma20 < ma50 and mom20 < -3:
+            elif closes[-1] < ma20 < ma50 and mom20 < -6:
                 sig.append('SHORT SYNTHETIC (trend)')
                 why.append('bhav 20 ane 50 divas ni average niche, 20 divas ma %.1f%%' % mom20)
 
@@ -417,7 +417,8 @@ def main():
         if d.weekday() < 5:
             tdays.append(d)
         d += dt.timedelta(days=1)
-    results = load_results(today)
+    fo = set(iv) | set(px)
+    results = {k: v for k, v in load_results(today).items() if k in fo}   # F&O scripts only
     movement(px, today)
     res_sum = results_pages(results, px, iv, tdays, today)
     scanner(iv, px, results, res_sum, tdays, today)
