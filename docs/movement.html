@@ -9,7 +9,7 @@
 <section class="card" id="panel" style="display:none">
   <div class="box"><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div></div>
   <svg id="rbar" style="width:100%"><title>Darek bar par cursor rakho to te divas ni tarikh ane range % dekhashe</title></svg>
-  <div class="note">Darek ubhi line = 1 trading divas (dabi baju juna, jamni baju aaj). Line ni lambai = te divase share ketlo upar-niche thayo, etle (High−Low)/Close %. <b>Lili upar</b> = te divase bhav vadhyo, <b>laal niche</b> = bhav ghatyo. Lambi line = moto movement vado divas. Bar par cursor rakho to tarikh ane % dekhashe.</div>
+  <div class="note">Darek ubhi line = 1 trading divas (dabi baju juna, jamni baju aaj). Line ni lambai = te divase share ketlo upar-niche thayo, etle (High−Low)/Close %. <b>Lili upar</b> = te divase bhav vadhyo, <b>laal niche</b> = bhav ghatyo. Lambi line = moto movement vado divas. Dabi baju na ▲/▼ aankda e scale chhe: 6 mahina no sauthi moto ek divas no move (Max 6M) jetli uunchai. Bar par cursor rakho to tarikh ane % dekhashe.</div>
   <div class="wrap" style="max-height:420px"><table id="dt"></table></div>
   <div class="box"><button id="dl1" title="Aa script na 6 mahina na roj na Open, High, Low, Close, Chg % ane Range % CSV ma download thashe.">Aa script nu 6 mahina nu CSV</button></div>
 </section>
@@ -48,7 +48,7 @@ function open(s){getJSON('data/px/'+safe(s)+'.json').then(d=>{
   $('pt').textContent=s+' · Close '+f(m.c);
   $('pi').textContent='Avg range: 5D '+f(m.r5)+'% · 20D '+f(m.r20)+'% · 6M '+f(m.r6m)+'% · Max '+f(m.rmax)+'%';
   const obj={};rows.forEach(r=>obj[r.dd]=r.chg<0?-r.rng:r.rng);
-  bars($('rbar'),obj,{h:170,greenUp:true,lab:k=>k.slice(8)+'/'+k.slice(5,7)});
+  bars($('rbar'),obj,{h:170,greenUp:true,unit:'%',lab:k=>k.slice(8)+'/'+k.slice(5,7)});
   table($('dt'),[['dd','Date',dmy,'l','Trading divas'],['o','Open',f,'','Divas no pehlo bhav (9:15)'],['h','High',f,'','Divas no sauthi uncho bhav'],['l','Low',f,'','Divas no sauthi nicho bhav'],['c','Close',f,'','Divas no closing bhav'],['chg','Chg %',sgn,'','Aagla divas na close thi % farak'],['rng','(H−L)/C %',f,'','Te divas ni range: (High − Low) ÷ Close × 100']],rows,{sort:'dd',dir:-1});
   $('panel').scrollIntoView({behavior:'smooth'})}).catch(()=>{$('panel').style.display='block';$('pt').textContent=s;$('pi').textContent='Aa script no bhav data haju nathi'})}
 $('dl1').onclick=()=>cur&&saveCSV(cur.s+'_6M.csv',[['Date','Open','High','Low','Close','Chg%','Range%']].concat(cur.rows.map(r=>[r.dd,r.o,r.h,r.l,r.c,r.chg&&r.chg.toFixed(2),r.rng.toFixed(2)])));
