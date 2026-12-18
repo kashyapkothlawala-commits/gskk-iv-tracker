@@ -4,14 +4,14 @@
 <body>
 <header><div><h1><span class="mute">GSKK VolEdge ·</span> Daily Movement (6 mahina)</h1><div class="sub" id="upd">Loading…</div></div>
 <nav><a href="index.html" data-p="index">IV</a><a href="movement.html" class="on">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
-<div class="tools"><input id="q" placeholder="Script shodho…"><button id="dl">CSV download</button></div></header>
+<div class="tools"><input id="q" placeholder="Script shodho…" title="Script nu naam lakho, table ma fakt te j script dekhashe."><button id="dl" title="Aakhu table CSV file ma download thashe, je Excel ma khuli shake.">CSV download</button></div></header>
 <main>
 <section class="card" id="panel" style="display:none">
   <div class="box"><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div></div>
-  <svg id="rbar" style="width:100%"></svg>
+  <svg id="rbar" style="width:100%"><title>Darek bar par cursor rakho to te divas ni tarikh ane range % dekhashe</title></svg>
   <div class="note">Darek bar = te divas nu (High−Low)/Close %. Laal = bhav vadhyo, leelo = ghatyo.</div>
   <div class="wrap" style="max-height:420px"><table id="dt"></table></div>
-  <div class="box"><button id="dl1">Aa script nu 6 mahina nu CSV</button></div>
+  <div class="box"><button id="dl1" title="Aa script na 6 mahina na roj na Open, High, Low, Close, Chg % ane Range % CSV ma download thashe.">Aa script nu 6 mahina nu CSV</button></div>
 </section>
 <section class="card"><div class="wrap"><table id="t"></table></div>
 <div class="note">Range = (High−Low)/Close %. Avg 5D/20D/6M = te samay ni saraerash range. Avg |Chg| = roj no saraerash % move (upar ke niche).</div></section>
@@ -21,7 +21,18 @@
 <script src="common.js"></script>
 <script>
 let all=[],tb,cur;
-const cols=[['s','Script',null,'l'],['c','Close',f],['chg','Chg %',sgn],['rng','Range %',f],['r5','Avg 5D',f],['r20','Avg 20D',f],['r6m','Avg 6M',f],['rmax','Max 6M',f],['ac6m','Avg |Chg| 6M',f],['hi','6M High',f],['lo','6M Low',f]];
+const cols=[
+ ['s','Script',null,'l','Script nu naam. Click karo to te script na chhella 6 mahina na roj na bhav ane range no chart khulshe. Column na naam par click karo to te pramane sort thashe.'],
+ ['c','Close',f,'','Chhella trading divas no closing bhav.'],
+ ['chg','Chg %',sgn,'','Chhella divase bhav ketla % badlyo (aagla divas na close thi). Lilo = vadhyo, laal = ghatyo.'],
+ ['rng','Range %',f,'','Chhella divas ni range = (High − Low) ÷ Close × 100. Divas darmiyan share ketlo upar-niche thayo. Vadhu = vadhu volatile divas.'],
+ ['r5','Avg 5D',f,'','Chhella 5 divas ni saraerash range %. Haal share ketlo hale chhe e batave. 20D karta vadhu hoy to haal movement vadhi chhe.'],
+ ['r20','Avg 20D',f,'','Chhella 20 divas (lagbhag 1 mahino) ni saraerash range %. Option sell karta pehla roj no saraerash move samajva upyogi.'],
+ ['r6m','Avg 6M',f,'','Chhella 6 mahina ni saraerash roj ni range %. Aa share no "normal" movement chhe. 5D/20D ne aani sathe sarkhavo.'],
+ ['rmax','Max 6M',f,'','6 mahina ma sauthi moti ek divas ni range %. Kharab divase ketlu jokham aavi shake e batave.'],
+ ['ac6m','Avg |Chg| 6M',f,'','6 mahina ma roj no saraerash % move (close thi close), upar ke niche banne gani ne. Straddle/strangle ni strike nakki karva madad kare.'],
+ ['hi','6M High',f,'','Chhella 6 mahina no sauthi uncho bhav.'],
+ ['lo','6M Low',f,'','Chhella 6 mahina no sauthi nicho bhav.']];
 getJSON('data/movement.json').then(d=>{all=d.rows;
   $('upd').textContent=all.length?('Chhello divas: '+dmy(all[0].d)+' · '+all.length+' scripts'):'Bhav no data haju aavyo nathi';
   tb=table($('t'),cols,all,{sort:'r20',dir:-1,click:open});
@@ -38,7 +49,7 @@ function open(s){getJSON('data/px/'+safe(s)+'.json').then(d=>{
   $('pi').textContent='Avg range: 5D '+f(m.r5)+'% · 20D '+f(m.r20)+'% · 6M '+f(m.r6m)+'% · Max '+f(m.rmax)+'%';
   const obj={};rows.forEach(r=>obj[r.dd]=r.chg<0?-r.rng:r.rng);
   bars($('rbar'),obj,{h:170,lab:k=>k.slice(8)+'/'+k.slice(5,7)});
-  table($('dt'),[['dd','Date',dmy,'l'],['o','Open',f],['h','High',f],['l','Low',f],['c','Close',f],['chg','Chg %',sgn],['rng','(H−L)/C %',f]],rows,{sort:'dd',dir:-1});
+  table($('dt'),[['dd','Date',dmy,'l','Trading divas'],['o','Open',f,'','Divas no pehlo bhav (9:15)'],['h','High',f,'','Divas no sauthi uncho bhav'],['l','Low',f,'','Divas no sauthi nicho bhav'],['c','Close',f,'','Divas no closing bhav'],['chg','Chg %',sgn,'','Aagla divas na close thi % farak'],['rng','(H−L)/C %',f,'','Te divas ni range: (High − Low) ÷ Close × 100']],rows,{sort:'dd',dir:-1});
   $('panel').scrollIntoView({behavior:'smooth'})}).catch(()=>{$('panel').style.display='block';$('pt').textContent=s;$('pi').textContent='Aa script no bhav data haju nathi'})}
 $('dl1').onclick=()=>cur&&saveCSV(cur.s+'_6M.csv',[['Date','Open','High','Low','Close','Chg%','Range%']].concat(cur.rows.map(r=>[r.dd,r.o,r.h,r.l,r.c,r.chg&&r.chg.toFixed(2),r.rng.toFixed(2)])));
 </script></body></html>

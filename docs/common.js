@@ -64,7 +64,7 @@ function table(el,cols,rows,opts={}){
   const draw=()=>{
     const list=[...rows].sort((a,b)=>{const x=a[key],y=b[key];
       if(x==null||x==='')return 1;if(y==null||y==='')return -1;return (x>y?1:x<y?-1:0)*dir});
-    el.innerHTML='<thead><tr>'+cols.map(([k,l,,c])=>`<th data-k="${k}" class="${c||''}">${l}</th>`).join('')+'</tr></thead><tbody>'+
+    el.innerHTML='<thead><tr>'+cols.map(([k,l,,c,tip])=>`<th data-k="${k}" class="${c||''}"${tip?` title="${tip}" style="cursor:help"`:''}>${l}${tip?' <span class="mute" style="font-size:10px">ⓘ</span>':''}</th>`).join('')+'</tr></thead><tbody>'+
       list.map(r=>`<tr data-s="${r.s||''}">`+cols.map(([k,,fn,c])=>`<td class="${c||''}">${fn?fn(r[k],r):r[k]??''}</td>`).join('')+'</tr>').join('')+'</tbody>';
   };
   el.onclick=e=>{const th=e.target.closest('th');if(th){const k=th.dataset.k;dir=key===k?-dir:-1;key=k;draw();return}
