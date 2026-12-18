@@ -37,12 +37,13 @@ def main():
         if prev_days:
             pv = [v for t, v in iv if t[:10] == prev_days[-1]]
             prev_close = pv[-1]
+        nx = [v for t, v in d.get('nx', []) if t[:10] == last_day]
         res = (results.get(sym) or {}).get('result_date') or ''
         dor = (dt.date.fromisoformat(res) - today).days if res else None
         m = moves.get(sym) or {}
         rows.append({
             's': sym, 'sec': (sectors.get(sym) or {}).get('sector', ''),
-            'iv': iv[-1][1], 't': iv[-1][0], 'day': day, 'prev': prev_close,
+            'iv': iv[-1][1], 'nx': nx[-1] if nx else None, 't': iv[-1][0], 'day': day, 'prev': prev_close,
             'min': min(base) if base else None, 'avg': round(sum(base) / len(base), 2) if base else None,
             'max': max(base) if base else None, 'n': len(iv),
             'res': res, 'dor': dor,

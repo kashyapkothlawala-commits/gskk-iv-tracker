@@ -58,7 +58,7 @@
       <div class="tools" id="ranges"></div>
     </div>
     <svg id="chart" role="img" aria-label="IV chart"></svg>
-    <div class="legend">Line: ATM IV · Dotted lines: chhella 90 readings nu MIN / AVG / MAX</div>
+    <div class="legend">Blue: ATM IV · Orange: expiry week ma next month ni IV · Dotted lines: chhella 90 readings nu MIN / AVG / MAX</div>
     <div class="wrap" style="max-height:none;margin-top:10px"><table class="today" id="hours"></table></div>
     <div class="row" style="margin-top:10px"><span class="sub">Aakhi history (darek kalak) download karo</span><button id="dl1">Aa script nu CSV</button></div>
   </section>
@@ -71,7 +71,7 @@
 <script>
 const SLOTS=['09:30','10:30','11:30','12:30','13:30','14:30','15:25'];
 const COLS=[
-  ['s','Script'],['iv','IV'],['chg','Change'],...SLOTS.map(s=>['h'+s,s]),
+  ['s','Script'],['iv','IV'],['nx','Next M'],['chg','Change'],...SLOTS.map(s=>['h'+s,s]),
   ['min','Min'],['avg','Avg'],['max','Max'],['pos','Range'],['res','Result'],['dor','DOR'],
   ['mv0','Move 2'],['mv1','Move 5'],['mv2','Move 10'],['mv3','Move 120']];
 let rows=[],sortKey='s',sortDir=1,cur=null,curRange='1Y';
@@ -103,7 +103,7 @@ function render(){
     const chg=r.chg==null?'':`<span class="${r.chg>0?'up':r.chg<0?'down':'mute'}">${r.chg>0?'+':''}${f(r.chg)}</span>`;
     const bar=r.pos==null?'':`<span class="bar"><i style="left:${Math.max(0,Math.min(1,r.pos))*57}px"></i></span>`;
     const dor=r.dor==null?'':r.dor<0?`<span class="mute">${r.dor}</span>`:r.dor;
-    return `<tr data-s="${r.s}"><td>${r.s}</td><td class="iv ${cls}">${f(r.iv)}</td><td>${chg}</td>`+
+    return `<tr data-s="${r.s}"><td>${r.s}</td><td class="iv ${cls}">${f(r.iv)}</td><td class="mute">${f(r.nx)}</td><td>${chg}</td>`+
       SLOTS.map(s=>`<td>${f(r['h'+s])}</td>`).join('')+
       `<td>${f(r.min)}</td><td>${f(r.avg)}</td><td>${f(r.max)}</td><td>${bar}</td>`+
       `<td>${r.res?r.res.split('-').reverse().join('-'):''}</td><td>${dor}</td>`+
@@ -115,8 +115,8 @@ $('hdr').onclick=e=>{const k=e.target.dataset.k;if(!k)return;
 $('body').onclick=e=>{const tr=e.target.closest('tr');if(tr)open(tr.dataset.s)};
 
 $('dl').onclick=()=>{
-  const head=['Script','IV','Change',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
-  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.chg,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map(v=>v==null?'':v).join(',')));
+  const head=['Script','IV','NextMonth','Change',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
+  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.nx,r.chg,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map(v=>v==null?'':v).join(',')));
   save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
 function save(name,text){const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
@@ -153,6 +153,9 @@ function draw(r){
   const step=Math.max(1,Math.floor(pts.length/6));
   for(let i=0;i<pts.length;i+=step)g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="${mute}">${pts[i][0].slice(2,10).split('-').reverse().join('-')}</text>`;
   [['min',r.min],['avg',r.avg],['max',r.max]].forEach(([n,v])=>{if(v!=null)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${mute}" stroke-dasharray="4 4"/><text x="${W-R}" y="${y(v)-3}" text-anchor="end" font-size="10" fill="${mute}">${n} ${f(v)}</text>`});
+  const nxp=(cur.nx||[]).filter(p=>p[0].slice(0,10)>=from),idx=Object.fromEntries(pts.map((p,i)=>[p[0],i]));
+  const nxs=nxp.filter(p=>p[0] in idx);
+  if(nxs.length)g+=`<polyline fill="none" stroke="#e8833a" stroke-width="1.8" points="${nxs.map(p=>x(idx[p[0]]).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}"/>`;
   g+=`<polyline fill="none" stroke="${acc}" stroke-width="1.8" points="${pts.map((p,i)=>x(i).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}"/>`;
   g+=`<rect id="hit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/><g id="tip"></g>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
@@ -163,10 +166,11 @@ function draw(r){
   svg.onmouseleave=()=>$('tip').innerHTML='';
 }
 function hours(d){
-  const byDay={};d.iv.forEach(([t,v])=>{(byDay[t.slice(0,10)]??={})[t.slice(11)]=v});
+  const byDay={},nxDay={};d.iv.forEach(([t,v])=>{(byDay[t.slice(0,10)]??={})[t.slice(11)]=v});
+  (d.nx||[]).forEach(([t,v])=>{(nxDay[t.slice(0,10)]??={})[t.slice(11)]=v});
   const ds=Object.keys(byDay).sort().reverse().slice(0,10);
   $('hours').innerHTML='<tr><th>Date</th>'+SLOTS.map(s=>`<th>${s}</th>`).join('')+'</tr>'+
-    ds.map(dd=>`<tr><td>${dd.split('-').reverse().join('-')}</td>`+SLOTS.map(s=>`<td>${f(byDay[dd][s])}</td>`).join('')+'</tr>').join('');
+    ds.map(dd=>`<tr><td>${dd.split('-').reverse().join('-')}</td>`+SLOTS.map(s=>`<td>${f(byDay[dd][s])}${nxDay[dd]?.[s]!=null?` <span class="mute">/ ${f(nxDay[dd][s])}</span>`:''}</td>`).join('')+'</tr>').join('');
 }
 </script>
 </body>

@@ -25,5 +25,5 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 5. **Actions → Collect ATM IV → Run workflow** (force = true) thi ek test run karo.
 
 ## Setting
-- `ROLL_DAYS` (workflow env): expiry ni ketla divas pehla next month par javu. Default 0 = expiry na divase pan current month.
+- Expiry niyam (Excel jevo j): expiry na chhella 5 trading days ma current ane next month banne ni IV save thay chhe. Expiry na divase current month ni IV nathi levati, fakt next month ni. 5 divas badalva hoy to workflow ma `NEXT_DAYS` env set karo.
 - Result date badalvi hoy to `data/results.csv` edit karo.

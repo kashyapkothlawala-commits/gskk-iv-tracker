@@ -5,8 +5,8 @@ Credentials come only from environment variables (GitHub Secrets):
   ANGEL_API_KEY, ANGEL_CLIENT_CODE, ANGEL_PIN, ANGEL_TOTP_SECRET
 
 ATM IV = average of CE and PE implied volatility at the strike nearest to the
-spot price, for the current-month expiry (rolls to next month ROLL_DAYS
-calendar days before expiry).
+spot price. Current-month expiry; in the last 5 days before expiry the
+next month is saved too, and on expiry day only the next month is used.
 """
 import datetime as dt
 import json
@@ -25,7 +25,7 @@ SYM_DIR = os.path.join(ROOT, 'docs', 'data', 'sym')
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 BASE = 'https://apiconnect.angelone.in'
 SCRIP_MASTER = 'https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json'
-ROLL_DAYS = int(os.environ.get('ROLL_DAYS', '0'))
+NEXT_DAYS = int(os.environ.get('NEXT_DAYS', '5'))
 SLOTS = ['09:30', '10:30', '11:30', '12:30', '13:30', '14:30', '15:25']
 INDEX_TOKENS = {'NIFTY': '99926000', 'BANKNIFTY': '99926009'}
 VIX_TOKEN = '99926017'
@@ -126,9 +126,32 @@ def parse_feed_day(v):
     return None
 
 
-def pick_expiry(monthly, today):
-    ms = sorted(e for e in monthly if (e - today).days >= ROLL_DAYS)
-    return ms[0] if ms else None
+def weekdays_between(a, b):
+    """trading-ish days after a up to and including b (weekends skipped)."""
+    n, d = 0, a
+    while d < b:
+        d += dt.timedelta(days=1)
+        if d.weekday() < 5:
+            n += 1
+    return n
+
+
+def pick_expiries(monthly, today):
+    """Rule (as in the Excel):
+    - normally: current month only
+    - last NEXT_DAYS days before expiry: current month (main) + next month (extra)
+    - on expiry day: next month only
+    returns (main_expiry, extra_next_expiry_or_None)"""
+    ms = sorted(e for e in monthly if e >= today)
+    if not ms:
+        return None, None
+    cur = ms[0]
+    nxt = ms[1] if len(ms) > 1 else None
+    if cur == today:
+        return nxt, None
+    if nxt and weekdays_between(today, cur) <= NEXT_DAYS:
+        return cur, nxt
+    return cur, None
 
 
 def atm_iv(chain, spot_price):
@@ -178,14 +201,15 @@ def wait_until(slot):
         time.sleep(secs)
 
 
-def save(sym, ts, iv):
+def save(sym, ts, iv, key='iv'):
+    """key 'iv' = main series, 'nx' = next-month series (expiry week only)"""
     path = os.path.join(SYM_DIR, safe(sym) + '.json')
     data = {'symbol': sym, 'iv': []}
     if os.path.exists(path):
         with open(path) as f:
             data = json.load(f)
-    data['iv'] = [p for p in data['iv'] if p[0] != ts] + [[ts, iv]]
-    data['iv'].sort()
+    series = data.get(key, [])
+    data[key] = sorted([p for p in series if p[0] != ts] + [[ts, iv]])
     with open(path, 'w') as f:
         json.dump(data, f, separators=(',', ':'))
 
@@ -215,17 +239,21 @@ def main():
 
     ok = 0
     for n in names:
-        exp = pick_expiry(monthly[n], today)
+        exp, nxt = pick_expiries(monthly[n], today)
         if not exp:
             continue
-        chain = api.greeks(n, exp.strftime('%d%b%Y').upper())
-        time.sleep(GREEK_GAP)
         sp = quotes.get(spot_tok.get(n) or '')
-        iv = atm_iv(chain, sp)
-        if iv:
-            save(n, ts, iv); ok += 1
-        else:
-            print('no IV for', n)
+        for key, e in (('iv', exp), ('nx', nxt)):
+            if not e:
+                continue
+            chain = api.greeks(n, e.strftime('%d%b%Y').upper())
+            time.sleep(GREEK_GAP)
+            iv = atm_iv(chain, sp)
+            if iv:
+                save(n, ts, iv, key)
+                ok += key == 'iv'
+            else:
+                print('no IV for', n, e)
     print('saved %d scripts for %s' % (ok, ts))
     if ok == 0:
         sys.exit(1)
