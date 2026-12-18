@@ -1,4 +1,4 @@
-# GSKK · NSE F&O ATM IV Tracker
+# GSKK VolEdge · NSE F&O ATM IV Tracker
 
 Darek trading day e 9:30, 10:30, 11:30, 12:30, 1:30, 2:30 ane 3:25 (IST) vagye
 badhi NSE F&O scripts ni **ATM IV** (current month, CE ane PE nu average) Angel One SmartAPI
