@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trap Alerts · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<style>
+  .lv3{--lc:var(--down)} .lv2{--lc:var(--warn)} .lv1{--lc:var(--acc)} .lv0{--lc:var(--up)}
+  .meter{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+  .score{width:108px;height:108px;border-radius:50%;display:grid;place-items:center;text-align:center;border:8px solid var(--lc);font-weight:700}
+  .score b{font-size:30px;display:block;line-height:1}.score span{font-size:11px;color:var(--mute);font-weight:500}
+  .lab{font-size:20px;font-weight:700;color:var(--lc)}
+  .why{margin:6px 0 0;padding-left:18px}.why li{margin:2px 0}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:12px 14px}
+  .tile{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--soft)}
+  .tile .n{font-size:11.5px;color:var(--mute)}.tile .v{font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
+  .tile.bad{border-color:color-mix(in srgb,var(--down) 50%,var(--line))}
+  h3{margin:0;font-size:14px;padding:12px 14px 0}
+  .al{border-left:4px solid var(--lc);padding:8px 12px;margin:8px 14px;background:var(--soft);border-radius:0 8px 8px 0}
+  .al .t{font-weight:650}.al .d{color:var(--mute);font-size:12.5px;margin-top:2px}
+  .al .d b{color:var(--ink)}
+  .lvl{display:inline-block;padding:1px 7px;border-radius:9px;font-size:10.5px;font-weight:700;color:#fff;background:var(--lc);vertical-align:1px}
+  .sc{padding:10px 14px;border-top:1px solid var(--line)}
+  .sc .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .sc .h a{font-weight:700;color:var(--ink);text-decoration:none;font-size:14px}
+  .sc .it{border-left:3px solid var(--lc);padding:3px 10px;margin:6px 0 0}
+  .nw{padding:9px 14px;border-top:1px solid var(--line);display:grid;grid-template-columns:10px 1fr;gap:10px}
+  .nw i{width:9px;height:9px;border-radius:50%;background:var(--lc);margin-top:5px}
+  .nw a.tt{color:var(--ink);text-decoration:none;font-weight:550}.nw a.tt:hover{text-decoration:underline}
+  .ev{display:grid;grid-template-columns:86px 1fr;gap:8px;padding:7px 14px;border-top:1px solid var(--line)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px}
+  .chips button{padding:3px 10px;font-size:12px;border-radius:14px}
+  .empty{padding:14px;color:var(--mute)}
+  .ban{padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px}
+</style></head>
+<body>
+<header><div><h1 data-en="Trap &amp; News Alerts">ટ્રેપ અને ન્યૂઝ એલર્ટ</h1><div class="sub" id="upd"></div></div>
+<nav><a href="index.html">IV</a><a href="alerts.html" class="on">Alerts</a></nav>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…">
+<select id="lv"><option value="1" data-en="All alerts">બધા એલર્ટ</option><option value="2" data-en="Caution and above">સાવધાન અને ઉપર</option><option value="3" data-en="High risk only">ફક્ત હાઈ રિસ્ક</option></select>
+<button id="nt" data-en="🔔 Notify me" title="આ પેજ ખુલ્લું હોય ત્યારે નવા હાઈ-રિસ્ક એલર્ટ આવે તો ફોન/કોમ્પ્યુટર પર નોટિફિકેશન આવશે." data-en-title="While this page is open, new high-risk alerts show a notification.">🔔 નોટિફિકેશન ચાલુ કરો</button></div></header>
+<main>
+<section class="card box" id="risk"></section>
+<section class="card"><h3 data-en="World markets">દુનિયાના માર્કેટ</h3><div class="tiles" id="mk"></div><div class="note" id="mkn"></div></section>
+<div class="grid">
+  <section class="card"><h3 data-en="Coming events (next 3 weeks)">આવતી ઇવેન્ટ (3 અઠવાડિયા)</h3><div id="ev"></div></section>
+  <section class="card"><h3 data-en="F&amp;O ban list (NSE)">F&amp;O બેન લિસ્ટ (NSE)</h3><div id="ban"></div>
+    <div class="note" data-en="Stocks in the ban period: no new F&amp;O positions, only closing. Opening a new position is penalised, and these stocks often move sharply.">બેન પિરિયડના સ્ટોક: નવી F&amp;O પોઝિશન નહીં, ફક્ત કાપી શકાય. નવી પોઝિશન પર પેનલ્ટી લાગે, અને આ સ્ટોકમાં ઘણીવાર ઝડપી મૂવ આવે.</div></section>
+</div>
+<section class="card"><h3 data-en="Trap alerts: indices and F&amp;O stocks">ટ્રેપ એલર્ટ: ઇન્ડેક્સ અને F&amp;O સ્ટોક</h3><div class="sub" style="padding:2px 14px 0" id="tn"></div>
+  <div class="chips" id="tk"></div><div id="traps"></div></section>
+<section class="card"><h3 data-en="News that can move the market">માર્કેટ હલાવી શકે એવા સમાચાર</h3>
+  <div class="chips" id="nk"></div><div id="news"></div></section>
+<section class="card"><div class="note" data-en="<b>How this works:</b> traps are found from daily candles (failed breakouts, gap fills, long wicks, volume without a move), hourly prices and ATM IV collected by this site. News comes from public market news feeds every 15 minutes in market hours; the risk score adds up India VIX, US VIX, US futures, Asia, crude, rupee and alarming headlines. <br><b>Important:</b> these alerts are warnings to help you avoid traps. They are not buy or sell advice and can be wrong. A hedge protects only up to its width: a big gap can still cause a loss. Always use your own stop-loss and position size.">
+<b>આ કેવી રીતે કામ કરે છે:</b> ટ્રેપ રોજની કેન્ડલ (ફેલ બ્રેકઆઉટ, ગેપ ભરાવો, લાંબી વિક, વોલ્યુમ પણ મૂવ નહીં), કલાકના ભાવ અને આ સાઇટની ATM IV પરથી શોધાય છે. ન્યૂઝ માર્કેટ ટાઇમમાં દર 15 મિનિટે પબ્લિક ન્યૂઝ ફીડમાંથી આવે છે. રિસ્ક સ્કોરમાં ઇન્ડિયા VIX, US VIX, US ફ્યુચર, એશિયા, ક્રૂડ, રૂપિયો અને ડરામણા સમાચાર ગણાય છે.<br><b>ખાસ ધ્યાન:</b> આ એલર્ટ ટ્રેપથી બચવા માટેની ચેતવણી છે, ખરીદ-વેચાણની સલાહ નથી, અને ખોટા પણ પડી શકે. હેજ ફક્ત તેની પહોળાઈ સુધી જ બચાવે છે: મોટો ગેપ આવે તો પણ નુકસાન થઈ શકે. હંમેશાં પોતાનો સ્ટોપલોસ અને સાઇઝ રાખો.</div></section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const W=w=>Array.isArray(w)?L(w[0],w[1]):(w||'');
+const LV=[L('Calm','શાંત'),L('Watch','ધ્યાન'),L('Caution','સાવધાન'),L('High risk','હાઈ રિસ્ક')];
+const KIND={BULL_TRAP:['Bull trap','બુલ ટ્રેપ'],BEAR_TRAP:['Bear trap','બેર ટ્રેપ'],GAP_UP_TRAP:['Gap-up trap','ગેપ-અપ ટ્રેપ'],GAP_DOWN_TRAP:['Gap-down trap','ગેપ-ડાઉન ટ્રેપ'],
+  STOP_HUNT_BOTH:['Stop-loss hunt (both sides)','સ્ટોપલોસ હન્ટ (બંને બાજુ)'],STOP_HUNT_UP:['Stop hunt (top)','સ્ટોપ હન્ટ (ઉપર)'],STOP_HUNT_DOWN:['Stop hunt (bottom)','સ્ટોપ હન્ટ (નીચે)'],
+  VOLUME_NO_MOVE:['Big volume, no move','મોટું વોલ્યુમ, મૂવ નહીં'],PANIC_DAY:['Panic day','પેનિક દિવસ'],EUPHORIA_DAY:['Euphoria day','તેજીનો ઉન્માદ'],SQUEEZE:['Squeeze before breakout','બ્રેકઆઉટ પહેલાની શાંતિ'],
+  INTRADAY_BULL_TRAP:['Intraday bull trap','ઇન્ટ્રાડે બુલ ટ્રેપ'],INTRADAY_BEAR_TRAP:['Intraday bear trap','ઇન્ટ્રાડે બેર ટ્રેપ'],IV_UP_PRICE_FLAT:['IV up, price flat (news?)','IV વધી, ભાવ સ્થિર (ન્યૂઝ?)'],
+  IV_SPIKE_TODAY:['IV spike today','આજે IV ઉછળી'],IV_EXPENSIVE_BUYER_TRAP:['Expensive options (buyer trap)','મોંઘા ઓપ્શન (બાયર ટ્રેપ)'],IV_CHEAP_BEFORE_RESULT:['Cheap IV before result (seller trap)','રિઝલ્ટ પહેલા સસ્તી IV (સેલર ટ્રેપ)'],
+  RESULT_NEAR:['Result near','રિઝલ્ટ નજીક'],VIX_JUMP:['VIX jump','VIX ઉછળ્યો'],VIX_HIGH:['VIX high','VIX ઊંચો'],EXPIRY_NEAR:['Expiry','એક્સપાયરી'],
+  MANY_BULL_TRAPS:['Market-wide bull trap','આખા માર્કેટમાં બુલ ટ્રેપ'],MANY_BEAR_TRAPS:['Market-wide bear trap','આખા માર્કેટમાં બેર ટ્રેપ']};
+const kn=k=>W(KIND[k]||[k,k]);
+const lvTag=l=>`<span class="lvl lv${l}">${LV[l]}</span>`;
+const pc=(v,u='%')=>v==null?'':`<span class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${(+v).toFixed(2)}${u}</span>`;
+const ago=ts=>{if(!ts)return'';const m=Math.round((Date.now()-new Date(ts.replace(' ','T')+':00+05:30'))/6e4);
+  return m<60?m+L(' min ago',' મિનિટ પહેલા'):m<1440?Math.round(m/60)+L(' h ago',' કલાક પહેલા'):Math.round(m/1440)+L(' d ago',' દિવસ પહેલા')};
+const link=u=>/^https?:\/\//.test(u||'')?u:'#';
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let N=null,T=null,kind='',tag='';
+
+function drawRisk(){const r=N&&N.risk;const m=(T&&T.market)||[];
+  if(!r){$('risk').innerHTML='<div class="empty">'+L('Risk data not ready yet.','રિસ્ક ડેટા હજુ તૈયાર નથી.')+'</div>';return}
+  $('risk').className='card box lv'+r.lvl;
+  $('risk').innerHTML=`<div class="meter"><div class="score"><div><b>${r.score}</b><span>/100</span></div></div><div>
+    <div class="sub">${L('Market risk right now','હમણાંનું માર્કેટ રિસ્ક')}</div><div class="lab">${W(r.label)}</div>
+    ${r.why.length?'<ul class="why">'+r.why.slice(0,6).map(w=>'<li>'+W(w)+'</li>').join('')+'</ul>':'<div class="sub">'+L('No warning signs from VIX, world markets or news.','VIX, દુનિયાના માર્કેટ કે ન્યૂઝમાં કોઈ ચેતવણી નથી.')+'</div>'}</div></div>`+
+    m.map(a=>`<div class="al lv${a.lvl}" style="margin:10px 0 0"><div class="t">${lvTag(a.lvl)} ${kn(a.k)}: ${W(a.why)}</div><div class="d">${W(a.do)}</div></div>`).join('')}
+
+function drawMarkets(){const mk=(N&&N.markets)||[];
+  $('mk').innerHTML=mk.map(x=>{const bad=(x.k==='INDIAVIX'||x.k==='VIX'||x.k==='USDINR'||x.k==='BRENT')?x.chg>3||(x.k==='USDINR'&&x.chg>.4):x.chg<-1.5;
+    return `<div class="tile${bad?' bad':''}" title="${x.t}"><div class="n">${W(x.n)}</div><div class="v">${(+x.last).toLocaleString('en-IN',{maximumFractionDigits:2})}</div><div>${pc(x.chg,x.k==='US10Y'?'':'%')} <span class="mute" style="font-size:11px">${L('5d','5 દિ')} ${pc(x.wk)}</span></div></div>`}).join('')||'<div class="empty">'+L('No data yet','હજુ ડેટા નથી')+'</div>';
+  $('mkn').textContent=L('Change vs previous close. US futures trade almost 24 hours, so they show tonight\'s mood before Nifty opens. Hover a tile for its time (IST).','આગલા બંધ ભાવ સામે ફેરફાર. US ફ્યુચર લગભગ 24 કલાક ચાલે છે, એટલે નિફ્ટી ખુલે તે પહેલા રાતનો મૂડ બતાવે છે. ટાઇલ પર કર્સર રાખો તો સમય (IST) દેખાશે.')}
+
+function drawEvents(){const ev=(N&&N.events)||[];const td=new Date().toISOString().slice(0,10);
+  $('ev').innerHTML=ev.map(e=>{const d=Math.round((new Date(e.date)-new Date(td))/864e5);
+    return `<div class="ev lv${e.imp}"><div><b>${dmy(e.date).slice(0,5)}</b><div class="sub">${d===0?L('today','આજે'):d===1?L('tomorrow','કાલે'):d+L(' days',' દિવસ')}</div></div><div>${lvTag(e.imp)} ${esc(W(e.ev))}<div class="sub">${esc(W(e.note))}</div></div></div>`}).join('')||'<div class="empty">'+L('No big events listed.','કોઈ મોટી ઇવેન્ટ નથી.')+'</div>';
+  const b=N&&N.ban;
+  $('ban').innerHTML=!b?'<div class="empty">'+L('Could not read the ban list from NSE this time.','આ વખતે NSE બેન લિસ્ટ મળ્યું નહીં.')+'</div>':
+    '<div class="sub" style="padding:8px 14px 0">'+L('For ','')+dmy(b.date)+L('',' માટે')+'</div><div class="ban">'+(b.syms.length?b.syms.map(s=>'<span class="pill sell">'+s+'</span>').join(''):'<span class="mute">'+L('No stock in ban today.','આજે કોઈ સ્ટોક બેનમાં નથી.')+'</span>')+'</div>'}
+
+function trapRows(){const rows=[];
+  ((N&&N.idx)||[]).forEach(x=>rows.push({s:x.s,d:x.d,idx:1,alerts:x.alerts,lvl:Math.max(...x.alerts.map(a=>a.lvl))}));
+  const have=new Set(rows.map(r=>r.s));
+  ((T&&T.rows)||[]).forEach(r=>{if(have.has(r.s)){const o=rows.find(x=>x.s===r.s);Object.assign(o,{px:r.px,chg:r.chg,iv:r.iv,ivp:r.ivp,res:r.res});
+      r.alerts.forEach(a=>{if(!o.alerts.some(b=>b.k===a.k))o.alerts.push(a)});o.lvl=Math.max(o.lvl,r.lvl)}else rows.push(r)});
+  return rows}
+
+function drawTraps(){const q=$('q').value.toUpperCase(),lv=+$('lv').value,all=trapRows();
+  const cnt={};all.forEach(r=>r.alerts.forEach(a=>{if(a.lvl>=lv)cnt[a.k]=(cnt[a.k]||0)+1}));
+  $('tk').innerHTML=`<button class="${kind?'':'on'}" data-k="">${L('All','બધા')}</button>`+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).map(k=>`<button class="${kind===k?'on':''}" data-k="${k}">${kn(k)} · ${cnt[k]}</button>`).join('');
+  const rows=all.filter(r=>r.s.includes(q)).map(r=>({...r,al:r.alerts.filter(a=>a.lvl>=lv&&(!kind||a.k===kind))})).filter(r=>r.al.length)
+    .sort((a,b)=>(b.idx||0)-(a.idx||0)||Math.max(...b.al.map(x=>x.lvl))-Math.max(...a.al.map(x=>x.lvl))||b.al.length-a.al.length||a.s.localeCompare(b.s));
+  $('tn').textContent=(T?L('Stocks as of ','સ્ટોક ડેટા: ')+dmy(T.asof)+' · '+L('updated ','અપડેટ ')+T.updated.slice(11)+' · ':'')+rows.length+L(' scripts with alerts',' સ્ક્રિપ્ટમાં એલર્ટ')+(T?' · '+L('expiry ','એક્સપાયરી ')+dmy(T.expiry)+' ('+T.dte+L(' trading days',' ટ્રેડિંગ દિવસ')+')':'');
+  $('traps').innerHTML=rows.slice(0,300).map(r=>`<div class="sc"><div class="h"><a href="scanner.html#${encodeURIComponent(r.s)}">${r.s}</a>${r.idx?'<span class="pill">INDEX</span>':''}
+    ${r.px!=null?'<span>'+f(r.px)+' '+pc(r.chg)+'</span>':''}${r.iv!=null?'<span class="sub">IV '+f(r.iv)+(r.ivp!=null?' · IVP '+r.ivp+'%':'')+'</span>':''}${r.res?'<span class="sub">'+L('Result ','રિઝલ્ટ ')+dmy(r.res)+'</span>':''}</div>
+    ${r.al.map(a=>`<div class="it lv${a.lvl}"><b>${kn(a.k)}</b> ${lvTag(a.lvl)} ${W(a.why)}${a.prov?' <span class="sub">('+L('from hourly prices','કલાકના ભાવ પરથી')+')</span>':''}<div class="sub">→ ${W(a.do)}</div></div>`).join('')}</div>`).join('')||
+    '<div class="empty">'+(T||N?L('No trap alerts right now.','હમણાં કોઈ ટ્રેપ એલર્ટ નથી.'):L('Trap data is created after the next data run.','ટ્રેપ ડેટા આગલા ડેટા રન પછી બનશે.'))+'</div>'}
+
+function drawNews(){const q=$('q').value.toUpperCase(),lv=+$('lv').value,items=((N&&N.news)||[]).filter(n=>n.lvl>=lv&&(!q||n.syms.some(s=>s.includes(q))||n.t.toUpperCase().includes(q)));
+  const rules=Object.fromEntries((N&&N.rules)||[]);const cnt={};items.forEach(n=>n.tags.forEach(t=>cnt[t]=(cnt[t]||0)+1));
+  const stocks=items.filter(n=>n.syms.length).length;
+  $('nk').innerHTML=`<button class="${tag?'':'on'}" data-t="">${L('All','બધા')} · ${items.length}</button><button class="${tag==='SYM'?'on':''}" data-t="SYM">${L('F&O stocks','F&O સ્ટોક')} · ${stocks}</button>`+
+    Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).map(t=>`<button class="${tag===t?'on':''}" data-t="${t}">${W(rules[t]||t)} · ${cnt[t]}</button>`).join('');
+  const show=items.filter(n=>!tag||(tag==='SYM'?n.syms.length:n.tags.includes(tag))).slice(0,150);
+  $('news').innerHTML=show.map(n=>`<div class="nw lv${n.lvl}"><i></i><div><a class="tt" href="${esc(link(n.link))}" target="_blank" rel="noopener noreferrer">${esc(n.t)}</a>
+    <div class="sub">${esc(n.src)} · ${ago(n.ts)} ${n.tags.map(t=>'<span class="pill'+(/WAR|CRASH|COMPANY_RISK/.test(t)?' sell':t==='BIG_UP'?' buy':'')+'">'+W(rules[t]||t)+'</span>').join('')}
+    ${n.syms.map(s=>'<a class="pill" style="text-decoration:none" href="scanner.html#'+encodeURIComponent(s)+'">'+s+'</a>').join('')}</div></div></div>`).join('')||'<div class="empty">'+L('No matching news.','કોઈ સમાચાર નથી.')+'</div>'}
+
+function drawAll(){drawRisk();drawMarkets();drawEvents();drawTraps();drawNews();
+  $('upd').textContent=N?L('News & world markets updated ','ન્યૂઝ અને દુનિયાના માર્કેટ અપડેટ: ')+dmy(N.updated)+' '+N.updated.slice(11)+' IST':''}
+async function load(){
+  const [n,t]=await Promise.all([getJSON('data/news.json').catch(()=>null),getJSON('data/traps.json').catch(()=>null)]);
+  N=n;T=t;drawAll();notifyNew()}
+$('q').oninput=()=>{drawTraps();drawNews()};$('lv').onchange=()=>{drawTraps();drawNews()};
+$('tk').onclick=e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;drawTraps()}};
+$('nk').onclick=e=>{const b=e.target.closest('button');if(b){tag=b.dataset.t;drawNews()}};
+// browser notifications while the page is open
+const seen=new Set(JSON.parse(localStorage.alSeen||'[]'));
+function notifyNew(){if(localStorage.alNotify!=='1'||!('Notification' in window)||Notification.permission!=='granted')return;
+  const fresh=[];
+  if(N&&N.risk&&N.risk.lvl>=3)fresh.push(['risk'+N.updated.slice(0,13),L('Market risk: ','માર્કેટ રિસ્ક: ')+W(N.risk.label),N.risk.why.map(W).join(' · ')]);
+  ((N&&N.news)||[]).filter(x=>x.lvl>=3).forEach(x=>fresh.push(['n'+x.link,L('Alert news','એલર્ટ ન્યૂઝ'),x.t]));
+  ((T&&T.market)||[]).filter(a=>a.lvl>=3).forEach(a=>fresh.push(['m'+a.k+T.asof,kn(a.k),W(a.why)]));
+  let shown=0;fresh.forEach(([k,ti,body])=>{if(seen.has(k))return;seen.add(k);if(shown++<3)new Notification('GSKK VolEdge · '+ti,{body,tag:k})});
+  localStorage.alSeen=JSON.stringify([...seen].slice(-500))}
+const ntBtn=()=>{const on=localStorage.alNotify==='1'&&'Notification' in window&&Notification.permission==='granted';$('nt').classList.toggle('on',on);
+  $('nt').textContent=on?L('🔔 Notifications on','🔔 નોટિફિકેશન ચાલુ'):L('🔔 Notify me','🔔 નોટિફિકેશન ચાલુ કરો')};
+$('nt').onclick=async()=>{if(!('Notification' in window)){alert(L('This browser does not support notifications.','આ બ્રાઉઝરમાં નોટિફિકેશન નથી.'));return}
+  if(localStorage.alNotify==='1'&&Notification.permission==='granted'){localStorage.alNotify='0';ntBtn();return}
+  const p=await Notification.requestPermission();localStorage.alNotify=p==='granted'?'1':'0';
+  if(p==='granted'){((N&&N.news)||[]).forEach(x=>seen.add('n'+x.link));localStorage.alSeen=JSON.stringify([...seen].slice(-500))}ntBtn()};
+ntBtn();load();setInterval(load,5*60*1000);
+</script></body></html>
