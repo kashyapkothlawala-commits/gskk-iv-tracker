@@ -80,8 +80,14 @@ def bse_part(fo, now):
     return filings, dates
 
 
+def tg_token():
+    """the secret as pasted: spaces, quotes or a leading 'bot' are removed"""
+    t = (os.environ.get('TELEGRAM_BOT_TOKEN') or '').strip().strip('"\'').strip()
+    return t[3:] if t.lower().startswith('bot') else t
+
+
 def telegram(text, force=False):
-    tok, chat = os.environ.get('TELEGRAM_BOT_TOKEN'), os.environ.get('TELEGRAM_CHAT_ID')
+    tok, chat = tg_token(), (os.environ.get('TELEGRAM_CHAT_ID') or '').strip()
     if not tok or not chat or (DRY_RUN and not force):
         return False
     try:
@@ -98,7 +104,12 @@ def telegram(text, force=False):
 
 def test_telegram():
     print('TELEGRAM_BOT_TOKEN set:', bool(os.environ.get('TELEGRAM_BOT_TOKEN')), '| TELEGRAM_CHAT_ID set:', bool(os.environ.get('TELEGRAM_CHAT_ID')))
-    tok = os.environ.get('TELEGRAM_BOT_TOKEN')
+    tok = tg_token()
+    if tok:
+        me = requests.get('https://api.telegram.org/bot%s/getMe' % tok, timeout=20)
+        print('token check:', 'OK, bot @%s' % me.json()['result']['username'] if me.status_code == 200 else
+              'Telegram does not know this token (%s): copy the newest token from BotFather again' % me.status_code)
+        print('token shape: %d characters, %s' % (len(tok), 'looks right' if __import__('re').fullmatch(r'\d{6,12}:[\w-]{30,}', tok) else 'NOT number:letters'))
     if tok and not os.environ.get('TELEGRAM_CHAT_ID'):
         # help find the chat id: chats that wrote to the bot (send the bot any message first)
         try:
