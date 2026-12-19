@@ -1,0 +1,186 @@
+"""Two Excel sheets, rebuilt from all saved data after every run (download from the Excel Sheets page).
+
+  docs/data/sheets/IV_History.xlsx        ATM IV of every script, one row per script per day:
+                                          9:30 AM, 12:00 PM and 3:25 PM (Excel data since 2022 + live collector)
+  docs/data/sheets/Movement_<YEAR>.xlsx   daily Open/High/Low/Close, Chg % and Range % of every script, one file
+                                          per year from 2011 (all years in one file would pass Excel's 10 lakh row
+                                          limit). A year file is rewritten only when its data changed.
+  docs/data/sheets/info.json              last date, rows and file size of every file (shown on the page)
+
+Usage: python collector/build_sheets.py          -> both sheets
+       python collector/build_sheets.py iv       -> only the IV sheet (after every IV slot)
+Newest day is on top. Every value comes from the saved files; nothing is estimated.
+"""
+import csv, datetime as dt, glob, hashlib, json, os, sys
+
+import xlsxwriter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, 'docs', 'data')
+OUT = os.path.join(DATA, 'sheets')
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+SPLIT_CHG = 30   # a close-to-close move this big is almost always a split/bonus: Chg % left blank (same as Sector page)
+
+
+def load_sectors():
+    out = {}
+    for name in ('sectors_extra.csv', 'sectors.csv'):   # sectors.csv (from the Excel) wins
+        p = os.path.join(ROOT, 'data', name)
+        if os.path.exists(p):
+            with open(p) as f:
+                for r in csv.DictReader(f):
+                    if r.get('symbol') and r.get('sector'):
+                        out[r['symbol'].strip().upper()] = r['sector'].strip().upper()
+    return out
+
+
+def load(folder):
+    for p in sorted(glob.glob(os.path.join(DATA, folder, '*.json'))):
+        with open(p) as f:
+            yield json.load(f)
+
+
+def iv_rows():
+    """[(date, symbol, iv_930, iv_1200, iv_1525, noon_slot)]; 12 PM = the 12:00 reading,
+    or the 12:30 reading on days that have no 12:00 (Excel middle column / before the 12:00 slot started)"""
+    rows = []
+    for d in load('sym'):
+        days = {}
+        for ts, v in d.get('iv', []):
+            days.setdefault(ts[:10], {})[ts[11:16]] = v
+        for day, sl in days.items():
+            noon, noon_t = sl.get('12:00'), '12:00'
+            if noon is None and sl.get('12:30') is not None:
+                noon, noon_t = sl['12:30'], '12:30'
+            a, c = sl.get('09:30'), sl.get('15:25')
+            if a is None and noon is None and c is None:
+                continue
+            rows.append((day, d['symbol'], a, noon, c, noon_t if noon is not None else ''))
+    rows.sort(key=lambda r: r[1])
+    rows.sort(key=lambda r: r[0], reverse=True)   # newest day first, scripts A-Z inside a day
+    return rows
+
+
+def move_rows():
+    """[(date, symbol, o, h, l, c, prev_close, chg %, range %, volume)]"""
+    rows = []
+    for d in load('px'):
+        prev = None
+        for r in d['d']:
+            day, o, h, l, c = r[0], r[1], r[2], r[3], r[4]
+            vol = r[5] if len(r) > 5 else None
+            if not c:
+                continue
+            chg = round((c / prev - 1) * 100, 2) if prev else None
+            if chg is not None and abs(chg) >= SPLIT_CHG:
+                chg = None
+            rng = round((h - l) / c * 100, 2) if h and l else None
+            rows.append((day, d['symbol'], o, h, l, c, prev, chg, rng, vol or None))
+            prev = c
+    rows.sort(key=lambda r: r[1])
+    rows.sort(key=lambda r: r[0], reverse=True)
+    return rows
+
+
+def write(name, title, note, head, widths, rows, fmt_cols):
+    """fmt_cols: column index -> 'num' | 'pct' | 'int' | 'date'"""
+    os.makedirs(OUT, exist_ok=True)
+    tmp = os.path.join(OUT, name + '.tmp')
+    wb = xlsxwriter.Workbook(tmp, {'constant_memory': True, 'strings_to_numbers': False})
+    bold = wb.add_format({'bold': True, 'bg_color': '#1F4E78', 'font_color': '#FFFFFF', 'border': 1, 'align': 'center'})
+    fm = {'num': wb.add_format({'num_format': '0.00'}), 'pct': wb.add_format({'num_format': '0.00'}),
+          'int': wb.add_format({'num_format': '#,##0'}), 'date': wb.add_format({'num_format': 'dd-mm-yyyy'})}
+    ws = wb.add_worksheet(title[:31])
+    for i, w in enumerate(widths):
+        ws.set_column(i, i, w)
+    ws.write_row(0, 0, head, bold)
+    ws.freeze_panes(1, 2)
+    for ri, r in enumerate(rows, start=1):
+        for ci, v in enumerate(r):
+            if v is None or v == '':
+                continue
+            kind = fmt_cols.get(ci)
+            if kind == 'date':
+                ws.write_datetime(ri, ci, dt.datetime.strptime(v, '%Y-%m-%d'), fm['date'])
+            elif kind:
+                ws.write_number(ri, ci, v, fm[kind])
+            else:
+                ws.write_string(ri, ci, v)
+    ws.autofilter(0, 0, max(1, len(rows)), len(head) - 1)
+    info = wb.add_worksheet('Info')
+    info.set_column(0, 0, 110)
+    for i, line in enumerate(note):
+        info.write_string(i, 0, line)
+    wb.close()
+    os.replace(tmp, os.path.join(OUT, name))
+    return {'file': name, 'rows': len(rows), 'from': rows[-1][0] if rows else None,
+            'to': rows[0][0] if rows else None, 'scripts': len({r[1] for r in rows}),
+            'kb': round(os.path.getsize(os.path.join(OUT, name)) / 1024)}
+
+
+def build_iv(sec):
+    rows = iv_rows()
+    data = [(r[0], r[1], sec.get(r[1], ''), r[2], r[3], r[4],
+             round(r[4] - r[2], 2) if r[2] is not None and r[4] is not None else None, r[5]) for r in rows]
+    return write('IV_History.xlsx', 'ATM IV',
+                 ['GSKK VolEdge - ATM IV history (current-month ATM, average of CE and PE IV)',
+                  'Old days: imported from your Excel (9:30 and 3:25 columns). New days: Angel One live collector (every trading day).',
+                  '12:00 PM = 12:00 reading. On days without a 12:00 reading the 12:30 reading is used; column "12 PM time" shows which.',
+                  'Blank = no reading saved for that time. Change = 3:25 PM IV - 9:30 AM IV.',
+                  'Rebuilt automatically after every IV run. Newest day on top; use the filter arrows on row 1.'],
+                 ['Date', 'Script', 'Sector', 'IV 9:30 AM', 'IV 12:00 PM', 'IV 3:25 PM', 'Change (3:25 - 9:30)', '12 PM time'],
+                 [12, 16, 12, 11, 11, 11, 18, 11], data,
+                 {0: 'date', 3: 'num', 4: 'num', 5: 'num', 6: 'num'})
+
+
+def build_moves(sec, old):
+    """one file per year; old = info['move'] of the last run, to skip years whose data did not change"""
+    by_year = {}
+    for r in move_rows():
+        by_year.setdefault(r[0][:4], []).append((r[0], r[1], sec.get(r[1], '')) + r[2:])
+    prev = {x['year']: x for x in old or [] if isinstance(x, dict) and 'year' in x}
+    out = []
+    for year in sorted(by_year, reverse=True):
+        data = by_year[year]
+        h = hashlib.md5(repr(data).encode()).hexdigest()
+        name = 'Movement_%s.xlsx' % year
+        p = prev.get(year)
+        if p and p.get('hash') == h and os.path.exists(os.path.join(OUT, name)):
+            out.append(p)
+            continue
+        meta = write(name, 'Movement %s' % year,
+                     ['GSKK VolEdge - daily movement of every NSE F&O script in %s (Angel One daily candles)' % year,
+                      'Chg % = Close / previous Close - 1. Range % = (High - Low) / Close x 100 (same as the Movement page).',
+                      'Chg % is left blank on a day with a 30 % or bigger jump (almost always a split or bonus).',
+                      'One file per year from 2011. The current year is rebuilt after the 4 PM daily run.',
+                      'Newest day on top; use the filter arrows on row 1.'],
+                     ['Date', 'Script', 'Sector', 'Open', 'High', 'Low', 'Close', 'Prev Close', 'Chg %', 'Range %', 'Volume'],
+                     [12, 16, 12, 10, 10, 10, 10, 11, 9, 9, 14], data,
+                     {0: 'date', 3: 'num', 4: 'num', 5: 'num', 6: 'num', 7: 'num', 8: 'pct', 9: 'pct', 10: 'int'})
+        meta.update(year=year, hash=h)
+        out.append(meta)
+    keep = {x['file'] for x in out}
+    for p in glob.glob(os.path.join(OUT, 'Movement_*.xlsx')):
+        if os.path.basename(p) not in keep:
+            os.remove(p)
+    return out
+
+
+def main(which):
+    sec = load_sectors()
+    path = os.path.join(OUT, 'info.json')
+    info = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            info = json.load(f)
+    info['iv'] = build_iv(sec)
+    if which != 'iv':
+        info['move'] = build_moves(sec, info.get('move'))
+    info['upd'] = dt.datetime.now(IST).strftime('%Y-%m-%d %H:%M')
+    with open(path, 'w') as f:
+        json.dump(info, f, separators=(',', ':'))
+    print('sheets', json.dumps(info))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1] if len(sys.argv) > 1 else 'all')

@@ -14,6 +14,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCAL = os.path.join(ROOT, 'docs', 'data')
 MARK = os.path.join(ROOT, '.store_mark.json')   # {stamp, time} of the last sync (kept in the Actions cache)
 BUCKET = 'data'
+TYPES = {'.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.csv': 'text/csv'}
+
+
+def ctype(rel):
+    return TYPES.get(os.path.splitext(rel)[1].lower(), 'application/json')
 
 
 def client():
@@ -65,7 +70,8 @@ def pull():
     if stamp and os.path.exists(MARK) and json.load(open(MARK)).get('stamp') == stamp:
         print('store: cache up to date (%s)' % stamp)
     else:
-        files = [p for p in retry(list_all, b) if p != 'stamp.json']
+        # Excel sheets are only for download: build_sheets.py rebuilds a missing one, so they are not pulled
+        files = [p for p in retry(list_all, b) if p != 'stamp.json' and not p.endswith('.xlsx')]
         def get(p):
             dst = os.path.join(LOCAL, p)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -93,7 +99,7 @@ def push():
     def put(rel):
         with open(os.path.join(LOCAL, rel), 'rb') as f:
             data = f.read()
-        retry(b.upload, rel, data, {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '60'})
+        retry(b.upload, rel, data, {'content-type': ctype(rel), 'upsert': 'true', 'cache-control': '60'})
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(put, files))
     stamp = '%d' % (time.time() * 1000)
@@ -109,7 +115,7 @@ def put(names):
         print('store: no Supabase secrets'); return False
     for rel in names:
         with open(os.path.join(LOCAL, rel), 'rb') as f:
-            retry(b.upload, rel, f.read(), {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '60'})
+            retry(b.upload, rel, f.read(), {'content-type': ctype(rel), 'upsert': 'true', 'cache-control': '60'})
     print('store: put', ', '.join(names))
     return True
 

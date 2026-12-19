@@ -6,6 +6,7 @@ on:
     - cron: '45 3 * * 1-5'    # 09:30 IST
     - cron: '45 4 * * 1-5'    # 10:30 IST
     - cron: '45 5 * * 1-5'    # 11:30 IST
+    - cron: '15 6 * * 1-5'    # 12:00 IST (for the 12 PM column of the IV History sheet)
     - cron: '45 6 * * 1-5'    # 12:30 IST
     - cron: '45 7 * * 1-5'    # 13:30 IST
     - cron: '45 8 * * 1-5'    # 14:30 IST
@@ -64,7 +65,7 @@ jobs:
           FORCE: ${{ inputs.force && '1' || '' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: python collector/fetch_iv.py
-      - run: python collector/build_summary.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_zigzag.py || echo "zigzag failed")
+      - run: python collector/build_summary.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_sheets.py iv || echo "IV sheet failed")
         if: ${{ !inputs.dry_run }}
       - name: Upload data to private storage
         if: ${{ !inputs.dry_run }}
@@ -78,7 +79,7 @@ jobs:
           git config user.name "iv-bot"
           git config user.email "iv-bot@users.noreply.github.com"
           # with Supabase the data stays private and is not committed
-          if [ -z "${{ secrets.SUPABASE_URL }}" ]; then git add -f docs/data; fi
+          if [ -z "${{ secrets.SUPABASE_URL }}" ]; then git add -f docs/data ':!docs/data/sheets'; fi
           git add data
           git diff --cached --quiet && exit 0
           git commit -m "IV $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M')"

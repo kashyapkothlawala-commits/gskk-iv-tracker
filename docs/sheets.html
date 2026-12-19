@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excel Sheets · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=3"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#05231e"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script></head>
+<body>
+<header><div><h1 data-en="Excel Sheets (IV and Movement history)">એક્સેલ શીટ (IV અને મૂવમેન્ટ હિસ્ટ્રી)</h1><div class="sub" id="upd"></div></div></header>
+<main>
+<section class="card">
+  <div class="box"><h2 style="margin:0 0 4px;font-size:16px" data-en="ATM IV history: 9:30 AM, 12:00 PM, 3:25 PM">ATM IV હિસ્ટ્રી: સવારે 9:30, બપોરે 12:00, સાંજે 3:25</h2>
+  <div class="sub" data-en="One row per script per day. Old days from your Excel, new days from the live collector. Rebuilt after every IV run.">દરેક સ્ક્રિપ્ટ, દરેક દિવસ માટે એક લાઇન. જૂના દિવસો તમારા Excel માંથી, નવા દિવસો લાઇવ કલેક્ટરથી. દરેક IV રન પછી આપો-આપ અપડેટ થાય છે.</div></div>
+  <div class="wrap"><table id="tiv"></table></div>
+</section>
+<section class="card">
+  <div class="box"><h2 style="margin:0 0 4px;font-size:16px" data-en="Daily movement history (2011 onwards)">ડેઇલી મૂવમેન્ટ હિસ્ટ્રી (2011 થી)</h2>
+  <div class="sub" data-en="Date-wise Open, High, Low, Close, Prev Close, Chg %, Range % and Volume of every script. One file per year (all years together would pass Excel's row limit). The current year is rebuilt after the 4 PM daily run.">દરેક સ્ક્રિપ્ટના તારીખ-વાર Open, High, Low, Close, Prev Close, Chg %, Range % અને Volume. દરેક વર્ષની એક ફાઇલ (બધા વર્ષ એક સાથે Excel ની લાઇન લિમિટથી વધી જાય). ચાલુ વર્ષની ફાઇલ સાંજે 4 વાગ્યાના ડેઇલી રન પછી અપડેટ થાય છે.</div></div>
+  <div class="wrap"><table id="tmv"></table></div>
+  <div class="note" data-en="Chg % = Close ÷ previous Close − 1. Range % = (High − Low) ÷ Close × 100. Chg % is blank on a 30 %+ jump (split / bonus). Newest day is on top; use the filter arrows on row 1 in Excel.">Chg % = Close ÷ આગલો Close − 1. Range % = (High − Low) ÷ Close × 100. 30 %+ ઉછાળા (સ્પ્લિટ / બોનસ) વાળા દિવસે Chg % ખાલી. સૌથી નવો દિવસ ઉપર; Excel માં પહેલી લાઇનના ફિલ્ટર વાપરો.</div>
+</section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+async function getFile(name){await ready;
+  if(!SB){const r=await fetch('data/sheets/'+name+'?v='+Date.now());if(!r.ok)throw new Error(name);return r.blob()}
+  const {data,error}=await SB.storage.from('data').download('sheets/'+name,{},{v:Date.now()});if(error)throw error;return data}
+async function dl(btn){const name=btn.dataset.f,t=btn.textContent;btn.disabled=true;btn.textContent=L('Downloading…','ડાઉનલોડ થાય છે…');
+  try{const b=await getFile(name),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+  catch(e){alert(L('File not ready yet. It is made after the next run.','ફાઇલ હજુ તૈયાર નથી. આગલા રન પછી બનશે.'))}
+  btn.disabled=false;btn.textContent=t}
+const mb=kb=>kb==null?'':(kb/1024).toFixed(1)+' MB';
+const head=`<tr><th class="l">${L('File','ફાઇલ')}</th><th>${L('From','થી')}</th><th>${L('To','સુધી')}</th><th>${L('Scripts','સ્ક્રિપ્ટ')}</th><th>${L('Rows','લાઇન')}</th><th>${L('Size','સાઇઝ')}</th><th></th></tr>`;
+const row=x=>`<tr><td class="l"><b>${x.file}</b></td><td>${dmy(x.from)}</td><td>${dmy(x.to)}</td><td>${x.scripts}</td><td>${(x.rows||0).toLocaleString('en-IN')}</td><td>${mb(x.kb)}</td><td><button class="on" data-f="${x.file}">⬇ ${L('Download Excel','Excel ડાઉનલોડ')}</button></td></tr>`;
+getJSON('data/sheets/info.json').then(d=>{
+  $('upd').textContent=L('Updated: ','અપડેટ: ')+dmy(d.upd)+' '+(d.upd||'').slice(11);
+  $('tiv').innerHTML=head+(d.iv?row(d.iv):'');
+  $('tmv').innerHTML=head+(d.move||[]).map(row).join('');
+  document.querySelectorAll('button[data-f]').forEach(b=>b.onclick=()=>dl(b));
+}).catch(()=>{$('upd').textContent=L('Sheets are made after the next run (IV run or 4 PM daily run).','શીટ આગલા રન (IV રન કે સાંજે 4 વાગ્યાનો ડેઇલી રન) પછી બનશે.')});
+</script>
+</body></html>

@@ -1,6 +1,6 @@
 """Fetch ATM IV of every NSE F&O script from Angel One SmartAPI and save it.
 
-Runs once per slot (9:30, 10:30 ... 14:30, 15:25 IST) from GitHub Actions.
+Runs once per slot (9:30, 10:30, 11:30, 12:00, 12:30 ... 14:30, 15:25 IST) from GitHub Actions.
 Credentials come only from environment variables (GitHub Secrets):
   ANGEL_API_KEY, ANGEL_CLIENT_CODE, ANGEL_PIN, ANGEL_TOTP_SECRET
 
@@ -27,7 +27,7 @@ BASE = 'https://apiconnect.angelone.in'
 SCRIP_MASTER = 'https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json'
 DRY_RUN = bool(os.environ.get('DRY_RUN'))  # test: print only, save nothing
 NEXT_DAYS = int(os.environ.get('NEXT_DAYS', '5'))
-SLOTS = ['09:30', '10:30', '11:30', '12:30', '13:30', '14:30', '15:25']
+SLOTS = ['09:30', '10:30', '11:30', '12:00', '12:30', '13:30', '14:30', '15:25']
 INDEX_TOKENS = {'NIFTY': '99926000', 'BANKNIFTY': '99926009'}
 VIX_TOKEN = '99926017'
 GREEK_GAP = float(os.environ.get('GREEK_GAP_SEC', '1.1'))  # stay under the API rate limit

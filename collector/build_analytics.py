@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 LIVE_START = '2026-12-21'   # hourly readings exist only from the live collector
-SLOTS = ['09:30', '10:30', '11:30', '12:30', '13:30', '14:30', '15:25']
+SLOTS = ['09:30', '10:30', '11:30', '12:00', '12:30', '13:30', '14:30', '15:25']
 WIN = 5                 # days before / after a result
 TUESDAY_FROM = dt.date(2025, 9, 1)   # NSE monthly expiry moved from Thursday to Tuesday
 

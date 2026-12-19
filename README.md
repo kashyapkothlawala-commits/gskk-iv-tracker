@@ -1,6 +1,6 @@
 # GSKK VolEdge · NSE F&O ATM IV Tracker
 
-Darek trading day e 9:30, 10:30, 11:30, 12:30, 1:30, 2:30 ane 3:25 (IST) vagye
+Darek trading day e 9:30, 10:30, 11:30, 12:00, 12:30, 1:30, 2:30 ane 3:25 (IST) vagye
 badhi NSE F&O scripts ni **ATM IV** (current month, CE ane PE nu average) Angel One SmartAPI
 mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 
@@ -66,6 +66,13 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Tarikh prmane grid: darek divas x darek sector (6 mahina ni average karta vadhu = naarangi).
 - Download: divas nu CSV, grid CSV, sector nu CSV, ane aakho itihas CSV (Excel ma khule). Repo ma `data/sector_moves.csv` pan roj save thay chhe.
 - `collector/build_analytics.py` daily run ma banave chhe. Juna divaso mate pan aaj nu sector list vaprai chhe.
+
+## Excel Sheets (`sheets.html`)
+- `collector/build_sheets.py` badho saved data laine 2 Excel banave chhe. Website na **Excel Sheets** page parthi download thay chhe (login sathe, data private j rahe chhe).
+- **IV_History.xlsx**: darek script, darek divas ni ek line: ATM IV **9:30 AM, 12:00 PM, 3:25 PM** ane Change (3:25 − 9:30). Juno data tamara Excel mathi, navo data live collector mathi. Darek IV run pachhi aapo-aap fari bane chhe.
+- 12 PM mate collector have **12:00** vagye pan IV le chhe. Juna divaso par 12:00 ni IV na hoy to 12:30 ni vapray chhe; "12 PM time" column batave kai.
+- **Movement_<VARSH>.xlsx**: darek script na tarikh-var Open, High, Low, Close, Prev Close, Chg %, Range %, Volume, 2011 thi. Darek varsh ni judi file (badha varsh ek sathe Excel ni 10 lakh line ni limit vatavi de). Chalu varsh ni file sanje 4 vagya na daily run pachhi update thay chhe; juna varsh ni file data badlay to j fari bane chhe.
+- Sauthi navo divas upar; Excel ma pehli line na filter thi script ke tarikh pasand karo.
 
 ## Result dates NSE + BSE ane Live result alert
 - **Daily run**: NSE (`collector/fetch_results.py`) ane BSE (`collector/fetch_results_bse.py`) banne mathi result dates. Amuk company date fakt BSE par j aape chhe, e pan have list ma aave chhe.
