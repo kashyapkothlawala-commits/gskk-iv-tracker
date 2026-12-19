@@ -4,7 +4,8 @@ Inputs : docs/data/sym/*.json (IV history, plus spot 'px' / straddle 'st' from l
          docs/data/px/*.json  (daily OHLC from Angel One)
          data/result_history.csv (Excel, 2016+), data/results_online.csv (NSE)
 Outputs: docs/data/movement.json, docs/data/results.json, docs/data/res/<S>.json,
-         docs/data/scanner.json
+         docs/data/scanner.json, docs/data/sectors.json, docs/data/sec/<SECTOR>.json,
+         data/sector_moves.csv (sector-wise daily average movement, full history, opens in Excel)
 All numbers are historical statistics. They are not predictions or advice.
 """
 import bisect
@@ -158,6 +159,94 @@ def movement(px, today):
             'hi': max(r[2] for r in six), 'lo': min(r[3] for r in six),
         })
     dump('movement.json', {'rows': rows})
+
+
+# ---------------------------------------------------------------- sector-wise average movement
+
+SEC_DAYS = 250          # trading days shown in the date-wise grid and member tables (~1 year)
+SPLIT_CHG = 30          # a close-to-close move this big is almost always a split/bonus: ignore that day's Chg
+
+
+def load_sectors():
+    """symbol -> sector. data/sectors.csv (from the Excel) wins; data/sectors_extra.csv fills the rest."""
+    out = {}
+    for name in ('sectors_extra.csv', 'sectors.csv'):
+        path = os.path.join(ROOT, 'data', name)
+        if os.path.exists(path):
+            with open(path) as f:
+                for r in csv.DictReader(f):
+                    sym, sec = (r.get('symbol') or '').strip().upper(), (r.get('sector') or '').strip().upper()
+                    if sym and sec:
+                        out[sym] = sec
+    return out
+
+
+def sec_file(sec):
+    return re.sub(r'[^A-Z0-9_-]', '_', sec)
+
+
+def sector_moves(px, today):
+    """Average daily movement of every sector, date by date.
+
+    Per script per day: Range % = (High-Low)/Close*100, Chg % = Close/prev Close-1.
+    Per sector per day: plain average over the scripts that traded that day.
+    'ALL' = all F&O stocks (indices left out). Sector = today's sector list applied to the past.
+    """
+    secmap = load_sectors()
+    per = defaultdict(lambda: defaultdict(list))   # sector -> date -> [(sym, rng, chg)]
+    members = defaultdict(set)
+    for s, rows in px.items():
+        if s == 'INDIAVIX':
+            continue
+        sec = secmap.get(s, 'OTHER')
+        groups = [sec] + ([] if sec == 'INDX' else ['ALL'])
+        for g in groups:
+            members[g].add(s)
+        for i, r in enumerate(rows):
+            if not (r[2] and r[3] and r[4]):
+                continue
+            rng = (r[2] - r[3]) / r[4] * 100
+            chg = (r[4] / rows[i - 1][4] - 1) * 100 if i and rows[i - 1][4] else None
+            if chg is not None and abs(chg) >= SPLIT_CHG:
+                chg = None
+            for g in groups:
+                per[g][r[0]].append((s, rng, chg))
+
+    def agg(lst):
+        ch = [x[2] for x in lst if x[2] is not None]
+        return [len(lst), r2(mean([x[1] for x in lst])), r2(mean([abs(c) for c in ch])), r2(mean(ch)),
+                sum(c > 0 for c in ch), sum(c < 0 for c in ch)]
+
+    alldays = sorted({d for g in per.values() for d in g})
+    days = alldays[-SEC_DAYS:]
+    order = sorted(per, key=lambda g: (g != 'ALL', g == 'INDX', g == 'OTHER', g))
+    summary, grid, csv_rows = [], {}, []
+    six = (today - dt.timedelta(days=183)).isoformat()
+    for g in order:
+        hist = [[d] + agg(per[g][d]) for d in sorted(per[g])]   # [date, n, rng, |chg|, chg, up, down]
+        for h in hist:
+            csv_rows.append([h[0], g] + h[1:])
+        rng = [h[2] for h in hist]
+        last = hist[-1]
+        summary.append({'k': g, 'n': len(members[g]), 'd': last[0], 'cnt': last[1], 'rng': last[2], 'ac': last[3],
+                        'chg': last[4], 'up': last[5], 'dn': last[6],
+                        'r5': r2(mean(rng[-5:])), 'r20': r2(mean(rng[-20:])),
+                        'r6m': r2(mean([h[2] for h in hist if h[0] >= six])),
+                        'a20': r2(mean([h[3] for h in hist[-20:]])),
+                        'from': hist[0][0]})
+        by = {h[0]: h[1:] for h in hist}
+        grid[g] = [by.get(d) for d in days]
+        dump('sec/%s.json' % sec_file(g), {
+            'k': g, 'members': sorted(members[g]), 'd': hist,
+            'm': {d: [[x[0], r2(x[1]), r2(x[2])] for x in per[g][d]] for d in days if d in per[g]} if g != 'ALL' else {}})
+    dump('sectors.json', {'upd': dt.datetime.now(IST).strftime('%Y-%m-%d %H:%M'), 'days': days,
+                          'rows': summary, 'v': grid})
+    # permanent, Excel-friendly copy kept in the repo (data/ is committed by the daily run)
+    csv_rows.sort(key=lambda r: (r[0], order.index(r[1])))
+    with open(os.path.join(ROOT, 'data', 'sector_moves.csv'), 'w', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(['date', 'sector', 'scripts', 'avg_range_pct', 'avg_abs_chg_pct', 'avg_chg_pct', 'up', 'down'])
+        w.writerows(csv_rows)
 
 
 # ---------------------------------------------------------------- results
@@ -450,6 +539,7 @@ def main():
     fo = set(iv) | set(px)
     results = {k: v for k, v in load_results(today).items() if k in fo}   # F&O scripts only
     movement(px, today)
+    sector_moves(px, today)
     res_sum = results_pages(results, px, iv, tdays, today)
     scanner(iv, px, results, res_sum, tdays, today)
     print('analytics: iv %d, px %d, result symbols %d' % (len(iv), len(px), len(results)))
