@@ -57,7 +57,10 @@ jobs:
         run: |
           python collector/store.py get uploads/old_aio.xlsx
           if [ -f docs/data/uploads/old_aio.xlsx ]; then
-            python tools/import_old_aio.py docs/data/uploads/old_aio.xlsx && python collector/store.py rm uploads/old_aio.xlsx
+            # the upload is deleted only after the imported data is safely in storage
+            python tools/import_old_aio.py docs/data/uploads/old_aio.xlsx \
+              && python collector/store.py put old/vol.json old/jodi.json old/move.json \
+              && python collector/store.py rm uploads/old_aio.xlsx
             rm -f docs/data/uploads/old_aio.xlsx
           fi
       - name: Daily OHLC from Angel One

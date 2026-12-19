@@ -97,16 +97,42 @@ def push():
             p = os.path.join(d, name)
             if os.path.getmtime(p) > since:
                 files.append(os.path.relpath(p, LOCAL).replace(os.sep, '/'))
-    def put(rel):
-        with open(os.path.join(LOCAL, rel), 'rb') as f:
-            data = f.read()
-        retry(b.upload, rel, data, {'content-type': ctype(rel), 'upsert': 'true', 'cache-control': '60'})
-    with ThreadPoolExecutor(4) as ex:
-        list(ex.map(put, files))
+    # files that failed last time are sent again
+    pending = json.load(open(MARK)).get('pending', []) if os.path.exists(MARK) else []
+    files += [p for p in pending if p not in files and os.path.exists(os.path.join(LOCAL, p))]
+    # data files first and must succeed; Excel sheets (rebuilt every run) last, a failure there is retried next run
+    files.sort(key=lambda p: p.endswith('.xlsx'))
+    data = [p for p in files if not p.endswith('.xlsx')]
+    sheets = [p for p in files if p.endswith('.xlsx')]
+    with ThreadPoolExecutor(2) as ex:
+        list(ex.map(upload_file, data))
+    failed = []
+    for rel in sheets:
+        try:
+            upload_file(rel)
+        except Exception as e:
+            print('store: could not upload', rel, type(e).__name__, '(sent again next run)')
+            failed.append(rel)
     stamp = '%d' % (time.time() * 1000)
-    b.upload('stamp.json', json.dumps({'stamp': stamp}).encode(), {'content-type': 'application/json', 'upsert': 'true'})
-    json.dump({'stamp': stamp, 'time': time.time()}, open(MARK, 'w'))
-    print('store: uploaded %d files' % len(files))
+    retry(client().upload, 'stamp.json', json.dumps({'stamp': stamp}).encode(), {'content-type': 'application/json', 'upsert': 'true'})
+    json.dump({'stamp': stamp, 'time': time.time(), 'pending': failed}, open(MARK, 'w'))
+    print('store: uploaded %d files%s' % (len(files) - len(failed), ', %d sheets pending' % len(failed) if failed else ''))
+
+
+def upload_file(rel, tries=8):
+    """upload one file; a dropped connection gets a fresh client and a longer wait"""
+    with open(os.path.join(LOCAL, rel), 'rb') as f:
+        data = f.read()
+    b = client()
+    for i in range(tries):
+        try:
+            return b.upload(rel, data, {'content-type': ctype(rel), 'upsert': 'true', 'cache-control': '60'})
+        except Exception as e:
+            if i == tries - 1:
+                raise
+            print('store: retry', rel, type(e).__name__)
+            time.sleep(min(60, 3 * (i + 1) ** 2))
+            b = client()
 
 
 def put(names):
@@ -115,8 +141,7 @@ def put(names):
     if not b:
         print('store: no Supabase secrets'); return False
     for rel in names:
-        with open(os.path.join(LOCAL, rel), 'rb') as f:
-            retry(b.upload, rel, f.read(), {'content-type': ctype(rel), 'upsert': 'true', 'cache-control': '60'})
+        upload_file(rel)
     print('store: put', ', '.join(names))
     return True
 
