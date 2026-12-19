@@ -11,6 +11,8 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - `tools/import_excel.py` — juni Excel ("VOL DATA" sheet) no data ek vaar import karva
 - `data/results.csv` — result dates (aa file edit karine navi result date nakho)
 - `data/moves.csv`, `data/sectors.csv` — Excel mathi lidhela move ane sector
+- `data/sectors_extra.csv` — Excel ma sector vagar na navi F&O scripts na sector (badalvu hoy to aa file edit karo)
+- `data/sector_moves.csv` — sector prmane roj ni average movement, 2011 thi (darek sanje aapo-aap update thay, Excel ma khule)
 
 ## Ek vaar setup
 1. Angel One SmartAPI ma "Trading API" app banavo ane **API Key** lo.
@@ -48,3 +50,10 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Event calendar**: `data/events.csv` ma navi date (Fed, RBI, Budget...) umero. Expiry dates aapo-aap umeray chhe.
 - Company na biji naam thi news match karva: `data/news_aliases.csv`.
 - Aa alerts chetavni chhe, kharid-vechan ni salah nathi. Paisa lai ne signal/salah aapvi hoy to SEBI registration (RA/IA) jaruri chhe.
+
+## Sector Movement (`sector.html`)
+- Darek sector (BANK, IT, PHARMA... ane ALL = badha F&O sher, INDX = index) ni roj ni **average range %** ((High-Low)/Close), average Chg %, |Chg| %, ketla vadhya / ghatya, 5D / 20D / 6M average.
+- Tarikh pasand karo to e divas nu sector table; sector par click karo to chart, e divas na sher ane roj no itihas.
+- Tarikh prmane grid: darek divas x darek sector (6 mahina ni average karta vadhu = naarangi).
+- Download: divas nu CSV, grid CSV, sector nu CSV, ane aakho itihas CSV (Excel ma khule). Repo ma `data/sector_moves.csv` pan roj save thay chhe.
+- `collector/build_analytics.py` daily run ma banave chhe. Juna divaso mate pan aaj nu sector list vaprai chhe.
