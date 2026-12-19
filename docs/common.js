@@ -25,7 +25,8 @@ function applyLang(root=document){
   document.body.prepend(side);document.body.classList.add('app');
   if(page==='admin')side.querySelector('.adm').style.display='flex',side.querySelector('.adm').classList.add('on');
   // option tools: straddle chart, strategy builder, option chain, OI buildup (listed just above Admin)
-  const TOOLS=[['straddle',L('Straddle Chart','સ્ટ્રેડલ ચાર્ટ'),'<path d="M3 12c2.5-7 5.5-7 9 0s6.5 7 9 0"/>'],
+  const TOOLS=[['zigzag',L('Zigzag Scanner','ઝિગઝેગ સ્કેનર'),'<path d="M3 16l4-8 4 8 4-8 4 8"/>'],
+    ['straddle',L('Straddle Chart','સ્ટ્રેડલ ચાર્ટ'),'<path d="M3 12c2.5-7 5.5-7 9 0s6.5 7 9 0"/>'],
     ['strategy',L('Strategy Builder','સ્ટ્રેટેજી બિલ્ડર'),'<path d="M3 15h7l11-10"/><path d="M3 20h18"/>'],
     ['chain',L('Option Chain','ઓપ્શન ચેઇન'),'<path d="M4 6h16M4 12h16M4 18h16M12 3v18"/>'],
     ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>']];

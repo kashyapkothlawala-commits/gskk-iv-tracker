@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zigzag Scanner · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<style>
+  .opts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .opts label{font-size:12.5px;color:var(--mute);font-weight:600;display:flex;gap:6px;align-items:center}
+  .opts input[type=number]{width:76px}
+  .seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:7px 0 0 7px}.seg button:last-child{border-radius:0 7px 7px 0}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+  .kpi{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.kpi .stat{font-size:19px}
+  .zz{display:inline-block;min-width:26px;padding:1px 6px;border-radius:6px;font-weight:800;text-align:center}
+  #pchart{height:260px}
+  #panel{scroll-margin-top:130px}
+</style></head>
+<body>
+<header><div><h1 data-en="Zigzag Scanner (long / short gamma)">ઝિગઝેગ સ્કેનર (લોંગ / શોર્ટ ગામા)</h1><div class="sub" id="upd"></div></div>
+<div class="tools opts">
+  <span class="seg" id="mode"><button data-m="L" title="ઝિગઝેગ વધુ અને IV મૂવમેન્ટ કરતાં ઓછી" data-en-title="More zigzag and IV low vs movement">▲ <span data-en="Long gamma (buy)">લોંગ ગામા (બાય)</span></button><button data-m="S" title="ઝિગઝેગ ઓછો અને IV મૂવમેન્ટ કરતાં વધુ" data-en-title="Little zigzag and IV high vs movement">▼ <span data-en="Short gamma (sell)">શોર્ટ ગામા (સેલ)</span></button></span>
+  <span class="seg" id="win"></span>
+  <label><span data-en="Hedge step %">હેજ સ્ટેપ %</span><input id="stp" type="number" min="0.3" max="10" step="0.1" value="1.5" title="આટલા % ભાવ ચાલે ત્યારે ડેલ્ટા ન્યુટ્રલ કરો" data-en-title="Re-hedge delta every time price moves this many %"></label>
+  <label id="rvl"><input id="rvf" type="checkbox"> <span id="rvt"></span></label>
+  <input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…">
+  <button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<section class="card" id="panel">
+  <div class="box" style="padding:14px"><h2 id="pt"></h2><div class="sub" id="pi"></div>
+  <div class="kpis" id="pk"></div></div>
+  <svg id="pchart"></svg>
+  <div class="note" id="pnote"></div>
+  <div class="wrap" style="max-height:420px"><table id="dt"></table></div>
+</section>
+<section class="card"><div class="wrap"><table id="t"></table></div>
+<div class="note" data-en="How it works: we replay each day's price path (hourly readings from the IV collector when available, otherwise Open → Low/High → Close) as a long straddle that is made delta neutral every time price moves one hedge step (1.5 %) from the last hedge. <b>Hedges</b> = how many times delta had to be adjusted. <b>Zigzag</b> = hedges in the opposite direction to the previous one (up 1.5 % then down 1.5 %): each one locks in profit for long gamma. <b>Range</b> = average (High − Low) ÷ previous close %. <b>Flips</b> = days when the close-to-close direction changed. <b>Chop %</b> = 100 − (net move ÷ total path × 100): high = price went up and down without going anywhere. <b>RV</b> = actual volatility from High/Low (Parkinson, yearly %). <b>RV/IV</b> above 1 = the stock moved more than the option price assumed, which is good for option buyers. <b>Zigzag/day 20D</b> = the same count averaged over 20 days, to see if it happens regularly. <b>Long gamma</b> list: stocks that zigzag a lot and move more than their IV prices in (good to buy options and scalp delta). <b>Short gamma</b> list: the opposite, IV high compared with the movement and little zigzag (better for selling options).<br><b>Note:</b> daily candles show only 4 points of the day, so the real number of hedges is usually higher. Past movement, not a guarantee. Check yourself before trading.">કેવી રીતે ગણાય: દરેક દિવસનો ભાવનો રસ્તો (IV collector ના કલાકના ભાવ હોય તો તે, નહીંતર Open → Low/High → Close) એવી રીતે ચલાવીએ જાણે લોંગ સ્ટ્રેડલ છે અને છેલ્લા હેજથી ભાવ 1 હેજ સ્ટેપ (1.5 %) ચાલે ત્યારે ડેલ્ટા ન્યુટ્રલ કરીએ. <b>Hedges</b> = કેટલી વાર ડેલ્ટા સરખો કરવો પડ્યો. <b>Zigzag</b> = આગલા હેજથી ઊંધી દિશાનો હેજ (1.5 % ઉપર પછી 1.5 % નીચે): દરેક વખતે લોંગ ગામામાં નફો લૉક થાય. <b>Range</b> = સરેરાશ (High − Low) ÷ આગલો ક્લોઝ %. <b>Flips</b> = કેટલા દિવસ ક્લોઝ-ટુ-ક્લોઝ દિશા બદલાઈ. <b>Chop %</b> = 100 − (નેટ મૂવ ÷ કુલ રસ્તો × 100): વધુ = ભાવ ઉપર-નીચે થયો પણ ક્યાંય ગયો નહીં. <b>RV</b> = High/Low પરથી ખરેખર વોલેટિલિટી (Parkinson, વાર્ષિક %). <b>RV/IV</b> 1 થી વધુ = ઓપ્શનના ભાવે ધાર્યું તેના કરતાં શેર વધુ હાલ્યો, ઓપ્શન ખરીદનાર માટે સારું. <b>Zigzag/day 20D</b> = 20 દિવસની સરેરાશ, એટલે આવું રોજ થાય છે કે નહીં. <b>લોંગ ગામા</b> લિસ્ટ: જે શેર ખૂબ ઝિગઝેગ કરે અને IV ના ભાવ કરતાં વધુ હાલે (ઓપ્શન ખરીદી ડેલ્ટા સ્કૅલ્પ કરવા સારું). <b>શોર્ટ ગામા</b> લિસ્ટ: તેનાથી ઊંધું, મૂવમેન્ટના પ્રમાણમાં IV વધુ અને ઝિગઝેગ ઓછો (ઓપ્શન વેચવા વધુ સારું).<br><b>ધ્યાન:</b> ડેઇલી કેન્ડલમાં દિવસના ફક્ત 4 પોઇન્ટ હોય, એટલે ખરેખર હેજ ઘણી વાર આના કરતાં વધુ થાય. આ જૂનો મૂવમેન્ટ છે, ગેરંટી નથી. ટ્રેડ કરતા પહેલા પોતે ચેક કરો.</div></section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const WINS=[1,2,5,10,20];
+let raw=[],all=[],tb,win=+(localStorage.zzWin||5),cur=null,mode=localStorage.zzMode||'L';
+const LN4=4*Math.log(2);
+const zzc=v=>v==null?'':`<span class="zz" style="background:color-mix(in srgb,var(--up) ${Math.min(60,v*12)}%,transparent)">${v}</span>`;
+// RV/IV colour: green when it suits the selected side (long: RV above IV, short: RV below IV)
+const ratio=v=>v==null?'':`<b class="${(mode==='L'?v>=1:v<1)?'up':'down'}">${f(v)}</b>`;
+
+// price points of day i: hourly readings when we have at least 3, else O → L/H → C
+function dayPath(r,i){const [d,o,h,l,c]=r.d[i];
+  const hr=(r.h||[]).filter(p=>p[0].slice(0,10)===d).map(p=>p[1]);
+  if(hr.length>=3){const pts=[o,...hr,c],hi=Math.max(...pts),lo=Math.min(...pts);
+    // add the day's high/low next to the closest hourly reading if the hours missed them
+    if(h>hi){const k=pts.indexOf(hi);pts.splice(k+1,0,h)}
+    if(l<lo){const k=pts.indexOf(Math.min(...pts));pts.splice(k+1,0,l)}
+    return {pts,src:'H'}}
+  return {pts:c>=o?[o,l,h,c]:[o,h,l,c],src:'D'}}
+
+// replay every day with a grid hedge of step s %; returns per-day stats and the hedge marks
+function replay(r,s){const g=s/100,days=[],marks=[];let anchor=r.d[0][4],dir=0;
+  for(let i=1;i<r.d.length;i++){const p=dayPath(r,i),pc=r.d[i-1][4],[d,o,h,l,c]=r.d[i];let hd=0,zz=0,len=0,prev=pc;
+    const n=p.pts.length;
+    [pc,...p.pts].forEach((x,k)=>{len+=Math.abs(x/prev-1);prev=x;const at=k?(k-0.5)/n:0;
+      for(;;){let m=0;if(x>=anchor*(1+g)){anchor*=1+g;m=1}else if(x<=anchor*(1-g)){anchor*=1-g;m=-1}
+        if(!m)break;hd++;if(dir&&m!==dir)zz++;dir=m;marks.push([i,anchor,m,at])}});
+    days.push({i,d,o,h,l,c,pc,chg:(c/pc-1)*100,rng:(h-l)/pc*100,hd,zz,len:len*100,src:p.src,pk:Math.log(h/l)**2})}
+  return {days,marks}}
+
+function stats(r,s){const {days,marks}=replay(r,s),w=days.slice(-win),w20=days.slice(-20);
+  if(!w.length)return null;
+  const sum=(a,k)=>a.reduce((t,x)=>t+x[k],0);
+  let flips=0;for(let k=1;k<w.length;k++)if(Math.sign(w[k].chg)*Math.sign(w[k-1].chg)<0)flips++;
+  const net=Math.abs(w.at(-1).c/w[0].pc-1)*100,path=sum(w,'len');
+  const rv=Math.sqrt(sum(w,'pk')/w.length/LN4*252)*100;
+  const last=r.d.at(-1);
+  return {s:r.s,c:last[4],d:last[0],hd:sum(w,'hd'),zz:sum(w,'zz'),zzd20:sum(w20,'zz')/w20.length,
+    zdays:w20.filter(x=>x.zz>0).length,rng:sum(w,'rng')/w.length,flips,net:(w.at(-1).c/w[0].pc-1)*100,
+    chop:path?Math.max(0,100-net/path*100):null,rv,iv:r.iv,rviv:r.iv?rv/r.iv:null,ivd:r.iv?r.iv/Math.sqrt(252):null,
+    act:null,ivr:r.ivr,st:r.st??r.sta,dte:r.dte,res:r.res,src:w.some(x=>x.src==='H')?'H':'D',days,marks}}
+
+// score: zigzag per day (selected days 60 %, 20-day habit 40 %) against how cheap or dear IV is vs the movement
+function score(r){const act=0.6*r.zz/win+0.4*r.zzd20,q=r.rviv??1;r.act=act;
+  r.sc=mode==='L'?act*q*10:(1/Math.max(q,0.05))/(1+act)*10;return r}
+const T=(en,gu)=>L(en,gu);
+const cols=()=>[
+ ['s',T('Script','સ્ક્રિપ્ટ'),null,'l',T('Click to see the day-by-day hedges and the price path.','ક્લિક કરો તો રોજના હેજ અને ભાવનો રસ્તો દેખાશે.')],
+ ['sc',T('Score','સ્કોર'),v=>v==null?'':'<b>'+f(v.toFixed(1))+'</b>','',T('Long: more zigzag × RV/IV (stock moves more than IV says). Short: IV high vs movement and little zigzag. Higher = better match.','લોંગ: ઝિગઝેગ વધુ × RV/IV (IV કહે તેના કરતાં શેર વધુ હાલે). શોર્ટ: મૂવમેન્ટ કરતાં IV વધુ અને ઝિગઝેગ ઓછો. વધુ = વધુ યોગ્ય.')],
+ ['zz','Zigzag',zzc,'',T('Number of times price moved one step one way and then one step back (hedge in the opposite direction) in the selected days. Higher = better for long gamma.','પસંદ કરેલા દિવસોમાં ભાવ 1 સ્ટેપ એક બાજુ જઈ પાછો 1 સ્ટેપ બીજી બાજુ આવ્યો (ઊંધી દિશાનો હેજ) તેટલી વાર. વધુ = લોંગ ગામા માટે સારું.')],
+ ['hd','Hedges',null,'',T('Total delta adjustments needed (every hedge-step move from the last hedge).','કુલ કેટલી વાર ડેલ્ટા સરખો કરવો પડ્યો (છેલ્લા હેજથી દરેક સ્ટેપ મૂવ પર).')],
+ ['zzd20','Zigzag/day 20D',f,'',T('Average zigzag hedges per day over the last 20 days: does it happen regularly?','છેલ્લા 20 દિવસમાં રોજના સરેરાશ ઝિગઝેગ: શું આવું રોજ થાય છે?')],
+ ['zdays',T('Days ✓ /20','દિવસ ✓ /20'),null,'',T('Out of the last 20 days, on how many days at least one zigzag happened.','છેલ્લા 20 દિવસમાંથી કેટલા દિવસે ઓછામાં ઓછો 1 ઝિગઝેગ થયો.')],
+ ['rng','Range %',f,'',T('Average (High − Low) ÷ previous close % in the selected days.','પસંદ કરેલા દિવસોની સરેરાશ (High − Low) ÷ આગલો ક્લોઝ %.')],
+ ['flips','Flips',null,'',T('Days when the close-to-close direction changed (up day then down day or the reverse).','કેટલા દિવસ ક્લોઝ-ટુ-ક્લોઝ દિશા બદલાઈ (વધ્યો પછી ઘટ્યો કે ઊંધું).')],
+ ['net',T('Net %','નેટ %'),sgn,'',T('Net price change over the selected days.','પસંદ કરેલા દિવસોમાં કુલ ભાવ ફરક.')],
+ ['chop','Chop %',v=>v==null?'':f(Math.round(v)),'',T('100 − net move ÷ total path. High = lots of up and down with little net move.','100 − નેટ મૂવ ÷ કુલ રસ્તો. વધુ = ખૂબ ઉપર-નીચે પણ નેટ મૂવ ઓછો.')],
+ ['rv','RV',f,'',T('Realised volatility from High/Low (Parkinson), yearly %.','High/Low પરથી ખરેખર વોલેટિલિટી (Parkinson), વાર્ષિક %.')],
+ ['iv','IV',f,'',T('Latest ATM IV.','છેલ્લી ATM IV.')],
+ ['rviv','RV/IV',ratio,'',T('Above 1 = stock moved more than options priced in: good for buying options. Below 1 = options are expensive vs the movement.','1 થી વધુ = ઓપ્શને ધાર્યું તેના કરતાં શેર વધુ હાલ્યો: ઓપ્શન ખરીદવા સારું. 1 થી ઓછું = મૂવમેન્ટના પ્રમાણમાં ઓપ્શન મોંઘા.')],
+ ['ivd',T('IV day move %','IV રોજનો મૂવ %'),f,'',T('Daily 1-SD move the IV assumes (IV ÷ √252). Compare with Range %.','IV પ્રમાણે રોજનો 1-SD મૂવ (IV ÷ √252). Range % સાથે સરખાવો.')],
+ ['ivr','IVP %',f,'',T('IV percentile (1 year). Low = options cheap.','IV પર્સેન્ટાઇલ (1 વર્ષ). ઓછું = ઓપ્શન સસ્તા.')],
+ ['st','Straddle',f,'',T('ATM CE+PE premium (live when available).','ATM CE+PE પ્રીમિયમ (લાઇવ હોય તો તે).')],
+ ['dte','DTE',null,'',T('Days to monthly expiry','માસિક એક્સપાયરી સુધીના દિવસ')],
+ ['res',T('Result','રિઝલ્ટ'),dmy,'',T('Next result date','આગલી રિઝલ્ટ તારીખ')],
+ ['c','Close',f]];
+
+function drawWin(){$('win').innerHTML=WINS.map(n=>`<button data-n="${n}" class="${n===win?'on':''}" title="${T('Last '+n+' trading day'+(n>1?'s':''),'છેલ્લા '+n+' ટ્રેડિંગ દિવસ')}">${n}D</button>`).join('')}
+$('win').onclick=e=>{const n=+e.target.dataset.n;if(n){win=n;localStorage.zzWin=n;drawWin();calc()}};
+function drawMode(){$('mode').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  $('rvt').innerHTML=mode==='L'?L('Only RV &gt; IV','ફક્ત RV &gt; IV'):L('Only IV &gt; RV','ફક્ત IV &gt; RV')}
+$('mode').onclick=e=>{const b=e.target.closest('button');if(b){mode=b.dataset.m;localStorage.zzMode=mode;drawMode();all.forEach(score);filt();if(cur)open(cur,true)}};
+function calc(){const s=+$('stp').value||1.5;all=raw.map(r=>stats(r,s)).filter(Boolean).map(score);filt();if(cur)open(cur,true)}
+function filt(){const q=$('q').value.toUpperCase(),rv=$('rvf').checked;
+  tb.set(all.filter(r=>r.s.includes(q)&&(!rv||(r.rviv!=null&&(mode==='L'?r.rviv>1:r.rviv<1)))))}
+$('q').oninput=filt;$('rvf').onchange=filt;$('stp').onchange=calc;
+$('dl').onclick=()=>{const c=cols();saveCSV('zigzag_'+(mode==='L'?'long':'short')+'_'+win+'D.csv',[c.map(x=>x[1])].concat(all.map(r=>c.map(x=>typeof r[x[0]]==='number'?+r[x[0]].toFixed(2):r[x[0]]))))};
+
+drawWin();drawMode();
+tb=table($('t'),cols(),[],{sort:'sc',dir:-1,click:s=>open(s)});
+getJSON('data/zigzag.json').then(d=>{raw=d.rows;
+  $('upd').textContent=raw.length?L('Last day: ','છેલ્લો દિવસ: ')+dmy(d.last)+' · '+raw.length+L(' scripts',' સ્ક્રિપ્ટ')+' · '+L('updated ','અપડેટ ')+dmy(d.built.slice(0,10))+' '+d.built.slice(11):L('No price data yet','ભાવનો ડેટા હજુ આવ્યો નથી');
+  calc();const h=decodeURIComponent(location.hash.slice(1));if(h)open(h)}).catch(()=>{$('upd').textContent=L('Zigzag data not built yet: it is made after the next daily run.','ઝિગઝેગ ડેટા હજુ બન્યો નથી: આગલા ડેઇલી રન પછી બનશે.')});
+
+function open(s,quiet){const r=all.find(x=>x.s===s);if(!r)return;cur=s;location.hash=s;$('panel').style.display='block';
+  const stp=+$('stp').value||1.5;
+  $('pt').innerHTML=s+' · '+T('last ','છેલ્લા ')+win+T(' days',' દિવસ')+' · '+T('step ','સ્ટેપ ')+stp+'%';
+  $('pi').textContent='Close '+f(r.c)+' · IV '+f(r.iv)+(r.ivr!=null?' · IVP '+f(r.ivr)+'%':'')+(r.st?' · Straddle '+f(r.st):'')+(r.dte!=null?' · DTE '+r.dte:'')+(r.res?' · Result '+dmy(r.res):'');
+  const k=(lab,v,sub)=>`<div class="kpi"><div class="sub">${lab}</div><div class="stat">${v}</div><div class="sub">${sub||''}</div></div>`;
+  $('pk').innerHTML=k(mode==='L'?T('Long score','લોંગ સ્કોર'):T('Short score','શોર્ટ સ્કોર'),f(r.sc.toFixed(1)),mode==='L'?T('zigzag × RV/IV','ઝિગઝેગ × RV/IV'):T('IV/RV ÷ zigzag','IV/RV ÷ ઝિગઝેગ'))+k('Zigzag',r.zz,T('hedges back and forth','આગળ-પાછળ હેજ'))+k('Hedges',r.hd,T('delta adjustments','ડેલ્ટા સરખો કર્યો'))+
+    k('Zigzag/day 20D',f(r.zzd20),r.zdays+T(' of 20 days',' / 20 દિવસ'))+k('RV / IV',r.rviv!=null?ratio(r.rviv):'–','RV '+f(r.rv)+' · IV '+f(r.iv))+
+    k('Range %',f(r.rng),T('IV day move ','IV રોજનો મૂવ ')+f(r.ivd)+'%')+k('Chop %',r.chop==null?'':Math.round(r.chop),T('net ','નેટ ')+f(r.net)+'%');
+  chart(r);
+  const ds=r.days.slice(-Math.max(win,20)).reverse();
+  table($('dt'),[['d',T('Date','તારીખ'),dmy,'l'],['zz','Zigzag',zzc],['hd','Hedges'],['chg','Chg %',sgn],['rng','Range %',f],['o','Open',f],['h','High',f],['l','Low',f],['c','Close',f],
+    ['src',T('Path','રસ્તો'),v=>v==='H'?T('hourly','કલાકના'):'OHLC','',T('hourly = from the IV collector readings, OHLC = only daily candle','કલાકના = IV collector ના ભાવ, OHLC = ફક્ત ડેઇલી કેન્ડલ')]],ds,{sort:'d',dir:-1});
+  $('pnote').innerHTML=T('Line = price path of the selected days. <b class="up">▲</b> = price rose one step: long gamma became long delta, so <b>sell</b> delta (futures/CE). <b class="down">▼</b> = price fell one step: <b>buy</b> delta. Every ▲ followed by ▼ (or ▼ then ▲) is one zigzag.',
+    'લાઇન = પસંદ કરેલા દિવસોનો ભાવનો રસ્તો. <b class="up">▲</b> = ભાવ 1 સ્ટેપ વધ્યો: લોંગ ગામામાં ડેલ્ટા પ્લસ થયો, એટલે ડેલ્ટા <b>વેચો</b> (ફ્યુચર/CE). <b class="down">▼</b> = ભાવ 1 સ્ટેપ ઘટ્યો: ડેલ્ટા <b>ખરીદો</b>. દરેક ▲ પછી ▼ (કે ▼ પછી ▲) = 1 ઝિગઝેગ.');
+  if(!quiet)$('panel').scrollIntoView({behavior:'smooth'})}
+
+function chart(r){const svg=$('pchart'),W=svg.clientWidth||800,H=260,PL=50,PB=22,PT=10;
+  const raw0=raw.find(x=>x.s===r.s),w=r.days.slice(-win),i0=w[0].i,pts=[];
+  w.forEach(dd=>{const p=dayPath(raw0,dd.i).pts;const n=p.length;
+    if(dd===w[0])pts.push([dd.i-1,dd.pc]);p.forEach((x,j)=>pts.push([dd.i-1+(j+0.5)/n,x]))});
+  const mk=r.marks.filter(m=>m[0]>=i0);
+  const ys=pts.map(p=>p[1]).concat(mk.map(m=>m[1])),lo=Math.min(...ys),hi=Math.max(...ys),sp=(hi-lo)||1;
+  const X=t=>PL+(t-(i0-1))/(win+0.02)*(W-PL-8),Y=v=>PT+(hi-v)/sp*(H-PT-PB);
+  let g='';
+  for(let k=0;k<=4;k++){const v=lo+sp*k/4;g+=`<line x1="${PL}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${PL-4}" y="${Y(v)+3}" font-size="10" text-anchor="end" fill="gray">${f(v.toFixed(1))}</text>`}
+  w.forEach(dd=>{const x=X(dd.i-1);g+=`<line x1="${x}" x2="${x}" y1="${PT}" y2="${H-PB}" stroke="var(--line)" stroke-dasharray="3 3"/>`;
+    if(win<=20&&(win<=10||dd.i%2===0))g+=`<text x="${X(dd.i-0.5)}" y="${H-6}" font-size="10" text-anchor="middle" fill="gray">${dd.d.slice(8)}/${dd.d.slice(5,7)}</text>`});
+  g+=`<polyline fill="none" stroke="var(--acc)" stroke-width="1.8" points="${pts.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}"/>`;
+  // hedge marks sit on the path point where the step was crossed, at the hedge price
+  mk.forEach(m=>{const x=X(m[0]-1+m[3]),y=Y(m[1]);
+    g+=`<text x="${x}" y="${y+(m[2]>0?-4:12)}" font-size="13" text-anchor="middle" fill="var(--${m[2]>0?'up':'down'})">${m[2]>0?'▲':'▼'}<title>${dmy(r.days[m[0]-1].d)} · ${f(m[1].toFixed(2))} · ${m[2]>0?T('sell delta','ડેલ્ટા વેચો'):T('buy delta','ડેલ્ટા ખરીદો')}</title></text>`});
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';svg.innerHTML=g}
+window.onTheme=()=>cur&&open(cur,true);
+</script></body></html>

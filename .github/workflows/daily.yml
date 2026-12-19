@@ -63,7 +63,7 @@ jobs:
         env:
           BACKFILL: ${{ (inputs.backfill || inputs.results_backfill) && '1' || '' }}
         run: python collector/fetch_results.py
-      - run: python collector/build_summary.py && python collector/build_analytics.py && (python collector/build_traps.py || echo "traps failed")
+      - run: python collector/build_summary.py && python collector/build_analytics.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_zigzag.py || echo "zigzag failed")
         if: ${{ !inputs.dry_run }}
       - name: Upload data to private storage
         if: ${{ !inputs.dry_run }}

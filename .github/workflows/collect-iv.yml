@@ -64,7 +64,7 @@ jobs:
           FORCE: ${{ inputs.force && '1' || '' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: python collector/fetch_iv.py
-      - run: python collector/build_summary.py && (python collector/build_traps.py || echo "traps failed")
+      - run: python collector/build_summary.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_zigzag.py || echo "zigzag failed")
         if: ${{ !inputs.dry_run }}
       - name: Upload data to private storage
         if: ${{ !inputs.dry_run }}
