@@ -5,25 +5,25 @@
   .lv3{--lc:var(--down)} .lv2{--lc:var(--warn)} .lv1{--lc:var(--acc)} .lv0{--lc:var(--up)}
   .meter{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
   .score{width:108px;height:108px;border-radius:50%;display:grid;place-items:center;text-align:center;border:8px solid var(--lc);font-weight:700}
-  .score b{font-size:30px;display:block;line-height:1}.score span{font-size:11px;color:var(--mute);font-weight:500}
+  .score b{font-size:30px;display:block;line-height:1}.score span{font-size:12px;color:var(--mute);font-weight:600}
   .lab{font-size:20px;font-weight:700;color:var(--lc)}
   .why{margin:6px 0 0;padding-left:18px}.why li{margin:2px 0}
   .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:12px 14px}
-  .tile{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--soft)}
-  .tile .n{font-size:11.5px;color:var(--mute)}.tile .v{font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
-  .tile.bad{border-color:color-mix(in srgb,var(--down) 50%,var(--line))}
-  h3{margin:0;font-size:14px;padding:12px 14px 0}
+  .tile{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);box-shadow:0 1px 3px rgba(16,24,40,.06);display:grid;gap:3px}
+  .tile .n{font-size:13.5px;font-weight:700;color:var(--ink);letter-spacing:.01em}.tile .v{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}.tile .c{font-weight:700;font-size:13px}.tile .c .mute{font-size:12px;font-weight:600}
+  .tile.bad{border-color:color-mix(in srgb,var(--down) 55%,var(--line));background:color-mix(in srgb,var(--down) 6%,var(--card))}
+  h3{margin:0;font-size:15px;font-weight:800;padding:12px 14px 0}
   .al{border-left:4px solid var(--lc);padding:8px 12px;margin:8px 14px;background:var(--soft);border-radius:0 8px 8px 0}
-  .al .t{font-weight:650}.al .d{color:var(--mute);font-size:12.5px;margin-top:2px}
+  .al .t{font-weight:700}.al .d{color:var(--mute);font-size:13px;font-weight:500;margin-top:2px}
   .al .d b{color:var(--ink)}
-  .lvl{display:inline-block;padding:1px 7px;border-radius:9px;font-size:10.5px;font-weight:700;color:#fff;background:var(--lc);vertical-align:1px}
+  .lvl{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:700;color:#fff;background:var(--lc);vertical-align:1px}
   .sc{padding:10px 14px;border-top:1px solid var(--line)}
   .sc .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
   .sc .h a{font-weight:700;color:var(--ink);text-decoration:none;font-size:14px}
   .sc .it{border-left:3px solid var(--lc);padding:3px 10px;margin:6px 0 0}
   .nw{padding:9px 14px;border-top:1px solid var(--line);display:grid;grid-template-columns:10px 1fr;gap:10px}
   .nw i{width:9px;height:9px;border-radius:50%;background:var(--lc);margin-top:5px}
-  .nw a.tt{color:var(--ink);text-decoration:none;font-weight:550}.nw a.tt:hover{text-decoration:underline}
+  .nw a.tt{color:var(--ink);text-decoration:none;font-weight:650}.nw a.tt:hover{text-decoration:underline}
   .ev{display:grid;grid-template-columns:86px 1fr;gap:8px;padding:7px 14px;border-top:1px solid var(--line)}
   .chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px}
   .chips button{padding:3px 10px;font-size:12px;border-radius:14px}
@@ -31,7 +31,7 @@
   .ban{padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px}
   .tabbar{position:sticky;top:var(--hh,58px);z-index:4;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--bg);padding:4px 0}
   .tabbar button{padding:10px 8px;font-weight:600;font-size:13.5px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tabbar button b{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:11.5px}
+  .tabbar button b{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:12px;font-weight:700}
   .tabbar button.on b{background:rgba(255,255,255,.25);color:#fff}
   [data-pane]{display:none} [data-pane].show{display:block} .grid[data-pane].show{display:grid}
   .why{columns:2;column-gap:24px}
@@ -97,7 +97,7 @@ function drawRisk(){const r=N&&N.risk;const m=(T&&T.market)||[];
 
 function drawMarkets(){const mk=(N&&N.markets)||[];
   $('mk').innerHTML=mk.map(x=>{const bad=(x.k==='INDIAVIX'||x.k==='VIX'||x.k==='USDINR'||x.k==='BRENT')?x.chg>3||(x.k==='USDINR'&&x.chg>.4):x.chg<-1.5;
-    return `<div class="tile${bad?' bad':''}" title="${x.t}"><div class="n">${W(x.n)}</div><div class="v">${(+x.last).toLocaleString('en-IN',{maximumFractionDigits:2})}</div><div>${pc(x.chg,x.k==='US10Y'?'':'%')} <span class="mute" style="font-size:11px">${L('5d','5 દિ')} ${pc(x.wk)}</span></div></div>`}).join('')||'<div class="empty">'+L('No data yet','હજુ ડેટા નથી')+'</div>';
+    return `<div class="tile${bad?' bad':''}" title="${x.t}"><div class="n">${W(x.n)}</div><div class="v">${(+x.last).toLocaleString('en-IN',{maximumFractionDigits:2})}</div><div class="c">${pc(x.chg,x.k==='US10Y'?'':'%')} <span class="mute">${L('5d','5 દિ')} ${pc(x.wk)}</span></div></div>`}).join('')||'<div class="empty">'+L('No data yet','હજુ ડેટા નથી')+'</div>';
   $('mkn').textContent=L('Change vs previous close. US futures trade almost 24 hours, so they show tonight\'s mood before Nifty opens. Hover a tile for its time (IST).','આગલા બંધ ભાવ સામે ફેરફાર. US ફ્યુચર લગભગ 24 કલાક ચાલે છે, એટલે નિફ્ટી ખુલે તે પહેલા રાતનો મૂડ બતાવે છે. ટાઇલ પર કર્સર રાખો તો સમય (IST) દેખાશે.')}
 
 function drawEvents(){const ev=(N&&N.events)||[];const td=new Date().toISOString().slice(0,10);
