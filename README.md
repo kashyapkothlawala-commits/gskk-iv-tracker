@@ -40,6 +40,8 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Page bhav no rasto (kalak na bhav hoy to te, nahitar Open → Low/High → Close) 1.5 % hedge step thi chalave chhe: ketli vaar delta neutral karvu padyu (Hedges) ane ketli vaar ulti disha ma (Zigzag). Step page par badlay.
 - 1D / 2D / 5D / 10D / 20D, RV (High/Low thi) vs IV. **Long gamma** list: zigzag vadhu ane RV/IV 1 thi vadhu. **Short gamma** list: IV movement karta vadhu ane zigzag ochho.
 
+- **Backtest**: Actions → *Zigzag backtest* → Run workflow. `collector/backtest_zigzag.py` 2011 thi darek 5 divase top 10 long/short picks no delta-hedged ATM straddle chalave chhe ane parinam `zigzag.html` na niche dekhay chhe (2022 pehla sachi IV nathi, etle 20D HV ne IV ganai chhe).
+
 ## Login ane free/paid access (Supabase)
 1. https://supabase.com par free account ane navo project banavo (Region: Mumbai).
 2. Project → **SQL Editor** ma `supabase/setup.sql` paste karo, chhelli line ma `YOUR_EMAIL@gmail.com` ni jagya e tamaro email lakho, ane **Run** karo.
