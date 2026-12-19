@@ -22,11 +22,19 @@ SEASON = {1, 2, 4, 5, 7, 8, 10, 11}       # months when most quarterly results c
 KEEP_DAYS = 3
 
 
+NOISE = ('intimation', 'clarification', 'sought', 'newspaper', 'trading window',
+         'analyst', 'investor meet', 'earnings call', 'con. call', 'conference call')
+
+
+def is_noise(text):
+    """date announcements, exchange clarifications, newspaper ads, calls: not the result itself"""
+    t = (text or '').lower()[:200]
+    return any(w in t for w in NOISE)
+
+
 def is_result_filing(desc, text):
     d, t = (desc or '').lower(), (text or '').lower()
-    # date announcements, exchange clarifications, newspaper ads, calls: not the result itself
-    if any(w in d or w in t[:200] for w in ('intimation', 'clarification', 'sought', 'newspaper', 'trading window',
-                                             'analyst', 'investor meet', 'earnings call', 'con. call', 'conference call')):
+    if is_noise(d) or is_noise(t):
         return False
     return 'financial result' in d or ('outcome' in d and 'result' in t)
 
@@ -146,7 +154,8 @@ def main():
     if not (nf or nd or bf or bd):
         raise SystemExit('NSE and BSE gave no data')
     # one item per company per day, with the source(s) where it was filed
-    items = {it['id']: it for it in (prev or {}).get('items', [])}
+    # items saved by an older, looser filter are dropped again
+    items = {it['id']: it for it in (prev or {}).get('items', []) if not (it['k'] == 'result' and is_noise(it.get('head')))}
     for src, rows in (('NSE', nf), ('BSE', bf)):
         for sym, t, head, url in sorted(rows, key=lambda r: r[1]):
             iid = 'R:%s:%s' % (sym, t.date().isoformat())
