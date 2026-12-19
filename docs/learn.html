@@ -91,7 +91,7 @@ const G=[
 
 ['movement','movement.html',['Movement','મૂવમેન્ટ'],
  ['How much each script moves in a day: last day, 5 days, 20 days and 6 months.','દરેક સ્ક્રિપ્ટ એક દિવસમાં કેટલી હાલે છે: છેલ્લો દિવસ, 5 દિવસ, 20 દિવસ અને 6 મહિના.'],
- [['Range % = (High − Low) ÷ Close × 100: the day\'s total swing.','Range % = (High − Low) ÷ Close × 100: દિવસનો કુલ ઉપર-નીચે.'],
+ [['Range % = True Range % = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100: the day\'s total swing including the overnight gap.','Range % = True Range % = max(High − Low, High − આગલો Close, આગલો Close − Low) ÷ Close × 100: રાતના ગેપ સાથે દિવસનો કુલ ઉપર-નીચે.'],
   ['Avg 5D / 20D / 6M range, Max 6M range, average |Chg|, and 6-month high / low.','Avg 5D / 20D / 6M રેન્જ, Max 6M રેન્જ, સરેરાશ |Chg|, અને 6 મહિનાનો High / Low.'],
   ['Click a script: a bar for each day (1M to 15Y) and its daily OHLC table.','સ્ક્રિપ્ટ પર ક્લિક કરો: દરેક દિવસની લાઇન (1M થી 15Y) અને રોજનું OHLC ટેબલ.']],
  [['Avg 5D above Avg 20D = the stock is moving more than usual right now.','Avg 5D, Avg 20D કરતાં વધુ = હાલ શેર સામાન્ય કરતાં વધુ હાલે છે.'],
@@ -119,7 +119,7 @@ const G=[
 ['sheets','sheets.html',['Excel Sheets','એક્સેલ શીટ'],
  ['Downloadable Excel files that update themselves: ATM IV history and daily movement history.','આપો-આપ અપડેટ થતી Excel ફાઇલ ડાઉનલોડ કરો: ATM IV હિસ્ટ્રી અને ડેઇલી મૂવમેન્ટ હિસ્ટ્રી.'],
  [['<b>IV_History.xlsx</b>: one row per script per day with the morning, 12 PM and closing ATM IV, and the day\'s change.','<b>IV_History.xlsx</b>: દરેક સ્ક્રિપ્ટ, દરેક દિવસની એક લાઇન: સવારે 9:30, બપોરે 12:00 અને સાંજે 3:25 ની ATM IV, અને દિવસનો ફેરફાર.'],
-  ['<b>Movement_YEAR.xlsx</b>: date-wise Open, High, Low, Close, Chg %, Range % and Volume of every script, one file per year from 2011.','<b>Movement_વર્ષ.xlsx</b>: દરેક સ્ક્રિપ્ટના તારીખ-વાર Open, High, Low, Close, Chg %, Range % અને Volume, 2011 થી દરેક વર્ષની એક ફાઇલ.']],
+  ['<b>Movement_YEAR.xlsx</b>: date-wise Open, High, Low, Close, Chg %, True Range % and Volume of every script, one file per year from 2011.','<b>Movement_વર્ષ.xlsx</b>: દરેક સ્ક્રિપ્ટના તારીખ-વાર Open, High, Low, Close, Chg %, True Range % અને Volume, 2011 થી દરેક વર્ષની એક ફાઇલ.']],
  [['Days before 21-12-2026 come from your Excel: Morning IV = 10:00 AM, Closing IV = closing ATM IV at 3:30 PM. From 21-12-2026 the live collector saves 9:30 AM, 12:00 PM and 3:25 PM. The "Times" column shows the times of each row.','21-12-2026 પહેલાના દિવસો તમારા Excel માંથી: સવારની IV = 10:00, ક્લોઝિંગ IV = 3:30 ની ક્લોઝિંગ ATM IV. 21-12-2026 થી લાઇવ કલેક્ટર સવારે 9:30, બપોરે 12:00 અને સાંજે 3:25 ની IV સેવ કરે છે. "Times" કૉલમ દરેક લાઇનનો સમય બતાવે છે.'],
   ['Blank cell = no reading saved for that time. Newest day is on top.','ખાલી ખાનું = તે સમયની IV સેવ નથી. સૌથી નવો દિવસ ઉપર.']],
  [['Filter one script in Excel and compare its 9:30, 12:00 and 3:25 IV to see how IV moves inside the day.','Excel માં એક સ્ક્રિપ્ટ ફિલ્ટર કરો અને 9:30, 12:00, 3:25 ની IV સરખાવો: દિવસ દરમિયાન IV કેવી રીતે બદલાય છે તે દેખાશે.'],

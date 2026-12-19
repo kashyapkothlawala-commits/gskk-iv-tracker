@@ -15,6 +15,8 @@ import csv, datetime as dt, glob, hashlib, json, os, sys
 
 import xlsxwriter
 
+from build_analytics import true_range
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
 OUT = os.path.join(DATA, 'sheets')
@@ -81,7 +83,8 @@ def move_rows():
             chg = round((c / prev - 1) * 100, 2) if prev else None
             if chg is not None and abs(chg) >= SPLIT_CHG:
                 chg = None
-            rng = round((h - l) / c * 100, 2) if h and l else None
+            rng = true_range(h, l, c, prev)
+            rng = round(rng, 2) if rng is not None else None
             rows.append((day, d['symbol'], o, h, l, c, prev, chg, rng, vol or None))
             prev = c
     rows.sort(key=lambda r: r[1])
@@ -158,11 +161,11 @@ def build_moves(sec, old):
             continue
         meta = write(name, 'Movement %s' % year,
                      ['GSKK VolEdge - daily movement of every NSE F&O script in %s (Angel One daily candles)' % year,
-                      'Chg % = Close / previous Close - 1. Range % = (High - Low) / Close x 100 (same as the Movement page).',
+                      'Chg % = Close / previous Close - 1. True Range % = max(High - Low, High - prev Close, prev Close - Low) / Close x 100 (same as the Movement page).',
                       'Chg % is left blank on a day with a 30 % or bigger jump (almost always a split or bonus).',
                       'One file per year from 2011. The current year is rebuilt after the 4 PM daily run.',
                       'Newest day on top; use the filter arrows on row 1.'],
-                     ['Date', 'Script', 'Sector', 'Open', 'High', 'Low', 'Close', 'Prev Close', 'Chg %', 'Range %', 'Volume'],
+                     ['Date', 'Script', 'Sector', 'Open', 'High', 'Low', 'Close', 'Prev Close', 'Chg %', 'True Range %', 'Volume'],
                      [12, 16, 12, 10, 10, 10, 10, 11, 9, 9, 14], data,
                      {0: 'date', 3: 'num', 4: 'num', 5: 'num', 6: 'num', 7: 'num', 8: 'pct', 9: 'pct', 10: 'int'})
         meta.update(year=year, hash=h)

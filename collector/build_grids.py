@@ -18,6 +18,8 @@ import datetime as dt, glob, json, os
 
 import xlsxwriter
 
+from build_analytics import true_range
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -81,10 +83,10 @@ def series_move(old, pxs):
         for i in range(1, len(rows)):
             day, _, h, l, c = rows[i][:5]
             p = rows[i - 1][4]
-            if day < MOVE_FROM or not (h and l and p):
+            if day < MOVE_FROM:
                 continue
-            tr = max(h - l, h - p, p - l) / c * 100
-            if tr >= 30:   # split / bonus day
+            tr = true_range(h, l, c, p)
+            if tr is None:
                 continue
             out.setdefault(d['symbol'], {}).setdefault(day, round(tr, 2))
     return out
