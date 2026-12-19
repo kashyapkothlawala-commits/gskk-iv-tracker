@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movement sheet (daily move %) · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=3"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#05231e"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script></head>
+<style>
+#t th{font-size:11px;line-height:1.15;text-align:center;padding:5px 6px}#t td{padding:5px 7px;font-size:12.5px}
+#t td:first-child,#t td:nth-child(2){background:var(--card)}
+#t .sm{background:color-mix(in srgb,var(--warn) 14%,var(--card))!important;font-weight:600}
+#t .lastc{outline:2px solid var(--acc);outline-offset:-2px}
+#t td.q3{background:color-mix(in srgb,#f59e0b 22%,var(--card))!important}#t td.q4{background:color-mix(in srgb,#f97316 42%,var(--card))!important;font-weight:700}
+#t td.q2{background:color-mix(in srgb,#3b82f6 14%,var(--card))!important}#t td.q1{background:color-mix(in srgb,#3b82f6 30%,var(--card))!important}
+</style><style id="frz"></style>
+<body>
+<header><div><h1 data-en="Movement sheet (daily move %)">મૂવમેન્ટ શીટ (રોજની મૂવમેન્ટ %)</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><select id="yr" title="વર્ષ" data-en-title="Year"></select><select id="sec"></select>
+<input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" style="width:140px">
+<label class="sub" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="live" checked><span data-en="Current F&amp;O only">હાલની F&amp;O જ</span></label>
+<button id="dl" data-en="Year CSV">વર્ષ CSV</button><button id="xl" class="on" data-en="⬇ Full Excel">⬇ આખી Excel</button></div></header>
+<main>
+<section class="card"><div class="box sub" id="cnt"></div><div class="wrap"><table id="t"></table></div>
+<div class="note" data-en="Daily movement % of every script from 2019, date by date. Up to 06-11-2026 from your AIO Excel Sheet2; other days true range = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100 (same formula as your Excel VOL sheet; the Excel used futures, the site uses the cash price). Yellow = Last and average of 2 / 5 / 10 / 20 days. Orange / blue = above / below the script's average for that year. Updates after the 4 PM daily run.">2019 થી દરેક સ્ક્રિપ્ટની રોજની મૂવમેન્ટ %, તારીખ-વાર. 06-11-2026 સુધી તમારી AIO Excel ની Sheet2; બાકીના દિવસો true range = max(High − Low, High − આગલો Close, આગલો Close − Low) ÷ Close × 100 (તમારી Excel ની VOL શીટ જેવી જ ફોર્મ્યુલા; Excel માં ફ્યુચર્સ ભાવ, સાઇટ પર કેશ ભાવ). પીળું = Last અને 2 / 5 / 10 / 20 દિવસની સરેરાશ. કેસરી / વાદળી = તે વર્ષની સરેરાશથી વધુ / ઓછું. સાંજે 4 વાગ્યાના ડેઇલી રન પછી અપડેટ.</div></section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>window.GRID={k:'move',xl:'MOVEMENT_Sheet.xlsx'}</script>
+<script src="grid.js"></script>
+</body></html>
