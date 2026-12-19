@@ -66,3 +66,33 @@ create policy "data: admin uploads" on storage.objects
 drop policy if exists "data: admin replaces uploads" on storage.objects;
 create policy "data: admin replaces uploads" on storage.objects
   for update to authenticated using (bucket_id = 'data' and name like 'uploads/%' and public.is_admin());
+
+-- 5) Downloads (Excel / CSV) only for the admin and for members you allow (Admin page -> "Download" tick).
+--    Everyone with access still sees the data on the website. Run this part once, any time.
+alter table public.members add column if not exists can_download boolean not null default false;
+
+create or replace function public.can_download() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from members
+    where lower(email) = my_email()
+      and (plan = 'admin' or (plan in ('free','paid') and can_download
+           and (expires_on is null or expires_on >= (now() at time zone 'Asia/Kolkata')::date)))
+  )
+$$;
+
+drop function if exists public.my_access();
+create function public.my_access() returns table(email text, plan text, expires_on date, ok boolean, can_dl boolean)
+language sql stable security definer set search_path = public as $$
+  select my_email(), m.plan, m.expires_on, public.has_access(), public.can_download()
+  from (select 1) x left join members m on lower(m.email) = my_email()
+$$;
+grant execute on function public.my_access(), public.can_download() to authenticated;
+
+-- the Excel files (sheets/) only for those allowed to download; uploads/ only for admins
+drop policy if exists "data: members can read" on storage.objects;
+create policy "data: members can read" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'data' and public.has_access()
+    and (name not like 'sheets/%' or public.can_download())
+    and (name not like 'uploads/%' or public.is_admin()));

@@ -36,6 +36,7 @@ async function dl(btn){const name=btn.dataset.f,t=btn.textContent;btn.disabled=t
 const mb=kb=>kb==null?'':(kb/1024).toFixed(1)+' MB';
 const head=`<tr><th class="l">${L('File','ફાઇલ')}</th><th>${L('From','થી')}</th><th>${L('To','સુધી')}</th><th>${L('Scripts','સ્ક્રિપ્ટ')}</th><th>${L('Rows','લાઇન')}</th><th>${L('Size','સાઇઝ')}</th><th></th></tr>`;
 const row=x=>`<tr><td class="l"><b>${x.file}</b></td><td>${dmy(x.from)}</td><td>${dmy(x.to)}</td><td>${x.scripts}</td><td>${(x.rows||0).toLocaleString('en-IN')}</td><td>${mb(x.kb)}</td><td><button class="on" data-f="${x.file}">⬇ ${L('Download Excel','Excel ડાઉનલોડ')}</button></td></tr>`;
+ready.then(()=>{if(!CANDL)$('upd').textContent=L('Downloads are only for the admin. Ask the admin for download access.','ડાઉનલોડ ફક્ત એડમિન માટે છે. ડાઉનલોડની છૂટ માટે એડમિનને કહો.')});
 getJSON('data/sheets/info.json').then(d=>{
   $('upd').textContent=L('Updated: ','અપડેટ: ')+dmy(d.upd)+' '+(d.upd||'').slice(11);
   $('tiv').innerHTML=head+(d.iv?row(d.iv):'');

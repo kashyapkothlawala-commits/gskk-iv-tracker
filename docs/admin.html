@@ -17,6 +17,7 @@
     <button data-d="30" data-en="+1 month">+1 મહિનો</button><button data-d="90" data-en="+3 months">+3 મહિના</button><button data-d="365" data-en="+1 year">+1 વર્ષ</button><button data-d="0" data-en="No expiry">એક્સપાયરી નહીં</button>
     <input id="am" type="number" placeholder="રકમ ₹" data-en-ph="Amount ₹" style="width:110px">
     <input id="nt" placeholder="નોંધ (નામ, ફોન…)" data-en-ph="Note (name, phone…)" style="min-width:200px">
+    <label class="sub" style="display:flex;gap:4px;align-items:center" title="ટિક કરો તો આ મેમ્બર CSV / Excel ડાઉનલોડ કરી શકે. ટિક ન હોય તો ફક્ત વેબસાઇટ પર જોઈ શકે." data-en-title="Tick to let this member download CSV / Excel. Untick = view on the website only."><input type="checkbox" id="cd"><span data-en="Can download">ડાઉનલોડ છૂટ</span></label>
     <button id="save" class="on" data-en="Save">સેવ</button><span id="msg" class="sub"></span>
   </div>
   <div class="note" style="padding:8px 0 0" data-en="The member creates a &quot;New account&quot; on the website with this same email. Access starts as soon as you add the email here, and stops automatically at expiry.">મેમ્બર પોતે વેબસાઇટ પર આ જ ઈમેલથી "નવું એકાઉન્ટ" બનાવે. તમે અહીં ઈમેલ ઉમેરો એટલે તરત ઍક્સેસ મળશે. એક્સપાયરી પૂરી થાય એટલે ઍક્સેસ આપોઆપ બંધ.</div>
@@ -45,10 +46,10 @@ async function load(){await ready;
   draw()}
 function draw(){const q=$('q').value.toLowerCase();
   table($('t'),[['email',L('Email','ઈમેલ'),null,'l'],['plan',L('Plan','પ્લાન'),v=>v.toUpperCase()],['st',L('Status','સ્થિતિ'),v=>v==='A'?'<span class="up">'+L('Active','ચાલુ')+'</span>':'<span class="down">'+(v==='B'?L('Blocked','બ્લોક'):L('Expired','પૂરું'))+'</span>'],
-    ['expires_on',L('Expiry','એક્સપાયરી'),v=>v?dmy(v):'—'],['amount','₹',f],['note',L('Note','નોંધ'),null,'l'],['added_on',L('Added','ઉમેર્યું'),dmy],
+    ['expires_on',L('Expiry','એક્સપાયરી'),v=>v?dmy(v):'—'],['amount','₹',f],['can_download',L('Download','ડાઉનલોડ'),v=>v?'<span class="up">✓</span>':'—'],['note',L('Note','નોંધ'),null,'l'],['added_on',L('Added','ઉમેર્યું'),dmy],
     ['email','',()=>'<button class="ed">'+L('Edit','બદલો')+'</button> <button class="rm">'+L('Remove','કાઢો')+'</button>']],rows.filter(r=>r.email.includes(q)),{sort:'added_on',dir:-1})}
 $('t').addEventListener('click',async e=>{const tr=e.target.closest('tr');if(!tr)return;const r=rows.find(x=>x.email===tr.dataset.s);if(!r)return;
-  if(e.target.classList.contains('ed')){$('em').value=r.email;$('pl').value=r.plan;$('ex').value=r.expires_on||'';$('am').value=r.amount??'';$('nt').value=r.note||'';scrollTo(0,0)}
+  if(e.target.classList.contains('ed')){$('em').value=r.email;$('pl').value=r.plan;$('ex').value=r.expires_on||'';$('am').value=r.amount??'';$('nt').value=r.note||'';$('cd').checked=!!r.can_download;scrollTo(0,0)}
   if(e.target.classList.contains('rm')&&!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent=L('Sure?','પાકું?');return}
   if(e.target.classList.contains('rm')){await SB.from('members').delete().eq('email',r.email);load()}});
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;
@@ -56,8 +57,9 @@ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const d=+b.datas
   base.setDate(base.getDate()+d);$('ex').value=base.toISOString().slice(0,10)});
 $('save').onclick=async()=>{const email=$('em').value.trim().toLowerCase();if(!email.includes('@')){$('msg').textContent=L('Enter a valid email','ઈમેલ બરાબર નાખો');return}
   const rec={email,plan:$('pl').value,expires_on:$('ex').value||null,amount:$('am').value===''?null:+$('am').value,note:$('nt').value||null};
+  if(!rows.length||'can_download' in rows[0])rec.can_download=$('cd').checked;   // column exists after part 5 of supabase/setup.sql
   const {error}=await SB.from('members').upsert(rec);$('msg').textContent=error?error.message:L('Saved: ','સેવ થયું: ')+email;
-  if(!error){['em','ex','am','nt'].forEach(i=>$(i).value='');load()}};
+  if(!error){['em','ex','am','nt'].forEach(i=>$(i).value='');$('cd').checked=false;load()}};
 $('q').oninput=draw;
 $('upb').onclick=async()=>{const file=$('upf').files[0];if(!file){$('upm').textContent=L('Pick the Excel file first','પહેલા Excel ફાઇલ પસંદ કરો');return}
   $('upb').disabled=true;$('upm').textContent=L('Uploading… (a 35 MB file takes a minute)','અપલોડ થાય છે… (35 MB ફાઇલમાં એક મિનિટ લાગે)');
