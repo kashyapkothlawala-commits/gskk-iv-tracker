@@ -31,7 +31,10 @@ function applyLang(root=document){
     ['chain',L('Option Chain','ઓપ્શન ચેઇન'),'<path d="M4 6h16M4 12h16M4 18h16M12 3v18"/>'],
     ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>']];
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',TOOLS.map(([p,n,ic])=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ic}</svg>${n}</a>`).join(''));
+  // Learn / how-to-use guide: menu link, plus a "? How to use" button on every page that opens its part of the guide
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl${page==='learn'?' on':''}" href="learn.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/></svg>${L('Learn / How to use','શીખો / કેવી રીતે વાપરવું')}</a>`);
   const h=document.querySelector('header');
+  if(h&&page!=='learn'){const t=h.querySelector('.tools')||h;t.insertAdjacentHTML('beforeend',`<a class="helpbtn" href="learn.html#${page}" title="${L('What this page shows and how to use it','આ પેજ શું બતાવે છે અને કેવી રીતે વાપરવું')}">? ${L('How to use','કેવી રીતે વાપરવું')}</a>`)}
   if(h){const b=document.createElement('button');b.className='menu';b.textContent='☰';b.onclick=()=>document.body.classList.toggle('navopen');h.prepend(b)}
   document.addEventListener('click',e=>{if(document.body.classList.contains('navopen')&&!e.target.closest('.side,.menu'))document.body.classList.remove('navopen')});
   const tb=side.querySelector('#themeBtn');

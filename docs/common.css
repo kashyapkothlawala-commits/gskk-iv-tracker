@@ -87,3 +87,6 @@
   .wrap::-webkit-scrollbar-corner{background:var(--soft)}
   .wrap.drag{cursor:grabbing;user-select:none}
   body.app>main{min-width:0}
+  /* "? How to use" button in each page header (links to learn.html) */
+  .helpbtn{display:inline-flex;align-items:center;padding:6px 11px;border:1px solid color-mix(in srgb,var(--acc) 40%,var(--line));border-radius:7px;color:var(--acc);text-decoration:none;font-weight:700;font-size:13px;background:color-mix(in srgb,var(--acc) 7%,var(--card))}
+  .helpbtn:hover{background:color-mix(in srgb,var(--acc) 14%,var(--card))}
