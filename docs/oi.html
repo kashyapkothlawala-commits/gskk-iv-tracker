@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OI Buildup · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<style>
+  .cnt{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .cnt button{text-align:left;padding:10px 12px;border-radius:10px;background:var(--card)}
+  .cnt button b{display:block;font-size:20px}
+  .cnt button span{font-size:12px;color:var(--mute)}
+  .cnt button.on span{color:#fff}
+</style></head>
+<body>
+<header><div><h1 data-en="OI Buildup">OI બિલ્ડઅપ</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<section class="cnt" id="cnt"></section>
+<section class="card"><div class="wrap"><table id="t"></table></div>
+<div class="note" data-en="From current-month futures at the last slot. Price change = vs yesterday's close. OI change = vs yesterday's last snapshot. Long buildup = price up + OI up · Short buildup = price down + OI up · Short covering = price up + OI down · Long unwinding = price down + OI down. Unusual = option strikes where today's volume is 2× or more of their OI (shown as strike and volume ÷ OI). Click a row for its option chain. This is data, not advice.">કરંટ મહિનાના ફ્યુચર પરથી, છેલ્લા સ્લોટ પ્રમાણે. ભાવ ફેરફાર = ગઈકાલના ક્લોઝ સામે. OI ફેરફાર = ગઈકાલના છેલ્લા સ્નેપશોટ સામે. લોંગ બિલ્ડઅપ = ભાવ ↑ + OI ↑ · શોર્ટ બિલ્ડઅપ = ભાવ ↓ + OI ↑ · શોર્ટ કવરિંગ = ભાવ ↑ + OI ↓ · લોંગ અનવાઇન્ડિંગ = ભાવ ↓ + OI ↓. અસામાન્ય = જે સ્ટ્રાઇકમાં આજનું વોલ્યુમ OI કરતાં 2 ગણું કે વધુ છે (સ્ટ્રાઇક અને વોલ્યુમ ÷ OI). રો પર ક્લિક કરો એટલે એની ઓપ્શન ચેઇન ખુલશે. આ ડેટા છે, સલાહ નથી.</div></section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const BU={LB:L('Long buildup','લોંગ બિલ્ડઅપ'),SB:L('Short buildup','શોર્ટ બિલ્ડઅપ'),SC:L('Short covering','શોર્ટ કવરિંગ'),LU:L('Long unwinding','લોંગ અનવાઇન્ડિંગ')};
+const big=v=>{if(v==null)return '';const a=Math.abs(v);return (v<0?'-':'')+(a>=1e7?(a/1e7).toFixed(2)+'Cr':a>=1e5?(a/1e5).toFixed(2)+'L':a>=1e3?(a/1e3).toFixed(1)+'K':Math.round(a))};
+const TABS=[['ALL',L('All','બધા')],['LB',BU.LB],['SB',BU.SB],['SC',BU.SC],['LU',BU.LU],['GA',L('Top gainers','ટોપ ગેઇનર્સ')],['LO',L('Top losers','ટોપ લૂઝર્સ')],['UA',L('Unusual options','અસામાન્ય ઓપ્શન')]];
+let all=[],tb,tab='ALL';
+const cols=[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['px','FUT',f],['chg',L('Price %','ભાવ %'),v=>v==null?'':sgn(v)+'%'],['oi','OI',big],['oic',L('OI change %','OI ફેરફાર %'),v=>v==null?'':sgn(v)+'%'],
+  ['bu',L('Buildup','બિલ્ડઅપ'),v=>v?'<span class="pill '+(v==='LB'||v==='SC'?'buy':'sell')+'">'+BU[v]+'</span>':'','l'],['pcr','PCR',f,'',L('Put OI ÷ Call OI (near ATM). Above 1 = more puts written.','પુટ OI ÷ કોલ OI (ATM પાસે). 1 થી વધુ = વધુ પુટ લખાયા.')],
+  ['mp',L('Max pain','મેક્સ પેઇન'),f],['sup',L('Support','સપોર્ટ'),f,'',L('Strike with the highest put OI','સૌથી વધુ પુટ OI વાળી સ્ટ્રાઇક')],['res',L('Resistance','રેઝિસ્ટન્સ'),f,'',L('Strike with the highest call OI','સૌથી વધુ કોલ OI વાળી સ્ટ્રાઇક')],
+  ['vol',L('FUT volume','FUT વોલ્યુમ'),big],['ov',L('Option volume','ઓપ્શન વોલ્યુમ'),big],['uan',L('Unusual','અસામાન્ય'),(v,r)=>r.ua.map(u=>`<span class="pill">${f(u[1])} ${u[0]} ×${u[2]}</span>`).join(''),'l']];
+getJSON('data/oi.json').then(d=>{all=d.rows.map(r=>({...r,uan:r.ua.length?Math.max(...r.ua.map(u=>u[2])):0}));
+  $('upd').textContent=L('Snapshot: ','સ્નેપશોટ: ')+dmy(d.t)+' '+(d.t||'').slice(11)+' · '+all.length+L(' scripts',' સ્ક્રિપ્ટ')+(all.every(r=>r.oic==null)?L(' · OI change shows from the 2nd day',' · OI ફેરફાર બીજા દિવસથી દેખાશે'):'');
+  tb=table($('t'),cols,all,{sort:'oic',dir:-1,click:s=>location.href='chain.html#'+encodeURIComponent(s)});counts();filt()})
+  .catch(()=>{$('t').innerHTML='<tr><td class="l mute">'+L('No OI data yet. It fills in from the next market slot.','હજુ OI ડેટા નથી. આગલા માર્કેટ સ્લોટથી ભરાશે.')+'</td></tr>'});
+function counts(){const n=k=>k==='ALL'?all.length:k==='GA'?all.filter(r=>r.chg>0).length:k==='LO'?all.filter(r=>r.chg<0).length:k==='UA'?all.filter(r=>r.uan).length:all.filter(r=>r.bu===k).length;
+  $('cnt').innerHTML=TABS.map(([k,l])=>`<button data-k="${k}" class="${k===tab?'on':''}"><b>${n(k)}</b><span>${l}</span></button>`).join('')}
+$('cnt').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.k;counts();filt()};
+function filt(){if(!tb)return;const q=$('q').value.toUpperCase();
+  let rows=all.filter(r=>r.s.includes(q));
+  if(tab==='GA')rows=rows.filter(r=>r.chg>0).sort((a,b)=>b.chg-a.chg).slice(0,25);
+  else if(tab==='LO')rows=rows.filter(r=>r.chg<0).sort((a,b)=>a.chg-b.chg).slice(0,25);
+  else if(tab==='UA')rows=rows.filter(r=>r.uan);
+  else if(tab!=='ALL')rows=rows.filter(r=>r.bu===tab);
+  tb.set(rows)}
+$('q').oninput=filt;
+$('dl').onclick=()=>saveCSV('oi_buildup.csv',[cols.map(c=>c[1])].concat(all.map(r=>cols.map(c=>c[0]==='bu'?BU[r.bu]||'':c[0]==='uan'?r.ua.map(u=>u[1]+u[0]+' x'+u[2]).join(' | '):r[c[0]]))));
+</script></body></html>

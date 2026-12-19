@@ -23,6 +23,12 @@ function applyLang(root=document){
     '<div class="grow"></div><div class="foot"><div id="who"></div><button id="langBtn">'+L('ગુજરાતી માં જુઓ','View in English')+'</button><button id="themeBtn"></button></div>';
   document.body.prepend(side);document.body.classList.add('app');
   if(page==='admin')side.querySelector('.adm').style.display='flex',side.querySelector('.adm').classList.add('on');
+  // option tools: straddle chart, strategy builder, option chain, OI buildup (listed just above Admin)
+  const TOOLS=[['straddle',L('Straddle Chart','સ્ટ્રેડલ ચાર્ટ'),'<path d="M3 12c2.5-7 5.5-7 9 0s6.5 7 9 0"/>'],
+    ['strategy',L('Strategy Builder','સ્ટ્રેટેજી બિલ્ડર'),'<path d="M3 15h7l11-10"/><path d="M3 20h18"/>'],
+    ['chain',L('Option Chain','ઓપ્શન ચેઇન'),'<path d="M4 6h16M4 12h16M4 18h16M12 3v18"/>'],
+    ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>']];
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',TOOLS.map(([p,n,ic])=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ic}</svg>${n}</a>`).join(''));
   const h=document.querySelector('header');
   if(h){const b=document.createElement('button');b.className='menu';b.textContent='☰';b.onclick=()=>document.body.classList.toggle('navopen');h.prepend(b)}
   document.addEventListener('click',e=>{if(document.body.classList.contains('navopen')&&!e.target.closest('.side,.menu'))document.body.classList.remove('navopen')});

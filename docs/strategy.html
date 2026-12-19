@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy Builder · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<style>
+  .lay{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px}
+  @media (max-width:1100px){.lay{grid-template-columns:1fr}}
+  #legs td,#legs th{text-align:center;padding:6px 6px}
+  #legs td:first-child,#legs th:first-child{position:static;text-align:center}
+  #legs tbody tr{cursor:default}
+  #legs input,#legs select{padding:4px 6px;width:100%;min-width:0}
+  #legs input[type=number]{width:86px}
+  .bs{width:42px;font-weight:700}
+  .bs.b{background:color-mix(in srgb,var(--up) 16%,var(--card));color:var(--up);border-color:transparent}
+  .bs.s{background:color-mix(in srgb,var(--down) 16%,var(--card));color:var(--down);border-color:transparent}
+  .x{border:0;background:none;color:var(--mute);font-size:16px;padding:2px 6px}
+  .pre{display:flex;gap:6px;flex-wrap:wrap}
+  .pre button{font-size:12px;padding:4px 9px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+  .kpis div{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .kpis b{display:block;font-size:16px}
+  .kpis div>span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
+  .ctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mute)}
+  .ctl label{display:flex;gap:6px;align-items:center}
+  .ctl input[type=range]{width:130px;padding:0}
+  .fld{display:grid;gap:2px;font-size:11px;color:var(--mute)}
+  .fld input{width:110px}
+</style></head>
+<body>
+<header><div><h1 data-en="Strategy Builder">સ્ટ્રેટેજી બિલ્ડર</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" list="syms" placeholder="સ્ક્રિપ્ટ પસંદ કરો…" data-en-ph="Pick a script…" autocomplete="off"><datalist id="syms"></datalist></div></header>
+<main>
+<section class="card box">
+  <div class="row" style="align-items:flex-end">
+    <div class="row" style="gap:12px;justify-content:flex-start">
+      <div class="fld"><span data-en="Price">ભાવ</span><input id="spot" type="number" step="any"></div>
+      <div class="fld"><span>ATM IV %</span><input id="iv" type="number" step="0.1"></div>
+      <div class="fld"><span data-en="Expiry">એક્સપાયરી</span><input id="exp" type="date"></div>
+      <div class="fld"><span data-en="Lot size">લોટ સાઇઝ</span><input id="lot" type="number" min="1"></div>
+      <div class="fld"><span data-en="Strike gap">સ્ટ્રાઇક ગેપ</span><input id="gap" type="number" step="any"></div>
+    </div>
+    <div class="sub" id="meta"></div>
+  </div>
+  <div style="margin-top:12px"><span class="sub" data-en="Ready strategies:">તૈયાર સ્ટ્રેટેજી:</span> <div class="pre" id="pre" style="margin-top:6px"></div></div>
+</section>
+<div class="lay">
+<section class="card">
+  <div class="wrap" style="max-height:none"><table id="legs"><thead><tr><th data-en="B/S">B/S</th><th data-en="Type">ટાઇપ</th><th data-en="Strike">સ્ટ્રાઇક</th><th data-en="Lots">લોટ</th><th data-en="Premium">પ્રીમિયમ</th><th>IV %</th><th>Delta</th><th></th></tr></thead><tbody></tbody></table></div>
+  <div class="box row"><div class="tools"><button id="add" data-en="+ Add leg">+ લેગ ઉમેરો</button><button id="clr" data-en="Clear">સાફ કરો</button><button id="reprice" data-en="Re-price all" data-en-title="Recalculate every premium from IV" title="બધા પ્રીમિયમ IV પરથી ફરી ગણો">પ્રીમિયમ ફરી ગણો</button></div>
+  <span class="sub" data-en="Premiums are estimated from IV (Black-Scholes). Type the real price to use it.">પ્રીમિયમ IV પરથી અંદાજ છે (Black-Scholes). સાચો ભાવ ટાઇપ કરો તો એ વપરાશે.</span></div>
+  <div class="box" style="padding-top:0"><div class="kpis" id="kp"></div></div>
+</section>
+<section class="card box">
+  <div class="ctl">
+    <label><span data-en="Days ahead">કેટલા દિવસ પછી</span> <input type="range" id="dd" min="0" value="0"> <b id="ddv"></b></label>
+    <label><span data-en="IV change">IV ફેરફાર</span> <input type="range" id="dv" min="-50" max="50" value="0"> <b id="dvv"></b></label>
+  </div>
+  <svg id="chart" style="height:340px;margin-top:8px"></svg>
+  <div class="legend" data-en="Solid: profit/loss on expiry · Dashed: profit/loss on the chosen day · Vertical lines: price now and ±1 SD expected move">ઘટ્ટ લાઇન: એક્સપાયરીએ નફો/નુકસાન · ડેશ લાઇન: પસંદ કરેલા દિવસે નફો/નુકસાન · ઊભી લાઇન: હાલનો ભાવ અને ±1 SD અંદાજિત મૂવ</div>
+  <div class="wrap" style="max-height:none;margin-top:10px"><table id="grid" class="today"></table></div>
+</section>
+</div>
+<div class="note" data-en="Profit/loss is for the full position (lots × lot size). Futures are taken at today's price. Probability of profit uses a normal (log) price spread from ATM IV, without skew. This is a calculator, not advice.">નફો/નુકસાન આખી પોઝિશન (લોટ × લોટ સાઇઝ) માટે છે. ફ્યુચર આજના ભાવે ગણ્યું છે. નફાની સંભાવના ATM IV પરથી ગણી છે (સ્ક્યુ વગર). આ ફક્ત કેલ્ક્યુલેટર છે, સલાહ નથી.</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// ---- Black-Scholes (r = 0)
+const ncdf=x=>{const t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p};
+const npdf=x=>Math.exp(-x*x/2)/Math.sqrt(2*Math.PI);
+function bs(t,S,K,T,v){ // returns {p,d,g,th(per day),ve(per 1% IV)}
+  if(t==='FU')return {p:S,d:1,g:0,th:0,ve:0};
+  if(T<=1e-6||v<=0){const p=Math.max(0,t==='CE'?S-K:K-S);return {p,d:t==='CE'?(S>K?1:0):(S<K?-1:0),g:0,th:0,ve:0}}
+  const sq=Math.sqrt(T),d1=(Math.log(S/K)+v*v*T/2)/(v*sq),d2=d1-v*sq;
+  const p=t==='CE'?S*ncdf(d1)-K*ncdf(d2):K*ncdf(-d2)-S*ncdf(-d1);
+  return {p,d:t==='CE'?ncdf(d1):ncdf(d1)-1,g:npdf(d1)/(S*v*sq),th:-S*npdf(d1)*v/(2*sq)/365,ve:S*npdf(d1)*sq/100}}
+// ---- state
+let LAT={},SC={},CT={},legs=[];
+const st={spot:0,iv:20,exp:'',lot:1,gap:50};
+const now=()=>new Date();
+const expT=()=>{if(!st.exp)return 0;const e=new Date(st.exp+'T15:30:00+05:30');return Math.max(0,(e-now())/(365*864e5))};
+const dteDays=()=>Math.max(0,Math.ceil(expT()*365));
+const guessGap=p=>p<100?1:p<250?2.5:p<500?5:p<1000?10:p<2500?20:p<5000?50:100;
+const rnd=v=>Math.round(v*100)/100;
+const atm=()=>Math.round(st.spot/st.gap)*st.gap;
+Promise.all([getJSON('data/latest.json'),getJSON('data/scanner.json').catch(()=>({rows:[]})),getJSON('data/contracts.json').catch(()=>({c:{}}))]).then(([l,s,c])=>{
+  l.rows.forEach(r=>LAT[r.s]=r);s.rows.forEach(r=>SC[r.s]=r);CT=c.c||{};
+  const names=Object.keys(LAT).filter(n=>n!=='INDIAVIX').sort();
+  $('syms').innerHTML=names.map(n=>`<option value="${n}">`).join('');
+  $('upd').textContent=L('Data: ','ડેટા: ')+dmy(l.updated)+' '+(l.updated||'').slice(11);
+  const h=decodeURIComponent(location.hash.slice(1));pick(names.includes(h)?h:names.includes('NIFTY')?'NIFTY':names[0])});
+function pick(s){if(!s||!LAT[s])return;location.hash=s;$('q').value=s;
+  const r=LAT[s],c=CT[s]||{},sc=SC[s]||{},pxs=r.px?Object.values(r.px):[];
+  st.sym=s;st.spot=c.px||sc.spot||pxs.at(-1)||0;st.iv=r.iv||20;st.exp=c.exp||sc.exp||'';st.lot=c.lot||1;st.gap=c.gap||guessGap(st.spot);
+  $('spot').value=rnd(st.spot);$('iv').value=st.iv;$('exp').value=st.exp;$('lot').value=st.lot;$('gap').value=st.gap;
+  $('meta').innerHTML=(c.lot?'':'<b class="down">'+L('Lot size not known yet, type it.','લોટ સાઇઝ હજુ ખબર નથી, ટાઇપ કરો.')+'</b> ')+(r.res?L('Result ','રિઝલ્ટ ')+dmy(r.res)+' · ':'')+(r.ivp!=null?'IVP '+f(r.ivp)+'%':'');
+  preset('SS')}
+$('q').onchange=()=>pick($('q').value.trim().toUpperCase());
+['spot','iv','exp','lot','gap'].forEach(k=>$(k).onchange=()=>{st[k]=k==='exp'?$(k).value:+$(k).value;
+  if(k==='iv'||k==='spot'||k==='exp')legs.forEach(g=>{if(k==='iv')g.iv=st.iv;g.auto&&price(g)});draw()});
+// ---- legs
+const PRE=[['SS',L('Short Straddle','શોર્ટ સ્ટ્રેડલ'),[[-1,'CE',0],[-1,'PE',0]]],['SG',L('Short Strangle','શોર્ટ સ્ટ્રેંગલ'),[[-1,'CE',2],[-1,'PE',-2]]],
+  ['IC',L('Iron Condor','આયર્ન કોન્ડોર'),[[-1,'CE',2],[1,'CE',4],[-1,'PE',-2],[1,'PE',-4]]],['IF',L('Iron Fly','આયર્ન ફ્લાય'),[[-1,'CE',0],[-1,'PE',0],[1,'CE',3],[1,'PE',-3]]],
+  ['LS',L('Long Straddle','લોંગ સ્ટ્રેડલ'),[[1,'CE',0],[1,'PE',0]]],['LG',L('Long Strangle','લોંગ સ્ટ્રેંગલ'),[[1,'CE',2],[1,'PE',-2]]],
+  ['BC',L('Bull Call Spread','બુલ કોલ સ્પ્રેડ'),[[1,'CE',0],[-1,'CE',2]]],['BP',L('Bear Put Spread','બેર પુટ સ્પ્રેડ'),[[1,'PE',0],[-1,'PE',-2]]],
+  ['BuP',L('Bull Put Spread','બુલ પુટ સ્પ્રેડ'),[[-1,'PE',0],[1,'PE',-2]]],['BeC',L('Bear Call Spread','બેર કોલ સ્પ્રેડ'),[[-1,'CE',0],[1,'CE',2]]],
+  ['CC',L('Covered Call','કવર્ડ કોલ'),[[1,'FU',0],[-1,'CE',2]]],['SY',L('Long Synthetic','લોંગ સિન્થેટિક'),[[1,'CE',0],[-1,'PE',0]]]];
+$('pre').innerHTML=PRE.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+$('pre').onclick=e=>{const k=e.target.dataset.k;if(k)preset(k)};
+function preset(k){const p=PRE.find(x=>x[0]===k);legs=p[2].map(([b,t,o])=>mk(b,t,atm()+o*st.gap));draw()}
+function mk(b,t,k){const g={b,t,k:rnd(k),n:1,iv:st.iv,auto:true};price(g);return g}
+function price(g){g.p=rnd(g.t==='FU'?st.spot:bs(g.t,st.spot,g.k,expT(),g.iv/100).p)}
+$('add').onclick=()=>{legs.push(mk(1,'CE',atm()));draw()};
+$('clr').onclick=()=>{legs=[];draw()};
+$('reprice').onclick=()=>{legs.forEach(g=>{g.auto=true;price(g)});draw()};
+function drawLegs(){const T=expT();
+  $('legs').tBodies[0].innerHTML=legs.map((g,i)=>`<tr data-i="${i}"><td><button class="bs ${g.b>0?'b':'s'}" data-a="b">${g.b>0?'B':'S'}</button></td>
+    <td><select data-a="t">${['CE','PE','FU'].map(t=>`<option${t===g.t?' selected':''} value="${t}">${t==='FU'?'FUT':t}</option>`).join('')}</select></td>
+    <td><input type="number" data-a="k" step="${st.gap}" value="${g.k}"${g.t==='FU'?' disabled':''}></td>
+    <td><input type="number" data-a="n" min="1" value="${g.n}" style="width:58px"></td>
+    <td><input type="number" data-a="p" step="0.05" value="${g.p}"></td>
+    <td><input type="number" data-a="iv" step="0.1" value="${g.iv}" style="width:64px"${g.t==='FU'?' disabled':''}></td>
+    <td class="mute">${(g.b*bs(g.t,st.spot,g.k,T,g.iv/100).d).toFixed(2)}</td><td><button class="x" data-a="x" title="${L('Remove','કાઢો')}">✕</button></td></tr>`).join('')||
+    `<tr><td colspan="8" class="mute">${L('Pick a ready strategy or add a leg.','તૈયાર સ્ટ્રેટેજી પસંદ કરો અથવા લેગ ઉમેરો.')}</td></tr>`}
+$('legs').onclick=e=>{const a=e.target.dataset.a,tr=e.target.closest('tr');if(!tr||!a)return;const g=legs[+tr.dataset.i];
+  if(a==='b'){g.b=-g.b;draw()}if(a==='x'){legs.splice(+tr.dataset.i,1);draw()}};
+$('legs').onchange=e=>{const a=e.target.dataset.a,tr=e.target.closest('tr');if(!tr||!a)return;const g=legs[+tr.dataset.i],v=e.target.value;
+  if(a==='t'){g.t=v;if(v==='FU')g.k=rnd(st.spot);g.auto&&price(g)}
+  if(a==='k'||a==='iv'){g[a]=+v;g.auto&&price(g)}
+  if(a==='n')g.n=Math.max(1,Math.round(+v)||1);
+  if(a==='p'){g.p=+v;g.auto=false}
+  draw()};
+// ---- payoff
+const qty=g=>g.b*g.n*st.lot;
+const payE=S=>legs.reduce((a,g)=>a+qty(g)*((g.t==='FU'?S:Math.max(0,g.t==='CE'?S-g.k:g.k-S))-g.p),0);
+function payT(S,days,dv){const T=Math.max(0,expT()-days/365);
+  return legs.reduce((a,g)=>a+qty(g)*(bs(g.t,S,g.k,T,Math.max(.01,g.iv*(1+dv/100))/100).p-g.p),0)}
+const money=v=>{const r=Math.round(v);return (r<0?'-':'')+'₹'+Math.abs(r).toLocaleString('en-IN')};
+function stats(){
+  const ks=[...new Set(legs.filter(g=>g.t!=='FU').map(g=>g.k))].sort((a,b)=>a-b);
+  const slope=legs.reduce((a,g)=>a+(g.t==='CE'||g.t==='FU'?qty(g):0),0);
+  const pts=[0,...ks].map(S=>[S,payE(S)]);const hiS=(ks.at(-1)||st.spot)*1.5+st.spot;pts.push([hiS,payE(hiS)]);
+  const vals=pts.map(p=>p[1]);let mx=Math.max(...vals),mn=Math.min(...vals);
+  if(slope>1e-9)mx=Infinity;if(slope<-1e-9)mn=-Infinity;
+  const be=[];for(let i=1;i<pts.length;i++){const [x0,y0]=pts[i-1],[x1,y1]=pts[i];if((y0<0)!==(y1<0)&&y1!==y0)be.push(x0+(x1-x0)*(-y0)/(y1-y0))}
+  // probability of profit on expiry, lognormal from ATM IV
+  const T=expT(),sd=st.iv/100*Math.sqrt(Math.max(T,1/365));let pop=0;const N=400;
+  for(let i=0;i<N;i++){const z0=-5+10*i/N,z1=-5+10*(i+1)/N,S=st.spot*Math.exp(sd*(z0+z1)/2-sd*sd/2);if(payE(S)>0)pop+=ncdf(z1)-ncdf(z0)}
+  const net=-legs.reduce((a,g)=>a+qty(g)*(g.t==='FU'?0:g.p),0);
+  const gr=legs.reduce((a,g)=>{const r=bs(g.t,st.spot,g.k,T,g.iv/100),q=qty(g);a.d+=q*r.d;a.g+=q*r.g;a.th+=q*r.th;a.ve+=q*r.ve;return a},{d:0,g:0,th:0,ve:0});
+  return {mx,mn,be,pop,net,gr,sd}}
+function draw(){
+  $('lot').value=st.lot;drawLegs();
+  const D=dteDays();$('dd').max=D;if(+$('dd').value>D)$('dd').value=D;
+  $('ddv').textContent=$('dd').value+' / '+D+L(' days',' દિવસ');$('dvv').textContent=($('dv').value>0?'+':'')+$('dv').value+'%';
+  const svg=$('chart');if(!legs.length||!st.spot){svg.innerHTML='';$('kp').innerHTML='';$('grid').innerHTML='';return}
+  const s=stats(),inf=v=>v===Infinity?L('Unlimited','અનલિમિટેડ'):v===-Infinity?L('Unlimited','અનલિમિટેડ'):money(v);
+  $('kp').innerHTML=[[s.net>=0?L('Credit received','મળતું પ્રીમિયમ'):L('Debit paid','ચૂકવેલું પ્રીમિયમ'),'<span class="'+(s.net>=0?'up':'down')+'">'+money(Math.abs(s.net))+'</span>'],
+    [L('Max profit','મહત્તમ નફો'),'<span class="up">'+inf(s.mx)+'</span>'],[L('Max loss','મહત્તમ નુકસાન'),'<span class="down">'+inf(s.mn)+'</span>'],
+    [L('Breakeven','બ્રેકઇવન'),s.be.length?s.be.map(v=>f(Math.round(v*10)/10)).join(' / '):'-'],[L('Chance of profit','નફાની સંભાવના'),Math.round(s.pop*100)+'%'],
+    ['Delta',s.gr.d.toFixed(1)],['Theta / '+L('day','દિવસ'),money(s.gr.th)],['Vega / 1% IV',money(s.gr.ve)],['Gamma',s.gr.g.toFixed(3)]]
+    .map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+  // chart range: ±max(3 SD, strikes)
+  const ks=legs.filter(g=>g.t!=='FU').map(g=>g.k),w=Math.max(st.spot*s.sd*3,...ks.map(k=>Math.abs(k-st.spot)*1.25),st.gap*3);
+  const x0=Math.max(0,st.spot-w),x1=st.spot+w,N=160,days=+$('dd').value,dv=+$('dv').value;
+  const xs=[...Array(N+1)].map((_,i)=>x0+(x1-x0)*i/N),ye=xs.map(payE),yt=xs.map(S=>payT(S,days,dv));
+  let lo=Math.min(...ye,...yt,0),hi=Math.max(...ye,...yt,0);const pd=(hi-lo)*.08||1;lo-=pd;hi+=pd;
+  const W=svg.clientWidth||700,H=340,PL=70,PR=12,T=12,B=26,X=v=>PL+(v-x0)*(W-PL-PR)/(x1-x0),Y=v=>T+(hi-v)*(H-T-B)/(hi-lo);
+  const css=getComputedStyle(document.body),acc=css.getPropertyValue('--acc'),mute=css.getPropertyValue('--mute'),line=css.getPropertyValue('--line'),up=css.getPropertyValue('--up'),dn=css.getPropertyValue('--down');
+  let g='';
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${PL}" x2="${W-PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="${line}"/><text x="${PL-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="${mute}">${money(v)}</text>`}
+  for(let k=0;k<=6;k++){const v=x0+(x1-x0)*k/6;g+=`<text x="${X(v)}" y="${H-7}" text-anchor="middle" font-size="11" fill="${mute}">${Math.round(v)}</text>`}
+  const area=(sign,col)=>`<path fill="${col}" opacity=".14" d="M${X(x0)},${Y(0)} `+xs.map((S,i)=>`L${X(S).toFixed(1)},${Y(sign>0?Math.max(0,ye[i]):Math.min(0,ye[i])).toFixed(1)}`).join(' ')+` L${X(x1)},${Y(0)} Z"/>`;
+  g+=area(1,up)+area(-1,dn)+`<line x1="${PL}" x2="${W-PR}" y1="${Y(0)}" y2="${Y(0)}" stroke="${mute}"/>`;
+  const em=st.spot*s.sd;[[st.spot-em,'-1SD'],[st.spot+em,'+1SD']].forEach(([v,n])=>{if(v>x0&&v<x1)g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H-B}" stroke="${mute}" stroke-dasharray="3 4"/><text x="${X(v)+3}" y="${T+10}" font-size="10" fill="${mute}">${n}</text>`});
+  g+=`<line x1="${X(st.spot)}" x2="${X(st.spot)}" y1="${T}" y2="${H-B}" stroke="${acc}" stroke-dasharray="2 2"/>`;
+  g+=`<polyline fill="none" stroke="${acc}" stroke-width="1.6" stroke-dasharray="6 4" points="${xs.map((S,i)=>X(S).toFixed(1)+','+Y(yt[i]).toFixed(1)).join(' ')}"/>`;
+  g+=`<polyline fill="none" stroke="currentColor" stroke-width="2" points="${xs.map((S,i)=>X(S).toFixed(1)+','+Y(ye[i]).toFixed(1)).join(' ')}"/><g id="tip"></g>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+  svg.onmousemove=e=>{const bx=svg.getBoundingClientRect(),mx=(e.clientX-bx.left)*W/bx.width,S=Math.max(x0,Math.min(x1,x0+(mx-PL)*(x1-x0)/(W-PL-PR)));
+    const a=payE(S),b=payT(S,days,dv),tx=Math.min(X(S)+8,W-260);
+    $('tip').innerHTML=`<line x1="${X(S)}" x2="${X(S)}" y1="${T}" y2="${H-B}" stroke="${mute}"/><circle cx="${X(S)}" cy="${Y(a)}" r="4" fill="currentColor"/>
+      <text x="${tx}" y="${T+28}" font-size="12" fill="currentColor">${L('Price','ભાવ')} ${Math.round(S)} · ${L('Expiry','એક્સપાયરી')} ${money(a)} · ${L('Day','દિવસ')} ${days}: ${money(b)}</text>`};
+  svg.onmouseleave=()=>$('tip').innerHTML='';
+  // P/L table at price moves
+  const mv=[-10,-5,-3,-2,-1,0,1,2,3,5,10];
+  $('grid').innerHTML='<tr><th>'+L('Price move','ભાવ ફેરફાર')+'</th>'+mv.map(m=>`<th>${m>0?'+':''}${m}%</th>`).join('')+'</tr>'+
+    [[L('On expiry','એક્સપાયરીએ'),S=>payE(S)],[L('Day ','દિવસ ')+days,S=>payT(S,days,dv)]].map(([n,fn])=>`<tr><td>${n}</td>`+mv.map(m=>{const v=fn(st.spot*(1+m/100));return `<td class="${v>=0?'up':'down'}">${money(v)}</td>`}).join('')+'</tr>').join('')}
+$('dd').oninput=draw;$('dv').oninput=draw;window.onTheme=draw;
+</script></body></html>

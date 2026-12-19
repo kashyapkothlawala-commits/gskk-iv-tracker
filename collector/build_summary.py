@@ -50,6 +50,9 @@ def main():
         res = (results.get(sym) or {}).get('result_date') or ''
         dor = (dt.date.fromisoformat(res) - today).days if res else None
         m = moves.get(sym) or {}
+        st_today = {t[11:]: v for t, v in d.get('st', []) if t[:10] == last_day}
+        st_prev = [v for t, v in d.get('st', []) if t[:10] < last_day]
+        px_today = {t[11:]: v for t, v in d.get('px', []) if t[:10] == last_day}
         rows.append({
             's': sym, 'sec': (sectors.get(sym) or {}).get('sector', ''),
             'iv': iv[-1][1], 'nx': nx[-1] if nx else None, 't': iv[-1][0], 'day': day, 'prev': prev_close,
@@ -57,6 +60,7 @@ def main():
             'max': max(base) if base else None, 'n': len(iv),
             'res': res, 'dor': dor,
             'ivp': ivp, 'ivrk': ivrank, 'lo1y': lo, 'hi1y': hi,
+            'st': st_today, 'stp': st_prev[-1] if st_prev else None, 'px': px_today,
             'mv': [m.get('move_2', ''), m.get('move_5', ''), m.get('move_10', ''), m.get('move_120', '')],
         })
     out = {'updated': last_ts, 'rows': rows}
