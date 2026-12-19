@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       results_backfill:
-        description: 'Re-download all NSE result dates from 2008'
+        description: 'Re-download all NSE result dates from 2008 (and BSE for the last 200 days)'
         type: boolean
         default: false
       dry_run:
@@ -63,6 +63,11 @@ jobs:
         env:
           BACKFILL: ${{ (inputs.backfill || inputs.results_backfill) && '1' || '' }}
         run: python collector/fetch_results.py
+      - name: Result dates from BSE
+        continue-on-error: true
+        env:
+          BACKFILL: ${{ inputs.results_backfill && '1' || '' }}
+        run: python collector/fetch_results_bse.py
       - run: python collector/build_summary.py && python collector/build_analytics.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_zigzag.py || echo "zigzag failed")
         if: ${{ !inputs.dry_run }}
       - name: Upload data to private storage
