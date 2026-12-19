@@ -18,7 +18,7 @@
   <div id="vlive" style="display:none"><div class="box sub" id="lsum"></div><div class="wrap"><table id="tlive"></table></div>
     <div class="note" data-en="Checked on NSE (corporate announcements, event calendar) and BSE (result announcements, forthcoming results) every 10 minutes in result season (Jan, Feb, Apr, May, Jul, Aug, Oct, Nov), every 2 hours in other months. GitHub can start a check a few minutes late. Last 3 days are kept.">NSE (કોર્પોરેટ જાહેરાત, ઇવેન્ટ કેલેન્ડર) અને BSE (રિઝલ્ટ જાહેરાત, આવનારા રિઝલ્ટ) પર રિઝલ્ટ સીઝન (જાન્યુ, ફેબ્રુ, એપ્રિલ, મે, જુલાઈ, ઓગસ્ટ, ઓક્ટોબર, નવેમ્બર) માં દર 10 મિનિટે, બાકીના મહિનામાં દર 2 કલાકે ચેક થાય છે. GitHub ક્યારેક થોડી મિનિટ મોડું ચલાવે છે. છેલ્લા 3 દિવસ રાખે છે.</div></div>
   <div id="vscan" style="display:none">
-    <div class="box"><span class="sub" data-en="Click a script (from the upcoming/past list) or search. ">સ્ક્રિપ્ટ પર ક્લિક કરો (આવનારા/જૂના લિસ્ટમાંથી) કે શોધો. </span>
+    <div class="box"><select id="ssel"></select> <span class="sub" data-en="Pick a script here, click one in the upcoming/past list, or search. ">અહીં સ્ક્રિપ્ટ પસંદ કરો, આવનારા/જૂના લિસ્ટમાં ક્લિક કરો, કે શોધો. </span>
       <button id="mIV" class="on">IV</button><button id="mP" data-en="Price % (from pre-result close)">ભાવ % (રિઝલ્ટ પહેલાના ક્લોઝથી)</button><button id="mHL">(H−L)/C %</button></div>
     <div class="box" id="ssum"></div>
     <div class="wrap"><table id="tev" class="ev"></table></div>
@@ -60,7 +60,13 @@ function chkCell(v,r){const lk=`<a href="${NSEQ(r.s)}" target="_blank" rel="noop
   if(v==='manual')return '<span class="mute">'+L('Your date (not on NSE / BSE yet)','તમારી તારીખ (હજુ NSE / BSE પર નથી)')+'</span> '+lk;
   return '<span class="chk down">'+L('Not on NSE / BSE yet: check','હજુ NSE / BSE પર નથી: ચેક કરો')+'</span> '+lk}
 document.querySelector('.tabs').onclick=e=>{const t=e.target.dataset.t;if(t)setTab(t)};
-function setTab(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+function setTab(t){tab=t;
+  // Result scanner: never open empty. Default = the next upcoming result; the list has every script with result history
+  if(t==='scan'&&R){const sel=$('ssel');if(!sel.options.length){const up=liveRows().filter(r=>r.days>=0).sort((a,b)=>a.d<b.d?-1:1);
+      const all=[...new Set(up.map(r=>r.s).concat(R.old.map(r=>r[0]).sort()))];
+      sel.innerHTML=all.map(x=>{const u=up.find(r=>r.s===x);return `<option value="${x}">${x}${u?' · '+dmy(u.d):''}</option>`}).join('');
+      sel.onchange=()=>scan(sel.value,true)}
+    if(!scanSym&&sel.options.length)scan(sel.value,true)}document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   ['up','old','scan','live'].forEach(x=>$('v'+x).style.display=x===t?'block':'none');draw()}
 $('q').oninput=draw;$('win').onchange=draw;$('vf').onchange=draw;$('vchk').onchange=draw;
 function draw(){if(!R)return;const q=$('q').value.trim().toUpperCase();
@@ -88,7 +94,7 @@ function vcell(v,r){if(v==='ok')return '<span class="up">✓ '+L('Same in Excel 
   if(v==='nse-')return '<span class="down">'+L('Only in Excel, not found on NSE','ફક્ત Excel માં, NSE પર નથી મળી')+'</span>';
   if(v==='old')return '<span class="mute">'+L('Excel (before NSE data)','Excel (NSE ડેટા પહેલાની)')+'</span>';
   return '<b class="down">'+L('Different: Excel ','ફરક: Excel ')+dmy(r.ex)+' · NSE '+dmy(r.d)+' ('+v+L(' days',' દિવસ')+')</b>'}
-function scan(s){scanSym=s;location.hash=s;$('q').value=s;
+function scan(s,auto){scanSym=s;location.hash=s;if(!auto)$('q').value=s;if($('ssel').querySelector(`option[value="${s}"]`))$('ssel').value=s;
   getJSON('data/res/'+safe(s)+'.json').then(d=>{ev=d.ev;show()}).catch(()=>{ev=[];show()})}
 ['mIV','mP','mHL'].forEach(id=>$(id).onclick=()=>{mode={mIV:'iv',mP:'p',mHL:'hl'}[id];['mIV','mP','mHL'].forEach(x=>$(x).classList.toggle('on',x===id));show()});
 function show(){if(!ev)return;
