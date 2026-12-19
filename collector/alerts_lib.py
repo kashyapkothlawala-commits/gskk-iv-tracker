@@ -80,8 +80,8 @@ def candle_traps(rows):
         if fill >= 0.6:
             up = gap > 0
             out.append(alert('GAP_UP_TRAP' if up else 'GAP_DOWN_TRAP', 2,
-                ['Opened %s %.1f%% but %d%% of the gap was %s by the close' % ('up' if up else 'down', abs(gap) / pc * 100, min(fill, 9.99) * 100, 'sold off' if up else 'bought back'),
-                 '%.1f%% ગેપ %s ખુલ્યો પણ બંધ થતાં %d%% ગેપ %s' % (abs(gap) / pc * 100, 'અપ' if up else 'ડાઉન', min(fill, 9.99) * 100, 'વેચાઈ ગયો' if up else 'પાછો ભરાઈ ગયો')],
+                ['Opened %s %.1f%% but %d%% of the gap was %s by the close' % ('up' if up else 'down', abs(gap) / pc * 100, min(fill, 1) * 100, 'sold off' if up else 'bought back'),
+                 '%.1f%% ગેપ %s ખુલ્યો પણ બંધ થતાં %d%% ગેપ %s' % (abs(gap) / pc * 100, 'અપ' if up else 'ડાઉન', min(fill, 1) * 100, 'વેચાઈ ગયો' if up else 'પાછો ભરાઈ ગયો')],
                 ['Gap-%s buyers/sellers got trapped. Do not chase the next gap; wait for the first 30 minutes.' % ('up' if up else 'down'),
                  'ગેપ પર એન્ટ્રી કરનારા ફસાયા. આવતા ગેપમાં દોડીને એન્ટ્રી ન કરો, પહેલી 30 મિનિટ રાહ જુઓ.']))
 

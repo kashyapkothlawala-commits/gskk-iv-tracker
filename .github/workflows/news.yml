@@ -8,8 +8,6 @@ on:
     - cron: '0 10 * * 1-5'
     - cron: '20 0-2,10-23 * * 1-5'
     - cron: '20 * * * 0,6'
-  push:
-    branches: [claude/project-thread-rdnf8e]   # TEMP test
   workflow_dispatch:
     inputs:
       dry_run:
@@ -38,16 +36,16 @@ jobs:
       - run: pip install -r collector/requirements.txt
       - name: Fetch news, global markets, ban list
         env:
-          DRY_RUN: ${{ (inputs.dry_run || github.event_name == 'push') && '1' || '' }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: python collector/fetch_news.py
       - name: Upload to private storage
-        if: ${{ !inputs.dry_run && github.event_name != 'push' }}
+        if: ${{ !inputs.dry_run }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py put news.json
       - name: Save
-        if: ${{ !inputs.dry_run && github.event_name != 'push' }}
+        if: ${{ !inputs.dry_run }}
         run: |
           git config user.name "iv-bot"
           git config user.email "iv-bot@users.noreply.github.com"

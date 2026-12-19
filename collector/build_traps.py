@@ -76,6 +76,8 @@ def main():
             iv_now = daily[day]
             iv_prev = daily[ivdays[-2]] if len(ivdays) > 1 else None
             iv_930 = (data.get('am') or {}).get(day)
+            if iv_930 and iv_prev and iv_930 < 0.5 * iv_prev:   # bad 9:30 reading
+                iv_930 = None
             hist = [daily[d] for d in ivdays[-252:]]
             if len(hist) > 20:
                 ivp = 100.0 * sum(1 for h in hist[:-1] if h < iv_now) / (len(hist) - 1)
