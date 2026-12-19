@@ -16,6 +16,7 @@ import re
 import sys
 import time
 import xml.etree.ElementTree as ET
+import zipfile
 from urllib.parse import quote
 
 import requests
@@ -310,6 +311,68 @@ def ban_list():
     return {'date': day, 'syms': syms}
 
 
+BAN_IN, BAN_OUT = 95.0, 80.0   # NSE: ban above 95% of MWPL, released below 80%
+
+
+def mwpl_file(day):
+    """NSE combined OI vs market-wide position limit for one day -> {symbol: (usage %, name)}"""
+    r = nse('https://nsearchives.nseindia.com/archives/nsccl/mwpl/combineoi_%s.zip' % day.strftime('%d%m%Y'))
+    if not r or not r.content.startswith(b'PK'):
+        return None
+    try:
+        z = zipfile.ZipFile(io.BytesIO(r.content))
+        name = next(n for n in z.namelist() if n.lower().endswith('.csv'))
+        rows = list(csv.reader(io.StringIO(z.read(name).decode('latin1'))))
+    except (zipfile.BadZipFile, StopIteration, UnicodeDecodeError):
+        return None
+    head = [h.strip().lower() for h in rows[0]]
+    def col(*names):
+        for n in names:
+            if n in head:
+                return head.index(n)
+        return None
+    c_sym, c_mw, c_oi, c_feq = col('nse symbol'), col('mwpl'), col('open interest'), col('future equivalent open interest')
+    out = {}
+    for r_ in rows[1:]:
+        try:
+            mw = float(r_[c_mw])
+            oi = float(r_[c_feq] if c_feq is not None and r_[c_feq].strip() else r_[c_oi])   # SEBI uses future-equivalent OI
+        except (ValueError, IndexError, TypeError):
+            continue
+        if mw > 0:
+            out[r_[c_sym].strip()] = round(oi / mw * 100, 1)
+    return out or None
+
+
+def mwpl(today, ban_syms):
+    """latest two MWPL files -> watch lists for entering / leaving the F&O ban"""
+    got = []
+    d = today
+    for _ in range(10):
+        if d.weekday() < 5:
+            x = mwpl_file(d)
+            if x:
+                got.append((d, x))
+                if len(got) == 2:
+                    break
+        d -= dt.timedelta(days=1)
+    if not got:
+        return None
+    day, cur = got[0]
+    prev = got[1][1] if len(got) > 1 else {}
+    rows = []
+    for s_, u in cur.items():
+        inban = s_ in ban_syms
+        if u < 75 and not inban:
+            continue
+        p = prev.get(s_)
+        rows.append({'s': s_, 'u': u, 'p': p, 'chg': round(u - p, 1) if p is not None else None, 'ban': inban})
+    rows.sort(key=lambda r: -r['u'])
+    print('MWPL', day, 'rows', len(cur), 'watch', len(rows))
+    return {'date': day.isoformat(), 'prev': got[1][0].isoformat() if len(got) > 1 else None,
+            'in': BAN_IN, 'out': BAN_OUT, 'rows': rows}
+
+
 # ---------------------------------------------------------------- events
 
 def expiry_events(today):
@@ -415,6 +478,7 @@ def main():
         alias_map[s] = name_aliases(s, '', extra.get(s, ()))
     items = news(alias_map, now)
     bans = ban_list()
+    mw = mwpl(today, set((bans or {}).get('syms') or []))
     evs = events(today)
     idx = []
     for k in INDEXES:
@@ -424,7 +488,7 @@ def main():
             if a:
                 idx.append({'s': k, 'd': rows[-1][0], 'alerts': a})
     out = {'updated': now.strftime('%Y-%m-%d %H:%M'), 'risk': risk(mk, items, evs, today, now), 'markets': mk,
-           'events': evs, 'ban': bans, 'news': items, 'idx': idx,
+           'events': evs, 'ban': bans, 'mwpl': mw, 'news': items, 'idx': idx,
            'rules': [[c, lab] for c, _, lab, _ in NEWS_RULES]}
     print('markets %d, news %d (high %d), ban %s, events %d, index traps %d, risk %s' % (
         len(mk), len(items), sum(1 for n in items if n['lvl'] == 3), bans and len(bans['syms']), len(evs), len(idx), out['risk']['score']))

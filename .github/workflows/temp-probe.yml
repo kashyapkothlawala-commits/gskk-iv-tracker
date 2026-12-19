@@ -1,0 +1,19 @@
+name: TEMP test mwpl
+on:
+  push:
+    branches: [claude/project-thread-rdnf8e]
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install requests
+      - run: |
+          cd collector && python - <<'PY'
+          import datetime as dt, json, fetch_news as f
+          b = f.ban_list(); print('ban', b)
+          m = f.mwpl(dt.datetime.now(f.IST).date(), set(b['syms']))
+          print(json.dumps(m)[:3000])
+          PY
