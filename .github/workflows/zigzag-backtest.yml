@@ -1,0 +1,51 @@
+name: Zigzag backtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      hold:
+        description: 'Holding days per trade'
+        default: '5'
+      top:
+        description: 'Scripts picked per list'
+        default: '10'
+  push:
+    branches: ['claude/**']
+    paths: ['collector/backtest_zigzag.py', '.github/workflows/zigzag-backtest.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r collector/requirements.txt
+      - name: Restore data cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            docs/data
+            .store_mark.json
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Download data from private storage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/store.py pull
+      - name: Backtest
+        env:
+          BT_HOLD: ${{ inputs.hold || '5' }}
+          BT_TOP: ${{ inputs.top || '10' }}
+        run: python collector/backtest_zigzag.py
+      - name: Upload result for the website
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/store.py put zigzag_bt.json
