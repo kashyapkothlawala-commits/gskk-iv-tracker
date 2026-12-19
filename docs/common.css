@@ -112,7 +112,7 @@
   .chk{font-size:12px;font-weight:700}
   /* ---- market open / close flash: Ganpati Bappa Morya (1 second) ---- */
   #bappa{position:fixed;inset:0;z-index:1001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(3px);pointer-events:none;animation:bpIn .15s ease-out both}
-  #bappa img{width:min(150px,38vw);height:auto;filter:drop-shadow(0 6px 18px rgba(240,127,42,.45))}
+  #bappa img{width:min(190px,46vw);height:auto;filter:drop-shadow(0 6px 18px rgba(240,127,42,.45))}
   #bappa b{font-size:clamp(26px,6vw,40px);font-weight:800;color:#e8660f;text-shadow:0 2px 0 #fff3,0 3px 12px rgba(240,127,42,.35)}
   #bappa small{font-size:14px;font-weight:700;color:var(--mute)}
   #bappa.out{opacity:0;transition:opacity .2s}

@@ -52,7 +52,7 @@ document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class
   const EV=[[9*60+15,L('Market open','માર્કેટ ખુલ્યું')],[15*60+30,L('Market close','માર્કેટ બંધ')]];
   function ist(){const d=new Date(Date.now()+(330+new Date().getTimezoneOffset())*60000);return{day:d.getDay(),min:d.getHours()*60+d.getMinutes(),ymd:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}
   function show(lbl){const el=document.createElement('div');el.id='bappa';el.setAttribute('aria-live','polite');
-    el.innerHTML='<img src="ganpati.svg?v=2" alt=""><b>ગણપતિ બાપ્પા મોરયા</b><small>'+lbl+'</small>';
+    el.innerHTML='<img src="ganpati.webp?v=4" alt=""><b>ગણપતિ બાપ્પા મોરયા</b><small>'+lbl+'</small>';
     document.body.appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)},1000)}
   function tick(){const t=ist();if(t.day===0||t.day===6||HOLIDAYS.includes(t.ymd))return;
     for(const [m,lbl] of EV){const k='bappa'+t.ymd+m;if(t.min>=m&&t.min<m+2&&!localStorage[k]){localStorage[k]=1;show(lbl)}}}
