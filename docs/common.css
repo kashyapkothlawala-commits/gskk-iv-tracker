@@ -78,3 +78,12 @@
   .riskbar b{color:var(--lc)}
   .riskbar.lv3{--lc:var(--down)} .riskbar.lv2{--lc:var(--warn)}
   b,strong{font-weight:700}
+  /* always-visible scrollbars on table boxes, so left/right scroll is easy to find */
+  .wrap{scrollbar-width:auto;scrollbar-color:color-mix(in srgb,var(--mute) 70%,transparent) var(--soft)}
+  .wrap::-webkit-scrollbar{width:12px;height:12px}
+  .wrap::-webkit-scrollbar-track{background:var(--soft)}
+  .wrap::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--mute) 60%,transparent);border-radius:8px;border:3px solid var(--soft)}
+  .wrap::-webkit-scrollbar-thumb:hover{background:var(--mute)}
+  .wrap::-webkit-scrollbar-corner{background:var(--soft)}
+  .wrap.drag{cursor:grabbing;user-select:none}
+  body.app>main{min-width:0}

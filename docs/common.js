@@ -131,3 +131,18 @@ function bars(svg,obj,opts={}){
   g+=(up?`<text x="${PL-4}" y="${T+8}" font-size="10" text-anchor="end" fill="gray">▲${up.toFixed(1)}${u}</text>`:'')+`<text x="${PL-4}" y="${y0+3}" font-size="10" text-anchor="end" fill="gray">0</text>`+(dn?`<text x="${PL-4}" y="${H-B}" font-size="10" text-anchor="end" fill="gray">▼${dn.toFixed(1)}${u}</text>`:'');
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';svg.innerHTML=g;
 }
+
+// Wide tables: let a mouse drag the table left/right (normal wheel only scrolls up/down),
+// and treat a drag as a pan, not a row click.
+(function(){let w=null,x0=0,y0=0,sl=0,st=0,moved=false;
+  document.addEventListener('mousedown',e=>{if(e.button!==0||e.target.closest('input,select,button,a,textarea'))return;
+    const el=e.target.closest('.wrap');if(!el||el.scrollWidth<=el.clientWidth+2)return;
+    w=el;x0=e.clientX;y0=e.clientY;sl=el.scrollLeft;st=el.scrollTop;moved=false});
+  addEventListener('mousemove',e=>{if(!w)return;const dx=e.clientX-x0,dy=e.clientY-y0;
+    if(!moved&&Math.abs(dx)+Math.abs(dy)<6)return;
+    if(!moved){moved=true;w.classList.add('drag')}
+    w.scrollLeft=sl-dx;w.scrollTop=st-dy;e.preventDefault()});
+  addEventListener('mouseup',()=>{if(!w)return;w.classList.remove('drag');
+    if(moved)addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault()},{capture:true,once:true});
+    w=null});
+})();
