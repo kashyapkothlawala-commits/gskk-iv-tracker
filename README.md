@@ -80,4 +80,4 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 4. GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**:
    - `TELEGRAM_BOT_TOKEN` = token
    - `TELEGRAM_CHAT_ID` = chat id
-5. *Actions → Live results watch → Run workflow* thi test karo. Pehla run ma message nathi jato (juna results no dher na aave), pachhi darek navu result / navi date Telegram ma aavse.
+5. *Actions → Live results watch → Run workflow* ma **test_telegram** tick kari ne chalavo: Telegram ma test message aavvo joie. Pehla run ma message nathi jato (juna results no dher na aave), pachhi darek navu result / navi date Telegram ma aavse.

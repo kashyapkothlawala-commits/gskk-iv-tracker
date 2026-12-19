@@ -80,18 +80,28 @@ def bse_part(fo, now):
     return filings, dates
 
 
-def telegram(text):
+def telegram(text, force=False):
     tok, chat = os.environ.get('TELEGRAM_BOT_TOKEN'), os.environ.get('TELEGRAM_CHAT_ID')
-    if not tok or not chat or DRY_RUN:
-        return
+    if not tok or not chat or (DRY_RUN and not force):
+        return False
     try:
         r = requests.post('https://api.telegram.org/bot%s/sendMessage' % tok, timeout=20,
                           data={'chat_id': chat, 'text': text, 'parse_mode': 'HTML', 'disable_web_page_preview': 'true'})
         if r.status_code != 200:
             print('telegram failed', r.status_code, r.text[:200])
         time.sleep(1.1)          # Telegram allows about 1 message a second per chat
+        return r.status_code == 200
     except requests.RequestException as e:
         print('telegram failed', type(e).__name__)
+        return False
+
+
+def test_telegram():
+    print('TELEGRAM_BOT_TOKEN set:', bool(os.environ.get('TELEGRAM_BOT_TOKEN')), '| TELEGRAM_CHAT_ID set:', bool(os.environ.get('TELEGRAM_CHAT_ID')))
+    ok = telegram('✅ GSKK VolEdge: Telegram result alerts are working.', force=True)
+    print('telegram test sent:', ok)
+    if not ok:
+        raise SystemExit('Telegram test failed')
 
 
 def dmy(d):
@@ -171,4 +181,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    test_telegram() if os.environ.get('TEST_TELEGRAM') else main()

@@ -15,6 +15,10 @@ on:
         description: 'Test only: print, save nothing, send nothing'
         type: boolean
         default: false
+      test_telegram:
+        description: 'Only send a test message to Telegram'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -44,16 +48,17 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          DRY_RUN: ${{ (inputs.dry_run || inputs.test_telegram) && '1' || '' }}
+          TEST_TELEGRAM: ${{ inputs.test_telegram && '1' || '' }}
         run: python collector/results_live.py
       - name: Upload to private storage
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && !inputs.test_telegram }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py put result_live.json
       - name: Save
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && !inputs.test_telegram }}
         run: |
           # without Supabase the site reads the public data folder
           [ -n "${{ secrets.SUPABASE_URL }}" ] && exit 0
