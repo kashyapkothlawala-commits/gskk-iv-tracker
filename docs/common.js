@@ -191,3 +191,44 @@ function rlShow(d){if(!d||!d.items)return;
   box.querySelector('#rlOk').onclick=()=>{d.items.forEach(it=>seen.add(it.id));localStorage[RL_SEEN]=JSON.stringify([...seen].slice(-1500));box.remove()}}
 function rlPoll(){if(document.hidden)return;getJSON('data/result_live.json').then(d=>{window.RLIVE=d;rlShow(d);if(window.onLive)window.onLive(d)}).catch(()=>{})}
 ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)rlPoll()})});
+
+// ---- keyboard: arrow keys in the sidebar menu, and page shortcuts (Alt+1..9, Alt+0, Alt+↑/↓, /, ?, M)
+(function(){const side=document.querySelector('.side');if(!side)return;
+  const links=()=>[...side.querySelectorAll('a.nl')].filter(a=>a.offsetParent!==null||getComputedStyle(a).display!=='none');
+  const KEYS=['1','2','3','4','5','6','7','8','9','0'];
+  const mark=()=>links().forEach((a,i)=>{let k=a.querySelector('kbd');if(i>=KEYS.length){if(k)k.remove();return}
+    if(!k){k=document.createElement('kbd');a.append(k)}k.textContent=KEYS[i];k.title='Alt+'+KEYS[i]});
+  mark();setTimeout(mark,1500);// Admin link can appear after login
+  const typing=e=>e.target.closest&&e.target.closest('input,textarea,select,[contenteditable=""],[contenteditable=true]');
+  const go=a=>{if(a)location.href=a.getAttribute('href')};
+  const cur=()=>{const l=links();return Math.max(0,l.findIndex(a=>a.classList.contains('on')))};
+  side.addEventListener('keydown',e=>{const a=e.target.closest('a.nl');if(!a||e.altKey||e.ctrlKey||e.metaKey)return;
+    const l=links(),i=l.indexOf(a);let j=-1;
+    if(e.key==='ArrowDown')j=(i+1)%l.length;else if(e.key==='ArrowUp')j=(i-1+l.length)%l.length;
+    else if(e.key==='Home')j=0;else if(e.key==='End')j=l.length-1;
+    else if(e.key===' '){e.preventDefault();go(a);return}
+    if(j>=0){e.preventDefault();l[j].focus()}});
+  let help=null;
+  function showHelp(){if(help){help.remove();help=null;return}
+    const l=links();help=document.createElement('div');help.className='kbhelp';
+    const row=(k,t)=>`<tr><td>${k.split(' ').map(x=>'<kbd>'+x+'</kbd>').join(' ')}</td><td>${t}</td></tr>`;
+    help.innerHTML=`<div class="card"><div class="row" style="padding:12px 16px 4px"><h2 style="margin:0;font-size:16px">⌨ ${L('Keyboard shortcuts','કીબોર્ડ શોર્ટકટ')}</h2><button class="x">✕</button></div><table>`+
+      l.slice(0,KEYS.length).map((a,i)=>row('Alt '+KEYS[i],a.textContent.replace(/\d$/,''))).join('')+
+      row('Alt ↓',L('Next page','આગલું પેજ'))+row('Alt ↑',L('Previous page','પાછલું પેજ'))+
+      row('M',L('Go to the menu, then ↑ ↓ to move and Enter to open','મેનુ પર જાઓ, પછી ↑ ↓ થી ફરો અને Enter થી ખોલો'))+
+      row('/',L('Search script','સ્ક્રિપ્ટ શોધો'))+row('?',L('Show / hide this list','આ લિસ્ટ બતાવો / છુપાવો'))+row('Esc',L('Close','બંધ કરો'))+'</table></div>';
+    help.onclick=e=>{if(e.target===help||e.target.closest('.x'))showHelp()};document.body.append(help)}
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&help){showHelp();return}
+    if(e.altKey&&!e.ctrlKey&&!e.metaKey){const d=e.code.startsWith('Digit')?e.code.slice(5):e.code.startsWith('Numpad')?e.code.slice(6):'';
+      const l=links();
+      if(KEYS.includes(d)){const a=l[KEYS.indexOf(d)];if(a){e.preventDefault();go(a)}return}
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();go(l[(cur()+(e.key==='ArrowDown'?1:l.length-1))%l.length])}
+      return}
+    if(e.ctrlKey||e.metaKey||typing(e))return;
+    if(e.key==='?'){e.preventDefault();showHelp()}
+    else if(e.key==='/'){const q=document.getElementById('q');if(q){e.preventDefault();q.focus();q.select()}}
+    else if(e.key==='m'||e.key==='M'){e.preventDefault();if(innerWidth<=860)document.body.classList.add('navopen');const l=links();(l[cur()]||l[0]).focus()}});
+  const foot=side.querySelector('.foot');
+  if(foot){const b=document.createElement('button');b.textContent='⌨  '+L('Shortcuts','શોર્ટકટ')+'  (?)';b.onclick=showHelp;foot.append(b)}
+})();
