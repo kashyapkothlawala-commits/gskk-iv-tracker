@@ -24,8 +24,10 @@ KEEP_DAYS = 3
 
 def is_result_filing(desc, text):
     d, t = (desc or '').lower(), (text or '').lower()
-    if 'intimation' in d or 'prior intimation' in t:
-        return False                    # that is the date announcement, not the result
+    # date announcements, exchange clarifications, newspaper ads, calls: not the result itself
+    if any(w in d or w in t[:200] for w in ('intimation', 'clarification', 'sought', 'newspaper', 'trading window',
+                                             'analyst', 'investor meet', 'earnings call', 'con. call', 'conference call')):
+        return False
     return 'financial result' in d or ('outcome' in d and 'result' in t)
 
 
@@ -63,7 +65,7 @@ def nse_part(fo, now):
 def bse_part(fo, now):
     filings, dates = [], {}
     s = bse.session()
-    m = bse.load_map()
+    m = bse.load_map() or bse.refresh_map(s)      # map is normally made by the daily run
     c2s = bse.code_to_symbol(m)
     id2s = {r['bse_id'].upper(): sym for sym, r in m.items() if r.get('bse_id')}
     for x in bse.announcements(s, now.date() - dt.timedelta(days=1), now.date(), max_pages=30):
@@ -78,18 +80,52 @@ def bse_part(fo, now):
     return filings, dates
 
 
-def telegram(text):
-    tok, chat = os.environ.get('TELEGRAM_BOT_TOKEN'), os.environ.get('TELEGRAM_CHAT_ID')
-    if not tok or not chat or DRY_RUN:
-        return
+def tg_token():
+    """the secret as pasted: spaces, quotes or a leading 'bot' are removed"""
+    t = (os.environ.get('TELEGRAM_BOT_TOKEN') or '').strip().strip('"\'').strip()
+    return t[3:] if t.lower().startswith('bot') else t
+
+
+def telegram(text, force=False):
+    tok, chat = tg_token(), (os.environ.get('TELEGRAM_CHAT_ID') or '').strip()
+    if not tok or not chat or (DRY_RUN and not force):
+        return False
     try:
         r = requests.post('https://api.telegram.org/bot%s/sendMessage' % tok, timeout=20,
                           data={'chat_id': chat, 'text': text, 'parse_mode': 'HTML', 'disable_web_page_preview': 'true'})
         if r.status_code != 200:
             print('telegram failed', r.status_code, r.text[:200])
         time.sleep(1.1)          # Telegram allows about 1 message a second per chat
+        return r.status_code == 200
     except requests.RequestException as e:
         print('telegram failed', type(e).__name__)
+        return False
+
+
+def test_telegram():
+    print('TELEGRAM_BOT_TOKEN set:', bool(os.environ.get('TELEGRAM_BOT_TOKEN')), '| TELEGRAM_CHAT_ID set:', bool(os.environ.get('TELEGRAM_CHAT_ID')))
+    tok = tg_token()
+    if tok:
+        me = requests.get('https://api.telegram.org/bot%s/getMe' % tok, timeout=20)
+        print('token check:', 'OK, bot @%s' % me.json()['result']['username'] if me.status_code == 200 else
+              'Telegram does not know this token (%s): copy the newest token from BotFather again' % me.status_code)
+        print('token shape: %d characters, %s' % (len(tok), 'looks right' if __import__('re').fullmatch(r'\d{6,12}:[\w-]{30,}', tok) else 'NOT number:letters'))
+    if tok and not os.environ.get('TELEGRAM_CHAT_ID'):
+        # help find the chat id: chats that wrote to the bot (send the bot any message first)
+        try:
+            ups = requests.get('https://api.telegram.org/bot%s/getUpdates' % tok, timeout=20).json().get('result', [])
+            chats = {}
+            for u in ups:
+                c = (u.get('message') or u.get('channel_post') or u.get('my_chat_member') or {}).get('chat') or {}
+                if c.get('id'):
+                    chats[c['id']] = c.get('title') or c.get('first_name') or c.get('username') or ''
+            print('chats that wrote to the bot (put the id in TELEGRAM_CHAT_ID):', chats or 'none yet, send the bot a message first')
+        except (requests.RequestException, ValueError) as e:
+            print('getUpdates failed', type(e).__name__)
+    ok = telegram('✅ GSKK VolEdge: Telegram result alerts are working.', force=True)
+    print('telegram test sent:', ok)
+    if not ok:
+        raise SystemExit('Telegram test failed')
 
 
 def dmy(d):
@@ -169,4 +205,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    test_telegram() if os.environ.get('TEST_TELEGRAM') else main()
