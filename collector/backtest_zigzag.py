@@ -14,6 +14,7 @@ Method (no look-ahead: every signal uses data up to that day's close only)
    21 trading days to expiry, priced with Black-Scholes at that day's ATM IV, hedge with
    futures on the same grid for HOLD days, close at the IV of the exit day.
    Before real IV exists the 20-day historical volatility is used as the IV (shown apart).
+ - IVP filters (real IV only): long picks only among IVP < 30, short picks only among IVP > 70.
  - P&L in % of the premium paid. "Net" takes off rough costs: 1 % of premium on entry+exit
    and 0.03 % of the futures value traded at each hedge.
 
@@ -72,6 +73,18 @@ def load():
                 daily[ts[:10]] = v
         iv[d['symbol']] = daily
     return px, iv
+
+
+def ivp_series(daily):
+    """date -> IV percentile vs the previous year of readings (needs 120+ readings)"""
+    ds = sorted(daily)
+    out = {}
+    for i, d in enumerate(ds):
+        lo = (dt.date.fromisoformat(d) - dt.timedelta(days=365)).isoformat()
+        prev = [daily[x] for x in ds[max(0, i - 260):i] if x >= lo]
+        if len(prev) >= 120:
+            out[d] = 100 * sum(v < daily[d] for v in prev) / len(prev)
+    return out
 
 
 def day_path(r):
@@ -162,6 +175,7 @@ def agg(lst):
 
 def main():
     px, iv = load()
+    ivps = {s: ivp_series(v) for s, v in iv.items()}
     print('backtest: scripts', len(px), '· with IV', sum(1 for s in px if iv.get(s)))
     # common calendar
     cal = sorted({r[0] for rows in px.values() for r in rows})
@@ -186,19 +200,21 @@ def main():
                 sig_out = (ivs.get(rows[t + HOLD][0]) or sig) if real else sig
                 r = simulate(rows, t, sig / 100, sig_out / 100, step)
                 if r:
-                    sims[(s, d)] = (t, sig, r)
+                    sims[(s, d)] = (t, sig, r, ivps.get(s, {}).get(d) if real else None)
         for N in LOOKS:
             by_day = defaultdict(list)
-            for (s, d), (t, sig, r) in sims.items():
+            for (s, d), (t, sig, r, ivp) in sims.items():
                 zz, pk, hv = feats[s]
                 act = 0.6 * sum(zz[t - N + 1:t + 1]) / N + 0.4 * sum(zz[t - 19:t + 1]) / 20
                 rv = math.sqrt(sum(pk[t - N + 1:t + 1]) / N / LN4 * 252) * 100
                 q = rv / sig
                 by_day[d].append({'s': s, 'L': act * q * 10, 'S': (1 / max(q, 0.05)) / (1 + act) * 10,
-                                  'g': r[0], 'n': r[1], 'z': r[2]})
+                                  'g': r[0], 'n': r[1], 'z': r[2], 'p': ivp})
             for era, a, b in eras:
-                groups = {'long': [], 'all': [], 'short': []}
-                dec = defaultdict(list)
+                groups = {'long': [], 'all': [], 'short': [], 'long_lo': [], 'all_lo': [], 'all_hi': [], 'short_hi': []}
+                dec, decp = defaultdict(list), defaultdict(list)
+                T3 = lambda x: (x['g'], x['n'], x['z'])
+                S3 = lambda x: (-x['g'], -x['g'] - (x['g'] - x['n']), x['z'])
                 for d, lst in by_day.items():
                     if not (a <= d <= b) or len(lst) < 3 * TOP:
                         continue
@@ -210,6 +226,17 @@ def main():
                     sh = sorted(lst, key=lambda x: -x['S'])[:TOP]
                     # short straddle P&L is the opposite of the long one (costs paid both ways)
                     groups['short'] += [(-x['g'], -x['g'] - (x['g'] - x['n']), x['z']) for x in sh]
+                    # IV percentile filters (real IV only): long only when IVP < 30, short only when IVP > 70
+                    if era == 'iv':
+                        lo = [x for x in lst if x['p'] is not None and x['p'] < 30]
+                        hi = [x for x in lst if x['p'] is not None and x['p'] > 70]
+                        groups['long_lo'] += [T3(x) for x in lo[:TOP]]
+                        groups['all_lo'] += [T3(x) for x in lo]
+                        groups['all_hi'] += [S3(x) for x in hi]
+                        groups['short_hi'] += [S3(x) for x in sorted(hi, key=lambda x: -x['S'])[:TOP]]
+                        for x in lst:
+                            if x['p'] is not None:
+                                decp[min(9, int(x['p'] // 10))].append(T3(x))
                     if step == 1.5 and N == 5 and era == 'iv':
                         for x in lst:
                             per_sym[x['s']]['L'].append(x['g'])
@@ -220,6 +247,8 @@ def main():
                 for gname, lst in groups.items():
                     out_cfg.append({'era': era, 'N': N, 'step': step, 'grp': gname, **agg(lst)})
                 deciles[f'{era}_{N}_{step}'] = [agg(dec[k]) for k in range(10)]
+                if era == 'iv':
+                    deciles[f'ivp_{N}_{step}'] = [agg(decp[k]) for k in range(10)]
         print('step', step, 'done, simulations', len(sims))
     syms = []
     for s, v in per_sym.items():
@@ -241,6 +270,9 @@ def main():
         if r['n']:
             lines.append('| %s | %dD | %.1f | %s | %d | %.2f | %.2f | %.1f | %.2f | %.2f |' % (
                 r['era'], r['N'], r['step'], r['grp'], r['n'], r['mean'], r['med'], r['win'], r['net'], r['zz']))
+    if 'ivp_5_1.5' in deciles:
+        lines += ['', 'Long straddle by IVP decile (0 = IVP 0-10): mean % / win % / trades',
+                  ' · '.join('%d: %s/%s/%s' % (i, d.get('mean'), d.get('win'), d.get('n')) for i, d in enumerate(deciles['ivp_5_1.5']))]
     for k in ('iv_5_1.5', 'hv_5_1.5'):
         if k in deciles:
             lines += ['', 'Long-score deciles %s (0 = highest score): mean %% / win %% / zigzag per day' % k,
