@@ -10,23 +10,25 @@
 <section class="card" id="panel" style="display:none">
   <div class="box row"><div><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div><div class="sub" id="pspan"></div></div><div class="tools" id="per"></div></div>
   <svg id="rbar" style="width:100%"><title>Hover a bar to see the date and range %</title></svg>
-  <div class="note" data-en="Each bar = 1 trading day (oldest on the left, latest on the right). Bar height = how much the stock moved that day, i.e. (High−Low)/Close %. <b>Green up</b> = price rose that day, <b>red down</b> = price fell. Tall bar = big-move day. ▲ on the left = largest range on an up day, ▼ = largest range on a down day. Hover a bar to see the date and %.">દરેક ઊભી લાઇન = 1 ટ્રેડિંગ દિવસ (ડાબી બાજુ જૂના, જમણી બાજુ આજ). લાઇનની લંબાઈ = તે દિવસે શેર કેટલો ઉપર-નીચે થયો, એટલે (High−Low)/Close %. <b>લીલી ઉપર</b> = તે દિવસે ભાવ વધ્યો, <b>લાલ નીચે</b> = ભાવ ઘટ્યો. લાંબી લાઇન = મોટા મૂવમેન્ટવાળો દિવસ. ડાબી બાજુ ▲ = વધતા દિવસોમાં સૌથી મોટી રેન્જ %, ▼ = ઘટતા દિવસોમાં સૌથી મોટી રેન્જ %. લાઇન પર કર્સર રાખો તો તારીખ અને % દેખાશે.</div>
+  <div class="note" data-en="Each bar = 1 trading day (oldest on the left, latest on the right). Bar height = how much the stock moved that day, i.e. the True Range % (High − Low, plus the overnight gap) ÷ Close. <b>Green up</b> = price rose that day, <b>red down</b> = price fell. Tall bar = big-move day. ▲ on the left = largest range on an up day, ▼ = largest range on a down day. Hover a bar to see the date and %.">દરેક ઊભી લાઇન = 1 ટ્રેડિંગ દિવસ (ડાબી બાજુ જૂના, જમણી બાજુ આજ). લાઇનની લંબાઈ = તે દિવસે શેર કેટલો ઉપર-નીચે થયો, એટલે True Range % (High − Low, રાતનો ગેપ પણ ગણાય) ÷ Close. <b>લીલી ઉપર</b> = તે દિવસે ભાવ વધ્યો, <b>લાલ નીચે</b> = ભાવ ઘટ્યો. લાંબી લાઇન = મોટા મૂવમેન્ટવાળો દિવસ. ડાબી બાજુ ▲ = વધતા દિવસોમાં સૌથી મોટી રેન્જ %, ▼ = ઘટતા દિવસોમાં સૌથી મોટી રેન્જ %. લાઇન પર કર્સર રાખો તો તારીખ અને % દેખાશે.</div>
   <div class="wrap" style="max-height:420px"><table id="dt"></table></div>
   <div class="box"><button id="dl1" title="આ સ્ક્રિપ્ટના 6 મહિનાના રોજના Open, High, Low, Close, Chg % અને Range % CSV માં ડાઉનલોડ થશે." data-en-title="Download 6 months of daily Open, High, Low, Close, Chg % and Range % for this script." data-en="CSV of this script (selected period)">આ સ્ક્રિપ્ટનું CSV (પસંદ કરેલો સમય)</button></div>
 </section>
 <section class="card"><div class="wrap"><table id="t"></table></div>
-<div class="note" data-en="Range = (High−Low)/Close %. Avg 5D/20D/6M = average range over that period. Avg |Chg| = average daily % move (up or down).">Range = (High−Low)/Close %. Avg 5D/20D/6M = તે સમયની સરેરાશ રેન્જ. Avg |Chg| = રોજનો સરેરાશ % મૂવ (ઉપર કે નીચે).</div></section>
+<div class="note" data-en="Range = True Range % = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100 (counts the overnight gap). Avg 5D/20D/6M = average range over that period. Avg |Chg| = average daily % move (up or down).">Range = True Range % = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100 (રાતનો ગેપ પણ ગણાય). Avg 5D/20D/6M = તે સમયની સરેરાશ રેન્જ. Avg |Chg| = રોજનો સરેરાશ % મૂવ (ઉપર કે નીચે).</div></section>
 </main>
 <script src="supabase.js"></script>
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
+// True Range % = max(High-Low, High-prev Close, prev Close-Low) / Close x 100 (High-Low only without a usable previous close)
+const tr=(r,p)=>{const pc=p&&p[4];return pc&&Math.abs(r[4]/pc-1)<.3?Math.max(r[2]-r[3],r[2]-pc,pc-r[3])/r[4]*100:(r[2]-r[3])/r[4]*100};
 let all=[],tb,cur;
 const cols=[
  ['s',L('Script','સ્ક્રિપ્ટ'),null,'l',L('Script name. Click to open 6 months of daily prices and the range chart. Click a column name to sort by it.','સ્ક્રિપ્ટનું નામ. ક્લિક કરો તો તે સ્ક્રિપ્ટના છેલ્લા 6 મહિનાના રોજના ભાવ અને રેન્જનો ચાર્ટ ખુલશે. કૉલમના નામ પર ક્લિક કરો તો તે પ્રમાણે સૉર્ટ થશે.')],
  ['c','Close',f,'',L('Closing price of the last trading day.','છેલ્લા ટ્રેડિંગ દિવસનો ક્લોઝિંગ ભાવ.')],
  ['chg','Chg %',sgn,'',L('% price change on the last day (vs previous close). Green = up, red = down.','છેલ્લા દિવસે ભાવ કેટલા % બદલાયો (આગલા દિવસના ક્લોઝથી). લીલો = વધ્યો, લાલ = ઘટ્યો.')],
- ['rng','Range %',f,'',L('Last day range = (High − Low) ÷ Close × 100. How much the stock moved within the day. Higher = more volatile day.','છેલ્લા દિવસની રેન્જ = (High − Low) ÷ Close × 100. દિવસ દરમિયાન શેર કેટલો ઉપર-નીચે થયો. વધુ = વધુ વોલેટાઇલ દિવસ.')],
+ ['rng','Range %',f,'',L('Last day True Range = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100 (includes the gap). How much the stock moved within the day. Higher = more volatile day.','છેલ્લા દિવસની True Range = max(High − Low, High − આગલો Close, આગલો Close − Low) ÷ Close × 100 (ગેપ સાથે). દિવસ દરમિયાન શેર કેટલો ઉપર-નીચે થયો. વધુ = વધુ વોલેટાઇલ દિવસ.')],
  ['r5','Avg 5D',f,'',L('Average range % of the last 5 days. Shows how much the stock moves now. Above 20D = movement has increased.','છેલ્લા 5 દિવસની સરેરાશ રેન્જ %. હાલ શેર કેટલો હાલે છે તે બતાવે. 20D કરતાં વધુ હોય તો હાલ મૂવમેન્ટ વધી છે.')],
  ['r20','Avg 20D',f,'',L('Average range % of the last 20 days (about 1 month). Useful to judge the daily move before selling options.','છેલ્લા 20 દિવસ (લગભગ 1 મહિનો) ની સરેરાશ રેન્જ %. ઓપ્શન વેચતા પહેલા રોજનો સરેરાશ મૂવ સમજવા ઉપયોગી.')],
  ['r6m','Avg 6M',f,'',L('Average daily range % over 6 months: the stock\'s "normal" movement. Compare 5D/20D with this.','છેલ્લા 6 મહિનાની સરેરાશ રોજની રેન્જ %. આ શેરનો "નોર્મલ" મૂવમેન્ટ છે. 5D/20D ને આની સાથે સરખાવો.')],
@@ -49,14 +51,14 @@ function show(s,d){
   $('per').innerHTML=Object.keys(PER).map(p=>`<button data-p="${p}" class="${p===period?'on':''}">${p}</button>`).join('');
   $('pspan').textContent=L('Data available from ','ડેટા ઉપલબ્ધ: ')+dmy(d.d[0][0])+L(' to ',' થી ')+dmy(d.d.at(-1)[0])+L('',' સુધી')+' · '+d.d.length+L(' trading days',' ટ્રેડિંગ દિવસ');
   const rows=d.d.map((r,i,a)=>({dd:r[0],o:r[1],h:r[2],l:r[3],c:r[4],v:r[5],
-    chg:i?(r[4]/a[i-1][4]-1)*100:null,rng:(r[2]-r[3])/r[4]*100})).filter(r=>r.dd>=from);
+    chg:i?(r[4]/a[i-1][4]-1)*100:null,rng:tr(r,a[i-1])})).filter(r=>r.dd>=from);
   cur={s,rows};$('panel').style.display='block';
   const m=all.find(x=>x.s===s)||{};
   $('pt').textContent=s+' · Close '+f(m.c);
   $('pi').textContent='Avg range: 5D '+f(m.r5)+'% · 20D '+f(m.r20)+'% · 6M '+f(m.r6m)+'% · Max '+f(m.rmax)+'%';
   const obj={};rows.forEach(r=>obj[r.dd]=r.chg<0?-r.rng:r.rng);
   bars($('rbar'),obj,{h:170,greenUp:true,unit:'%',lab:k=>PER[period]>400?k.slice(5,7)+'/'+k.slice(2,4):k.slice(8)+'/'+k.slice(5,7)});
-  table($('dt'),[['dd',L('Date','તારીખ'),dmy,'l',L('Trading day','ટ્રેડિંગ દિવસ')],['o','Open',f,'',L('First price of the day (9:15)','દિવસનો પહેલો ભાવ (9:15)')],['h','High',f,'',L('Highest price of the day','દિવસનો સૌથી ઊંચો ભાવ')],['l','Low',f,'',L('Lowest price of the day','દિવસનો સૌથી નીચો ભાવ')],['c','Close',f,'',L('Closing price of the day','દિવસનો ક્લોઝિંગ ભાવ')],['chg','Chg %',sgn,'',L('% change from previous close','આગલા દિવસના ક્લોઝથી % ફરક')],['rng','(H−L)/C %',f,'',L('Range of the day: (High − Low) ÷ Close × 100','તે દિવસની રેન્જ: (High − Low) ÷ Close × 100')]],rows,{sort:'dd',dir:-1});
+  table($('dt'),[['dd',L('Date','તારીખ'),dmy,'l',L('Trading day','ટ્રેડિંગ દિવસ')],['o','Open',f,'',L('First price of the day (9:15)','દિવસનો પહેલો ભાવ (9:15)')],['h','High',f,'',L('Highest price of the day','દિવસનો સૌથી ઊંચો ભાવ')],['l','Low',f,'',L('Lowest price of the day','દિવસનો સૌથી નીચો ભાવ')],['c','Close',f,'',L('Closing price of the day','દિવસનો ક્લોઝિંગ ભાવ')],['chg','Chg %',sgn,'',L('% change from previous close','આગલા દિવસના ક્લોઝથી % ફરક')],['rng','True Range %',f,'',L('True Range of the day: max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100','તે દિવસની True Range: max(High − Low, High − આગલો Close, આગલો Close − Low) ÷ Close × 100')]],rows,{sort:'dd',dir:-1});
 }
-$('dl1').onclick=()=>cur&&saveCSV(cur.s+'_'+period+'.csv',[['Date','Open','High','Low','Close','Chg%','Range%']].concat(cur.rows.map(r=>[r.dd,r.o,r.h,r.l,r.c,r.chg&&r.chg.toFixed(2),r.rng.toFixed(2)])));
+$('dl1').onclick=()=>cur&&saveCSV(cur.s+'_'+period+'.csv',[['Date','Open','High','Low','Close','Chg%','TrueRange%']].concat(cur.rows.map(r=>[r.dd,r.o,r.h,r.l,r.c,r.chg&&r.chg.toFixed(2),r.rng.toFixed(2)])));
 </script></body></html>

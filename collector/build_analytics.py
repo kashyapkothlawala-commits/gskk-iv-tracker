@@ -48,6 +48,17 @@ def dump(name, obj):
         json.dump(obj, f, separators=(',', ':'))
 
 
+def true_range(h, l, c, prev):
+    """True Range % = max(High - Low, High - prev Close, prev Close - Low) / Close x 100.
+    Counts the overnight gap. Falls back to (High - Low) / Close without a usable previous close
+    (first day, or a 30 %+ jump = split / bonus)."""
+    if not (h and l and c):
+        return None
+    if prev and abs(c / prev - 1) < 0.30:
+        return max(h - l, h - prev, prev - l) / c * 100
+    return (h - l) / c * 100
+
+
 def mean(xs):
     xs = [x for x in xs if x is not None]
     return sum(xs) / len(xs) if xs else None
@@ -147,10 +158,12 @@ def load_results(today):
 def movement(px, today):
     rows = []
     for s, d in px.items():
-        six = [r for r in d if r[0] >= (today - dt.timedelta(days=183)).isoformat()]
+        start = (today - dt.timedelta(days=183)).isoformat()
+        k0 = next((i for i, r in enumerate(d) if r[0] >= start), len(d))
+        six = d[k0:]
         if len(six) < 5:
             continue
-        rng = [(r[2] - r[3]) / r[4] * 100 for r in six]
+        rng = [true_range(r[2], r[3], r[4], d[k0 + i - 1][4] if k0 + i else None) for i, r in enumerate(six)]
         chg = [None] + [(six[i][4] / six[i - 1][4] - 1) * 100 for i in range(1, len(six))]
         rows.append({
             's': s, 'c': six[-1][4], 'd': six[-1][0],
@@ -189,7 +202,8 @@ def sec_file(sec):
 def sector_moves(px, today):
     """Average daily movement of every sector, date by date.
 
-    Per script per day: Range % = (High-Low)/Close*100, Chg % = Close/prev Close-1.
+    Per script per day: Range % = True Range % (max(High-Low, High-prev Close, prev Close-Low)/Close*100),
+    Chg % = Close/prev Close-1.
     Per sector per day: plain average over the scripts that traded that day.
     'ALL' = all F&O stocks (indices left out). Sector = today's sector list applied to the past.
     """
@@ -206,7 +220,7 @@ def sector_moves(px, today):
         for i, r in enumerate(rows):
             if not (r[2] and r[3] and r[4]):
                 continue
-            rng = (r[2] - r[3]) / r[4] * 100
+            rng = true_range(r[2], r[3], r[4], rows[i - 1][4] if i else None)
             chg = (r[4] / rows[i - 1][4] - 1) * 100 if i and rows[i - 1][4] else None
             if chg is not None and abs(chg) >= SPLIT_CHG:
                 chg = None
@@ -274,7 +288,8 @@ def result_events(sym, results, px, iv, tdays):
         for k in range(-WIN, WIN + 1):
             r = close.get(tdays[i + k]) if 0 <= i + k < len(tdays) else None
             pcts.append(r2((r[4] / base_row[4] - 1) * 100) if (r and base_row) else None)
-            hl.append(r2((r[2] - r[3]) / r[4] * 100) if r else None)
+            pr = close.get(tdays[i + k - 1]) if 0 <= i + k - 1 < len(tdays) else None
+            hl.append(r2(true_range(r[2], r[3], r[4], pr[4] if pr else None)) if r else None)
         if not base_row and not any(ivs):
             continue
         # move of the reaction day (results are often after market -> next day)

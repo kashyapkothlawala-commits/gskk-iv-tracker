@@ -17,9 +17,9 @@
 </section>
 <section class="card">
   <div class="box"><h2 style="margin:0 0 4px;font-size:16px" data-en="Daily movement history (2011 onwards)">ડેઇલી મૂવમેન્ટ હિસ્ટ્રી (2011 થી)</h2>
-  <div class="sub" data-en="Date-wise Open, High, Low, Close, Prev Close, Chg %, Range % and Volume of every script. One file per year (all years together would pass Excel's row limit). The current year is rebuilt after the 4 PM daily run.">દરેક સ્ક્રિપ્ટના તારીખ-વાર Open, High, Low, Close, Prev Close, Chg %, Range % અને Volume. દરેક વર્ષની એક ફાઇલ (બધા વર્ષ એક સાથે Excel ની લાઇન લિમિટથી વધી જાય). ચાલુ વર્ષની ફાઇલ સાંજે 4 વાગ્યાના ડેઇલી રન પછી અપડેટ થાય છે.</div></div>
+  <div class="sub" data-en="Date-wise Open, High, Low, Close, Prev Close, Chg %, True Range % and Volume of every script. One file per year (all years together would pass Excel's row limit). The current year is rebuilt after the 4 PM daily run.">દરેક સ્ક્રિપ્ટના તારીખ-વાર Open, High, Low, Close, Prev Close, Chg %, True Range % અને Volume. દરેક વર્ષની એક ફાઇલ (બધા વર્ષ એક સાથે Excel ની લાઇન લિમિટથી વધી જાય). ચાલુ વર્ષની ફાઇલ સાંજે 4 વાગ્યાના ડેઇલી રન પછી અપડેટ થાય છે.</div></div>
   <div class="wrap"><table id="tmv"></table></div>
-  <div class="note" data-en="Chg % = Close ÷ previous Close − 1. Range % = (High − Low) ÷ Close × 100. Chg % is blank on a 30 %+ jump (split / bonus). Newest day is on top; use the filter arrows on row 1 in Excel.">Chg % = Close ÷ આગલો Close − 1. Range % = (High − Low) ÷ Close × 100. 30 %+ ઉછાળા (સ્પ્લિટ / બોનસ) વાળા દિવસે Chg % ખાલી. સૌથી નવો દિવસ ઉપર; Excel માં પહેલી લાઇનના ફિલ્ટર વાપરો.</div>
+  <div class="note" data-en="Chg % = Close ÷ previous Close − 1. True Range % = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100. Chg % is blank on a 30 %+ jump (split / bonus). Newest day is on top; use the filter arrows on row 1 in Excel.">Chg % = Close ÷ આગલો Close − 1. True Range % = max(High − Low, High − આગલો Close, આગલો Close − Low) ÷ Close × 100. 30 %+ ઉછાળા (સ્પ્લિટ / બોનસ) વાળા દિવસે Chg % ખાલી. સૌથી નવો દિવસ ઉપર; Excel માં પહેલી લાઇનના ફિલ્ટર વાપરો.</div>
 </section>
 </main>
 <script src="supabase.js"></script>

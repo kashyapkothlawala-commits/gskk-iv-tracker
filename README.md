@@ -61,7 +61,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Aa alerts chetavni chhe, kharid-vechan ni salah nathi. Paisa lai ne signal/salah aapvi hoy to SEBI registration (RA/IA) jaruri chhe.
 
 ## Sector Movement (`sector.html`)
-- Darek sector (BANK, IT, PHARMA... ane ALL = badha F&O sher, INDX = index) ni roj ni **average range %** ((High-Low)/Close), average Chg %, |Chg| %, ketla vadhya / ghatya, 5D / 20D / 6M average.
+- Darek sector (BANK, IT, PHARMA... ane ALL = badha F&O sher, INDX = index) ni roj ni **average True Range %** (max(H−L, H−prev C, prev C−L)/C, gap sathe), average Chg %, |Chg| %, ketla vadhya / ghatya, 5D / 20D / 6M average.
 - Tarikh pasand karo to e divas nu sector table; sector par click karo to chart, e divas na sher ane roj no itihas.
 - Tarikh prmane grid: darek divas x darek sector (6 mahina ni average karta vadhu = naarangi).
 - Download: divas nu CSV, grid CSV, sector nu CSV, ane aakho itihas CSV (Excel ma khule). Repo ma `data/sector_moves.csv` pan roj save thay chhe.
