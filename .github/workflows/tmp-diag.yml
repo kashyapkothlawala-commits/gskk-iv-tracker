@@ -1,0 +1,22 @@
+name: Temp diag (storage check)
+on:
+  push:
+    branches: ['claude/project-thread-iszr1w']
+    paths: ['.github/workflows/tmp-diag.yml']
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r collector/requirements.txt
+      - env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          python collector/store.py get old/vol.json old/jodi.json old/move.json uploads/old_aio.xlsx grid/jodi.json grid/vol.json sheets/info.json
+          ls -la docs/data/old docs/data/uploads docs/data/grid docs/data/sheets 2>&1 || true
