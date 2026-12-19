@@ -29,6 +29,14 @@
   .chips button{padding:3px 10px;font-size:12px;border-radius:14px}
   .empty{padding:14px;color:var(--mute)}
   .ban{padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px}
+  .tabbar{position:sticky;top:var(--hh,58px);z-index:4;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--bg);padding:4px 0}
+  .tabbar button{padding:10px 8px;font-weight:600;font-size:13.5px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tabbar button b{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:11.5px}
+  .tabbar button.on b{background:rgba(255,255,255,.25);color:#fff}
+  [data-pane]{display:none} [data-pane].show{display:block} .grid[data-pane].show{display:grid}
+  .why{columns:2;column-gap:24px}
+  @media (max-width:860px){body.app>header{position:static}.tabbar{top:0}}
+  @media (max-width:700px){.tabbar{grid-template-columns:repeat(2,1fr)}.tabbar button{padding:8px 6px;font-size:12.5px}.why li:nth-child(n+4){display:none}.lab{font-size:17px}.meter{gap:12px}.why{columns:1}.score{width:84px;height:84px}.score b{font-size:24px}}
 </style></head>
 <body>
 <header><div><h1 data-en="Trap &amp; News Alerts">ટ્રેપ અને ન્યૂઝ એલર્ટ</h1><div class="sub" id="upd"></div></div>
@@ -38,15 +46,21 @@
 <button id="nt" data-en="🔔 Notify me" title="આ પેજ ખુલ્લું હોય ત્યારે નવા હાઈ-રિસ્ક એલર્ટ આવે તો ફોન/કોમ્પ્યુટર પર નોટિફિકેશન આવશે." data-en-title="While this page is open, new high-risk alerts show a notification.">🔔 નોટિફિકેશન ચાલુ કરો</button></div></header>
 <main>
 <section class="card box" id="risk"></section>
-<section class="card"><h3 data-en="World markets">દુનિયાના માર્કેટ</h3><div class="tiles" id="mk"></div><div class="note" id="mkn"></div></section>
-<div class="grid">
+<div class="tabbar" id="tabs">
+  <button data-tab="traps"><span data-en="⚠ Trap alerts">⚠ ટ્રેપ એલર્ટ</span> <b id="cT"></b></button>
+  <button data-tab="news"><span data-en="📰 News">📰 ન્યૂઝ</span> <b id="cN"></b></button>
+  <button data-tab="markets"><span data-en="🌍 World markets">🌍 દુનિયાના માર્કેટ</span></button>
+  <button data-tab="events"><span data-en="📅 Events &amp; ban list">📅 ઇવેન્ટ અને બેન લિસ્ટ</span> <b id="cE"></b></button>
+</div>
+<section class="card" data-pane="markets"><h3 data-en="World markets">દુનિયાના માર્કેટ</h3><div class="tiles" id="mk"></div><div class="note" id="mkn"></div></section>
+<div class="grid" data-pane="events">
   <section class="card"><h3 data-en="Coming events (next 3 weeks)">આવતી ઇવેન્ટ (3 અઠવાડિયા)</h3><div id="ev"></div></section>
   <section class="card"><h3 data-en="F&amp;O ban list (NSE)">F&amp;O બેન લિસ્ટ (NSE)</h3><div id="ban"></div>
     <div class="note" data-en="Stocks in the ban period: no new F&amp;O positions, only closing. Opening a new position is penalised, and these stocks often move sharply.">બેન પિરિયડના સ્ટોક: નવી F&amp;O પોઝિશન નહીં, ફક્ત કાપી શકાય. નવી પોઝિશન પર પેનલ્ટી લાગે, અને આ સ્ટોકમાં ઘણીવાર ઝડપી મૂવ આવે.</div></section>
 </div>
-<section class="card"><h3 data-en="Trap alerts: indices and F&amp;O stocks">ટ્રેપ એલર્ટ: ઇન્ડેક્સ અને F&amp;O સ્ટોક</h3><div class="sub" style="padding:2px 14px 0" id="tn"></div>
+<section class="card" data-pane="traps"><h3 data-en="Trap alerts: indices and F&amp;O stocks">ટ્રેપ એલર્ટ: ઇન્ડેક્સ અને F&amp;O સ્ટોક</h3><div class="sub" style="padding:2px 14px 0" id="tn"></div>
   <div class="chips" id="tk"></div><div id="traps"></div></section>
-<section class="card"><h3 data-en="News that can move the market">માર્કેટ હલાવી શકે એવા સમાચાર</h3>
+<section class="card" data-pane="news"><h3 data-en="News that can move the market">માર્કેટ હલાવી શકે એવા સમાચાર</h3>
   <div class="chips" id="nk"></div><div id="news"></div></section>
 <section class="card"><div class="note" data-en="<b>How this works:</b> traps are found from daily candles (failed breakouts, gap fills, long wicks, volume without a move), hourly prices and ATM IV collected by this site. News comes from public market news feeds every 15 minutes in market hours; the risk score adds up India VIX, US VIX, US futures, Asia, crude, rupee and alarming headlines. <br><b>Important:</b> these alerts are warnings to help you avoid traps. They are not buy or sell advice and can be wrong. A hedge protects only up to its width: a big gap can still cause a loss. Always use your own stop-loss and position size.">
 <b>આ કેવી રીતે કામ કરે છે:</b> ટ્રેપ રોજની કેન્ડલ (ફેલ બ્રેકઆઉટ, ગેપ ભરાવો, લાંબી વિક, વોલ્યુમ પણ મૂવ નહીં), કલાકના ભાવ અને આ સાઇટની ATM IV પરથી શોધાય છે. ન્યૂઝ માર્કેટ ટાઇમમાં દર 15 મિનિટે પબ્લિક ન્યૂઝ ફીડમાંથી આવે છે. રિસ્ક સ્કોરમાં ઇન્ડિયા VIX, US VIX, US ફ્યુચર, એશિયા, ક્રૂડ, રૂપિયો અને ડરામણા સમાચાર ગણાય છે.<br><b>ખાસ ધ્યાન:</b> આ એલર્ટ ટ્રેપથી બચવા માટેની ચેતવણી છે, ખરીદ-વેચાણની સલાહ નથી, અને ખોટા પણ પડી શકે. હેજ ફક્ત તેની પહોળાઈ સુધી જ બચાવે છે: મોટો ગેપ આવે તો પણ નુકસાન થઈ શકે. હંમેશાં પોતાનો સ્ટોપલોસ અને સાઇઝ રાખો.</div></section>
@@ -121,12 +135,23 @@ function drawNews(){const q=$('q').value.toUpperCase(),lv=+$('lv').value,items=(
     <div class="sub">${esc(n.src)} · ${ago(n.ts)} ${n.tags.map(t=>'<span class="pill'+(/WAR|CRASH|COMPANY_RISK/.test(t)?' sell':t==='BIG_UP'?' buy':'')+'">'+W(rules[t]||t)+'</span>').join('')}
     ${n.syms.map(s=>'<a class="pill" style="text-decoration:none" href="scanner.html#'+encodeURIComponent(s)+'">'+s+'</a>').join('')}</div></div></div>`).join('')||'<div class="empty">'+L('No matching news.','કોઈ સમાચાર નથી.')+'</div>'}
 
-function drawAll(){drawRisk();drawMarkets();drawEvents();drawTraps();drawNews();
+let TAB=(location.hash.slice(1)||localStorage.alTab||'traps');
+function showTab(t){if(!document.querySelector('[data-pane="'+t+'"]'))t='traps';TAB=t;localStorage.alTab=t;history.replaceState(null,'','#'+t);
+  document.querySelectorAll('[data-pane]').forEach(e=>e.classList.toggle('show',e.dataset.pane===t));
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){showTab(b.dataset.tab);$('tabs').scrollIntoView({block:'nearest'})}};
+const hh=()=>document.documentElement.style.setProperty('--hh',(document.querySelector('header').offsetHeight)+'px');hh();addEventListener('resize',hh);
+showTab(TAB);
+function counts(){const lv=+$('lv').value;
+  $('cT').textContent=trapRows().filter(r=>r.alerts.some(a=>a.lvl>=lv)).length;
+  $('cN').textContent=((N&&N.news)||[]).filter(n=>n.lvl>=Math.max(lv,2)).length;
+  $('cE').textContent=((N&&N.events)||[]).length+((N&&N.ban&&N.ban.syms.length)||0)}
+function drawAll(){counts();drawRisk();drawMarkets();drawEvents();drawTraps();drawNews();
   $('upd').textContent=N?L('News & world markets updated ','ન્યૂઝ અને દુનિયાના માર્કેટ અપડેટ: ')+dmy(N.updated)+' '+N.updated.slice(11)+' IST':''}
 async function load(){
   const [n,t]=await Promise.all([getJSON('data/news.json').catch(()=>null),getJSON('data/traps.json').catch(()=>null)]);
   N=n;T=t;drawAll();notifyNew()}
-$('q').oninput=()=>{drawTraps();drawNews()};$('lv').onchange=()=>{drawTraps();drawNews()};
+$('q').oninput=()=>{drawTraps();drawNews()};$('lv').onchange=()=>{counts();drawTraps();drawNews()};
 $('tk').onclick=e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;drawTraps()}};
 $('nk').onclick=e=>{const b=e.target.closest('button');if(b){tag=b.dataset.t;drawNews()}};
 // browser notifications while the page is open
