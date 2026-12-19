@@ -145,3 +145,7 @@
   .kbhelp td:first-child{white-space:nowrap;width:1%;position:static}
   .kbhelp kbd{display:inline-block;font:700 12px/1 Inter,system-ui,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:4px 7px;background:var(--soft);color:var(--ink)}
   .kbhelp .x{border:0;background:none;font-size:16px}
+  main .wrap:focus{outline:none}
+  tbody tr{scroll-margin-top:40px}
+  main .wrap:focus tbody tr.kbsel td{background:color-mix(in srgb,var(--acc) 18%,var(--card))!important}
+  tbody tr.kbsel td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
