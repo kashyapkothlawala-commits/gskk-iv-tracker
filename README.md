@@ -35,6 +35,11 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Strategy builder** (`strategy.html`): legs (Buy/Sell, CE/PE/FUT, strike, lot, premium) nakho ke taiyar strategy pasand karo. Expiry ane koi pan divas no payoff graph, max profit/loss, breakeven, nafa ni sambhavna ane greeks. Premium aapni IV parthi Black-Scholes thi; sacho bhav type kari shakay. Lot size ane strike gap `docs/data/contracts.json` mathi (IV run banave chhe).
 - **Option chain** (`chain.html`) ane **OI buildup** (`oi.html`): `collector/oi_snapshot.py` darek IV slot e ATM ni banne baju 10 strike na OI, volume, LTP ane current month future no bhav/OI Angel thi le chhe. PCR, max pain, support/resistance, long/short buildup, short covering, long unwinding, top gainers/losers ane unusual option volume. OI ferfar gaikal na chhella snapshot sathe (pehla divase khali). Aa bhag fail thay to pan IV save thay j chhe. `OI_STRIKES` ane `OI_GAP_SEC` env thi badlay.
 
+## Zigzag scanner (long / short gamma) (`zigzag.html`)
+- `collector/build_zigzag.py` (daily run ane darek IV run pachhi) darek script na chhella 40 divas na OHLC, kalak na bhav ane IV `docs/data/zigzag.json` ma muke chhe.
+- Page bhav no rasto (kalak na bhav hoy to te, nahitar Open → Low/High → Close) 1.5 % hedge step thi chalave chhe: ketli vaar delta neutral karvu padyu (Hedges) ane ketli vaar ulti disha ma (Zigzag). Step page par badlay.
+- 1D / 2D / 5D / 10D / 20D, RV (High/Low thi) vs IV. **Long gamma** list: zigzag vadhu ane RV/IV 1 thi vadhu. **Short gamma** list: IV movement karta vadhu ane zigzag ochho.
+
 ## Login ane free/paid access (Supabase)
 1. https://supabase.com par free account ane navo project banavo (Region: Mumbai).
 2. Project → **SQL Editor** ma `supabase/setup.sql` paste karo, chhelli line ma `YOUR_EMAIL@gmail.com` ni jagya e tamaro email lakho, ane **Run** karo.
