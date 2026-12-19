@@ -13,12 +13,13 @@ function applyLang(root=document){
 (function(){
   const ICON={index:'<path d="M3 17l5-6 4 4 7-9"/><path d="M3 21h18"/>',movement:'<path d="M6 4v16M12 7v10M18 3v18"/>',
     results:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',scanner:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    alerts:'<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.5"/>',
     admin:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>'};
-  const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),movement:L('Movement','મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),admin:L('Admin','એડમિન')};
+  const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),movement:L('Movement','મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),alerts:L('Trap & News Alerts','ટ્રેપ અને ન્યૂઝ એલર્ટ'),admin:L('Admin','એડમિન')};
   const page=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
   const side=document.createElement('aside');side.className='side';
   side.innerHTML='<div class="brand"><i>VE</i><div>GSKK VolEdge<small>'+L('NSE F&amp;O volatility','NSE F&amp;O વોલેટિલિટી')+'</small></div></div>'+
-    ['index','movement','results','scanner'].map(p=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]}</svg>${NAMES[p]}</a>`).join('')+
+    ['index','alerts','movement','results','scanner'].map(p=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]}</svg>${NAMES[p]}</a>`).join('')+
     '<a class="nl adm" href="admin.html" style="display:none"><svg viewBox="0 0 24 24">'+ICON.admin+'</svg>'+NAMES.admin+'</a>'+
     '<div class="grow"></div><div class="foot"><div id="who"></div><button id="langBtn">'+L('ગુજરાતી માં જુઓ','View in English')+'</button><button id="themeBtn"></button></div>';
   document.body.prepend(side);document.body.classList.add('app');
@@ -96,6 +97,12 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   w.querySelector('#logout').onclick=e=>{e.preventDefault();SB.auth.signOut().then(()=>location.reload())}}
 // password reset link lands here: let the user set a new password
 if(SB)SB.auth.onAuthStateChange(async(ev)=>{if(ev==='PASSWORD_RECOVERY'){const pw=prompt(L('New password (8+ characters)','નવો પાસવર્ડ (8+ અક્ષર)'));if(pw)await SB.auth.updateUser({password:pw});location.hash=''}});
+// site-wide risk strip: shown on every page when the market risk is "Caution" or higher
+ready.then(()=>{if(location.pathname.endsWith('alerts.html'))return;
+  getJSON('data/news.json').then(n=>{const r=n&&n.risk;if(!r||r.lvl<2)return;
+    const m=document.querySelector('main');if(!m)return;const d=document.createElement('a');d.href='alerts.html';d.className='riskbar lv'+r.lvl;
+    d.innerHTML='<b>⚠ '+(LANG==='en'?r.label[0]:r.label[1])+' ('+r.score+'/100)</b> · '+r.why.slice(0,2).map(w=>LANG==='en'?w[0]:w[1]).join(' · ')+' <u>'+L('See alerts','એલર્ટ જુઓ')+' →</u>';
+    m.prepend(d)}).catch(()=>{})});
 function saveCSV(name,rows){const t=rows.map(r=>r.map(v=>v==null?'':(''+v).includes(',')?`"${v}"`:v).join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;a.click()}
 // sortable table: cols=[[key,label,renderFn?,cls?]], rows=array of objects

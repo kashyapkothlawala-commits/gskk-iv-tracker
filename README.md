@@ -41,3 +41,10 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
    - *Project URL* ane *Publishable key* → `docs/config.js` ma (aa public hoy to vandho nathi).
    - *Secret key* → GitHub Secrets ma `SUPABASE_SECRET_KEY`, ane Project URL → `SUPABASE_URL`. Secret key kyarey bije na mukvi.
 5. Website par tamara email thi "Navu account" banavo. Admin page: `admin.html`.
+
+## Trap ane News Alerts (`alerts.html`)
+- **Trap alerts** (`collector/build_traps.py`, darek IV run pachhi ane sanje daily run pachhi): bull/bear trap (20 divas na high/low thi fail breakout), gap trap, stop-loss hunt (lambi wick), volume pan move nahi, panic day, squeeze, intraday trap (kalak na bhav), IV vadhi pan bhav sthir (news ni dharana), result najik, VIX jump, expiry. Niyam `collector/alerts_lib.py` ma lakhela chhe.
+- **News + duniya na market** (`collector/fetch_news.py`, workflow *News, global markets and alerts*): market time ma dar 15 minute, baki kalake. Yahoo Finance (Nifty, Bank Nifty, Fin Nifty, Midcap, Sensex, VIX, US, Asia, crude, rupee), market news RSS feeds, NSE F&O ban list. Risk score 0-100 badha page par upar dekhay chhe jyare "Savdhan" ke vadhare hoy.
+- **Event calendar**: `data/events.csv` ma navi date (Fed, RBI, Budget...) umero. Expiry dates aapo-aap umeray chhe.
+- Company na biji naam thi news match karva: `data/news_aliases.csv`.
+- Aa alerts chetavni chhe, kharid-vechan ni salah nathi. Paisa lai ne signal/salah aapvi hoy to SEBI registration (RA/IA) jaruri chhe.
