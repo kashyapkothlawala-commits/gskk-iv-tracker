@@ -1,83 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GSKK VolEdge logo">
-  <defs>
-    <!-- badge body: deep navy to indigo -->
-    <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3a56d4"/>
-      <stop offset=".55" stop-color="#1d2c86"/>
-      <stop offset="1" stop-color="#0b1240"/>
-    </linearGradient>
-    <!-- metallic rim -->
-    <linearGradient id="gRim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fff6d6"/>
-      <stop offset=".25" stop-color="#e8b84a"/>
-      <stop offset=".5" stop-color="#8a5a12"/>
-      <stop offset=".75" stop-color="#f2cc6a"/>
-      <stop offset="1" stop-color="#7a4b0c"/>
-    </linearGradient>
-    <!-- gold for the delta -->
-    <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff8dc"/>
-      <stop offset=".35" stop-color="#f6cf62"/>
-      <stop offset=".62" stop-color="#c98a1c"/>
-      <stop offset="1" stop-color="#ffe08a"/>
-    </linearGradient>
-    <linearGradient id="gSilver" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset=".6" stop-color="#c9d3ff"/>
-      <stop offset="1" stop-color="#8f9de6"/>
-    </linearGradient>
-    <!-- glossy top highlight -->
-    <linearGradient id="gGloss" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
-      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="gGlow" cx=".5" cy=".55" r=".5">
-      <stop offset="0" stop-color="#6f8bff" stop-opacity=".55"/>
-      <stop offset="1" stop-color="#6f8bff" stop-opacity="0"/>
-    </radialGradient>
-    <!-- emboss: light from top-left, shadow bottom-right -->
-    <filter id="fEmboss" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="b"/>
-      <feSpecularLighting in="b" surfaceScale="5" specularConstant=".9" specularExponent="22" lighting-color="#fff" result="s">
-        <feDistantLight azimuth="225" elevation="42"/>
-      </feSpecularLighting>
-      <feComposite in="s" in2="SourceAlpha" operator="in" result="s2"/>
-      <feComposite in="SourceGraphic" in2="s2" operator="arithmetic" k1="0" k2="1" k3=".75" k4="0" result="lit"/>
-      <feOffset in="SourceAlpha" dx="0" dy="7" result="o"/>
-      <feGaussianBlur in="o" stdDeviation="6" result="ob"/>
-      <feColorMatrix in="ob" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 .04  0 0 0 .6 0" result="sh"/>
-      <feMerge><feMergeNode in="sh"/><feMergeNode in="lit"/></feMerge>
-    </filter>
-    <filter id="fDrop" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#050a2a" flood-opacity=".45"/>
-    </filter>
-    <clipPath id="cBadge"><rect x="40" y="40" width="432" height="432" rx="104"/></clipPath>
-  </defs>
-
-  <!-- outer metallic rim + body -->
-  <g filter="url(#fDrop)">
-    <rect x="28" y="28" width="456" height="456" rx="116" fill="url(#gRim)"/>
-    <rect x="40" y="40" width="432" height="432" rx="104" fill="url(#gBody)"/>
-  </g>
-
-  <g clip-path="url(#cBadge)">
-    <circle cx="256" cy="270" r="210" fill="url(#gGlow)"/>
-    <!-- faint volatility smile curve -->
-    <path d="M60 180 C150 300 362 300 452 180" fill="none" stroke="#8fa3ff" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"/>
-    <!-- corner greeks -->
-    <g font-family="'Times New Roman',Georgia,serif" font-style="italic" font-weight="700" font-size="70" fill="url(#gSilver)" filter="url(#fEmboss)" text-anchor="middle">
-      <text x="112" y="150">Γ</text>
-      <text x="400" y="150">ν</text>
-      <text x="106" y="318">Θ</text>
-      <text x="406" y="318" font-style="normal" font-size="64">ρ</text>
-    </g>
-    <!-- central delta -->
-    <path d="M256 92 L370 318 L142 318 Z M256 152 L184 292 L328 292 Z" fill-rule="evenodd" fill="url(#gGold)" filter="url(#fEmboss)"/>
-    <!-- GSKK wordmark -->
-    <text x="256" y="418" text-anchor="middle" font-family="Inter,'Segoe UI',Arial,sans-serif" font-weight="900" font-size="78" letter-spacing="8" fill="url(#gGold)" filter="url(#fEmboss)">GSKK</text>
-    <!-- glossy glass highlight on top half -->
-    <path d="M40 40 H472 V210 C380 250 132 250 40 210 Z" fill="url(#gGloss)"/>
-  </g>
-  <!-- inner bevel line -->
-  <rect x="42" y="42" width="428" height="428" rx="102" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GSKK VolEdge logo"><defs>    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d6"/><stop offset=".25" stop-color="#e8b84a"/><stop offset=".5" stop-color="#8a5a12"/><stop offset=".75" stop-color="#f2cc6a"/><stop offset="1" stop-color="#7a4b0c"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8dc"/><stop offset=".4" stop-color="#f6cf62"/><stop offset=".7" stop-color="#c98a1c"/><stop offset="1" stop-color="#ffe08a"/></linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="emb" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.5" result="b"/><feSpecularLighting in="b" surfaceScale="4" specularConstant=".9" specularExponent="20" lighting-color="#fff" result="s"><feDistantLight azimuth="225" elevation="45"/></feSpecularLighting><feComposite in="s" in2="SourceAlpha" operator="in" result="s2"/><feComposite in="SourceGraphic" in2="s2" operator="arithmetic" k2="1" k3=".7" result="l"/><feOffset in="SourceAlpha" dy="5" result="o"/><feGaussianBlur in="o" stdDeviation="5" result="ob"/><feColorMatrix in="ob" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .6 0" result="sh"/><feMerge><feMergeNode in="sh"/><feMergeNode in="l"/></feMerge></filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#020814" flood-opacity=".45"/></filter>
+    <path id="arcB" d="M96 256 A160 160 0 0 0 416 256"/>
+    <clipPath id="face"><circle cx="256" cy="256" r="206"/></clipPath>
+<radialGradient id="bg" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#0d4a3c"/><stop offset=".7" stop-color="#05231e"/><stop offset="1" stop-color="#020f0d"/></radialGradient>
+<linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#36ffb0" stop-opacity="0"/><stop offset="1" stop-color="#36ffb0" stop-opacity=".65"/></linearGradient>
+</defs>
+<g filter="url(#drop)"><circle cx="256" cy="256" r="232" fill="url(#rim)"/><circle cx="256" cy="256" r="206" fill="url(#bg)"/></g>
+<g clip-path="url(#face)">
+ <g fill="none" stroke="#3be8a6" stroke-opacity=".35" stroke-width="2.5"><circle cx="256" cy="256" r="60"/><circle cx="256" cy="256" r="120"/><circle cx="256" cy="256" r="180"/><path d="M256 50V462M50 256H462"/></g>
+ <path d="M256 256 L256 50 A206 206 0 0 1 434 153 Z" fill="url(#sw)" transform="rotate(10 256 256)"/>
+ <path d="M256 256 L410 116" stroke="#8dffd3" stroke-width="4" stroke-linecap="round" filter="url(#glow)"/>
+ <g filter="url(#glow)"><rect x="166" y="190" width="18" height="60" rx="3" fill="#36ffb0"/><path d="M175 175v90" stroke="#36ffb0" stroke-width="4"/>
+ <rect x="206" y="215" width="18" height="50" rx="3" fill="#ff5d6c"/><path d="M215 200v80" stroke="#ff5d6c" stroke-width="4"/>
+ <rect x="246" y="170" width="18" height="70" rx="3" fill="#36ffb0"/><path d="M255 150v105" stroke="#36ffb0" stroke-width="4"/>
+ <rect x="286" y="140" width="18" height="60" rx="3" fill="#36ffb0"/><path d="M295 120v95" stroke="#36ffb0" stroke-width="4"/>
+ <circle cx="356" cy="196" r="8" fill="#fff"/><circle cx="150" cy="320" r="6" fill="#8dffd3"/><circle cx="330" cy="330" r="5" fill="#8dffd3"/></g>
+ <text x="256" y="372" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="900" font-size="74" letter-spacing="6" fill="url(#gold)" filter="url(#emb)">GSKK</text>
+ <ellipse cx="256" cy="140" rx="190" ry="110" fill="url(#gloss)"/>
+</g>
+<circle cx="256" cy="256" r="207" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="3"/>
 </svg>
