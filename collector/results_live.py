@@ -24,8 +24,10 @@ KEEP_DAYS = 3
 
 def is_result_filing(desc, text):
     d, t = (desc or '').lower(), (text or '').lower()
-    if 'intimation' in d or 'prior intimation' in t:
-        return False                    # that is the date announcement, not the result
+    # date announcements, exchange clarifications, newspaper ads, calls: not the result itself
+    if any(w in d or w in t[:200] for w in ('intimation', 'clarification', 'sought', 'newspaper', 'trading window',
+                                             'analyst', 'investor meet', 'earnings call', 'con. call', 'conference call')):
+        return False
     return 'financial result' in d or ('outcome' in d and 'result' in t)
 
 
@@ -63,7 +65,7 @@ def nse_part(fo, now):
 def bse_part(fo, now):
     filings, dates = [], {}
     s = bse.session()
-    m = bse.load_map()
+    m = bse.load_map() or bse.refresh_map(s)      # map is normally made by the daily run
     c2s = bse.code_to_symbol(m)
     id2s = {r['bse_id'].upper(): sym for sym, r in m.items() if r.get('bse_id')}
     for x in bse.announcements(s, now.date() - dt.timedelta(days=1), now.date(), max_pages=30):
