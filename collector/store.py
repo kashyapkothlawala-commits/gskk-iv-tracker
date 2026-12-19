@@ -2,6 +2,7 @@
 
   python collector/store.py pull   -> download (skipped when the local cache is up to date)
   python collector/store.py push   -> upload files changed since the last pull/push
+  python collector/store.py put news.json   -> upload only these files (paths inside docs/data)
 Env: SUPABASE_URL, SUPABASE_SECRET_KEY (GitHub Secrets). Without them nothing happens,
 so the site keeps working from the public docs/data folder.
 """
@@ -100,5 +101,20 @@ def push():
     print('store: uploaded %d files' % len(files))
 
 
+def put(names):
+    """upload single files without touching stamp.json, so the big data cache stays valid"""
+    b = client()
+    if not b:
+        print('store: no Supabase secrets'); return False
+    for rel in names:
+        with open(os.path.join(LOCAL, rel), 'rb') as f:
+            retry(b.upload, rel, f.read(), {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '60'})
+    print('store: put', ', '.join(names))
+    return True
+
+
 if __name__ == '__main__':
-    {'pull': pull, 'push': push}[sys.argv[1]]()
+    if sys.argv[1] == 'put':
+        put(sys.argv[2:])
+    else:
+        {'pull': pull, 'push': push}[sys.argv[1]]()

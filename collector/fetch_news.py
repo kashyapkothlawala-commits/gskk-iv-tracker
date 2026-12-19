@@ -1,0 +1,401 @@
+"""Global markets, news headlines, F&O ban list and event calendar -> docs/data/news.json
+
+Runs every 15 minutes in market hours (hourly otherwise, weekends too) from GitHub Actions.
+Needs no login: Yahoo Finance charts, public RSS feeds and NSE public archives.
+Every source is optional: if one fails, the rest still updates.
+DRY_RUN=1 prints a summary and writes nothing.
+"""
+import csv
+import datetime as dt
+import email.utils
+import html
+import io
+import json
+import os
+import re
+import sys
+import time
+import xml.etree.ElementTree as ET
+from urllib.parse import quote
+
+import requests
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from alerts_lib import candle_traps, classify, match_symbols, name_aliases, risk_meter, NEWS_RULES  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'docs', 'data', 'news.json')
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+DRY_RUN = bool(os.environ.get('DRY_RUN'))
+UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+      'Accept': '*/*', 'Accept-Language': 'en-IN,en;q=0.9'}
+S = requests.Session()
+S.headers.update(UA)
+
+# key, Yahoo ticker, english name, gujarati name, group
+MARKETS = [
+    ('NIFTY', '^NSEI', 'Nifty 50', 'નિફ્ટી 50', 'in'),
+    ('BANKNIFTY', '^NSEBANK', 'Bank Nifty', 'બેંક નિફ્ટી', 'in'),
+    ('FINNIFTY', 'NIFTY_FIN_SERVICE.NS', 'Fin Nifty', 'ફિન નિફ્ટી', 'in'),
+    ('MIDCPNIFTY', 'NIFTY_MID_SELECT.NS', 'Midcap Select', 'મિડકેપ સિલેક્ટ', 'in'),
+    ('SENSEX', '^BSESN', 'Sensex (BSE)', 'સેન્સેક્સ (BSE)', 'in'),
+    ('BANKEX', 'BSE-BANK.BO', 'Bankex (BSE)', 'બેંકેક્સ (BSE)', 'in'),
+    ('INDIAVIX', '^INDIAVIX', 'India VIX', 'ઇન્ડિયા VIX', 'in'),
+    ('USDINR', 'INR=X', 'USD/INR', 'ડોલર/રૂપિયો', 'fx'),
+    ('SPX', '^GSPC', 'S&P 500 (US)', 'S&P 500 (US)', 'us'),
+    ('NDX', '^IXIC', 'Nasdaq (US)', 'નાસ્ડેક (US)', 'us'),
+    ('DOW', '^DJI', 'Dow Jones (US)', 'ડાઉ જોન્સ (US)', 'us'),
+    ('ESF', 'ES=F', 'S&P futures (live)', 'S&P ફ્યુચર (લાઇવ)', 'us'),
+    ('VIX', '^VIX', 'US VIX (fear index)', 'US VIX (ડર ઇન્ડેક્સ)', 'us'),
+    ('US10Y', '^TNX', 'US 10Y yield', 'US 10 વર્ષ યીલ્ડ', 'us'),
+    ('NIKKEI', '^N225', 'Nikkei (Japan)', 'નિક્કેઈ (જાપાન)', 'asia'),
+    ('HSI', '^HSI', 'Hang Seng (HK)', 'હેંગ સેંગ (HK)', 'asia'),
+    ('SSE', '000001.SS', 'Shanghai (China)', 'શાંઘાઈ (ચીન)', 'asia'),
+    ('KOSPI', '^KS11', 'Kospi (Korea)', 'કોસ્પી (કોરિયા)', 'asia'),
+    ('DAX', '^GDAXI', 'DAX (Germany)', 'DAX (જર્મની)', 'eu'),
+    ('FTSE', '^FTSE', 'FTSE (UK)', 'FTSE (UK)', 'eu'),
+    ('BRENT', 'BZ=F', 'Brent crude', 'બ્રેન્ટ ક્રૂડ', 'cmd'),
+    ('GOLD', 'GC=F', 'Gold', 'સોનું', 'cmd'),
+    ('DXY', 'DX-Y.NYB', 'Dollar index', 'ડોલર ઇન્ડેક્સ', 'fx'),
+    ('BTC', 'BTC-USD', 'Bitcoin', 'બિટકોઇન', 'cmd'),
+]
+INDEXES = ['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'SENSEX', 'BANKEX']
+
+GN = 'https://news.google.com/rss/search?q=%s&hl=en-IN&gl=IN&ceid=IN:en'
+FEEDS = [
+    ('ET Markets', 'https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms'),
+    ('ET Stocks', 'https://economictimes.indiatimes.com/markets/stocks/rssfeeds/2146842.cms'),
+    ('Moneycontrol', 'https://www.moneycontrol.com/rss/marketreports.xml'),
+    ('Moneycontrol', 'https://www.moneycontrol.com/rss/buzzingstocks.xml'),
+    ('Moneycontrol', 'https://www.moneycontrol.com/rss/latestnews.xml'),
+    ('Mint', 'https://www.livemint.com/rss/markets'),
+    ('Business Standard', 'https://www.business-standard.com/rss/markets-106.rss'),
+    ('Google News', GN % quote('sensex OR nifty when:1d')),
+    ('Google News', GN % quote('stock market india when:1d')),
+    ('Google News', GN % quote('shares fall OR shares plunge OR shares surge NSE when:1d')),
+    ('Google News', GN % quote('SEBI OR RBI when:2d')),
+    ('Google News', GN % quote('war OR missile OR attack OR sanctions OR tariff when:1d')),
+    ('Google News', GN % quote('Federal Reserve OR Wall Street OR crude oil when:1d')),
+]
+
+
+def get(url, **kw):
+    for i in range(3):
+        try:
+            r = S.get(url, timeout=25, **kw)
+            if r.status_code == 200:
+                return r
+            if r.status_code in (401, 403, 404):
+                return None
+        except requests.RequestException:
+            pass
+        time.sleep(1.5 * (i + 1))
+    return None
+
+
+# ---------------------------------------------------------------- markets
+
+def yahoo(ticker):
+    r = get('https://query1.finance.yahoo.com/v8/finance/chart/%s' % quote(ticker), params={'range': '6mo', 'interval': '1d'})
+    if not r:
+        r = get('https://query2.finance.yahoo.com/v8/finance/chart/%s' % quote(ticker), params={'range': '6mo', 'interval': '1d'})
+    if not r:
+        return None
+    try:
+        res = r.json()['chart']['result'][0]
+        q = res['indicators']['quote'][0]
+        rows = []
+        for i, t in enumerate(res['timestamp']):
+            o, h, l, c, v = (q[k][i] for k in ('open', 'high', 'low', 'close', 'volume'))
+            if None in (o, h, l, c):
+                continue
+            d = dt.datetime.fromtimestamp(t, IST).date().isoformat()
+            if rows and rows[-1][0] == d:
+                rows.pop()
+            rows.append([d, round(o, 2), round(h, 2), round(l, 2), round(c, 2), int(v or 0)])
+        meta = res.get('meta', {})
+        if meta.get('regularMarketPrice') and rows:
+            rows[-1][4] = round(meta['regularMarketPrice'], 2)
+        return {'rows': rows, 'time': meta.get('regularMarketTime')}
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+
+
+def markets():
+    out, candles = [], {}
+    for key, tk, en, gu, grp in MARKETS:
+        y = yahoo(tk)
+        time.sleep(0.3)
+        if not y or len(y['rows']) < 2:
+            print('market: no data', key)
+            continue
+        rows = y['rows']
+        c, pc = rows[-1][4], rows[-2][4]
+        ch = (c / pc - 1) * 100 if pc else None
+        if key == 'US10Y':      # yield: change in points, not %
+            ch = c - pc
+        wk = (c / rows[-6][4] - 1) * 100 if len(rows) > 6 and rows[-6][4] else None
+        out.append({'k': key, 'n': [en, gu], 'g': grp, 'last': c, 'chg': round(ch, 2) if ch is not None else None,
+                    'wk': round(wk, 2) if wk is not None else None, 'd': rows[-1][0],
+                    't': dt.datetime.fromtimestamp(y['time'], IST).strftime('%Y-%m-%d %H:%M') if y.get('time') else rows[-1][0]})
+        candles[key] = rows
+    return out, candles
+
+
+# ---------------------------------------------------------------- news
+
+def parse_date(s):
+    try:
+        d = email.utils.parsedate_to_datetime(s)
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=dt.timezone.utc)
+        return d.astimezone(IST)
+    except (TypeError, ValueError):
+        return None
+
+
+def clean(s):
+    s = html.unescape(re.sub(r'<[^>]+>', ' ', s or ''))
+    return ' '.join(s.split())
+
+
+def read_feed(src, url):
+    r = get(url)
+    if not r:
+        print('feed failed:', src, url[:80])
+        return []
+    try:
+        root = ET.fromstring(r.content)
+    except ET.ParseError:
+        print('feed not XML:', src)
+        return []
+    items = []
+    for it in root.iter('item'):
+        title = clean(it.findtext('title'))
+        link = (it.findtext('link') or '').strip()
+        when = parse_date(it.findtext('pubDate') or '')
+        source = src
+        s_el = it.find('source')
+        if s_el is not None and s_el.text:
+            source = s_el.text.strip()
+            title = re.sub(r'\s+-\s+%s$' % re.escape(source), '', title)
+        if title and link:
+            items.append({'t': title, 'link': link, 'src': source, 'when': when})
+    return items
+
+
+def norm_key(t):
+    return ' '.join(re.sub(r'[^a-z0-9 ]', ' ', t.lower()).split()[:9])
+
+
+def news(alias_map, now):
+    seen, out = set(), []
+    for src, url in FEEDS:
+        for it in read_feed(src, url):
+            k = norm_key(it['t'])
+            if k in seen:
+                continue
+            seen.add(k)
+            if it['when'] and (now - it['when']).total_seconds() > 48 * 3600:
+                continue
+            tags, score = classify(it['t'])
+            syms = match_symbols(it['t'], alias_map)
+            if not tags and not syms:
+                continue
+            lvl = 3 if score >= 3 and any(t in ('WAR', 'CRASH', 'COMPANY_RISK') for t in tags) else 2 if score >= 2 else 1
+            out.append({'t': it['t'], 'link': it['link'], 'src': it['src'],
+                        'ts': it['when'].strftime('%Y-%m-%d %H:%M') if it['when'] else '',
+                        'tags': tags, 'lvl': lvl, 'syms': syms[:6]})
+        time.sleep(0.5)
+    out.sort(key=lambda x: x['ts'], reverse=True)
+    return out[:400]
+
+
+# ---------------------------------------------------------------- NSE lists
+
+def fo_names():
+    """F&O symbol -> company name. Refreshed from NSE, cached in data/fo_names.csv"""
+    path = os.path.join(ROOT, 'data', 'fo_names.csv')
+    cached = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            cached = {r['symbol']: r['name'] for r in csv.DictReader(f)}
+    syms = set()
+    r = get('https://nsearchives.nseindia.com/content/fo/fo_mktlots.csv')
+    if r:
+        for line in r.text.splitlines()[1:]:
+            p = [x.strip() for x in line.split(',')]
+            if len(p) > 1 and re.fullmatch(r'[A-Z0-9&-]+', p[1] or ''):
+                syms.add(p[1])
+    names = {}
+    r = get('https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv')
+    if r:
+        for row in csv.DictReader(io.StringIO(r.text)):
+            names[row.get('SYMBOL', '').strip()] = (row.get('NAME OF COMPANY') or '').strip()
+    if syms and names:
+        new = {s: names.get(s, '') for s in sorted(syms)}
+        if new != cached and not DRY_RUN:
+            with open(path, 'w', newline='') as f:
+                w = csv.writer(f)
+                w.writerow(['symbol', 'name'])
+                for s, n in new.items():
+                    w.writerow([s, n])
+        print('F&O names from NSE:', len(new))
+        return new
+    print('F&O names: using cache', len(cached))
+    if not cached:   # last fallback: the script list from the Excel
+        with open(os.path.join(ROOT, 'data', 'sectors.csv')) as f:
+            cached = {r['symbol']: '' for r in csv.DictReader(f)}
+    return cached
+
+
+def ban_list():
+    r = get('https://nsearchives.nseindia.com/content/fo/fo_secban.csv')
+    if not r:
+        return None
+    lines = [x.strip() for x in r.text.splitlines() if x.strip()]
+    day = ''
+    m = re.search(r'(\d{1,2}-[A-Za-z]{3}-\d{4})', lines[0]) if lines else None
+    if m:
+        try:
+            day = dt.datetime.strptime(m.group(1).title(), '%d-%b-%Y').date().isoformat()
+        except ValueError:
+            pass
+    syms = []
+    for x in lines[1:]:
+        p = [y.strip() for y in x.split(',')]
+        if len(p) >= 2 and re.fullmatch(r'[A-Z0-9&-]+', p[1]):
+            syms.append(p[1])
+    return {'date': day, 'syms': syms}
+
+
+# ---------------------------------------------------------------- events
+
+def expiry_events(today):
+    """NSE monthly expiry = last Tuesday, SENSEX weekly = Thursday, NIFTY weekly = Tuesday (holidays not adjusted)"""
+    out = []
+    for i in range(0, 15):
+        d = today + dt.timedelta(days=i)
+        if d.weekday() == 1:
+            last = (d + dt.timedelta(days=7)).month != d.month
+            out.append({'date': d.isoformat(), 'ev': ['NSE monthly expiry (all stocks + indices)', 'NSE મંથલી એક્સપાયરી (બધા સ્ટોક + ઇન્ડેક્સ)'] if last
+                        else ['NIFTY weekly expiry', 'NIFTY વીકલી એક્સપાયરી'], 'imp': 3 if last else 2,
+                        'note': ['Expiry-day gamma: premiums swing fast, stop-losses get hit', 'એક્સપાયરી ડે ગામા: પ્રીમિયમ ઝડપથી હાલે, સ્ટોપલોસ ઉડે']})
+        if d.weekday() == 3:
+            out.append({'date': d.isoformat(), 'ev': ['SENSEX weekly expiry (BSE)', 'SENSEX વીકલી એક્સપાયરી (BSE)'], 'imp': 2,
+                        'note': ['Expiry-day gamma on BSE options', 'BSE ઓપ્શનમાં એક્સપાયરી ડે ગામા']})
+    return out
+
+
+def events(today):
+    out = expiry_events(today)
+    path = os.path.join(ROOT, 'data', 'events.csv')
+    with open(path) as f:
+        for r in csv.DictReader(f):
+            try:
+                d = dt.date.fromisoformat(r['date'])
+            except ValueError:
+                continue
+            if 0 <= (d - today).days <= 21:
+                out.append({'date': d.isoformat(), 'ev': [r['event'], r['event']], 'imp': int(r.get('impact') or 2),
+                            'note': [r.get('note', ''), r.get('note', '')]})
+    out.sort(key=lambda e: (e['date'], -e['imp']))
+    return out
+
+
+# ---------------------------------------------------------------- risk meter
+
+def risk(mk, items, evs, today, now):
+    m = {x['k']: x for x in mk}
+    parts = []
+
+    def ch(k):
+        return (m.get(k) or {}).get('chg')
+
+    v = m.get('INDIAVIX')
+    if v:
+        if v['last'] >= 22:
+            parts.append((25, ['India VIX is high at %.1f' % v['last'], 'ઇન્ડિયા VIX ઊંચો છે: %.1f' % v['last']]))
+        elif v['last'] >= 17:
+            parts.append((10, ['India VIX is above normal at %.1f' % v['last'], 'ઇન્ડિયા VIX સામાન્ય કરતાં વધારે: %.1f' % v['last']]))
+        if (v['chg'] or 0) >= 8:
+            parts.append((20, ['India VIX jumped %+.1f%% today' % v['chg'], 'ઇન્ડિયા VIX આજે %+.1f%% વધ્યો' % v['chg']]))
+    u = m.get('VIX')
+    if u:
+        if u['last'] >= 28:
+            parts.append((20, ['US fear index (VIX) is very high at %.1f' % u['last'], 'US ડર ઇન્ડેક્સ (VIX) ખૂબ ઊંચો: %.1f' % u['last']]))
+        elif u['last'] >= 20:
+            parts.append((8, ['US VIX is elevated at %.1f' % u['last'], 'US VIX વધેલો છે: %.1f' % u['last']]))
+        if (u['chg'] or 0) >= 15:
+            parts.append((15, ['US VIX jumped %+.1f%%' % u['chg'], 'US VIX %+.1f%% વધ્યો' % u['chg']]))
+    for k, nm in (('ESF', ['S&P futures', 'S&P ફ્યુચર']), ('SPX', ['S&P 500', 'S&P 500'])):
+        c = ch(k)
+        if c is not None and c <= -1:
+            parts.append((20 if c <= -2 else 10, ['%s %+.1f%%' % (nm[0], c), '%s %+.1f%%' % (nm[1], c)]))
+            break
+    asia = [ch(k) for k in ('NIKKEI', 'HSI', 'KOSPI') if ch(k) is not None]
+    if asia and min(asia) <= -1.5:
+        parts.append((10, ['Asian markets falling (worst %+.1f%%)' % min(asia), 'એશિયન માર્કેટ ઘટ્યા (સૌથી વધુ %+.1f%%)' % min(asia)]))
+    c = ch('BRENT')
+    if c is not None and abs(c) >= 3:
+        parts.append((15 if c > 0 else 5, ['Crude oil %+.1f%%' % c, 'ક્રૂડ ઓઇલ %+.1f%%' % c]))
+    c = ch('USDINR')
+    if c is not None and c >= 0.4:
+        parts.append((10, ['Rupee weak: USD/INR %+.2f%%' % c, 'રૂપિયો નબળો: USD/INR %+.2f%%' % c]))
+    for k in ('NIFTY', 'BANKNIFTY'):
+        c = ch(k)
+        if c is not None and c <= -1.5:
+            parts.append((15, ['%s %+.1f%% today' % (k, c), '%s આજે %+.1f%%' % (k, c)]))
+            break
+    recent = [n for n in items if n['ts'] and (now - dt.datetime.strptime(n['ts'], '%Y-%m-%d %H:%M').replace(tzinfo=IST)).total_seconds() <= 12 * 3600]
+    war = sum(1 for n in recent if 'WAR' in n['tags'])
+    crash = sum(1 for n in recent if 'CRASH' in n['tags'])
+    if war >= 3:
+        parts.append((min(25, 5 * war), ['%d war/conflict headlines in 12 hours' % war, '12 કલાકમાં %d યુદ્ધ/તણાવના સમાચાર' % war]))
+    if crash >= 3:
+        parts.append((min(20, 4 * crash), ['%d crash/panic headlines in 12 hours' % crash, '12 કલાકમાં %d ક્રેશ/પેનિકના સમાચાર' % crash]))
+    soon = [e for e in evs if e['imp'] >= 3 and e['date'] <= (today + dt.timedelta(days=1)).isoformat() and 'expiry' not in e['ev'][0].lower()]
+    if soon:
+        parts.append((10, ['Big event today/tomorrow: ' + ', '.join(e['ev'][0] for e in soon), 'આજે/કાલે મોટી ઇવેન્ટ: ' + ', '.join(e['ev'][1] for e in soon)]))
+    return risk_meter(parts)
+
+
+def main():
+    now = dt.datetime.now(IST)
+    today = now.date()
+    mk, candles = markets()
+    names = fo_names()
+    extra = {}
+    with open(os.path.join(ROOT, 'data', 'news_aliases.csv')) as f:
+        for r in csv.DictReader(f):
+            extra[r['symbol']] = r['aliases'].split('|')
+    alias_map = {s: name_aliases(s, n, extra.get(s, ())) for s, n in names.items()}
+    for s in INDEXES:
+        alias_map[s] = name_aliases(s, '', extra.get(s, ()))
+    items = news(alias_map, now)
+    bans = ban_list()
+    evs = events(today)
+    idx = []
+    for k in INDEXES:
+        rows = candles.get(k)
+        if rows:
+            a = candle_traps(rows)
+            if a:
+                idx.append({'s': k, 'd': rows[-1][0], 'alerts': a})
+    out = {'updated': now.strftime('%Y-%m-%d %H:%M'), 'risk': risk(mk, items, evs, today, now), 'markets': mk,
+           'events': evs, 'ban': bans, 'news': items, 'idx': idx,
+           'rules': [[c, lab] for c, _, lab, _ in NEWS_RULES]}
+    print('markets %d, news %d (high %d), ban %s, events %d, index traps %d, risk %s' % (
+        len(mk), len(items), sum(1 for n in items if n['lvl'] == 3), bans and len(bans['syms']), len(evs), len(idx), out['risk']['score']))
+    if DRY_RUN:
+        for n in items[:15]:
+            print(' ', n['lvl'], n['tags'], n['syms'], n['t'][:100])
+        print(json.dumps(out['risk'], ensure_ascii=False)[:600])
+        return
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT, 'w') as f:
+        json.dump(out, f, separators=(',', ':'), ensure_ascii=False)
+
+
+if __name__ == '__main__':
+    main()
