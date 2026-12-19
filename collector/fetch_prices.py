@@ -32,7 +32,7 @@ def main():
     today = dt.datetime.now(IST).date()
     api = Angel()
     api.login()
-    names, _, spot_tok, _ = load_master()
+    names, _, spot_tok = load_master()[:3]
     os.makedirs(PX_DIR, exist_ok=True)
     done = 0
     for n in names:
