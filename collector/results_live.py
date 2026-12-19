@@ -98,6 +98,19 @@ def telegram(text, force=False):
 
 def test_telegram():
     print('TELEGRAM_BOT_TOKEN set:', bool(os.environ.get('TELEGRAM_BOT_TOKEN')), '| TELEGRAM_CHAT_ID set:', bool(os.environ.get('TELEGRAM_CHAT_ID')))
+    tok = os.environ.get('TELEGRAM_BOT_TOKEN')
+    if tok and not os.environ.get('TELEGRAM_CHAT_ID'):
+        # help find the chat id: chats that wrote to the bot (send the bot any message first)
+        try:
+            ups = requests.get('https://api.telegram.org/bot%s/getUpdates' % tok, timeout=20).json().get('result', [])
+            chats = {}
+            for u in ups:
+                c = (u.get('message') or u.get('channel_post') or u.get('my_chat_member') or {}).get('chat') or {}
+                if c.get('id'):
+                    chats[c['id']] = c.get('title') or c.get('first_name') or c.get('username') or ''
+            print('chats that wrote to the bot (put the id in TELEGRAM_CHAT_ID):', chats or 'none yet, send the bot a message first')
+        except (requests.RequestException, ValueError) as e:
+            print('getUpdates failed', type(e).__name__)
     ok = telegram('✅ GSKK VolEdge: Telegram result alerts are working.', force=True)
     print('telegram test sent:', ok)
     if not ok:
