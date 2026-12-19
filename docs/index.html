@@ -96,7 +96,7 @@ $('dl').onclick=()=>{
   const head=['Script','IV','IVP','IVRank','NextMonth','Change',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
   const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.ivp,r.ivrk,r.nx,r.chg,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map(v=>v==null?'':v).join(',')));
   save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
-function save(name,text){const a=document.createElement('a');
+function save(name,text){if(!CANDL)return;const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
 
 function open(sym){

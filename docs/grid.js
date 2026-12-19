@@ -32,7 +32,7 @@ $('yr').onchange=()=>{year=$('yr').value;draw()};
 $('q').oninput=$('sec').onchange=$('live').onchange=draw;
 $('dl').onclick=async()=>{const d=await year_(year);
   saveCSV(G.k+'_'+year+'.csv',[['Script','Sector',...idx.sumh,...d.dates]].concat(d.rows.map(r=>[r[0],r[1],...(idx.sum[r[0]]||[]),...r[2]])))};
-$('xl').onclick=async()=>{const b=$('xl'),t=b.textContent;b.disabled=true;b.textContent=L('Downloading…','ડાઉનલોડ થાય છે…');
+$('xl').onclick=async()=>{if(!CANDL)return;const b=$('xl'),t=b.textContent;b.disabled=true;b.textContent=L('Downloading…','ડાઉનલોડ થાય છે…');
   try{await ready;let blob;
     if(!SB){const r=await fetch('data/sheets/'+G.xl+'?v='+Date.now());if(!r.ok)throw 0;blob=await r.blob()}
     else{const {data,error}=await SB.storage.from('data').download('sheets/'+G.xl,{},{v:Date.now()});if(error)throw error;blob=data}

@@ -75,6 +75,11 @@ const safe=s=>s.replace(/[^A-Z0-9_-]/g,'_');
 const CFG=window.VOLEDGE||{};
 const SB=(CFG.SUPABASE_URL&&window.supabase)?window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY):null;
 let ACCESS=null;
+// downloads (CSV / Excel) only for the admin and members the admin allows; storage rules enforce the Excel part too
+let CANDL=!SB;
+function dlUI(){document.documentElement.classList.toggle('nodl',!CANDL)}
+(function(){const st=document.createElement('style');st.textContent='html.nodl button[id^="dl"],html.nodl #xl,html.nodl button[data-f],html.nodl .side a[href="sheets.html"]{display:none!important}';document.head.appendChild(st)})();
+if(SB)document.documentElement.classList.add('nodl');
 const ready=SB?gate():Promise.resolve();
 async function getJSON(u){await ready;
   if(!SB)return fetch(u+(u.includes('?')?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error(u);return r.json()});
@@ -91,7 +96,7 @@ async function gate(){
     const {data:{session}}=await SB.auth.getSession();
     if(session){
       const {data}=await SB.rpc('my_access');const a=data&&data[0];ACCESS=a;
-      if(a&&a.ok){document.getElementById('gate')?.remove();addUserBar(a);return}
+      if(a&&a.ok){document.getElementById('gate')?.remove();CANDL=a.plan==='admin'||a.can_dl===true;dlUI();addUserBar(a);return}
       await new Promise(res=>{const el=gateUI(`<div>${L('Logged in','લૉગિન')}: <b>${session.user.email}</b></div>
         <div>${a&&a.plan&&a.expires_on?L('Your plan ended on '+dmy(a.expires_on)+'.','તમારો પ્લાન '+dmy(a.expires_on)+' એ પૂરો થયો છે.'):L('You do not have access yet.','તમને હજુ ઍક્સેસ મળ્યો નથી.')}</div>
         <div class="sub">${L('Contact the admin for access','ઍક્સેસ માટે એડમિનનો સંપર્ક કરો')}${CFG.CONTACT?': '+CFG.CONTACT:''}. ${L('Refresh the page after you get access.','ઍક્સેસ મળ્યા પછી પેજ રિફ્રેશ કરો.')}</div>
@@ -129,7 +134,8 @@ ready.then(()=>{if(location.pathname.endsWith('alerts.html'))return;
     const m=document.querySelector('main');if(!m)return;const d=document.createElement('a');d.href='alerts.html';d.className='riskbar lv'+r.lvl;
     d.innerHTML='<b>⚠ '+(LANG==='en'?r.label[0]:r.label[1])+' ('+r.score+'/100)</b> · '+r.why.slice(0,2).map(w=>LANG==='en'?w[0]:w[1]).join(' · ')+' <u>'+L('See alerts','એલર્ટ જુઓ')+' →</u>';
     m.prepend(d)}).catch(()=>{})});
-function saveCSV(name,rows){const t=rows.map(r=>r.map(v=>v==null?'':(''+v).includes(',')?`"${v}"`:v).join(',')).join('\n');
+function saveCSV(name,rows){if(!CANDL){alert(L('Downloads are only for the admin.','ડાઉનલોડ ફક્ત એડમિન માટે છે.'));return}
+  const t=rows.map(r=>r.map(v=>v==null?'':(''+v).includes(',')?`"${v}"`:v).join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;a.click()}
 // sortable table: cols=[[key,label,renderFn?,cls?]], rows=array of objects
 function table(el,cols,rows,opts={}){

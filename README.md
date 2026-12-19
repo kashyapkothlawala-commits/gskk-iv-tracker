@@ -53,6 +53,10 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
    - *Secret key* → GitHub Secrets ma `SUPABASE_SECRET_KEY`, ane Project URL → `SUPABASE_URL`. Secret key kyarey bije na mukvi.
 5. Website par tamara email thi "Navu account" banavo. Admin page: `admin.html`.
 
+## Download no adhikar (CSV / Excel)
+- Download fakt admin ane Admin page par "ડાઉનલોડ છૂટ" tick karela members j kari shake. Biji badha members website par data joi shake, pan download na kari shake.
+- Pehli vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 5 Run karo. Aa Excel files (`sheets/`) ne storage ma pan lock kare chhe, etle fakt button chhupavvanu nathi.
+
 ## Trap ane News Alerts (`alerts.html`)
 - **Trap alerts** (`collector/build_traps.py`, darek IV run pachhi ane sanje daily run pachhi): bull/bear trap (20 divas na high/low thi fail breakout), gap trap, stop-loss hunt (lambi wick), volume pan move nahi, panic day, squeeze, intraday trap (kalak na bhav), IV vadhi pan bhav sthir (news ni dharana), result najik, VIX jump, expiry. Niyam `collector/alerts_lib.py` ma lakhela chhe.
 - **News + duniya na market** (`collector/fetch_news.py`, workflow *News, global markets and alerts*): market time ma dar 15 minute, baki kalake. Yahoo Finance (Nifty, Bank Nifty, Fin Nifty, Midcap, Sensex, VIX, US, Asia, crude, rupee), market news RSS feeds, NSE F&O ban list. Risk score 0-100 badha page par upar dekhay chhe jyare "Savdhan" ke vadhare hoy.
