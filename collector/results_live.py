@@ -236,5 +236,31 @@ def main():
     print('result_live: %d items, %d new, %d dates' % (len(items), len(new), len(dates)))
 
 
+def show(sym):
+    """print one company's NSE and BSE announcements of the last 7 days (Actions -> Run workflow -> symbol)"""
+    sym, now = sym.strip().upper(), dt.datetime.now(IST).replace(tzinfo=None)
+    a = (now - dt.timedelta(days=7)).strftime('%d-%m-%Y')
+    s = nse_session()
+    print('== NSE announcements', sym)
+    for x in nse_get(s, 'https://www.nseindia.com/api/corporate-announcements?index=equities&symbol=%s&from_date=%s&to_date=%s'
+                     % (sym, a, now.strftime('%d-%m-%Y'))) or []:
+        print(x.get('an_dt'), '|', x.get('desc'), '|', (x.get('attchmntText') or '')[:300], '|', x.get('attchmntFile'),
+              '| counted as result:', is_result_filing(x.get('desc'), x.get('attchmntText')))
+    code = (bse.load_map().get(sym) or {}).get('code')
+    print('== BSE announcements', sym, code)
+    if code:
+        b = bse.session()
+        for cat in ('Result', 'Board Meeting', 'Company Update', '-1'):
+            d = bse.get(b, 'AnnSubCategoryGetData/w', pageno=1, strCat=cat, strPrevDate=(now - dt.timedelta(days=7)).strftime('%Y%m%d'),
+                        strScrip=code, strSearch='P', strToDate=now.strftime('%Y%m%d'), strType='C', subcategory=-1)
+            for x in (d or {}).get('Table') or []:
+                print(cat, '|', x.get('NEWS_DT'), '|', x.get('CATEGORYNAME'), '|', x.get('NEWSSUB'), '|', (x.get('HEADLINE') or '')[:300])
+
+
 if __name__ == '__main__':
-    test_telegram() if os.environ.get('TEST_TELEGRAM') else main()
+    if os.environ.get('SHOW_SYMBOL'):
+        show(os.environ['SHOW_SYMBOL'])
+    elif os.environ.get('TEST_TELEGRAM'):
+        test_telegram()
+    else:
+        main()

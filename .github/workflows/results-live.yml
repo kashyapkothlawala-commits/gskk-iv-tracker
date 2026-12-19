@@ -19,6 +19,10 @@ on:
         description: 'Only send a test message to Telegram'
         type: boolean
         default: false
+      symbol:
+        description: 'Only show this script''s NSE + BSE announcements of the last 7 days (e.g. APOLLOHOSP)'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -49,11 +53,12 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          DRY_RUN: ${{ (inputs.dry_run || inputs.test_telegram) && '1' || '' }}
+          DRY_RUN: ${{ (inputs.dry_run || inputs.test_telegram || inputs.symbol != '') && '1' || '' }}
           TEST_TELEGRAM: ${{ inputs.test_telegram && '1' || '' }}
+          SHOW_SYMBOL: ${{ inputs.symbol }}
         run: python collector/results_live.py
       - name: Upload to private storage
-        if: ${{ !inputs.dry_run && !inputs.test_telegram }}
+        if: ${{ !inputs.dry_run && !inputs.test_telegram && inputs.symbol == '' }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -83,7 +88,7 @@ jobs:
           python collector/build_zigzag.py || echo "zigzag failed"
           python collector/store.py push
       - name: Save
-        if: ${{ !inputs.dry_run && !inputs.test_telegram }}
+        if: ${{ !inputs.dry_run && !inputs.test_telegram && inputs.symbol == '' }}
         run: |
           git config user.name "iv-bot"
           git config user.email "iv-bot@users.noreply.github.com"
