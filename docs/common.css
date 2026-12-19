@@ -67,11 +67,12 @@
   .side .foot{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px;font-size:12.5px;color:var(--mute);font-weight:500}
   .side .foot button{width:100%;text-align:left}
   .menu{display:none}
+  .mlogo{display:none;width:32px;height:32px;vertical-align:middle;margin:-4px 8px 0 0}
   @media (max-width:860px){
     body.app{display:block}
     .side{position:fixed;left:0;top:0;z-index:60;width:230px;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 30px rgba(0,0,0,.2)}
     body.navopen .side{transform:none}
-    .menu{display:inline-block}
+    .menu{display:inline-block} .mlogo{display:inline-block}
     header{padding:10px 14px} main{padding:12px}
   }
   .riskbar{display:block;padding:10px 14px;border-radius:10px;text-decoration:none;color:var(--ink);border:1px solid var(--lc);background:color-mix(in srgb,var(--lc) 10%,var(--card))}
