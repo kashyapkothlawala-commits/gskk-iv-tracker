@@ -207,15 +207,36 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
     if(e.key==='ArrowDown')j=(i+1)%l.length;else if(e.key==='ArrowUp')j=(i-1+l.length)%l.length;
     else if(e.key==='Home')j=0;else if(e.key==='End')j=l.length-1;
     else if(e.key===' '){e.preventDefault();go(a);return}
+    else if(e.key==='Tab'&&!e.shiftKey){const z=zone();if(z){e.preventDefault();focusZone(z)}return}
     if(j>=0){e.preventDefault();l[j].focus()}});
-  let help=null;
+  // page area: Tab from the menu lands here. ↑ ↓ move through table rows (Enter opens the row),
+  // or scroll the page when it has no table. Shift+Tab goes back to the menu.
+  const rowsOf=w=>[...w.querySelectorAll('tbody tr')].filter(r=>r.offsetParent!==null);
+  const zones=()=>[...document.querySelectorAll('main .wrap')].filter(w=>w.offsetParent!==null&&rowsOf(w).length);
+  const zone=()=>zones()[0]||document.querySelector('main');
+  function focusZone(z){if(!z.hasAttribute('tabindex'))z.tabIndex=z.matches('.wrap')?0:-1;z.focus({preventScroll:false});
+    if(z.matches('.wrap')&&!z.querySelector('tr.kbsel'))pick(z,0)}
+  function pick(w,i){const r=rowsOf(w);if(!r.length)return;i=Math.max(0,Math.min(r.length-1,i));
+    w.querySelectorAll('tr.kbsel').forEach(x=>x.classList.remove('kbsel'));r[i].classList.add('kbsel');r[i].scrollIntoView({block:'nearest'})}
+  zones().forEach(w=>w.tabIndex=0);setTimeout(()=>zones().forEach(w=>{if(!w.hasAttribute('tabindex'))w.tabIndex=0}),1500);
+  document.addEventListener('focusin',e=>{const w=e.target;if(w.matches&&w.matches('main .wrap')&&!w.querySelector('tr.kbsel'))pick(w,0)});
+  document.addEventListener('keydown',e=>{const z=e.target;if(!z.matches||!z.matches('main .wrap, main')||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(e.key==='Tab'&&e.shiftKey&&(z.matches('main')||z===zones()[0])){e.preventDefault();const l=links();(l[cur()]||l[0]).focus();return}
+    if(!z.matches('.wrap'))return;const r=rowsOf(z);if(!r.length)return;
+    const i=Math.max(0,r.findIndex(x=>x.classList.contains('kbsel'))),step=Math.max(1,Math.floor(z.clientHeight/40));
+    const to={ArrowDown:i+1,ArrowUp:i-1,PageDown:i+step,PageUp:i-step,Home:0,End:r.length-1}[e.key];
+    if(to!==undefined){e.preventDefault();pick(z,to);return}
+    if(e.key==='Enter'||e.key===' '){const t=r.find(x=>x.classList.contains('kbsel'));if(t){e.preventDefault();(t.querySelector('td')||t).click()}}});
+  // so ↓ ↑ work in the menu right after a page opens (unless the page already put the cursor somewhere)
+  if(innerWidth>860)setTimeout(()=>{if(document.activeElement===document.body){const l=links();(l[cur()]||l[0]).focus({preventScroll:true})}},0);
+  let help=null,clicked=false;addEventListener('mousedown',e=>{if(!e.target.closest('.side'))clicked=true},true);
   function showHelp(){if(help){help.remove();help=null;return}
     const l=links();help=document.createElement('div');help.className='kbhelp';
     const row=(k,t)=>`<tr><td>${k.split(' ').map(x=>'<kbd>'+x+'</kbd>').join(' ')}</td><td>${t}</td></tr>`;
     help.innerHTML=`<div class="card"><div class="row" style="padding:12px 16px 4px"><h2 style="margin:0;font-size:16px">⌨ ${L('Keyboard shortcuts','કીબોર્ડ શોર્ટકટ')}</h2><button class="x">✕</button></div><table>`+
       l.slice(0,KEYS.length).map((a,i)=>row('Alt '+KEYS[i],a.textContent.replace(/\d$/,''))).join('')+
       row('Alt ↓',L('Next page','આગલું પેજ'))+row('Alt ↑',L('Previous page','પાછલું પેજ'))+
-      row('M',L('Go to the menu, then ↑ ↓ to move and Enter to open','મેનુ પર જાઓ, પછી ↑ ↓ થી ફરો અને Enter થી ખોલો'))+
+      row('M',L('Go to the menu, then ↑ ↓ to move and Enter to open','મેનુ પર જાઓ, પછી ↑ ↓ થી ફરો અને Enter થી ખોલો'))+row('Tab',L('From the menu, go into the page: ↑ ↓ move through table rows, Enter opens','મેનુમાંથી પેજમાં જાઓ: ↑ ↓ થી ટેબલની લાઇનમાં ફરો, Enter થી ખોલો'))+row('Shift Tab',L('Back to the menu','પાછા મેનુમાં'))+
       row('/',L('Search script','સ્ક્રિપ્ટ શોધો'))+row('?',L('Show / hide this list','આ લિસ્ટ બતાવો / છુપાવો'))+row('Esc',L('Close','બંધ કરો'))+'</table></div>';
     help.onclick=e=>{if(e.target===help||e.target.closest('.x'))showHelp()};document.body.append(help)}
   document.addEventListener('keydown',e=>{
@@ -226,6 +247,8 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
       if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();go(l[(cur()+(e.key==='ArrowDown'?1:l.length-1))%l.length])}
       return}
     if(e.ctrlKey||e.metaKey||typing(e))return;
+    if((e.key==='ArrowDown'||e.key==='ArrowUp')&&document.activeElement===document.body&&!clicked&&!e.shiftKey&&innerWidth>860){
+      e.preventDefault();const l=links(),i=cur();(l[(i+(e.key==='ArrowDown'?1:l.length-1))%l.length]).focus();return}
     if(e.key==='?'){e.preventDefault();showHelp()}
     else if(e.key==='/'){const q=document.getElementById('q');if(q){e.preventDefault();q.focus();q.select()}}
     else if(e.key==='m'||e.key==='M'){e.preventDefault();if(innerWidth<=860)document.body.classList.add('navopen');const l=links();(l[cur()]||l[0]).focus()}});
