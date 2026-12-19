@@ -18,7 +18,7 @@ function applyLang(root=document){
   const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),movement:L('Movement','મૂવમેન્ટ'),sector:L('Sector Movement','સેક્ટર મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),alerts:L('Trap & News Alerts','ટ્રેપ અને ન્યૂઝ એલર્ટ'),admin:L('Admin','એડમિન')};
   const page=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
   const side=document.createElement('aside');side.className='side';
-  side.innerHTML='<div class="brand"><img src="logo.svg" alt="GSKK"><div>GSKK VolEdge<small>'+L('NSE F&amp;O volatility','NSE F&amp;O વોલેટિલિટી')+'</small></div></div>'+
+  side.innerHTML='<div class="brand"><img src="logo.svg?v=3" alt="GSKK"><div>GSKK VolEdge<small>'+L('NSE F&amp;O volatility','NSE F&amp;O વોલેટિલિટી')+'</small></div></div>'+
     ['index','alerts','movement','sector','results','scanner'].map(p=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]}</svg>${NAMES[p]}</a>`).join('')+
     '<a class="nl adm" href="admin.html" style="display:none"><svg viewBox="0 0 24 24">'+ICON.admin+'</svg>'+NAMES.admin+'</a>'+
     '<div class="grow"></div><div class="foot"><div id="who"></div><button id="langBtn">'+L('ગુજરાતી માં જુઓ','View in English')+'</button><button id="themeBtn"></button></div>';
@@ -45,7 +45,20 @@ function applyLang(root=document){
 })();
 applyLang();
 // ---- small logo in the page title (shown on phones, where the sidebar is hidden); after applyLang so English text doesn't wipe it
-document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class="mlogo" src="logo.svg" alt="GSKK">');
+document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class="mlogo" src="logo.svg?v=3" alt="GSKK">');
+// ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day
+(function(){
+  const HOLIDAYS=['2026-12-25']; // NSE trading holidays (YYYY-MM-DD); add next year's list when NSE publishes it
+  const EV=[[9*60+15,L('Market open','માર્કેટ ખુલ્યું')],[15*60+30,L('Market close','માર્કેટ બંધ')]];
+  function ist(){const d=new Date(Date.now()+(330+new Date().getTimezoneOffset())*60000);return{day:d.getDay(),min:d.getHours()*60+d.getMinutes(),ymd:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}
+  function show(lbl){const el=document.createElement('div');el.id='bappa';el.setAttribute('aria-live','polite');
+    el.innerHTML='<img src="ganpati.svg" alt=""><b>ગણપતિ બાપ્પા મોરયા</b><small>'+lbl+'</small>';
+    document.body.appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)},1000)}
+  function tick(){const t=ist();if(t.day===0||t.day===6||HOLIDAYS.includes(t.ymd))return;
+    for(const [m,lbl] of EV){const k='bappa'+t.ymd+m;if(t.min>=m&&t.min<m+2&&!localStorage[k]){localStorage[k]=1;show(lbl)}}}
+  if(new URLSearchParams(location.search).has('bappa'))setTimeout(()=>show(EV[0][1]),1400);
+  setTimeout(tick,1400);setInterval(tick,15000);
+})();
 // ---- opening splash: logo shows briefly, then the site
 if(document.documentElement.classList.contains('splash')){sessionStorage.sp=1;setTimeout(()=>{document.documentElement.classList.add('out');setTimeout(()=>document.documentElement.classList.remove('splash','out'),400)},900)}
 const $=id=>document.getElementById(id);
@@ -64,7 +77,7 @@ async function getJSON(u){await ready;
   if(error)throw error;return JSON.parse(await data.text())}
 function gateUI(html){let el=document.getElementById('gate');
   if(!el){el=document.createElement('div');el.id='gate';document.body.appendChild(el)}
-  el.innerHTML='<div class="gbox"><h2 style="display:flex;align-items:center;gap:10px"><img src="logo.svg" alt="" width="44" height="44">GSKK VolEdge</h2>'+html+'</div>';return el}
+  el.innerHTML='<div class="gbox"><h2 style="display:flex;align-items:center;gap:10px"><img src="logo.svg?v=3" alt="" width="44" height="44">GSKK VolEdge</h2>'+html+'</div>';return el}
 async function gate(){
   const st=document.createElement('style');st.textContent=`#gate{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;align-items:center;justify-content:center}
   .gbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(380px,92vw);display:grid;gap:10px}
