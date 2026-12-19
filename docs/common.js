@@ -203,12 +203,15 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   const typing=e=>e.target.closest&&e.target.closest('input,textarea,select,[contenteditable=""],[contenteditable=true]');
   const go=a=>{if(a)location.href=a.getAttribute('href')};
   const cur=()=>{const l=links();return Math.max(0,l.findIndex(a=>a.classList.contains('on')))};
-  side.addEventListener('keydown',e=>{const a=e.target.closest('a.nl');if(!a||e.altKey||e.ctrlKey||e.metaKey)return;
-    const l=links(),i=l.indexOf(a);let j=-1;
+  // menu: ↑ ↓ go through every item in the sidebar (pages, Admin, logout, language, theme, shortcuts).
+  // Tab never moves inside the menu: it jumps to the page on the right.
+  const items=()=>[...side.querySelectorAll('a[href],button,select')].filter(x=>x.offsetParent!==null&&!x.disabled);
+  side.addEventListener('keydown',e=>{const a=e.target.closest('a[href],button,select');if(!a||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(e.key==='Tab'){e.preventDefault();if(!e.shiftKey){const z=zone();if(z)focusZone(z)}return}
+    const l=items(),i=l.indexOf(a);if(i<0)return;let j=-1;
     if(e.key==='ArrowDown')j=(i+1)%l.length;else if(e.key==='ArrowUp')j=(i-1+l.length)%l.length;
     else if(e.key==='Home')j=0;else if(e.key==='End')j=l.length-1;
-    else if(e.key===' '){e.preventDefault();go(a);return}
-    else if(e.key==='Tab'&&!e.shiftKey){const z=zone();if(z){e.preventDefault();focusZone(z)}return}
+    else if(e.key===' '&&a.matches('a')){e.preventDefault();go(a);return}
     if(j>=0){e.preventDefault();l[j].focus()}});
   // page area: Tab from the menu lands here. ↑ ↓ move through table rows (Enter opens the row),
   // or scroll the page when it has no table. Shift+Tab goes back to the menu.
@@ -222,7 +225,7 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   zones().forEach(w=>w.tabIndex=0);setTimeout(()=>zones().forEach(w=>{if(!w.hasAttribute('tabindex'))w.tabIndex=0}),1500);
   document.addEventListener('focusin',e=>{const w=e.target;if(w.matches&&w.matches('main .wrap')&&!w.querySelector('tr.kbsel'))pick(w,0)});
   document.addEventListener('keydown',e=>{const z=e.target;if(!z.matches||!z.matches('main .wrap, main')||e.altKey||e.ctrlKey||e.metaKey)return;
-    if(e.key==='Tab'&&e.shiftKey&&(z.matches('main')||z===zones()[0])){e.preventDefault();const l=links();(l[cur()]||l[0]).focus();return}
+    if(e.key==='Tab'&&e.shiftKey){e.preventDefault();const l=links();(l[cur()]||l[0]).focus();return}
     if(!z.matches('.wrap'))return;const r=rowsOf(z);if(!r.length)return;
     const i=Math.max(0,r.findIndex(x=>x.classList.contains('kbsel'))),step=Math.max(1,Math.floor(z.clientHeight/40));
     const to={ArrowDown:i+1,ArrowUp:i-1,PageDown:i+step,PageUp:i-step,Home:0,End:r.length-1}[e.key];
