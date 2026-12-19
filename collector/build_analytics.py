@@ -117,7 +117,7 @@ def load_results(today):
                 del ev[sym][k]
         ev[sym][d] = (note, prio)
     # NSE first: when NSE and BSE both have the date (same prio), the NSE one is kept
-    for name, prio in (('result_history.csv', 1), ('results_online.csv', 2), ('results_bse.csv', 2)):
+    for name, prio in (('result_history.csv', 1), ('results_online.csv', 2), ('results_bse.csv', 2), ('results_live.csv', 2)):
         path = os.path.join(ROOT, 'data', name)
         if not os.path.exists(path):
             continue

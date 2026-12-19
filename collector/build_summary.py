@@ -18,6 +18,13 @@ def read_csv(name):
 def main():
     today = dt.datetime.now(IST).date()
     results, moves, sectors = read_csv('results.csv'), read_csv('moves.csv'), read_csv('sectors.csv')
+    # next result date: NSE, BSE, live watch and your data/results.csv (your date wins)
+    try:
+        from build_analytics import load_results
+        all_res = load_results(today)
+    except Exception as e:      # never let this stop the IV table
+        print('summary: result dates only from results.csv', type(e).__name__)
+        all_res = {}
     rows, last_ts = [], ''
     for path in sorted(glob.glob(os.path.join(ROOT, 'docs', 'data', 'sym', '*.json'))):
         with open(path) as f:
@@ -47,7 +54,8 @@ def main():
         ivp = round(100.0 * sum(1 for x in yr[:-1] if x < cur) / max(1, len(yr) - 1), 1) if len(yr) > 20 else None
         lo, hi = (min(yr), max(yr)) if yr else (None, None)
         ivrank = round(100.0 * (cur - lo) / (hi - lo), 1) if yr and hi > lo else None
-        res = (results.get(sym) or {}).get('result_date') or ''
+        nxt = [d for d, _ in all_res.get(sym, []) if d >= today]
+        res = nxt[0].isoformat() if nxt else ((results.get(sym) or {}).get('result_date') or '')
         dor = (dt.date.fromisoformat(res) - today).days if res else None
         m = moves.get(sym) or {}
         st_today = {t[11:]: v for t, v in d.get('st', []) if t[:10] == last_day}
