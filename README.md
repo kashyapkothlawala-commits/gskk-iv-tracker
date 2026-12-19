@@ -69,8 +69,8 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 
 ## Excel Sheets (`sheets.html`)
 - `collector/build_sheets.py` badho saved data laine 2 Excel banave chhe. Website na **Excel Sheets** page parthi download thay chhe (login sathe, data private j rahe chhe).
-- **IV_History.xlsx**: darek script, darek divas ni ek line: ATM IV **9:30 AM, 12:00 PM, 3:25 PM** ane Change (3:25 − 9:30). Juno data tamara Excel mathi, navo data live collector mathi. Darek IV run pachhi aapo-aap fari bane chhe.
-- 12 PM mate collector have **12:00** vagye pan IV le chhe. Juna divaso par 12:00 ni IV na hoy to 12:30 ni vapray chhe; "12 PM time" column batave kai.
+- **IV_History.xlsx**: darek script, darek divas ni ek line: savar, 12 PM ane closing ATM IV ane Change (closing − savar). 21-12-2026 pehla no data tamara Excel mathi (savar = 10:00, closing = 3:30 ni closing ATM IV); 21-12-2026 thi live collector: 9:30, 12:00, 3:25. "Times" column darek line no samay batave chhe. Darek IV run pachhi aapo-aap fari bane chhe.
+- 12 PM mate collector have **12:00** vagye pan IV le chhe. Live divase 12:00 ni IV na hoy to 12:30 ni vapray chhe.
 - **Movement_<VARSH>.xlsx**: darek script na tarikh-var Open, High, Low, Close, Prev Close, Chg %, Range %, Volume, 2011 thi. Darek varsh ni judi file (badha varsh ek sathe Excel ni 10 lakh line ni limit vatavi de). Chalu varsh ni file sanje 4 vagya na daily run pachhi update thay chhe; juna varsh ni file data badlay to j fari bane chhe.
 - Sauthi navo divas upar; Excel ma pehli line na filter thi script ke tarikh pasand karo.
 
