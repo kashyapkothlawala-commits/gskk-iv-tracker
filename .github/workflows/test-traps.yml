@@ -1,0 +1,27 @@
+name: TEMP test traps
+on:
+  push:
+    branches: [claude/project-thread-rdnf8e]
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r collector/requirements.txt
+      - env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/store.py pull
+      - run: |
+          python collector/build_traps.py
+          python - <<'PY'
+          import json, collections
+          d = json.load(open('docs/data/traps.json'))
+          print('asof', d['asof'], 'dte', d['dte'], 'market', [a['k'] for a in d['market']])
+          c = collections.Counter(a['k'] for r in d['rows'] for a in r['alerts'])
+          print(c.most_common())
+          for r in d['rows'][:12]:
+              print(r['s'], r['lvl'], [(a['k'], a['why'][0]) for a in r['alerts']])
+          PY

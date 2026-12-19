@@ -196,7 +196,7 @@ NEWS_RULES = [
     ('WAR', 3, ['War / conflict', 'યુદ્ધ / તણાવ'],
      r'\b(war|wars|missile|missiles|airstrike|air strike|invasion|invade[sd]?|troops|military strike|drone attack|terror|terrorist|bomb(ing)?|nuclear|ceasefire|border clash|escalat\w*|retaliat\w*|hostilit\w*)\b'),
     ('CRASH', 3, ['Crash / panic', 'ક્રેશ / પેનિક'],
-     r'\b(crash\w*|plunge[sd]?|plunging|tumble[sd]?|tank(s|ed)?|sell-?off|rout|bloodbath|panic|meltdown|freefall|black (monday|friday)|lower circuit|wipe[sd]? out|biggest (fall|drop|loss)|slump\w*|crater\w*)\b'),
+     r'\b(crash\w*|plunge[sd]?|plunging|tumble[sd]?|sell-?off|rout|bloodbath|panic|meltdown|freefall|black (monday|friday)|lower circuit|wipe[sd]? out|biggest (fall|drop|loss)|slump\w*|crater\w*)\b'),
     ('TRADE', 2, ['Tariff / sanctions', 'ટેરિફ / પ્રતિબંધ'],
      r'\b(tariffs?|sanctions?|trade war|export ban|import ban|embargo|duty hike|anti-dumping)\b'),
     ('RATES', 2, ['Fed / RBI / inflation', 'ફેડ / RBI / મોંઘવારી'],
