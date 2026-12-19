@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Straddle Chart · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<style>
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+  .kpis div{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .kpis b{display:block;font-size:17px}
+  .kpis div>span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
+  .sw{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin:0 4px 0 10px}
+</style></head>
+<body>
+<header><div><h1 data-en="Straddle Chart">સ્ટ્રેડલ ચાર્ટ</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off">
+<select id="fs"><option value="" data-en="All scripts">બધી સ્ક્રિપ્ટ</option><option value="dn" data-en="Straddle falling today">આજે સ્ટ્રેડલ ઘટ્યું</option><option value="up" data-en="Straddle rising today">આજે સ્ટ્રેડલ વધ્યું</option></select>
+<button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<section class="card" id="panel" style="display:none">
+  <div class="box">
+    <div class="row"><div><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div></div><div class="tools" id="ranges"></div></div>
+    <div class="kpis" id="kp"></div>
+    <svg id="chart" style="height:320px;margin-top:12px"></svg>
+    <div class="legend"><span class="sw" style="background:var(--acc)"></span><span data-en="ATM straddle premium (CE + PE), left axis">ATM સ્ટ્રેડલ પ્રીમિયમ (CE + PE), ડાબી બાજુ</span><span class="sw" style="background:#e8833a"></span><span data-en="Price, right axis">ભાવ, જમણી બાજુ</span><span class="sw" style="background:var(--mute)"></span><span data-en="Dotted: new day">ટપકાં: નવો દિવસ</span></div>
+  </div>
+</section>
+<section class="card"><div class="wrap"><table id="t"></table></div>
+<div class="note" data-en="Straddle = ATM call + ATM put premium of the current month, saved at 9:30, 10:30 … 3:25. When the price moves, the ATM strike can change, so a jump can be a new strike. Change = now vs 9:30 today. vs Prev = now vs yesterday's last reading. Range = price ± straddle (the move the market is pricing till expiry).">સ્ટ્રેડલ = કરંટ મહિનાના ATM કોલ + ATM પુટનું પ્રીમિયમ, 9:30, 10:30 … 3:25 એ સેવ થાય છે. ભાવ હાલે ત્યારે ATM સ્ટ્રાઇક બદલાઈ શકે, એટલે અચાનક કૂદકો નવી સ્ટ્રાઇકને કારણે હોઈ શકે. ફેરફાર = આજે 9:30 સામે હમણાં. ગઈકાલ સામે = ગઈકાલના છેલ્લા રીડિંગ સામે. રેન્જ = ભાવ ± સ્ટ્રેડલ (એક્સપાયરી સુધીનો માર્કેટનો અંદાજિત મૂવ).</div></section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const SLOTS=['09:30','10:30','11:30','12:30','13:30','14:30','15:25'];
+const pct=(a,b)=>a!=null&&b?Math.round((a/b-1)*1000)/10:null;
+let all=[],tb,cur=null,curRange='5D';
+const cols=[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['p',L('Price','ભાવ'),f],['o','9:30',f],['n',L('Now','હમણાં'),f],
+  ['c',L('Change','ફેરફાર'),sgn],['cp',L('Change %','ફેરફાર %'),v=>v==null?'':sgn(v)+'%'],['pp',L('vs Prev %','ગઈકાલ સામે %'),v=>v==null?'':sgn(v)+'%'],
+  ['sp',L('% of price','ભાવના %'),f,'',L('Straddle as % of price = move priced in till expiry','સ્ટ્રેડલ ભાવના કેટલા % = એક્સપાયરી સુધીનો અંદાજિત મૂવ')],
+  ['lo',L('Range low','રેન્જ નીચે'),f],['hi',L('Range high','રેન્જ ઉપર'),f],['iv','IV',f]];
+getJSON('data/latest.json').then(d=>{
+  all=d.rows.filter(r=>r.st&&Object.keys(r.st).length).map(r=>{
+    const ks=SLOTS.filter(s=>r.st[s]!=null),o=r.st[ks[0]],n=r.st[ks.at(-1)];
+    const pk=SLOTS.filter(s=>r.px&&r.px[s]!=null),p=pk.length?r.px[pk.at(-1)]:null;
+    return {s:r.s,p,o,n,c:ks.length>1?Math.round((n-o)*100)/100:null,cp:ks.length>1?pct(n,o):null,pp:pct(n,r.stp),
+      sp:p?Math.round(n/p*1000)/10:null,lo:p?Math.round((p-n)*100)/100:null,hi:p?Math.round((p+n)*100)/100:null,iv:r.iv}});
+  $('upd').textContent=L('Updated: ','અપડેટ: ')+dmy(d.updated)+' '+(d.updated||'').slice(11)+' · '+all.length+L(' scripts',' સ્ક્રિપ્ટ');
+  if(!all.length)$('t').innerHTML='<tr><td class="l mute">'+L('No straddle data yet. It fills in from the next market slot.','હજુ સ્ટ્રેડલ ડેટા નથી. આગલા માર્કેટ સ્લોટથી ભરાશે.')+'</td></tr>';
+  else{tb=table($('t'),cols,all,{sort:'s',dir:1,click:open});filt()}
+  const h=decodeURIComponent(location.hash.slice(1));open(h&&all.some(r=>r.s===h)?h:(all.find(r=>r.s==='NIFTY')||all[0]||{}).s)});
+function filt(){if(!tb)return;const q=$('q').value.toUpperCase(),fs=$('fs').value;
+  tb.set(all.filter(r=>r.s.includes(q)&&(!fs||(fs==='dn'?r.c<0:r.c>0))))}
+$('q').oninput=filt;$('fs').onchange=filt;
+$('dl').onclick=()=>saveCSV('straddle.csv',[cols.map(c=>c[1])].concat(all.map(r=>cols.map(c=>r[c[0]]))));
+function open(s){if(!s)return;
+  getJSON('data/sym/'+safe(s)+'.json').then(d=>{cur=d;location.hash=s;$('panel').style.display='block';
+    const r=all.find(x=>x.s===s)||{};
+    $('pt').textContent=s+L(' · ATM straddle',' · ATM સ્ટ્રેડલ');
+    $('pi').textContent=(d.st||[]).length+L(' readings',' રીડિંગ્સ');
+    $('kp').innerHTML=[[L('Straddle now','હમણાં સ્ટ્રેડલ'),f(r.n)],[L('At 9:30','9:30 એ'),f(r.o)],[L('Change today','આજનો ફેરફાર'),r.cp==null?'-':sgn(r.cp)+'%'],
+      [L('vs yesterday','ગઈકાલ સામે'),r.pp==null?'-':sgn(r.pp)+'%'],[L('Priced-in move','અંદાજિત મૂવ'),r.sp==null?'-':'±'+f(r.sp)+'%'],[L('Range till expiry','એક્સપાયરી સુધી રેન્જ'),r.lo==null?'-':f(r.lo)+' – '+f(r.hi)]]
+      .map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+    $('ranges').innerHTML=['1D','5D','1M','3M','All'].map(x=>`<button class="${x===curRange?'on':''}" data-r="${x}">${x}</button>`).join('');
+    draw()})}
+$('ranges').onclick=e=>{const x=e.target.dataset.r;if(!x)return;curRange=x;[...$('ranges').children].forEach(b=>b.classList.toggle('on',b.dataset.r===x));draw()};
+window.onTheme=()=>cur&&draw();
+function draw(){
+  const svg=$('chart'),st=cur.st||[];
+  if(!st.length){svg.innerHTML=`<text x="20" y="40" fill="gray" font-size="13">${L('No straddle readings for this script yet.','આ સ્ક્રિપ્ટના હજુ સ્ટ્રેડલ રીડિંગ્સ નથી.')}</text>`;return}
+  const days=[...new Set(st.map(p=>p[0].slice(0,10)))];
+  const nd={'1D':1,'5D':5,'1M':22,'3M':66,All:1e5}[curRange],keep=new Set(days.slice(-nd));
+  const pts=st.filter(p=>keep.has(p[0].slice(0,10))),px=Object.fromEntries((cur.px||[]).map(p=>[p[0],p[1]]));
+  const W=svg.clientWidth||800,H=320,PL=50,PR=56,T=12,B=26;
+  const css=getComputedStyle(document.body),acc=css.getPropertyValue('--acc'),mute=css.getPropertyValue('--mute'),line=css.getPropertyValue('--line'),org='#e8833a';
+  const rng=v=>{let lo=Math.min(...v),hi=Math.max(...v);const pd=(hi-lo)*.08||Math.abs(hi)*.02||1;return [lo-pd,hi+pd]};
+  const [a0,a1]=rng(pts.map(p=>p[1])),pv=pts.map(p=>px[p[0]]).filter(v=>v!=null),[b0,b1]=pv.length?rng(pv):[0,1];
+  const x=i=>PL+i*(W-PL-PR)/Math.max(1,pts.length-1),ya=v=>T+(a1-v)*(H-T-B)/(a1-a0),yb=v=>T+(b1-v)*(H-T-B)/(b1-b0);
+  let g='';
+  for(let k=0;k<=4;k++){const v=a0+(a1-a0)*k/4,w=b0+(b1-b0)*k/4;
+    g+=`<line x1="${PL}" x2="${W-PR}" y1="${ya(v)}" y2="${ya(v)}" stroke="${line}"/><text x="${PL-6}" y="${ya(v)+4}" text-anchor="end" font-size="11" fill="${mute}">${v.toFixed(1)}</text>`;
+    if(pv.length)g+=`<text x="${W-PR+6}" y="${ya(v)+4}" font-size="11" fill="${org}">${w.toFixed(w>999?0:1)}</text>`}
+  let prev='',lab=0;pts.forEach((p,i)=>{const dd=p[0].slice(0,10);if(dd!==prev){
+    if(i)g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H-B}" stroke="${mute}" stroke-dasharray="2 4" opacity=".6"/>`;
+    if(keep.size<=25||lab++%Math.ceil(keep.size/8)===0)g+=`<text x="${x(i)}" y="${H-7}" font-size="11" fill="${mute}">${dmy(dd).slice(0,5)}</text>`;prev=dd}});
+  if(keep.size===1)pts.forEach((p,i)=>{g+=`<text x="${x(i)}" y="${H-7}" text-anchor="middle" font-size="11" fill="${mute}">${p[0].slice(11)}</text>`});
+  const seg=(fn,col,yy)=>{let out='',run=[];const flush=()=>{if(run.length)out+=`<polyline fill="none" stroke="${col}" stroke-width="1.9" points="${run.join(' ')}"/>`;run=[]};
+    pts.forEach((p,i)=>{const v=fn(p);if(v==null){flush();return}run.push(x(i).toFixed(1)+','+yy(v).toFixed(1))});flush();return out};
+  if(pv.length)g+=seg(p=>px[p[0]],org,yb);
+  g+=seg(p=>p[1],acc,ya);
+  g+=`<g id="tip"></g>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+  svg.onmousemove=e=>{const bx=svg.getBoundingClientRect(),mx=(e.clientX-bx.left)*W/bx.width;
+    const i=Math.max(0,Math.min(pts.length-1,Math.round((mx-PL)/(W-PL-PR)*(pts.length-1)))),p=pts[i],tx=Math.min(x(i)+8,W-220);
+    $('tip').innerHTML=`<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H-B}" stroke="${mute}"/><circle cx="${x(i)}" cy="${ya(p[1])}" r="4" fill="${acc}"/>
+      <text x="${tx}" y="${T+14}" font-size="12" fill="currentColor">${dmy(p[0])} ${p[0].slice(11)} · ${L('Straddle','સ્ટ્રેડલ')} ${f(p[1])}${px[p[0]]!=null?' · '+L('Price','ભાવ')+' '+f(px[p[0]]):''}</text>`};
+  svg.onmouseleave=()=>$('tip').innerHTML='';
+}
+</script></body></html>

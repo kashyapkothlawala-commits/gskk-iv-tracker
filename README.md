@@ -28,6 +28,11 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Expiry niyam (Excel jevo j): expiry na chhella 5 trading days ma current ane next month banne ni IV save thay chhe. Expiry na divase current month ni IV nathi levati, fakt next month ni. 5 divas badalva hoy to workflow ma `NEXT_DAYS` env set karo.
 - Result date badalvi hoy to `data/results.csv` edit karo.
 
+## Option tools (Straddle, Strategy, Option Chain, OI Buildup)
+- **Straddle chart** (`straddle.html`): darek script nu ATM CE+PE premium darek slot e, bhav sathe chart, aaj no ane gaikal sathe ferfar, ane bhav ± straddle range.
+- **Strategy builder** (`strategy.html`): legs (Buy/Sell, CE/PE/FUT, strike, lot, premium) nakho ke taiyar strategy pasand karo. Expiry ane koi pan divas no payoff graph, max profit/loss, breakeven, nafa ni sambhavna ane greeks. Premium aapni IV parthi Black-Scholes thi; sacho bhav type kari shakay. Lot size ane strike gap `docs/data/contracts.json` mathi (IV run banave chhe).
+- **Option chain** (`chain.html`) ane **OI buildup** (`oi.html`): `collector/oi_snapshot.py` darek IV slot e ATM ni banne baju 10 strike na OI, volume, LTP ane current month future no bhav/OI Angel thi le chhe. PCR, max pain, support/resistance, long/short buildup, short covering, long unwinding, top gainers/losers ane unusual option volume. OI ferfar gaikal na chhella snapshot sathe (pehla divase khali). Aa bhag fail thay to pan IV save thay j chhe. `OI_STRIKES` ane `OI_GAP_SEC` env thi badlay.
+
 ## Login ane free/paid access (Supabase)
 1. https://supabase.com par free account ane navo project banavo (Region: Mumbai).
 2. Project → **SQL Editor** ma `supabase/setup.sql` paste karo, chhelli line ma `YOUR_EMAIL@gmail.com` ni jagya e tamaro email lakho, ane **Run** karo.

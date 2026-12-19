@@ -83,6 +83,20 @@ class Angel:
             time.sleep(1.1)
         return out
 
+    def full(self, exchange_tokens, gap=1.1):
+        """FULL quotes (ltp, close, OI, volume ...) in batches of 50 -> {token: row}"""
+        out = {}
+        flat = [(ex, t) for ex, ts in exchange_tokens.items() for t in ts]
+        for i in range(0, len(flat), 50):
+            chunk = defaultdict(list)
+            for ex, t in flat[i:i + 50]:
+                chunk[ex].append(t)
+            r = self.post('/rest/secure/angelbroking/market/v1/quote/', {'mode': 'FULL', 'exchangeTokens': chunk})
+            for row in (r.get('data') or {}).get('fetched', []):
+                out[str(row['symbolToken'])] = row
+            time.sleep(gap)
+        return out
+
     def full_quote(self, exchange, token):
         r = self.post('/rest/secure/angelbroking/market/v1/quote/', {'mode': 'FULL', 'exchangeTokens': {exchange: [token]}})
         rows = (r.get('data') or {}).get('fetched') or []
@@ -101,12 +115,18 @@ def load_master():
     spot = {}                     # name -> NSE cash token
     eq = {}
     opt_tok = {}                  # (name, expiry, strike, 'CE'/'PE') -> NFO token
+    lots = {}                     # name -> lot size (for the strategy builder)
+    fut_tok = {}                  # (name, expiry) -> NFO futures token (for OI buildup)
     for r in rows:
         seg, typ = r.get('exch_seg'), r.get('instrumenttype')
         if seg == 'NFO' and typ in ('OPTSTK', 'OPTIDX'):
             e = dt.datetime.strptime(r['expiry'], '%d%b%Y').date()
             if e >= today:
                 opts[r['name']].add(e)
+                try:
+                    lots.setdefault(r['name'], int(float(r.get('lotsize') or 0)))
+                except ValueError:
+                    pass
                 try:
                     k = round(float(r['strike']) / 100, 2)
                     opt_tok[(r['name'], e, k, r['symbol'][-2:])] = r['token']
@@ -116,12 +136,13 @@ def load_master():
             e = dt.datetime.strptime(r['expiry'], '%d%b%Y').date()
             if e >= today:
                 expiries[r['name']].add(e)   # futures expiries == monthly expiries
+                fut_tok[(r['name'], e)] = r['token']
         elif seg == 'NSE' and r.get('symbol', '').endswith('-EQ'):
             eq[r['name']] = r['token']
     names = sorted(n for n in opts if n in expiries)
     for n in names:
         spot[n] = INDEX_TOKENS.get(n) or eq.get(n)
-    return names, expiries, spot, opt_tok
+    return names, expiries, spot, opt_tok, lots, fut_tok
 
 
 def parse_feed_day(v):
@@ -224,6 +245,26 @@ def save(sym, ts, iv, key='iv'):
         json.dump(data, f, separators=(',', ':'))
 
 
+def save_contracts(atm, opt_tok, lots, quotes, spot_tok, ts):
+    """docs/data/contracts.json: lot size, strike gap, expiry and spot of every script
+    (used by the strategy builder page)"""
+    strikes = defaultdict(set)
+    for (n, e, k, _t) in opt_tok:
+        if n in atm and e == atm[n][0]:
+            strikes[n].add(k)
+    out = {}
+    for n, (e, k) in atm.items():
+        ks = sorted(strikes[n])
+        near = sorted(ks, key=lambda x: abs(x - k))[:6]
+        gaps = sorted({round(abs(a - b), 2) for a in near for b in near if a != b})
+        out[n] = {'lot': lots.get(n) or None, 'gap': gaps[0] if gaps else None, 'exp': e.isoformat(),
+                  'atm': k, 'px': quotes.get(spot_tok.get(n) or '')}
+    if DRY_RUN:
+        print('DRY contracts', len(out)); return
+    with open(os.path.join(ROOT, 'docs', 'data', 'contracts.json'), 'w') as f:
+        json.dump({'t': ts, 'c': out}, f, separators=(',', ':'))
+
+
 def main():
     now = dt.datetime.now(IST)
     if now.weekday() >= 5 and not os.environ.get('FORCE'):
@@ -236,7 +277,7 @@ def main():
 
     api = Angel()
     api.login()
-    names, monthly, spot_tok, opt_tok = load_master()
+    names, monthly, spot_tok, opt_tok, lots, fut_tok = load_master()
     print('F&O names:', len(names))
 
     quotes = api.ltp({'NSE': [t for t in spot_tok.values() if t]})
@@ -250,6 +291,7 @@ def main():
 
     ok = 0
     atm = {}   # name -> (expiry, strike) of the main series
+    chains = {}  # name -> option greeks of the main expiry (IV / delta per strike, for the option chain page)
     for n in names:
         exp, nxt = pick_expiries(monthly[n], today)
         if not exp:
@@ -266,6 +308,7 @@ def main():
                 ok += key == 'iv'
                 if key == 'iv':
                     atm[n] = (e, strike)
+                    chains[n] = chain
             else:
                 print('no IV for', n, e)
     # spot price and ATM straddle premium (CE + PE) of the main expiry
@@ -281,6 +324,13 @@ def main():
             save(n, ts, round(sp, 2), 'px')
         if n in want and want[n][0] in prem and want[n][1] in prem:
             save(n, ts, round(prem[want[n][0]] + prem[want[n][1]], 2), 'st')
+    save_contracts(atm, opt_tok, lots, quotes, spot_tok, ts)
+    if not DRY_RUN or os.environ.get('OI_DRY'):
+        try:   # option chain OI + futures OI buildup; a failure here never stops the IV run
+            import oi_snapshot
+            oi_snapshot.collect(api, ts, atm, opt_tok, fut_tok, chains, quotes, spot_tok, dry=DRY_RUN)
+        except Exception as ex:  # noqa: BLE001
+            print('OI snapshot failed:', repr(ex))
     print('saved %d scripts for %s, straddles %d' % (ok, ts, len(want)))
     if ok == 0:
         sys.exit(1)

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Option Chain · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<style>
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+  .kpis div{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .kpis b{display:block;font-size:16px}
+  .kpis div>span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
+  #oc td,#oc th{padding:6px 8px;text-align:right}
+  #oc td:first-child,#oc th:first-child{position:static;background:none;font-weight:400}
+  #oc tbody tr{cursor:default}
+  #oc td.k{text-align:center;font-weight:700;background:var(--soft)!important}
+  #oc th.k{text-align:center}
+  #oc tr.atm td{border-top:2px solid var(--acc);border-bottom:2px solid var(--acc)}
+  #oc td.itm{background:color-mix(in srgb,var(--hi) 70%,var(--card))!important}
+  #oc .hd th{text-align:center;font-size:12px;color:var(--ink)}
+  #oc td.ob{position:relative}
+  .ob i{position:absolute;top:3px;bottom:3px;opacity:.18;border-radius:3px}
+  .ob span{position:relative}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin:0 4px 0 10px}
+</style></head>
+<body>
+<header><div><h1 data-en="Option Chain">ઓપ્શન ચેઇન</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" list="syms" placeholder="સ્ક્રિપ્ટ પસંદ કરો…" data-en-ph="Pick a script…" autocomplete="off"><datalist id="syms"></datalist>
+<button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<section class="card box"><div class="row"><div><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div></div>
+  <div class="tools"><a href="#" id="toStrat" data-en="Open in strategy builder →">સ્ટ્રેટેજી બિલ્ડરમાં ખોલો →</a></div></div>
+  <div class="kpis" id="kp" style="margin-top:10px"></div></section>
+<div class="grid">
+  <section class="card box"><b data-en="Open interest by strike">સ્ટ્રાઇક પ્રમાણે OI</b><svg id="c1" style="height:220px"></svg></section>
+  <section class="card box"><b data-en="Change in OI since yesterday">ગઈકાલથી OI માં ફેરફાર</b><svg id="c2" style="height:220px"></svg></section>
+</div>
+<div class="legend"><span class="sw" style="background:var(--down)"></span><span data-en="Call (CE) OI: writers see resistance">કોલ (CE) OI: ઉપરનો રેઝિસ્ટન્સ</span><span class="sw" style="background:var(--up)"></span><span data-en="Put (PE) OI: writers see support">પુટ (PE) OI: નીચેનો સપોર્ટ</span></div>
+<section class="card"><div class="wrap"><table id="oc"></table></div>
+<div class="note" data-en="Snapshot at each slot (9:30 … 3:25), current month, 10 strikes each side of ATM. OI and volume are in quantity (shares). ΔOI = change since yesterday's last snapshot. Shaded = in the money. Max pain and PCR are worked out on these strikes only. This is data, not advice.">દરેક સ્લોટ (9:30 … 3:25) નો સ્નેપશોટ, કરંટ મહિનો, ATM ની બંને બાજુ 10 સ્ટ્રાઇક. OI અને વોલ્યુમ ક્વોન્ટિટી (શેર) માં છે. ΔOI = ગઈકાલના છેલ્લા સ્નેપશોટ સામે ફેરફાર. રંગીન = ઇન ધ મની. મેક્સ પેઇન અને PCR આ સ્ટ્રાઇક પરથી જ ગણ્યા છે. આ ડેટા છે, સલાહ નથી.</div></section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+let OI={},cur=null;
+const big=v=>{if(v==null)return '';const a=Math.abs(v);return (v<0?'-':'')+(a>=1e7?(a/1e7).toFixed(2)+'Cr':a>=1e5?(a/1e5).toFixed(2)+'L':a>=1e3?(a/1e3).toFixed(1)+'K':Math.round(a))};
+const sbig=v=>v==null?'':`<span class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${big(v)}</span>`;
+const BU={LB:L('Long buildup','લોંગ બિલ્ડઅપ'),SB:L('Short buildup','શોર્ટ બિલ્ડઅપ'),SC:L('Short covering','શોર્ટ કવરિંગ'),LU:L('Long unwinding','લોંગ અનવાઇન્ડિંગ')};
+getJSON('data/oi.json').then(d=>{d.rows.forEach(r=>OI[r.s]=r);const names=Object.keys(OI).sort();
+  $('syms').innerHTML=names.map(n=>`<option value="${n}">`).join('');
+  $('upd').textContent=L('Snapshot: ','સ્નેપશોટ: ')+dmy(d.t)+' '+(d.t||'').slice(11)+' · '+names.length+L(' scripts',' સ્ક્રિપ્ટ');
+  const h=decodeURIComponent(location.hash.slice(1));open(names.includes(h)?h:names.includes('NIFTY')?'NIFTY':names[0])})
+  .catch(()=>{$('pt').textContent=L('No option chain data yet. It fills in from the next market slot.','હજુ ઓપ્શન ચેઇન ડેટા નથી. આગલા માર્કેટ સ્લોટથી ભરાશે.')});
+$('q').onchange=()=>open($('q').value.trim().toUpperCase());
+function open(s){if(!s||!OI[s])return;
+  getJSON('data/chain/'+safe(s)+'.json').then(d=>{cur=d;location.hash=s;$('q').value=s;const o=OI[s];
+    $('toStrat').href='strategy.html#'+encodeURIComponent(s);
+    $('pt').innerHTML=s+(o.bu?' <span class="pill '+(o.bu==='LB'||o.bu==='SC'?'buy':'sell')+'">'+BU[o.bu]+'</span>':'');
+    $('pi').textContent=L('Expiry ','એક્સપાયરી ')+dmy(d.exp)+' · '+L('Price ','ભાવ ')+f(d.spot)+(d.fut?' · FUT '+f(d.fut.l):'')+' · ATM '+f(d.atm)+(d.bt?' · ΔOI '+L('vs ','સામે ')+dmy(d.bt)+' '+d.bt.slice(11):'');
+    $('kp').innerHTML=[['PCR',f(o.pcr)],[L('Max pain','મેક્સ પેઇન'),f(o.mp)],[L('Support (PE OI)','સપોર્ટ (PE OI)'),f(o.sup)],[L('Resistance (CE OI)','રેઝિસ્ટન્સ (CE OI)'),f(o.res)],
+      [L('Fut change','ફ્યુચર ફેરફાર'),o.chg==null?'-':sgn(o.chg)+'%'],[L('Fut OI change','ફ્યુચર OI ફેરફાર'),o.oic==null?'-':sgn(o.oic)+'%'],[L('CE ΔOI','CE ΔOI'),sbig(o.cd)],[L('PE ΔOI','PE ΔOI'),sbig(o.pd)]]
+      .map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+    draw()})}
+window.onTheme=()=>cur&&draw();
+function draw(){const d=cur,rows=d.rows,sp=d.spot||d.atm;
+  const mx=Math.max(1,...rows.flatMap(r=>[(r.c||{}).oi||0,(r.p||{}).oi||0]));
+  const bar=(v,col,right)=>`<td class="ob"><i style="${right?'right':'left'}:0;width:${Math.round(100*(v||0)/mx)}%;background:${col}"></i><span>${big(v)}</span></td>`;
+  const atmK=rows.reduce((a,r)=>Math.abs(r.k-sp)<Math.abs(a-sp)?r.k:a,rows[0].k);
+  $('oc').innerHTML='<thead><tr class="hd"><th colspan="6">CALLS (CE)</th><th></th><th colspan="6">PUTS (PE)</th></tr><tr><th>OI</th><th>ΔOI</th><th>'+L('Volume','વોલ્યુમ')+'</th><th>IV</th><th>Delta</th><th>LTP</th><th class="k">'+L('Strike','સ્ટ્રાઇક')+'</th><th>LTP</th><th>Delta</th><th>IV</th><th>'+L('Volume','વોલ્યુમ')+'</th><th>ΔOI</th><th>OI</th></tr></thead><tbody>'+
+    rows.map(r=>{const c=r.c||{},p=r.p||{},ci=r.k<sp?' itm':'',pi=r.k>sp?' itm':'';
+      return `<tr class="${r.k===atmK?'atm':''}">${bar(c.oi,'var(--down)',true).replace('class="ob"','class="ob'+ci+'"')}<td class="${ci}">${sbig(c.d)}</td><td class="${ci}">${big(c.v)}</td><td class="${ci}">${f(c.iv)}</td><td class="${ci}">${c.de??''}</td><td class="${ci}"><b>${f(c.l)}</b></td>
+      <td class="k">${f(r.k)}</td><td class="${pi}"><b>${f(p.l)}</b></td><td class="${pi}">${p.de??''}</td><td class="${pi}">${f(p.iv)}</td><td class="${pi}">${big(p.v)}</td><td class="${pi}">${sbig(p.d)}</td>${bar(p.oi,'var(--up)',false).replace('class="ob"','class="ob'+pi+'"')}</tr>`}).join('')+'</tbody>';
+  chart($('c1'),rows,r=>[(r.c||{}).oi,(r.p||{}).oi],sp);chart($('c2'),rows,r=>[(r.c||{}).d,(r.p||{}).d],sp)}
+function chart(svg,rows,fn,sp){
+  const W=svg.clientWidth||500,H=220,PL=48,PR=8,T=10,B=24,vals=rows.map(fn),all=vals.flat().filter(v=>v!=null);
+  if(!all.length){svg.innerHTML=`<text x="10" y="30" font-size="12" fill="gray">${L('Change in OI shows from the next trading day.','OI ફેરફાર આગલા ટ્રેડિંગ દિવસથી દેખાશે.')}</text>`;return}
+  const hi=Math.max(0,...all),lo=Math.min(0,...all),span=(hi-lo)||1,Y=v=>T+(hi-v)*(H-T-B)/span,bw=(W-PL-PR)/rows.length;
+  const css=getComputedStyle(document.body),mute=css.getPropertyValue('--mute'),line=css.getPropertyValue('--line'),up=css.getPropertyValue('--up'),dn=css.getPropertyValue('--down'),acc=css.getPropertyValue('--acc');
+  let g=`<line x1="${PL}" x2="${W-PR}" y1="${Y(0)}" y2="${Y(0)}" stroke="${line}"/><text x="${PL-4}" y="${T+8}" font-size="10" text-anchor="end" fill="${mute}">${big(hi)}</text>`+(lo<0?`<text x="${PL-4}" y="${H-B}" font-size="10" text-anchor="end" fill="${mute}">${big(lo)}</text>`:'');
+  rows.forEach((r,i)=>{const [c,p]=vals[i],x=PL+i*bw,w=Math.max(1,bw/2-1.5);
+    [[c,dn,x+1],[p,up,x+bw/2+.5]].forEach(([v,col,xx])=>{if(v==null)return;g+=`<rect x="${xx}" y="${Math.min(Y(v),Y(0))}" width="${w}" height="${Math.abs(Y(v)-Y(0))}" fill="${col}"><title>${f(r.k)} · ${col===dn?'CE':'PE'} ${big(v)}</title></rect>`});
+    if(i%Math.ceil(rows.length/8)===0)g+=`<text x="${x+bw/2}" y="${H-6}" font-size="10" text-anchor="middle" fill="${mute}">${f(r.k)}</text>`});
+  const k0=rows[0].k,k1=rows.at(-1).k;if(sp>=k0&&sp<=k1&&k1>k0){const xs=PL+bw/2+(sp-k0)/(k1-k0)*(W-PL-PR-bw);g+=`<line x1="${xs}" x2="${xs}" y1="${T}" y2="${H-B}" stroke="${acc}" stroke-dasharray="3 3"/>`}
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';svg.innerHTML=g}
+$('dl').onclick=()=>cur&&saveCSV(cur.s+'_chain.csv',[['CE OI','CE dOI','CE Vol','CE IV','CE LTP','Strike','PE LTP','PE IV','PE Vol','PE dOI','PE OI']].concat(cur.rows.map(r=>{const c=r.c||{},p=r.p||{};return [c.oi,c.d,c.v,c.iv,c.l,r.k,p.l,p.iv,p.v,p.d,p.oi]})));
+</script></body></html>
