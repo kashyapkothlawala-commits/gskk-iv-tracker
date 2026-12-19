@@ -44,6 +44,8 @@ function applyLang(root=document){
   tb.onclick=()=>{setT(document.documentElement.dataset.theme==='dark'?'light':'dark');if(window.onTheme)window.onTheme()};
 })();
 applyLang();
+// ---- small logo in the page title (shown on phones, where the sidebar is hidden); after applyLang so English text doesn't wipe it
+document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class="mlogo" src="logo.svg" alt="GSKK">');
 // ---- opening splash: logo shows briefly, then the site
 if(document.documentElement.classList.contains('splash')){sessionStorage.sp=1;setTimeout(()=>{document.documentElement.classList.add('out');setTimeout(()=>document.documentElement.classList.remove('splash','out'),400)},900)}
 const $=id=>document.getElementById(id);
