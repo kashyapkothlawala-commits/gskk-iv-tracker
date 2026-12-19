@@ -74,6 +74,13 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Movement_<VARSH>.xlsx**: darek script na tarikh-var Open, High, Low, Close, Prev Close, Chg %, Range %, Volume, 2011 thi. Darek varsh ni judi file (badha varsh ek sathe Excel ni 10 lakh line ni limit vatavi de). Chalu varsh ni file sanje 4 vagya na daily run pachhi update thay chhe; juna varsh ni file data badlay to j fari bane chhe.
 - Sauthi navo divas upar; Excel ma pehli line na filter thi script ke tarikh pasand karo.
 
+## VOL, JODI ane Movement sheet (Excel jevi, `vol-sheet.html`, `jodi-sheet.html`, `move-sheet.html`)
+- Script line ma, tarikh column ma (navi tarikh jamni baju), varsh pasand karo. Pili column = Last ane average. "⬇ Aakhi Excel" thi badha varsh ni Excel (tamari Excel jevu j layout).
+- **VOL** = closing ATM IV, **JODI** = current month ATM straddle (CE + PE) bhav na % ma, **Movement** = roj ni movement % (true range), 2019 thi.
+- Juno data tamari AIO Excel (VOLL, JODI, Sheet2) mathi, 06-11-2026 sudhi. Navo data: VOL = closing IV (live 3:25), JODI = live 3:25 straddle / bhav, Movement = daily candle mathi max(H−L, H−prev C, prev C−L) / C × 100.
+- `collector/build_grids.py` darek IV run ane daily run ma banave chhe.
+- **Juni Excel upload**: pehli vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 4 Run karo. Pachhi Admin page → "Juni Excel upload". Aagla daily run ma `tools/import_old_aio.py` import kari ne upload kareli file kadhi nakhe chhe.
+
 ## Result dates NSE + BSE ane Live result alert
 - **Daily run**: NSE (`collector/fetch_results.py`) ane BSE (`collector/fetch_results_bse.py`) banne mathi result dates. Amuk company date fakt BSE par j aape chhe, e pan have list ma aave chhe.
 - **Results page → Check column**: tarikh kya confirm chhe: `✓ NSE + BSE`, `✓ NSE`, `✓ Fakt BSE par`, `⚠ NSE ane BSE ni tarikh judi`, ke `Expected` (haju banne ma nathi: NSE / BSE link thi hathe check karo).

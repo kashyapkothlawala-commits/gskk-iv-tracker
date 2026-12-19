@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="gu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VOL sheet (closing IV) · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=3"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#05231e"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script></head>
+<style>
+#t th{font-size:11px;line-height:1.15;text-align:center;padding:5px 6px}#t td{padding:5px 7px;font-size:12.5px}
+#t td:first-child,#t td:nth-child(2){background:var(--card)}
+#t .sm{background:color-mix(in srgb,var(--warn) 14%,var(--card))!important;font-weight:600}
+#t .lastc{outline:2px solid var(--acc);outline-offset:-2px}
+#t td.q3{background:color-mix(in srgb,#f59e0b 22%,var(--card))!important}#t td.q4{background:color-mix(in srgb,#f97316 42%,var(--card))!important;font-weight:700}
+#t td.q2{background:color-mix(in srgb,#3b82f6 14%,var(--card))!important}#t td.q1{background:color-mix(in srgb,#3b82f6 30%,var(--card))!important}
+</style><style id="frz"></style>
+<body>
+<header><div><h1 data-en="VOL sheet (closing IV)">VOL શીટ (ક્લોઝિંગ IV)</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><select id="yr" title="વર્ષ" data-en-title="Year"></select><select id="sec"></select>
+<input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" style="width:140px">
+<label class="sub" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="live" checked><span data-en="Current F&amp;O only">હાલની F&amp;O જ</span></label>
+<button id="dl" data-en="Year CSV">વર્ષ CSV</button><button id="xl" class="on" data-en="⬇ Full Excel">⬇ આખી Excel</button></div></header>
+<main>
+<section class="card"><div class="box sub" id="cnt"></div><div class="wrap"><table id="t"></table></div>
+<div class="note" data-en="Closing ATM IV of every script, date by date (latest on the right). Up to 06-11-2026 from your AIO Excel VOLL sheet; other days the closing IV saved by the site (Excel 3:30 PM; live 3:25 PM from 21-12-2026). Yellow = Last and Avg / Min / Max of the last 60 days. Orange = well above the script's average for that year, blue = well below. Updates after every IV run.">દરેક સ્ક્રિપ્ટની ક્લોઝિંગ ATM IV, તારીખ-વાર (નવી તારીખ જમણી બાજુ). 06-11-2026 સુધી તમારી AIO Excel ની VOLL શીટ; બાકીના દિવસો સાઇટે સેવ કરેલી ક્લોઝિંગ IV (Excel 3:30; 21-12-2026 થી લાઇવ 3:25). પીળું = Last અને છેલ્લા 60 દિવસની Avg / Min / Max. કેસરી = તે વર્ષની સ્ક્રિપ્ટની સરેરાશ કરતાં ઘણી વધુ, વાદળી = ઘણી ઓછી. દરેક IV રન પછી અપડેટ.</div></section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>window.GRID={k:'vol',xl:'VOL_Sheet.xlsx'}</script>
+<script src="grid.js"></script>
+</body></html>

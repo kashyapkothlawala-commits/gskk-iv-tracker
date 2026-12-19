@@ -57,3 +57,12 @@ create policy "data: members can read" on storage.objects
 -- 3) YOU are the admin. Change the email below to your login email, then run.
 insert into public.members (email, plan, note) values (lower('YOUR_EMAIL@gmail.com'), 'admin', 'owner')
   on conflict (email) do update set plan = 'admin';
+
+-- 4) Admin upload of an old Excel (Admin page -> "Upload old Excel"). Run this part once, any time.
+--    Only admins can upload, and only into the uploads/ folder. The daily run imports the file and deletes it.
+drop policy if exists "data: admin uploads" on storage.objects;
+create policy "data: admin uploads" on storage.objects
+  for insert to authenticated with check (bucket_id = 'data' and name like 'uploads/%' and public.is_admin());
+drop policy if exists "data: admin replaces uploads" on storage.objects;
+create policy "data: admin replaces uploads" on storage.objects
+  for update to authenticated using (bucket_id = 'data' and name like 'uploads/%' and public.is_admin());

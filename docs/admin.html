@@ -21,6 +21,11 @@
   </div>
   <div class="note" style="padding:8px 0 0" data-en="The member creates a &quot;New account&quot; on the website with this same email. Access starts as soon as you add the email here, and stops automatically at expiry.">મેમ્બર પોતે વેબસાઇટ પર આ જ ઈમેલથી "નવું એકાઉન્ટ" બનાવે. તમે અહીં ઈમેલ ઉમેરો એટલે તરત ઍક્સેસ મળશે. એક્સપાયરી પૂરી થાય એટલે ઍક્સેસ આપોઆપ બંધ.</div>
 </section>
+<section class="card box">
+  <b data-en="Upload old Excel (AIO data: VOLL, JODI, Sheet2)">જૂની Excel અપલોડ (AIO ડેટા: VOLL, JODI, Sheet2)</b>
+  <div class="f" style="margin-top:8px"><input id="upf" type="file" accept=".xlsx"><button id="upb" class="on" data-en="Upload">અપલોડ</button><span id="upm" class="sub"></span></div>
+  <div class="note" style="padding:8px 0 0" data-en="The file goes to the private storage. The next daily run (4 PM, or Actions → Daily → Run workflow) reads the VOLL, JODI and Sheet2 sheets into the VOL, JODI and Movement sheets, then deletes the uploaded file. First time only: run part 4 of supabase/setup.sql in Supabase → SQL Editor.">ફાઇલ પ્રાઇવેટ સ્ટોરેજમાં જાય છે. આગલો ડેઇલી રન (સાંજે 4, કે Actions → Daily → Run workflow) VOLL, JODI અને Sheet2 શીટ VOL, જોડી અને મૂવમેન્ટ શીટમાં ઉમેરે છે, પછી અપલોડ કરેલી ફાઇલ કાઢી નાખે છે. પહેલી વાર જ: supabase/setup.sql નો ભાગ 4 Supabase → SQL Editor માં Run કરો.</div>
+</section>
 <section class="card"><div class="wrap"><table id="t"></table></div></section>
 </main>
 <script src="supabase.js"></script>
@@ -54,6 +59,12 @@ $('save').onclick=async()=>{const email=$('em').value.trim().toLowerCase();if(!e
   const {error}=await SB.from('members').upsert(rec);$('msg').textContent=error?error.message:L('Saved: ','સેવ થયું: ')+email;
   if(!error){['em','ex','am','nt'].forEach(i=>$(i).value='');load()}};
 $('q').oninput=draw;
+$('upb').onclick=async()=>{const file=$('upf').files[0];if(!file){$('upm').textContent=L('Pick the Excel file first','પહેલા Excel ફાઇલ પસંદ કરો');return}
+  $('upb').disabled=true;$('upm').textContent=L('Uploading… (a 35 MB file takes a minute)','અપલોડ થાય છે… (35 MB ફાઇલમાં એક મિનિટ લાગે)');
+  const {error}=await SB.storage.from('data').upload('uploads/old_aio.xlsx',file,{upsert:true,contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  $('upb').disabled=false;
+  $('upm').textContent=error?L('Upload failed: ','અપલોડ ન થયું: ')+error.message+(/row-level|policy|security/i.test(error.message)?L(' (run part 4 of supabase/setup.sql first)',' (પહેલા supabase/setup.sql નો ભાગ 4 Run કરો)'):'')
+    :L('Uploaded. It is added at the next daily run.','અપલોડ થઈ ગઈ. આગલા ડેઇલી રનમાં ઉમેરાઈ જશે.')};
 $('dl').onclick=()=>saveCSV('members.csv',[['email','plan','expires_on','amount','note','added_on']].concat(rows.map(r=>[r.email,r.plan,r.expires_on,r.amount,r.note,r.added_on])));
 load();
 </script></body></html>

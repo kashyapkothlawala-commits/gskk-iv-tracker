@@ -4,6 +4,7 @@
   python collector/store.py push   -> upload files changed since the last pull/push
   python collector/store.py put news.json   -> upload only these files (paths inside docs/data)
   python collector/store.py get result_live.json   -> download only these files (missing ones are skipped)
+  python collector/store.py rm uploads/old_aio.xlsx   -> delete these files
 Env: SUPABASE_URL, SUPABASE_SECRET_KEY (GitHub Secrets). Without them nothing happens,
 so the site keeps working from the public docs/data folder.
 """
@@ -136,8 +137,17 @@ def get_files(names):
         print('store: got', rel)
 
 
+def rm(names):
+    b = client()
+    if b:
+        retry(b.remove, list(names))
+        print('store: removed', ', '.join(names))
+
+
 if __name__ == '__main__':
-    if sys.argv[1] == 'put':
+    if sys.argv[1] == 'rm':
+        rm(sys.argv[2:])
+    elif sys.argv[1] == 'put':
         put(sys.argv[2:])
     elif sys.argv[1] == 'get':
         get_files(sys.argv[2:])

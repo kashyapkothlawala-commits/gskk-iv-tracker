@@ -15,12 +15,13 @@ function applyLang(root=document){
     results:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',scanner:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
     alerts:'<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.5"/>',
     sheets:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
+    vsheet:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16M13 9v11M18 9v11"/>',
     admin:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>'};
-  const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),movement:L('Movement','મૂવમેન્ટ'),sector:L('Sector Movement','સેક્ટર મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),alerts:L('Trap & News Alerts','ટ્રેપ અને ન્યૂઝ એલર્ટ'),sheets:L('Excel Sheets','એક્સેલ શીટ'),admin:L('Admin','એડમિન')};
+  const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),movement:L('Movement','મૂવમેન્ટ'),sector:L('Sector Movement','સેક્ટર મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),alerts:L('Trap & News Alerts','ટ્રેપ અને ન્યૂઝ એલર્ટ'),sheets:L('Excel Sheets','એક્સેલ શીટ'),'vol-sheet':L('VOL Sheet','VOL શીટ'),'jodi-sheet':L('JODI Sheet','જોડી શીટ'),'move-sheet':L('Movement Sheet','મૂવમેન્ટ શીટ'),admin:L('Admin','એડમિન')};
   const page=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
   const side=document.createElement('aside');side.className='side';
   side.innerHTML='<div class="brand"><img src="logo.svg?v=3" alt="GSKK"><div>GSKK VolEdge<small>'+L('NSE F&amp;O volatility','NSE F&amp;O વોલેટિલિટી')+'</small></div></div>'+
-    ['index','alerts','movement','sector','results','scanner','sheets'].map(p=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]}</svg>${NAMES[p]}</a>`).join('')+
+    ['index','alerts','movement','sector','results','scanner','vol-sheet','jodi-sheet','move-sheet','sheets'].map(p=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]||ICON.vsheet}</svg>${NAMES[p]}</a>`).join('')+
     '<a class="nl adm" href="admin.html" style="display:none"><svg viewBox="0 0 24 24">'+ICON.admin+'</svg>'+NAMES.admin+'</a>'+
     '<div class="grow"></div><div class="foot"><div id="who"></div><button id="langBtn">'+L('ગુજરાતી માં જુઓ','View in English')+'</button><button id="themeBtn"></button></div>';
   document.body.prepend(side);document.body.classList.add('app');
@@ -35,7 +36,7 @@ function applyLang(root=document){
   // Learn / how-to-use guide: menu link, plus a "? How to use" button on every page that opens its part of the guide
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl${page==='learn'?' on':''}" href="learn.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/></svg>${L('Learn / How to use','શીખો / કેવી રીતે વાપરવું')}</a>`);
   const h=document.querySelector('header');
-  if(h&&page!=='learn'){const t=h.querySelector('.tools')||h;t.insertAdjacentHTML('beforeend',`<a class="helpbtn" href="learn.html#${page}" title="${L('What this page shows and how to use it','આ પેજ શું બતાવે છે અને કેવી રીતે વાપરવું')}">? ${L('How to use','કેવી રીતે વાપરવું')}</a>`)}
+  if(h&&page!=='learn'){const t=h.querySelector('.tools')||h;t.insertAdjacentHTML('beforeend',`<a class="helpbtn" href="learn.html#${page.replace(/^(jodi|move)-sheet$/,'vol-sheet')}" title="${L('What this page shows and how to use it','આ પેજ શું બતાવે છે અને કેવી રીતે વાપરવું')}">? ${L('How to use','કેવી રીતે વાપરવું')}</a>`)}
   if(h){const b=document.createElement('button');b.className='menu';b.textContent='☰';b.onclick=()=>document.body.classList.toggle('navopen');h.prepend(b)}
   document.addEventListener('click',e=>{if(document.body.classList.contains('navopen')&&!e.target.closest('.side,.menu'))document.body.classList.remove('navopen')});
   // theme picker: classic light/dark plus four eye-comfort themes (colours live in common.css)
