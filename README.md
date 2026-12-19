@@ -10,6 +10,8 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - `collector/build_summary.py` — website ni main table banave chhe
 - `tools/import_excel.py` — juni Excel ("VOL DATA" sheet) no data ek vaar import karva
 - `data/results.csv` — result dates (aa file edit karine navi result date nakho)
+- `data/results_bse.csv` — BSE parthi result dates (aavnara board meeting + filed results), daily run update kare chhe
+- `data/bse_map.csv` — F&O script ↔ BSE scrip code. Koi script khoti match thay to eni line sudhari ne `source` = `manual` lakho
 - `data/moves.csv`, `data/sectors.csv` — Excel mathi lidhela move ane sector
 - `data/sectors_extra.csv` — Excel ma sector vagar na navi F&O scripts na sector (badalvu hoy to aa file edit karo)
 - `data/sector_moves.csv` — sector prmane roj ni average movement, 2011 thi (darek sanje aapo-aap update thay, Excel ma khule)
@@ -64,3 +66,18 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Tarikh prmane grid: darek divas x darek sector (6 mahina ni average karta vadhu = naarangi).
 - Download: divas nu CSV, grid CSV, sector nu CSV, ane aakho itihas CSV (Excel ma khule). Repo ma `data/sector_moves.csv` pan roj save thay chhe.
 - `collector/build_analytics.py` daily run ma banave chhe. Juna divaso mate pan aaj nu sector list vaprai chhe.
+
+## Result dates NSE + BSE ane Live result alert
+- **Daily run**: NSE (`collector/fetch_results.py`) ane BSE (`collector/fetch_results_bse.py`) banne mathi result dates. Amuk company date fakt BSE par j aape chhe, e pan have list ma aave chhe.
+- **Results page → Check column**: tarikh kya confirm chhe: `✓ NSE + BSE`, `✓ NSE`, `✓ Fakt BSE par`, `⚠ NSE ane BSE ni tarikh judi`, ke `Expected` (haju banne ma nathi: NSE / BSE link thi hathe check karo).
+- **Live watch** (`collector/results_live.py`, workflow *Live results watch (NSE + BSE)*): result season (Jan, Feb, Apr, May, Jul, Aug, Oct, Nov) ma dar 10 minute 9:00 thi 22:30 IST, baki na mahina ma dar 2 kalake. Navu result ke navi result date aave etle **darek page par pop-up** ane Results page na **🔔 Live** tab ma highlight. Koi pan vakhte *Actions → Live results watch → Run workflow* thi turant chalavi shakay.
+- GitHub scheduled run kyarek 5-15 minute modu chalave chhe.
+
+### Telegram alert (optional)
+1. Telegram ma **@BotFather** kholo → `/newbot` → naam ane username aapo. Te ek **token** aapse (`123456:ABC...`). Aa token kyarey chat, email ke code ma na lakhvo.
+2. Tamaro bot kholi ne **Start** dabavo (group/channel ma joie to bot ne tya add karo, channel ma admin banavo).
+3. Chat ID: browser ma `https://api.telegram.org/bot<TOKEN>/getUpdates` kholo ane `"chat":{"id": ...}` no number lo (channel mate `@channel_username` pan chale).
+4. GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**:
+   - `TELEGRAM_BOT_TOKEN` = token
+   - `TELEGRAM_CHAT_ID` = chat id
+5. *Actions → Live results watch → Run workflow* thi test karo. Pehla run ma message nathi jato (juna results no dher na aave), pachhi darek navu result / navi date Telegram ma aavse.

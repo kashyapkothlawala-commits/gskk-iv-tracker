@@ -150,3 +150,23 @@ function bars(svg,obj,opts={}){
     if(moved)addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault()},{capture:true,once:true});
     w=null});
 })();
+// ---- live results (NSE + BSE, checked every 10 minutes in result season): pop-up on every page for new results / result dates
+const RL_SEEN='rlSeen';
+function rlText(it){const src=it.src.join(' + ');
+  if(it.k==='date')return `📅 <b>${it.s}</b> ${L('result date','રિઝલ્ટ તારીખ')}: <b>${dmy(it.rd)}</b> <span class="mute">(${src})</span>`;
+  const links=Object.entries(it.url||{}).filter(([,u])=>u).map(([s,u])=>`<a href="${u}" target="_blank" rel="noopener">${s} PDF</a>`).join(' · ');
+  return `🔔 <b>${it.s}</b> ${L('result announced','રિઝલ્ટ આવ્યું')} <span class="mute">${src} · ${dmy(it.t.slice(0,10))} ${it.t.slice(11)}</span><br><span class="mute">${(it.head||'').slice(0,110)}</span>${links?'<br>'+links:''}`}
+function rlShow(d){if(!d||!d.items)return;
+  const now=Date.now(),seen=new Set(JSON.parse(localStorage[RL_SEEN]||'[]'));
+  const recent=d.items.filter(it=>now-new Date(it.t.replace(' ','T')+':00+05:30')<36*36e5);
+  const nav=document.querySelector('.side a[href="results.html"]');
+  if(nav){nav.querySelector('.rlb')?.remove();const n=recent.filter(it=>it.k==='result').length;if(n)nav.insertAdjacentHTML('beforeend',`<span class="rlb" title="${L('Results announced in the last 36 hours','છેલ્લા 36 કલાકમાં આવેલા રિઝલ્ટ')}">${n}</span>`)}
+  const fresh=recent.filter(it=>!seen.has(it.id));document.getElementById('rlPop')?.remove();if(!fresh.length)return;
+  const box=document.createElement('div');box.id='rlPop';
+  box.innerHTML=`<div class="rlh"><span>${L('New on NSE / BSE','NSE / BSE પર નવું')} (${fresh.length})</span><span class="mute" style="font-size:11px">${L('checked','ચેક')} ${d.t.slice(11)}</span></div>`+
+    fresh.slice(0,5).map(it=>`<div class="rli">${rlText(it)}</div>`).join('')+
+    `<div class="rlf">${fresh.length>5?`<span class="mute" style="margin-right:auto">+${fresh.length-5} ${L('more','વધુ')}</span>`:''}<a href="results.html#live"><button>${L('Open list','લિસ્ટ જુઓ')}</button></a><button class="on" id="rlOk">${L('OK, seen','બરાબર, જોયું')}</button></div>`;
+  document.body.appendChild(box);
+  box.querySelector('#rlOk').onclick=()=>{d.items.forEach(it=>seen.add(it.id));localStorage[RL_SEEN]=JSON.stringify([...seen].slice(-1500));box.remove()}}
+function rlPoll(){if(document.hidden)return;getJSON('data/result_live.json').then(d=>{window.RLIVE=d;rlShow(d);if(window.onLive)window.onLive(d)}).catch(()=>{})}
+ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)rlPoll()})});

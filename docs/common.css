@@ -90,3 +90,12 @@
   /* "? How to use" button in each page header (links to learn.html) */
   .helpbtn{display:inline-flex;align-items:center;padding:6px 11px;border:1px solid color-mix(in srgb,var(--acc) 40%,var(--line));border-radius:7px;color:var(--acc);text-decoration:none;font-weight:700;font-size:13px;background:color-mix(in srgb,var(--acc) 7%,var(--card))}
   .helpbtn:hover{background:color-mix(in srgb,var(--acc) 14%,var(--card))}
+  /* live result pop-up (result_live.json), shown on every page */
+  #rlPop{position:fixed;right:16px;bottom:16px;z-index:40;width:min(380px,calc(100vw - 32px));background:var(--card);border:2px solid var(--warn);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);overflow:hidden}
+  #rlPop .rlh{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:color-mix(in srgb,var(--warn) 14%,var(--card));font-weight:800}
+  #rlPop .rli{padding:8px 12px;border-top:1px solid var(--line);font-size:13px}
+  #rlPop .rli b{font-size:14px} #rlPop .rli a{color:var(--acc)}
+  #rlPop .rlf{display:flex;gap:8px;justify-content:flex-end;padding:8px 12px;border-top:1px solid var(--line)}
+  .nl .rlb{margin-left:auto;background:var(--warn);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;font-weight:800}
+  tr.rnew td{background:color-mix(in srgb,var(--warn) 16%,var(--card))!important}
+  .chk{font-size:12px;font-weight:700}

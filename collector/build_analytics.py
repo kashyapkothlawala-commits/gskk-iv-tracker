@@ -116,7 +116,8 @@ def load_results(today):
                     return
                 del ev[sym][k]
         ev[sym][d] = (note, prio)
-    for name, prio in (('result_history.csv', 1), ('results_online.csv', 2)):
+    # NSE first: when NSE and BSE both have the date (same prio), the NSE one is kept
+    for name, prio in (('result_history.csv', 1), ('results_online.csv', 2), ('results_bse.csv', 2)):
         path = os.path.join(ROOT, 'data', name)
         if not os.path.exists(path):
             continue
@@ -292,8 +293,34 @@ def result_events(sym, results, px, iv, tdays):
     return events
 
 
+def result_dates(name):
+    out = defaultdict(set)
+    path = os.path.join(ROOT, 'data', name)
+    if os.path.exists(path):
+        with open(path) as f:
+            for r in csv.DictReader(f):
+                try:
+                    out[r['symbol'].strip().upper()].add(dt.date.fromisoformat(r['date']))
+                except ValueError:
+                    pass
+    return out
+
+
+def near(dates, d, days=20):
+    x = min(dates, key=lambda x: abs((x - d).days), default=None)
+    return x if x is not None and abs((x - d).days) < days else None
+
+
+def check(nse, bse, manual):
+    """verification of one result date: both / diff / nse / bse / manual"""
+    if nse and bse:
+        return 'both' if nse == bse else 'diff'
+    return 'nse' if nse else 'bse' if bse else 'manual' if manual else ''
+
+
 def results_pages(results, px, iv, tdays, today):
     upcoming, old_rows, summary = [], [], {}
+    ex, on, bs = result_dates('result_history.csv'), result_dates('results_online.csv'), result_dates('results_bse.csv')
     for sym, evs in results.items():
         past = [(d, n) for d, n in evs if d < today]
         fut = [(d, n) for d, n in evs if d >= today]
@@ -312,7 +339,9 @@ def results_pages(results, px, iv, tdays, today):
             old_rows.append([sym, d.isoformat(), n])
         if fut:
             d, n = fut[0]
+            nd, bd = near(on.get(sym, ()), d), near(bs.get(sym, ()), d)
             upcoming.append({'s': sym, 'd': d.isoformat(), 'days': (d - today).days, 'exp': False, 'n': n, **sm,
+                             'nse': nd and nd.isoformat(), 'bse': bd and bd.isoformat(), 'chk': check(nd, bd, n == 'manual'),
                              'prev': [p[0].isoformat() for p in past[-4:]]})
         elif past:
             # expected: same quarter one year ago + 1 year, if still ahead
@@ -321,18 +350,8 @@ def results_pages(results, px, iv, tdays, today):
                 ly = cand[0]
                 d = dt.date(ly.year + 1, ly.month, min(ly.day, 28))
                 upcoming.append({'s': sym, 'd': d.isoformat(), 'days': (d - today).days, 'exp': True, 'n': 'expected (last year %s)' % ly.isoformat(),
-                                 **sm, 'prev': [p[0].isoformat() for p in past[-4:]]})
+                                 'nse': None, 'bse': None, 'chk': 'exp', **sm, 'prev': [p[0].isoformat() for p in past[-4:]]})
     # verify Excel dates against NSE: 'ok' same day, '+3'/-2 days apart, 'nse-' not found on NSE, 'nse' from NSE only
-    ex, on = defaultdict(set), defaultdict(set)
-    for name, store in (('result_history.csv', ex), ('results_online.csv', on)):
-        path = os.path.join(ROOT, 'data', name)
-        if os.path.exists(path):
-            with open(path) as f:
-                for r in csv.DictReader(f):
-                    try:
-                        store[r['symbol'].strip().upper()].add(dt.date.fromisoformat(r['date']))
-                    except ValueError:
-                        pass
     on_start = min((min(v) for v in on.values()), default=today)
     for r in old_rows:
         sym, d = r[0], dt.date.fromisoformat(r[1])
@@ -348,8 +367,10 @@ def results_pages(results, px, iv, tdays, today):
             r.append('nse-' if d >= on_start else 'old')
             r.append(e.isoformat())
         else:
-            r.append('nse')
+            r.append('nse' if o_near else 'bse')
             r.append('')
+        b = near(bs.get(sym, ()), d)
+        r.append(b.isoformat() if b else '')      # BSE date, to cross-check
     upcoming.sort(key=lambda r: r['d'])
     old_rows.sort(key=lambda r: (r[1], r[0]), reverse=True)
     dump('results.json', {'today': today.isoformat(), 'upcoming': upcoming, 'old': old_rows})

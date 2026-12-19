@@ -1,0 +1,172 @@
+"""Live result watch (result season: every 10 minutes, see .github/workflows/results-live.yml).
+
+Checks NSE and BSE for F&O companies that
+  1) just filed their results (NSE corporate announcements + BSE 'Result' announcements), and
+  2) just announced a result date (NSE event calendar + BSE forthcoming results).
+Writes docs/data/result_live.json, which every page of the site reads to show a pop-up,
+and sends a Telegram message when TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set (GitHub Secrets).
+The previous file is kept (Supabase storage or the repo) so nothing is announced twice.
+"""
+import datetime as dt, html, json, os, sys, time
+import requests
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bse  # noqa: E402
+from fetch_results import get as nse_get, is_result, nse_session, pdate as nse_pdate  # noqa: E402
+
+ROOT = bse.ROOT
+OUT = os.path.join(ROOT, 'docs', 'data', 'result_live.json')
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+DRY_RUN = bool(os.environ.get('DRY_RUN'))
+SEASON = {1, 2, 4, 5, 7, 8, 10, 11}       # months when most quarterly results come
+KEEP_DAYS = 3
+
+
+def is_result_filing(desc, text):
+    d, t = (desc or '').lower(), (text or '').lower()
+    if 'intimation' in d or 'prior intimation' in t:
+        return False                    # that is the date announcement, not the result
+    return 'financial result' in d or ('outcome' in d and 'result' in t)
+
+
+def nse_part(fo, now):
+    """-> (filings [(sym, time, head, url)], future dates {sym: date})"""
+    filings, dates = [], {}
+    try:
+        s = nse_session()
+    except requests.RequestException as e:
+        print('nse session failed', e)
+        return filings, dates
+    a = (now - dt.timedelta(days=1)).strftime('%d-%m-%Y')
+    for x in nse_get(s, 'https://www.nseindia.com/api/corporate-announcements?index=equities&from_date=%s&to_date=%s'
+                     % (a, now.strftime('%d-%m-%Y'))) or []:
+        sym = (x.get('symbol') or '').upper()
+        if sym not in fo or not is_result_filing(x.get('desc'), x.get('attchmntText')):
+            continue
+        t = None
+        for fmt in ('%d-%b-%Y %H:%M:%S', '%Y-%m-%d %H:%M:%S'):
+            try:
+                t = dt.datetime.strptime((x.get('an_dt') or x.get('sort_date') or '').strip(), fmt)
+                break
+            except ValueError:
+                pass
+        if t:
+            filings.append((sym, t, (x.get('attchmntText') or x.get('desc') or '')[:160], x.get('attchmntFile') or ''))
+    for e in nse_get(s, 'https://www.nseindia.com/api/event-calendar?index=equities') or []:
+        sym, d = (e.get('symbol') or '').upper(), nse_pdate(e.get('date', ''))
+        if sym in fo and d and d >= now.date() and is_result(e.get('purpose')):
+            dates[sym] = min(dates.get(sym, d), d)
+    print('nse: %d result filings, %d dates' % (len(filings), len(dates)))
+    return filings, dates
+
+
+def bse_part(fo, now):
+    filings, dates = [], {}
+    s = bse.session()
+    m = bse.load_map()
+    c2s = bse.code_to_symbol(m)
+    id2s = {r['bse_id'].upper(): sym for sym, r in m.items() if r.get('bse_id')}
+    for x in bse.announcements(s, now.date() - dt.timedelta(days=1), now.date(), max_pages=30):
+        sym = c2s.get(x['code'])
+        if sym in fo and x['time']:
+            filings.append((sym, x['time'], x['head'][:160], x['url']))
+    for code, sid, d in bse.forthcoming(s):
+        sym = c2s.get(code) or id2s.get(sid)
+        if sym in fo and d >= now.date():
+            dates[sym] = min(dates.get(sym, d), d)
+    print('bse: %d result filings, %d dates' % (len(filings), len(dates)))
+    return filings, dates
+
+
+def telegram(text):
+    tok, chat = os.environ.get('TELEGRAM_BOT_TOKEN'), os.environ.get('TELEGRAM_CHAT_ID')
+    if not tok or not chat or DRY_RUN:
+        return
+    try:
+        r = requests.post('https://api.telegram.org/bot%s/sendMessage' % tok, timeout=20,
+                          data={'chat_id': chat, 'text': text, 'parse_mode': 'HTML', 'disable_web_page_preview': 'true'})
+        if r.status_code != 200:
+            print('telegram failed', r.status_code, r.text[:200])
+        time.sleep(1.1)          # Telegram allows about 1 message a second per chat
+    except requests.RequestException as e:
+        print('telegram failed', type(e).__name__)
+
+
+def dmy(d):
+    return d[8:10] + '-' + d[5:7] + '-' + d[:4]
+
+
+def main():
+    now = dt.datetime.now(IST).replace(tzinfo=None)
+    fo = set(bse.fo_names())
+    prev = None
+    if os.path.exists(OUT):
+        try:
+            prev = json.load(open(OUT))
+        except ValueError:
+            pass
+    nf, nd = nse_part(fo, now)
+    bf, bd = bse_part(fo, now)
+    if not (nf or nd or bf or bd):
+        raise SystemExit('NSE and BSE gave no data')
+    # one item per company per day, with the source(s) where it was filed
+    items = {it['id']: it for it in (prev or {}).get('items', [])}
+    for src, rows in (('NSE', nf), ('BSE', bf)):
+        for sym, t, head, url in sorted(rows, key=lambda r: r[1]):
+            iid = 'R:%s:%s' % (sym, t.date().isoformat())
+            it = items.setdefault(iid, {'id': iid, 'k': 'result', 's': sym, 'd': t.date().isoformat(), 't': t.strftime('%Y-%m-%d %H:%M'),
+                                        'src': [], 'head': head, 'url': {}, 'seen': now.strftime('%Y-%m-%d %H:%M')})
+            if src not in it['src']:
+                it['src'].append(src)
+                it['url'][src] = url
+            it['t'] = min(it['t'], t.strftime('%Y-%m-%d %H:%M'))
+    # result dates: NSE and BSE side by side; a new or changed date is an alert too
+    old_dates = (prev or {}).get('dates', {})
+    # one exchange failed this time: keep its last known dates instead of dropping them
+    for src, d in (('nse', nd), ('bse', bd)):
+        if not d:
+            for sym, o in old_dates.items():
+                if o.get(src) and o[src] >= now.date().isoformat():
+                    d[sym] = dt.date.fromisoformat(o[src])
+    dates = {}
+    for sym in sorted(set(nd) | set(bd)):
+        n, b = nd.get(sym), bd.get(sym)
+        dates[sym] = {'nse': n.isoformat() if n else None, 'bse': b.isoformat() if b else None}
+        o = old_dates.get(sym) or {}
+        best = (n or b).isoformat()
+        if prev is not None and best not in (o.get('nse'), o.get('bse')):
+            iid = 'D:%s:%s' % (sym, best)
+            items.setdefault(iid, {'id': iid, 'k': 'date', 's': sym, 'd': now.date().isoformat(), 't': now.strftime('%Y-%m-%d %H:%M'),
+                                   'rd': best, 'src': [x for x, v in (('NSE', n), ('BSE', b)) if v], 'head': '', 'url': {},
+                                   'seen': now.strftime('%Y-%m-%d %H:%M')})
+    cut = (now.date() - dt.timedelta(days=KEEP_DAYS)).isoformat()
+    items = {k: v for k, v in items.items() if v['d'] >= cut}
+    sent = set((prev or {}).get('sent', []))
+    new = [it for it in sorted(items.values(), key=lambda x: x['t']) if it['id'] not in sent]
+    if prev is None:
+        print('first run: %d items saved, no Telegram messages' % len(new))
+    else:
+        for it in new:
+            if it['k'] == 'result':
+                msg = '🔔 <b>New result: %s</b>\n%s · %s\n%s' % (it['s'], ' + '.join(it['src']), dmy(it['t'][:10]) + it['t'][10:], html.escape(it['head']))
+                for src, u in it['url'].items():
+                    if u:
+                        msg += '\n%s: %s' % (src, html.escape(u))
+            else:
+                msg = '📅 <b>Result date: %s → %s</b>\nAnnounced on %s' % (it['s'], dmy(it['rd']), ' + '.join(it['src']))
+            print(msg.replace('\n', ' | '))
+            telegram(msg)
+    out = {'t': now.strftime('%Y-%m-%d %H:%M'), 'season': now.month in SEASON,
+           'items': sorted(items.values(), key=lambda x: x['t'], reverse=True), 'dates': dates,
+           'sent': sorted(set(items) | {i for i in sent if i.split(':')[-1] >= cut})}
+    if DRY_RUN:
+        print(json.dumps(out)[:2000])
+        return
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT, 'w') as f:
+        json.dump(out, f, separators=(',', ':'))
+    print('result_live: %d items, %d new, %d dates' % (len(items), len(new), len(dates)))
+
+
+if __name__ == '__main__':
+    main()
