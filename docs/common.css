@@ -1,7 +1,25 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
 
   :root{--bg:#f3f5f8;--card:#ffffff;--ink:#111827;--mute:#4b5563;--line:#e5e8ee;--up:#15803d;--down:#b42318;--acc:#3451b2;--hi:#fdf1e7;--lo:#e8f5ee;--side:#ffffff;--warn:#b54708;--soft:#f7f8fb;--shadow:0 1px 2px rgba(16,24,40,.05)}
   :root[data-theme=dark]{--bg:#0e1217;--card:#151a21;--ink:#eef1f5;--mute:#aab4c2;--line:#242b35;--up:#3fb67a;--down:#e5605a;--acc:#7b93ff;--hi:#3a2a1c;--lo:#16302a;--side:#11161c;--warn:#f5a524;--soft:#1a2029;--shadow:none}
+  /* ---- extra eye-comfort themes (picked from the theme menu at the bottom of the sidebar) ---- */
+  /* 1. Ivory Gold: warm off-white paper with a gold accent, no glare in daylight */
+  :root[data-theme=ivory]{--bg:#efe9dd;--card:#faf6ee;--ink:#2e2a24;--mute:#6a6052;--line:#ddd2bf;--up:#2e7d46;--down:#a83a2c;--acc:#8c6a24;--hi:#f3dcc0;--lo:#d9ead4;--side:#f3ecdf;--warn:#a35a0a;--soft:#f1eadc;--shadow:0 1px 2px rgba(60,40,10,.06)}
+  /* 2. Royal Navy: deep navy with a champagne-gold accent, the classic private-bank look */
+  :root[data-theme=navy]{--bg:#0f1626;--card:#162036;--ink:#dfe6f2;--mute:#97a6bf;--line:#26324c;--up:#4cc38a;--down:#f07b7b;--acc:#d9b66c;--hi:#3b2d22;--lo:#163329;--side:#121a2d;--warn:#f0b44c;--soft:#1b2640;--shadow:none}
+  /* 3. Emerald Graphite: soft graphite with an emerald accent (GSKK brand green), calm for long hours */
+  :root[data-theme=emerald]{--bg:#101513;--card:#161d1a;--ink:#dde8e2;--mute:#94a89e;--line:#24302b;--up:#4fd197;--down:#f08878;--acc:#3ccf97;--hi:#3a2e1c;--lo:#113427;--side:#121815;--warn:#e9b44c;--soft:#1b2420;--shadow:none}
+  /* 4. AI Terminal: futuristic data screen, cyan glow on a dark grid */
+  :root[data-theme=ai]{--bg:#060b14;--card:#0a1322;--ink:#d3ecf7;--mute:#7c9bb3;--line:#143049;--up:#2ef0a0;--down:#ff5f8f;--acc:#22d3ee;--hi:#3a1d33;--lo:#0b3330;--side:#070e1a;--warn:#fbbf24;--soft:#0d1a2d;--shadow:0 0 0 1px rgba(34,211,238,.05),0 0 18px rgba(34,211,238,.06)}
+  :root[data-theme=ai] body{background-color:var(--bg);background-image:linear-gradient(rgba(34,211,238,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.04) 1px,transparent 1px);background-size:28px 28px;background-attachment:fixed}
+  :root[data-theme=ai] td,:root[data-theme=ai] .stat,:root[data-theme=ai] .sub{font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:13px}
+  :root[data-theme=ai] .card{border-color:color-mix(in srgb,var(--acc) 22%,var(--line))}
+  :root[data-theme=ai] h1,:root[data-theme=ai] .brand{text-shadow:0 0 12px rgba(34,211,238,.35)}
+  :root[data-theme=ai] th{color:var(--acc);letter-spacing:.08em}
+  :root[data-theme=ai] .side{border-right-color:color-mix(in srgb,var(--acc) 25%,var(--line))}
+  :root[data-theme=ai] .side a.nl.on{box-shadow:inset 2px 0 0 var(--acc)}
+  :root[data-theme=ai] button.on,:root[data-theme=ai] nav a.on{color:#04121a;box-shadow:0 0 10px rgba(34,211,238,.45)}
+  :root[data-theme=navy] button.on,:root[data-theme=navy] nav a.on,:root[data-theme=emerald] button.on,:root[data-theme=emerald] nav a.on{color:#10140f}
   *{box-sizing:border-box}
   body{margin:0;font:500 14px/1.5 Inter,'Noto Sans Gujarati',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
   header{padding:12px 22px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
@@ -65,7 +83,7 @@
   .side a.nl.on{background:color-mix(in srgb,var(--acc) 12%,var(--side));color:var(--acc);font-weight:700}
   .side .grow{flex:1}
   .side .foot{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px;font-size:12.5px;color:var(--mute);font-weight:500}
-  .side .foot button{width:100%;text-align:left}
+  .side .foot button,.side .foot select{width:100%;text-align:left}
   .menu{display:none}
   .mlogo{display:none;width:32px;height:32px;vertical-align:middle;margin:-4px 8px 0 0}
   @media (max-width:860px){

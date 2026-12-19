@@ -9,7 +9,7 @@ function applyLang(root=document){
   root.querySelectorAll('[data-en-ph]').forEach(e=>e.placeholder=e.dataset.enPh);
   root.querySelectorAll('[data-en-title]').forEach(e=>e.title=e.dataset.enTitle);
 }
-// ---- layout: sidebar navigation + light/dark theme
+// ---- layout: sidebar navigation + theme picker
 (function(){
   const ICON={index:'<path d="M3 17l5-6 4 4 7-9"/><path d="M3 21h18"/>',movement:'<path d="M6 4v16M12 7v10M18 3v18"/>',sector:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     results:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',scanner:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
@@ -37,11 +37,14 @@ function applyLang(root=document){
   if(h&&page!=='learn'){const t=h.querySelector('.tools')||h;t.insertAdjacentHTML('beforeend',`<a class="helpbtn" href="learn.html#${page}" title="${L('What this page shows and how to use it','આ પેજ શું બતાવે છે અને કેવી રીતે વાપરવું')}">? ${L('How to use','કેવી રીતે વાપરવું')}</a>`)}
   if(h){const b=document.createElement('button');b.className='menu';b.textContent='☰';b.onclick=()=>document.body.classList.toggle('navopen');h.prepend(b)}
   document.addEventListener('click',e=>{if(document.body.classList.contains('navopen')&&!e.target.closest('.side,.menu'))document.body.classList.remove('navopen')});
-  const tb=side.querySelector('#themeBtn');
-  const setT=t=>{document.documentElement.dataset.theme=t;localStorage.vt=t;tb.textContent=t==='dark'?L('☀  Light theme','☀  લાઇટ થીમ'):L('☾  Dark theme','☾  ડાર્ક થીમ')};
+  // theme picker: classic light/dark plus four eye-comfort themes (colours live in common.css)
+  const THEMES=[['light',L('Light','લાઇટ')],['dark',L('Dark','ડાર્ક')],['ivory','Ivory Gold'],['navy','Royal Navy'],['emerald','Emerald Graphite'],['ai','AI Terminal']];
+  const tb=side.querySelector('#themeBtn'),ts=document.createElement('select');ts.id='themeSel';ts.title=L('Theme','થીમ');
+  ts.innerHTML=THEMES.map(([k,n])=>`<option value="${k}">🎨  ${L('Theme','થીમ')}: ${n}</option>`).join('');tb.replaceWith(ts);
+  const setT=t=>{if(!THEMES.some(x=>x[0]===t))t='light';document.documentElement.dataset.theme=t;localStorage.vt=t;ts.value=t};
   setT(localStorage.vt||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
   side.querySelector('#langBtn').onclick=()=>{localStorage.lang=LANG==='en'?'gu':'en';location.reload()};
-  tb.onclick=()=>{setT(document.documentElement.dataset.theme==='dark'?'light':'dark');if(window.onTheme)window.onTheme()};
+  ts.onchange=()=>{setT(ts.value);if(window.onTheme)window.onTheme()};
 })();
 applyLang();
 // ---- small logo in the page title (shown on phones, where the sidebar is hidden); after applyLang so English text doesn't wipe it
