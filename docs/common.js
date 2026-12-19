@@ -18,7 +18,7 @@ function applyLang(root=document){
   const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),movement:L('Movement','મૂવમેન્ટ'),sector:L('Sector Movement','સેક્ટર મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),alerts:L('Trap & News Alerts','ટ્રેપ અને ન્યૂઝ એલર્ટ'),admin:L('Admin','એડમિન')};
   const page=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
   const side=document.createElement('aside');side.className='side';
-  side.innerHTML='<div class="brand"><i>VE</i><div>GSKK VolEdge<small>'+L('NSE F&amp;O volatility','NSE F&amp;O વોલેટિલિટી')+'</small></div></div>'+
+  side.innerHTML='<div class="brand"><img src="logo.svg" alt="GSKK"><div>GSKK VolEdge<small>'+L('NSE F&amp;O volatility','NSE F&amp;O વોલેટિલિટી')+'</small></div></div>'+
     ['index','alerts','movement','sector','results','scanner'].map(p=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]}</svg>${NAMES[p]}</a>`).join('')+
     '<a class="nl adm" href="admin.html" style="display:none"><svg viewBox="0 0 24 24">'+ICON.admin+'</svg>'+NAMES.admin+'</a>'+
     '<div class="grow"></div><div class="foot"><div id="who"></div><button id="langBtn">'+L('ગુજરાતી માં જુઓ','View in English')+'</button><button id="themeBtn"></button></div>';
@@ -41,6 +41,8 @@ function applyLang(root=document){
   tb.onclick=()=>{setT(document.documentElement.dataset.theme==='dark'?'light':'dark');if(window.onTheme)window.onTheme()};
 })();
 applyLang();
+// ---- opening splash: logo shows briefly, then the site
+if(document.documentElement.classList.contains('splash')){sessionStorage.sp=1;setTimeout(()=>{document.documentElement.classList.add('out');setTimeout(()=>document.documentElement.classList.remove('splash','out'),400)},900)}
 const $=id=>document.getElementById(id);
 const f=v=>v==null||v===''?'':(+v).toFixed(2).replace(/\.?0+$/,'');
 const dmy=d=>d?d.slice(0,10).split('-').reverse().join('-'):'';
@@ -57,7 +59,7 @@ async function getJSON(u){await ready;
   if(error)throw error;return JSON.parse(await data.text())}
 function gateUI(html){let el=document.getElementById('gate');
   if(!el){el=document.createElement('div');el.id='gate';document.body.appendChild(el)}
-  el.innerHTML='<div class="gbox"><h2>GSKK VolEdge</h2>'+html+'</div>';return el}
+  el.innerHTML='<div class="gbox"><h2 style="display:flex;align-items:center;gap:10px"><img src="logo.svg" alt="" width="44" height="44">GSKK VolEdge</h2>'+html+'</div>';return el}
 async function gate(){
   const st=document.createElement('style');st.textContent=`#gate{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;align-items:center;justify-content:center}
   .gbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(380px,92vw);display:grid;gap:10px}
