@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
 OUT = os.path.join(DATA, 'sheets')
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+LIVE_START = '2026-12-21'   # days before this come from the Excel: morning IV at 10:00 AM, closing ATM IV at 3:30 PM
 SPLIT_CHG = 30   # a close-to-close move this big is almost always a split/bonus: Chg % left blank (same as Sector page)
 
 
@@ -41,8 +42,10 @@ def load(folder):
 
 
 def iv_rows():
-    """[(date, symbol, iv_930, iv_1200, iv_1525, noon_slot)]; 12 PM = the 12:00 reading,
-    or the 12:30 reading on days that have no 12:00 (Excel middle column / before the 12:00 slot started)"""
+    """[(date, symbol, morning, noon, closing, times)].
+    Live days: 9:30 AM / 12:00 PM / 3:25 PM. Excel days (before LIVE_START): 10:00 AM and closing 3:30 PM
+    (saved under the 09:30 / 15:25 keys); a middle Excel column, if any, is used as 12 PM.
+    On a live day without a 12:00 reading the 12:30 reading is used. 'times' says which."""
     rows = []
     for d in load('sym'):
         days = {}
@@ -55,7 +58,11 @@ def iv_rows():
             a, c = sl.get('09:30'), sl.get('15:25')
             if a is None and noon is None and c is None:
                 continue
-            rows.append((day, d['symbol'], a, noon, c, noon_t if noon is not None else ''))
+            if day < LIVE_START:
+                times = '10:00 / %s3:30 (Excel)' % ('mid / ' if noon is not None else '')
+            else:
+                times = '9:30 / %s / 3:25' % (noon_t if noon is not None else '-')
+            rows.append((day, d['symbol'], a, noon, c, times))
     rows.sort(key=lambda r: r[1])
     rows.sort(key=lambda r: r[0], reverse=True)   # newest day first, scripts A-Z inside a day
     return rows
@@ -124,12 +131,13 @@ def build_iv(sec):
              round(r[4] - r[2], 2) if r[2] is not None and r[4] is not None else None, r[5]) for r in rows]
     return write('IV_History.xlsx', 'ATM IV',
                  ['GSKK VolEdge - ATM IV history (current-month ATM, average of CE and PE IV)',
-                  'Old days: imported from your Excel (9:30 and 3:25 columns). New days: Angel One live collector (every trading day).',
-                  '12:00 PM = 12:00 reading. On days without a 12:00 reading the 12:30 reading is used; column "12 PM time" shows which.',
-                  'Blank = no reading saved for that time. Change = 3:25 PM IV - 9:30 AM IV.',
+                  'Days before 21-12-2026: from your Excel. Morning IV = 10:00 AM, Closing IV = closing ATM IV at 3:30 PM.',
+                  'From 21-12-2026: Angel One live collector. Morning = 9:30 AM, 12 PM = 12:00, Closing = 3:25 PM.',
+                  'Column "Times" shows the times of each row. On a live day without a 12:00 reading the 12:30 reading is used.',
+                  'Blank = no reading saved for that time. Change = Closing IV - Morning IV.',
                   'Rebuilt automatically after every IV run. Newest day on top; use the filter arrows on row 1.'],
-                 ['Date', 'Script', 'Sector', 'IV 9:30 AM', 'IV 12:00 PM', 'IV 3:25 PM', 'Change (3:25 - 9:30)', '12 PM time'],
-                 [12, 16, 12, 11, 11, 11, 18, 11], data,
+                 ['Date', 'Script', 'Sector', 'Morning IV', '12 PM IV', 'Closing IV', 'Change (Close - Morning)', 'Times'],
+                 [12, 16, 12, 11, 11, 11, 20, 24], data,
                  {0: 'date', 3: 'num', 4: 'num', 5: 'num', 6: 'num'})
 
 
