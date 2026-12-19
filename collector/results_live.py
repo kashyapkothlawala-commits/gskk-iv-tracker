@@ -7,7 +7,7 @@ Writes docs/data/result_live.json, which every page of the site reads to show a 
 and sends a Telegram message when TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set (GitHub Secrets).
 The previous file is kept (Supabase storage or the repo) so nothing is announced twice.
 """
-import datetime as dt, html, json, os, sys, time
+import csv, datetime as dt, html, json, os, sys, time
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -16,6 +16,7 @@ from fetch_results import get as nse_get, is_result, nse_session, pdate as nse_p
 
 ROOT = bse.ROOT
 OUT = os.path.join(ROOT, 'docs', 'data', 'result_live.json')
+FOUND = os.path.join(ROOT, 'data', 'results_live.csv')   # results seen by this watch, used by the whole site
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 DRY_RUN = bool(os.environ.get('DRY_RUN'))
 SEASON = {1, 2, 4, 5, 7, 8, 10, 11}       # months when most quarterly results come
@@ -136,6 +137,24 @@ def test_telegram():
         raise SystemExit('Telegram test failed')
 
 
+def save_found(results):
+    """add new result days to data/results_live.csv; -> how many were added"""
+    have = set()
+    if os.path.exists(FOUND):
+        with open(FOUND) as f:
+            have = {(r['symbol'], r['date']) for r in csv.DictReader(f)}
+    new = sorted({(it['s'], it['d'], ' + '.join(it['src']), it['head'][:80]) for it in results if (it['s'], it['d']) not in have})
+    if new:
+        first = not os.path.exists(FOUND)
+        with open(FOUND, 'a', newline='') as f:
+            w = csv.writer(f)
+            if first:
+                w.writerow(['symbol', 'date', 'source', 'purpose'])
+            w.writerows(new)
+        print('results_live.csv: +%d (%s)' % (len(new), ', '.join(n[0] for n in new)))
+    return len(new)
+
+
 def dmy(d):
     return d[8:10] + '-' + d[5:7] + '-' + d[:4]
 
@@ -207,6 +226,10 @@ def main():
     if DRY_RUN:
         print(json.dumps(out)[:2000])
         return
+    added = save_found([it for it in items.values() if it['k'] == 'result'])
+    if added and os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+            f.write('rebuild=true\n')     # the workflow then rebuilds the Results, Scanner, Alerts and IV pages
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, 'w') as f:
         json.dump(out, f, separators=(',', ':'))

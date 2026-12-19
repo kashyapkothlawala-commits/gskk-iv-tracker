@@ -71,6 +71,8 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Daily run**: NSE (`collector/fetch_results.py`) ane BSE (`collector/fetch_results_bse.py`) banne mathi result dates. Amuk company date fakt BSE par j aape chhe, e pan have list ma aave chhe.
 - **Results page → Check column**: tarikh kya confirm chhe: `✓ NSE + BSE`, `✓ NSE`, `✓ Fakt BSE par`, `⚠ NSE ane BSE ni tarikh judi`, ke `Expected` (haju banne ma nathi: NSE / BSE link thi hathe check karo).
 - **Live watch** (`collector/results_live.py`, workflow *Live results watch (NSE + BSE)*): result season (Jan, Feb, Apr, May, Jul, Aug, Oct, Nov) ma dar 10 minute 9:00 thi 22:30 IST, baki na mahina ma dar 2 kalake. Navu result ke navi result date aave etle **darek page par pop-up** ane Results page na **🔔 Live** tab ma highlight. Koi pan vakhte *Actions → Live results watch → Run workflow* thi turant chalavi shakay.
+- Navu result pakdai jay etle e `data/results_live.csv` ma save thay chhe, ane e j run ma Results, Scanner, Alerts, IV table (DOR) ane Zigzag page fari bane chhe. Biji site update mate sanje na daily run ni raah nathi jovi padti.
+- IV table ma result date (DOR) have NSE, BSE ane live watch mathi aave chhe. `data/results.csv` ma tame lakheli date hoy to e j vapray chhe.
 - GitHub scheduled run kyarek 5-15 minute modu chalave chhe.
 
 ### Telegram alert (optional)

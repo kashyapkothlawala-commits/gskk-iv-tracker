@@ -30,7 +30,7 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,6 +45,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py get result_live.json
       - name: Check NSE and BSE for new results and result dates
+        id: live
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -57,14 +58,41 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py put result_live.json
+      # a new result came: rebuild the pages that use result dates (Results, Scanner, Alerts, IV table, Zigzag)
+      - name: Restore data cache
+        if: ${{ steps.live.outputs.rebuild == 'true' && !inputs.dry_run }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            docs/data
+            .store_mark.json
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Rebuild pages with the new result
+        if: ${{ steps.live.outputs.rebuild == 'true' && !inputs.dry_run }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          cp docs/data/result_live.json /tmp/result_live.json
+          python collector/store.py pull
+          cp /tmp/result_live.json docs/data/result_live.json
+          python collector/build_analytics.py
+          python collector/build_summary.py
+          python collector/build_traps.py || echo "traps failed"
+          python collector/build_zigzag.py || echo "zigzag failed"
+          python collector/store.py push
       - name: Save
         if: ${{ !inputs.dry_run && !inputs.test_telegram }}
         run: |
-          # without Supabase the site reads the public data folder
-          [ -n "${{ secrets.SUPABASE_URL }}" ] && exit 0
           git config user.name "iv-bot"
           git config user.email "iv-bot@users.noreply.github.com"
-          git add -f docs/data/result_live.json
+          git add data/results_live.csv 2>/dev/null || true
+          # without Supabase the site reads the public data folder
+          if [ -z "${{ secrets.SUPABASE_URL }}" ]; then
+            git add -f docs/data/result_live.json
+            if [ "${{ steps.live.outputs.rebuild }}" = "true" ]; then git add -f docs/data; fi
+          fi
           git diff --cached --quiet && exit 0
           git commit -m "Live results $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
