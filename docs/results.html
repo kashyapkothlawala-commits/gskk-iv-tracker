@@ -22,7 +22,7 @@
       <button id="mIV" class="on">IV</button><button id="mP" data-en="Price % (from pre-result close)">ભાવ % (રિઝલ્ટ પહેલાના ક્લોઝથી)</button><button id="mHL">(H−L)/C %</button></div>
     <div class="box" id="ssum"></div>
     <div class="wrap"><table id="tev" class="ev"></table></div>
-    <div class="note" data-en="D0 = result day. D-5..D-1 = trading days before the result, D+1..D+5 = after. Price % = % change from the D-1 close.">D0 = રિઝલ્ટનો દિવસ. D-5..D-1 = રિઝલ્ટ પહેલાના ટ્રેડિંગ દિવસ, D+1..D+5 = પછીના. ભાવ % = D-1 ના ક્લોઝથી કેટલા % ફરે છે.</div>
+    <div class="note" data-en="D0 = result day. D-5..D-1 = trading days before the result, D+1..D+5 = after. Price % = total % change from the D-1 close (so D-1 is always 0, and D+1 is the change over D0 and D+1 together). Move % = the move of the reaction day alone (bigger of D0 or D+1 single-day change). IV crush = IV at D+2 − IV at D-1. Hover a column name for details.">D0 = રિઝલ્ટનો દિવસ. D-5..D-1 = રિઝલ્ટ પહેલાના ટ્રેડિંગ દિવસ, D+1..D+5 = પછીના. ભાવ % = D-1 ના ક્લોઝથી કુલ % ફેરફાર (એટલે D-1 હંમેશા 0, અને D+1 = D0 અને D+1 બંનેનો સાથે ફેરફાર). મૂવ % = ફક્ત રિએક્શન દિવસની મૂવ (D0 કે D+1 ના એક દિવસના ફેરફારમાંથી મોટો). IV ક્રશ = D+2 ની IV − D-1 ની IV. વધુ માટે કૉલમના નામ પર કર્સર રાખો.</div>
   </div>
 </section>
 </main>
@@ -99,7 +99,14 @@ function show(){if(!ev)return;
     ' · Avg IV ramp '+sgn(avg(rp))+' · Avg IV crush '+sgn(avg(cr));
   const k=mode;const fmt=k==='p'?sgn:f;
   const rows=ev.map(e=>{const o={d:e.d,mv:e.mv,crush:e.crush};D.forEach((x,i)=>o[x]=e[k][i]);return o});
-  table($('tev'),[['d',L('Result','રિઝલ્ટ'),dmy,'l'],...D.map(x=>[x,x,fmt,x==='D0'?'d0':'']),['mv','Move %',sgn],['crush','IV crush',sgn]],rows,{sort:'d',dir:-1})}
+  // what each column means, for the mode shown (header tooltips)
+  const dname=x=>x==='D0'?L('the result day','રિઝલ્ટનો દિવસ'):(x[1]==='-'?L(x.slice(2)+' trading day(s) before the result',x.slice(2)+' ટ્રેડિંગ દિવસ રિઝલ્ટ પહેલા'):L(x.slice(2)+' trading day(s) after the result',x.slice(2)+' ટ્રેડિંગ દિવસ રિઝલ્ટ પછી'));
+  const dtip=x=>x+' = '+dname(x)+'. '+(k==='iv'?L('Closing ATM IV of that day.','એ દિવસની ક્લોઝિંગ ATM IV.')
+    :k==='p'?(x==='D-1'?L('Always 0: every % is counted from this day\'s close.','હંમેશા 0: બધા % આ દિવસના ક્લોઝથી ગણાય છે.'):L('Total % change of the closing price from the D-1 close (the close before the result), not the change of that single day.','D-1 ના ક્લોઝ (રિઝલ્ટ પહેલાનો ક્લોઝ) થી એ દિવસના ક્લોઝ સુધીનો કુલ % ફેરફાર, એક દિવસનો નહીં.'))
+    :L('That day\'s range: (High − Low) ÷ Close %, using the true range (gap from the previous close counts).','એ દિવસની રેન્જ: (High − Low) ÷ Close %, true range સાથે (આગલા ક્લોઝથી ગેપ પણ ગણાય).'))+' '+L('Empty = no price / IV for that day in the data.','ખાલી = એ દિવસનો ભાવ / IV ડેટામાં નથી.');
+  table($('tev'),[['d',L('Result','રિઝલ્ટ'),dmy,'l',L('Result date. If it was a holiday, D0 is the next trading day.','રિઝલ્ટની તારીખ. રજા હોય તો D0 = પછીનો ટ્રેડિંગ દિવસ.')],...D.map(x=>[x,x,fmt,x==='D0'?'d0':'',dtip(x)]),
+    ['mv',L('Move %','મૂવ %'),sgn,'',L('Price move of the reaction day alone: the bigger of D0\'s change (D-1 → D0) and D+1\'s change (D0 → D+1). Results often come after market hours, so the move shows on D+1. This is why it can differ from the D+1 column, which counts from D-1.','ફક્ત રિઝલ્ટના રિએક્શન દિવસની મૂવ: D0 નો ફેરફાર (D-1 → D0) અને D+1 નો ફેરફાર (D0 → D+1) માંથી મોટો. રિઝલ્ટ ઘણી વાર માર્કેટ પછી આવે, એટલે મૂવ D+1 એ દેખાય. એટલે જ D+1 કૉલમ (જે D-1 થી ગણાય) થી અલગ હોઈ શકે.')],
+    ['crush',L('IV crush','IV ક્રશ'),sgn,'',L('IV at D+2 minus IV at D-1: how much IV fell (minus) or rose after the result. Empty when one of the two IVs is missing.','D+2 ની IV − D-1 ની IV: રિઝલ્ટ પછી IV કેટલી ઘટી (માઇનસ) કે વધી. બેમાંથી એક IV ન હોય તો ખાલી.')]],rows,{sort:'d',dir:-1})}
 $('dl').onclick=()=>{if(tab==='up')saveCSV('upcoming_results.csv',[['Script','Date','Expected','Days','Check','NSE','BSE','Prev','AvgMove','IVramp','IVcrush']].concat(liveRows().map(r=>[r.s,r.d,r.exp,r.days,r.chk,r.nse,r.bse,(r.prev||[]).at(-1),r.mv,r.ramp,r.crush])));
   else if(tab==='live')saveCSV('live_results.csv',[['Script','Time','What','Source','ResultDate','Details']].concat((LV&&LV.items||[]).map(r=>[r.s,r.t,r.k,r.src.join('+'),r.rd||r.d,(r.head||'').replace(/,/g,' ')])));
   else if(tab==='old')saveCSV('old_results.csv',[['Script','Date','Note','Check','ExcelDate','BSEDate']].concat(R.old));
