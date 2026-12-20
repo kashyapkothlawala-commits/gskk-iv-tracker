@@ -32,7 +32,7 @@
   .ban{padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px}
   .mwb{margin:8px 14px;border-left:4px solid var(--lc);padding:6px 10px;background:var(--soft);border-radius:0 8px 8px 0}
   .mwb .t{font-weight:650;color:var(--lc)}
-  .mwr{display:grid;grid-template-columns:110px 1fr 96px auto;gap:8px;align-items:center;padding:3px 0;font-variant-numeric:tabular-nums}
+  .mwr{display:grid;grid-template-columns:100px 1fr 100px 150px;gap:8px;align-items:center;padding:3px 0;font-variant-numeric:tabular-nums}
   .mwr .num{text-align:right}
   .mw{position:relative;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
   .mw i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
@@ -114,18 +114,23 @@ function drawEvents(){const ev=(N&&N.events)||[];const td=new Date().toISOString
   const b=N&&N.ban,mw=N&&N.mwpl;
   let h=!b?'<div class="empty">'+L('Could not read the ban list from NSE this time.','આ વખતે NSE બેન લિસ્ટ મળ્યું નહીં.')+'</div>':
     '<div class="sub" style="padding:8px 14px 0">'+L('In ban for ','')+dmy(b.date)+L('',' માટે બેનમાં')+'</div><div class="ban">'+(b.syms.length?b.syms.map(s=>'<span class="pill sell">'+s+'</span>').join(''):'<span class="mute">'+L('No stock in ban today.','આજે કોઈ સ્ટોક બેનમાં નથી.')+'</span>')+'</div>';
-  if(mw){const IN=mw.in,OUT=mw.out,rows=mw.rows;
-    const bar=u=>`<span class="mw"><i style="width:${Math.min(u,120)/1.2}%;background:${u>=IN?'var(--down)':u>=90?'var(--warn)':u>=OUT?'var(--acc)':'var(--up)'}"></i><s style="left:${OUT/1.2}%"></s><s style="left:${IN/1.2}%"></s></span>`;
-    const ch=r=>r.chg==null?'':' <span class="'+(r.chg>0?'down':'up')+'" title="'+L('change since ','ફેરફાર ')+dmy(mw.prev)+'">'+(r.chg>0?'▲':'▼')+Math.abs(r.chg).toFixed(1)+'</span>';
-    const line=(r,tag)=>`<div class="mwr"><b>${r.s}</b>${bar(r.u)}<span class="num">${r.u.toFixed(1)}%${ch(r)}</span>${tag||''}</div>`;
-    const inb=rows.filter(r=>r.ban),exitS=inb.filter(r=>r.u<OUT+5),stay=inb.filter(r=>r.u>=OUT+5);
-    const enter=rows.filter(r=>!r.ban&&r.u>=90),watch=rows.filter(r=>!r.ban&&r.u>=OUT&&r.u<90);
-    const blk=(lv,title,sub,list,tag)=>list.length?`<div class="mwb lv${lv}"><div class="t">${title} · ${list.length}</div><div class="sub">${sub}</div>${list.map(r=>line(r,tag&&tag(r))).join('')}</div>`:'';
-    h+=`<div class="sub" style="padding:4px 14px">${L('Open interest as % of the market-wide limit (MWPL), NSE data of ','માર્કેટ-વાઇડ લિમિટ (MWPL) સામે ઓપન ઇન્ટરેસ્ટ %, NSE ડેટા ')}${dmy(mw.date)}. ${L('Ban starts above '+IN+'%, ends when it falls below '+OUT+'%.','બેન '+IN+'% થી ઉપર જાય ત્યારે આવે, અને '+OUT+'% થી નીચે આવે ત્યારે નીકળે.')}</div>`+
-      blk(3,L('Can enter ban (90%+)','બેનમાં આવી શકે (90%+)'),L('Not in ban yet. Above '+IN+'% the stock goes into ban: no new positions, only square-off.','હજુ બેનમાં નથી. '+IN+'% ઉપર જાય તો બેન: નવી પોઝિશન નહીં, ફક્ત કાપી શકાય.'),enter,r=>r.chg>0?' <span class="pill sell">'+L('rising','વધી રહ્યું')+'</span>':'')+
-      blk(0,L('Can come out of ban (below '+(OUT+5)+'%)','બેનમાંથી નીકળી શકે ('+(OUT+5)+'% થી નીચે)'),L('In ban now. Falling below '+OUT+'% lifts the ban, usually the next day.','હમણાં બેનમાં. '+OUT+'% થી નીચે આવે તો બેન ઉઠે, મોટેભાગે બીજા દિવસે.'),exitS,r=>r.chg<0?' <span class="pill buy">'+L('falling','ઘટી રહ્યું')+'</span>':'')+
-      blk(2,L('In ban, still high','બેનમાં, હજુ ઊંચું'),L('Needs to fall below '+OUT+'% to come out.','બહાર આવવા '+OUT+'% થી નીચે આવવું પડે.'),stay)+
-      blk(1,L('Watch (80–90%)','ધ્યાન રાખો (80–90%)'),L('Can move towards the ban if OI keeps rising.','OI વધતું રહે તો બેન તરફ જઈ શકે.'),watch)}
+  if(mw){const IN=mw.in,OUT=mw.out,live=!!mw.live_t,rows=mw.rows.map(r=>({...r,e:r.lu!=null?r.lu:r.u}));
+    const bar=u=>`<span class="mw"><i style="width:${Math.min(u,120)/1.2}%;background:${u>=IN?'var(--down)':u>=90?'var(--warn)':u>=OUT+5?'var(--acc)':'var(--up)'}"></i><s style="left:${OUT/1.2}%"></s><s style="left:${IN/1.2}%"></s></span>`;
+    const ch=r=>r.chg==null?'':' <span class="'+(r.chg>0?'down':'up')+'" title="'+L('change on ','ફેરફાર ')+dmy(mw.date)+L(' vs ',' vs ')+dmy(mw.prev)+'">'+(r.chg>0?'▲':'▼')+Math.abs(r.chg).toFixed(1)+'</span>';
+    const num=r=>r.lu!=null?`<span class="num"><b>${r.lu.toFixed(1)}%</b> <span class="sub">${L('live','લાઇવ')}</span><br><span class="sub">${L('close','બંધ')} ${r.u.toFixed(1)}%</span></span>`:`<span class="num"><b>${r.u.toFixed(1)}%</b>${ch(r)}</span>`;
+    const line=(r,tag)=>`<div class="mwr"><b>${r.s}</b>${bar(r.e)}${num(r)}<span>${tag||''}</span></div>`;
+    const inb=rows.filter(r=>r.ban),exitS=inb.filter(r=>r.e<OUT+5),stay=inb.filter(r=>r.e>=OUT+5);
+    const enter=rows.filter(r=>!r.ban&&r.e>=90);
+    const blk=(lv,title,sub,list,tag,empty)=>`<div class="mwb lv${lv}"><div class="t">${title} · ${list.length}</div><div class="sub">${sub}</div>${list.length?list.map(r=>line(r,tag&&tag(r))).join(''):'<div class="sub" style="padding:4px 0">'+empty+'</div>'}</div>`;
+    h+=`<div class="sub" style="padding:4px 14px">${L('Ban % = future-equivalent OI ÷ MWPL (NSE formula). Close = NSE end-of-day file of ','બેન % = ફ્યુચર-ઇક્વિવેલન્ટ OI ÷ MWPL (NSE ની ફોર્મ્યુલા). બંધ = NSE ની ')}${dmy(mw.date)}${L('.',' ની દિવસ-અંતની ફાઇલ.')} ${live?L('Live = estimate from NSE live OI at ','લાઇવ = NSE ના લાઇવ OI પરથી અંદાજ, ')+mw.live_t.slice(11)+L(' (updates every 15 min in market hours).',' વાગ્યે (માર્કેટ ટાઇમમાં દર 15 મિનિટે).'):L('Live % shows in market hours.','માર્કેટ ટાઇમમાં લાઇવ % પણ દેખાશે.')} ${L('Ban starts at '+IN+'%+, ends when below '+OUT+'% at the end of the day.','બેન '+IN+'% કે વધુ થાય ત્યારે આવે, અને દિવસના અંતે '+OUT+'% થી નીચે આવે ત્યારે નીકળે.')}</div>`+
+      blk(0,L('Possible exit from ban (below '+(OUT+5)+'%)','બેનમાંથી બહાર નીકળી શકે ('+(OUT+5)+'% થી નીચે)'),
+        L('In ban now and close to the '+OUT+'% exit line. If it ends the day below '+OUT+'%, the ban is lifted from the next trading day.','હમણાં બેનમાં, અને '+OUT+'% ની લાઇન નજીક. દિવસના અંતે '+OUT+'% થી નીચે રહે તો બીજા ટ્રેડિંગ દિવસથી બેન ઉઠી જાય.'),
+        exitS,r=>r.e<OUT?'<span class="pill buy">'+L('below '+OUT+'%: exit likely','80% નીચે: બહાર આવશે')+'</span>':'<span class="pill">'+L((r.e-OUT).toFixed(1)+'% to go',(r.e-OUT).toFixed(1)+'% બાકી')+'</span>',
+        L('No banned stock is below '+(OUT+5)+'% yet.','હજુ કોઈ બેનવાળો સ્ટોક '+(OUT+5)+'% થી નીચે નથી.'))+
+      blk(3,L('Can enter ban (90%+)','બેનમાં આવી શકે (90%+)'),L('Not in ban yet. At '+IN+'% or more the stock goes into ban: no new positions, only square-off.','હજુ બેનમાં નથી. '+IN+'% કે વધુ થાય તો બેન: નવી પોઝિશન નહીં, ફક્ત કાપી શકાય.'),
+        enter,r=>r.e>=IN?'<span class="pill sell">'+L('above '+IN+'% now','હમણાં '+IN+'% ઉપર')+'</span>':(r.lu!=null?r.lu>r.u:r.chg>0)?'<span class="pill sell">'+L('rising','વધી રહ્યું')+'</span>':'',
+        L('No stock near the ban.','કોઈ સ્ટોક બેનની નજીક નથી.'))+
+      (stay.length?blk(2,L('In ban, still high','બેનમાં, હજુ ઊંચું'),L('Needs to fall below '+OUT+'% to come out.','બહાર આવવા '+OUT+'% થી નીચે આવવું પડે.'),stay,r=>'<span class="pill">'+L((r.e-OUT).toFixed(1)+'% to go',(r.e-OUT).toFixed(1)+'% બાકી')+'</span>'):'')}
   $('ban').innerHTML=h}
 
 function trapRows(){const rows=[];
