@@ -1,10 +1,46 @@
 """Build docs/data/latest.json (the main table of the website) from the per-script files."""
-import csv, datetime as dt, glob, json, os
+import csv, datetime as dt, glob, json, os, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 WINDOW = 90          # same as the Excel: last 90 entries of the 9:30 / 3:25 readings
 EXCEL_SLOTS = ('09:30', '15:25')
+MOVE_DAYS = (2, 5, 10, 120)   # Excel MOVE columns: average daily movement % of the last N trading days
+SPIKE_HI, SPIKE_LO = 2.2, 0.45  # a reading this far from its neighbours is a typing / feed slip (311 for 31.1)
+
+
+def spikes(vals):
+    """Indexes of readings that are more than 2.2x or less than 0.45x the median of the 5 readings
+    on each side. Those are left out of Min / Avg / Max / IVP / IV Rank (the stored data is not changed)."""
+    bad = set()
+    for i, v in enumerate(vals):
+        nb = sorted(vals[max(0, i - 5):i] + vals[i + 1:i + 6])
+        if len(nb) < 4:
+            continue
+        med = nb[len(nb) // 2]
+        if med > 0 and (v > SPIKE_HI * med or v < SPIKE_LO * med):
+            bad.add(i)
+    return bad
+
+
+def moves_from_px(sym):
+    """Average daily True Range % over the last 2 / 5 / 10 / 120 trading days, from the daily
+    OHLC that fetch_prices.py saves (same True Range % as the Movement page). None without prices."""
+    path = os.path.join(ROOT, 'docs', 'data', 'px', re.sub(r'[^A-Z0-9_-]', '_', sym) + '.json')
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        d = [r for r in json.load(f).get('d', []) if r[4]]
+    if len(d) < 3:
+        return None
+    try:
+        from build_analytics import true_range
+    except Exception:
+        return None
+    tail = d[-(max(MOVE_DAYS) + 1):]
+    tr = [true_range(r[2], r[3], r[4], tail[i - 1][4] if i else None) for i, r in enumerate(tail)][1:]
+    tr = [x for x in tr if x is not None]
+    return [round(sum(tr[-n:]) / len(tr[-n:]), 2) if len(tr) >= min(n, 2) else '' for n in MOVE_DAYS]
 
 
 def read_csv(name):
@@ -37,7 +73,9 @@ def main():
         if (today - dt.date.fromisoformat(last_day)).days > 30:
             continue  # no longer in F&O
         last_ts = max(last_ts, iv[-1][0])
-        base = [v for t, v in iv if t[11:] in EXCEL_SLOTS][-WINDOW:]
+        bad = spikes([v for _, v in iv])
+        good = [(t, v) for i, (t, v) in enumerate(iv) if i not in bad or i == len(iv) - 1]
+        base = [v for t, v in good if t[11:] in EXCEL_SLOTS][-WINDOW:]
         day = {t[11:]: v for t, v in iv if t[:10] == last_day}
         prev_days = sorted({t[:10] for t, _ in iv if t[:10] < last_day})
         prev_close = None
@@ -47,7 +85,7 @@ def main():
         nx = [v for t, v in d.get('nx', []) if t[:10] == last_day]
         # IVP / IV Rank over the last 1 year (252 trading days, one closing reading per day)
         daily = {}
-        for t, v in iv:
+        for t, v in good:
             daily[t[:10]] = v
         yr = [daily[k] for k in sorted(daily)[-252:]]
         cur = iv[-1][1]
@@ -58,6 +96,7 @@ def main():
         res = nxt[0].isoformat() if nxt else ((results.get(sym) or {}).get('result_date') or '')
         dor = (dt.date.fromisoformat(res) - today).days if res else None
         m = moves.get(sym) or {}
+        mv = moves_from_px(sym) or [m.get('move_%d' % n, '') for n in MOVE_DAYS]
         st_today = {t[11:]: v for t, v in d.get('st', []) if t[:10] == last_day}
         st_prev = [v for t, v in d.get('st', []) if t[:10] < last_day]
         px_today = {t[11:]: v for t, v in d.get('px', []) if t[:10] == last_day}
@@ -69,7 +108,7 @@ def main():
             'res': res, 'dor': dor,
             'ivp': ivp, 'ivrk': ivrank, 'lo1y': lo, 'hi1y': hi,
             'st': st_today, 'stp': st_prev[-1] if st_prev else None, 'px': px_today,
-            'mv': [m.get('move_2', ''), m.get('move_5', ''), m.get('move_10', ''), m.get('move_120', '')],
+            'mv': mv, 'skip': len(bad),
         })
     out = {'updated': last_ts, 'rows': rows}
     with open(os.path.join(ROOT, 'docs', 'data', 'latest.json'), 'w') as f:
