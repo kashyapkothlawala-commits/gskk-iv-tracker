@@ -29,7 +29,7 @@
 </section>
 <section class="card box" id="suBox">
   <b data-en="New sign-ups (no access yet)">નવા સાઇન-અપ (હજુ ઍક્સેસ નથી)</b> <span class="sub" id="suN"></span>
-  <div class="note" style="padding:6px 0 0" data-en="People who created an account on the website. ✓ = email confirmed (real email). Click Give access to fill the form above.">વેબસાઇટ પર એકાઉન્ટ બનાવનાર લોકો. ✓ = ઈમેલ કન્ફર્મ (સાચો ઈમેલ). ઉપરનું ફોર્મ ભરવા "ઍક્સેસ આપો" દબાવો.</div>
+  <div class="note" style="padding:6px 0 0" data-en="People who created an account on the website. ✓ = email confirmed (real email). Click Give access to fill the form above, or Remove to delete a sign-up you do not want (click twice).">વેબસાઇટ પર એકાઉન્ટ બનાવનાર લોકો. ✓ = ઈમેલ કન્ફર્મ (સાચો ઈમેલ). ઉપરનું ફોર્મ ભરવા "ઍક્સેસ આપો" દબાવો, કે ન જોઈતું સાઇન-અપ કાઢવા "કાઢો" (બે વાર) દબાવો.</div>
   <div class="wrap" style="margin-top:8px"><table id="su"></table></div>
 </section>
 <section class="card"><div class="wrap"><table id="t"></table></div></section>
@@ -56,7 +56,12 @@ async function loadSignups(){const {data,error}=await SB.rpc('admin_signups');
   $('suN').textContent='· '+sups.length;
   table($('su'),[['email',L('Email','ઈમેલ'),gEsc,'l'],['name',L('Name','નામ'),v=>v?gEsc(v):'—','l'],['mobile',L('Mobile','મોબાઇલ'),v=>/^\d{10}$/.test(v||'')?'<a href="tel:+91'+v+'">'+v+'</a>':'—'],
     ['confirmed',L('Email confirmed','ઈમેલ કન્ફર્મ'),v=>v?'<span class="up">✓</span>':'<span class="down">✗</span>'],['signed_up',L('Signed up','સાઇન-અપ'),dmy],
-    ['email','',()=>'<button class="give">'+L('Give access','ઍક્સેસ આપો')+'</button>']],sups,{sort:'signed_up',dir:-1})}
+    ['email','',()=>'<button class="give">'+L('Give access','ઍક્સેસ આપો')+'</button> <button class="deny">'+L('Remove','કાઢો')+'</button>']],sups,{sort:'signed_up',dir:-1})}
+$('su').addEventListener('click',async e=>{const b=e.target;if(!b.classList.contains('deny'))return;const r=sups.find(x=>x.s===b.closest('tr').dataset.s);if(!r)return;
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent=L('Sure?','પાકું?');return}
+  b.disabled=true;const {error}=await SB.rpc('admin_remove_signup',{p_email:r.email});
+  if(error){b.disabled=false;$('suN').textContent=/admin_remove_signup/.test(error.message)?L('(run part 7 of supabase/setup.sql in Supabase → SQL Editor)','(supabase/setup.sql નો ભાગ 7 Supabase → SQL Editor માં Run કરો)'):error.message;return}
+  loadSignups()});
 $('su').addEventListener('click',e=>{if(!e.target.classList.contains('give'))return;const r=sups.find(x=>x.s===e.target.closest('tr').dataset.s);if(!r)return;
   $('em').value=r.email;$('pl').value='free';$('nt').value=[r.name,r.mobile].filter(Boolean).join(' · ');scrollTo(0,0);$('ex').focus()});
 function draw(){const q=$('q').value.toLowerCase();

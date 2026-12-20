@@ -127,3 +127,17 @@ language sql stable security definer set search_path = public, auth as $$
 $$;
 revoke execute on function public.admin_signups() from public, anon;
 grant execute on function public.admin_signups() to authenticated;
+
+-- 7) Admin page → New sign-ups → "Remove": deletes a sign-up that you do not want (for example one that
+--    never confirmed the email). Only admins, and never someone who is in the members list. Run once, any time.
+create or replace function public.admin_remove_signup(p_email text) returns void
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if not public.is_admin() then raise exception 'admins only'; end if;
+  if exists (select 1 from members where lower(email) = lower(p_email)) then
+    raise exception 'this email is a member; remove it from the members list first';
+  end if;
+  delete from auth.users where lower(email) = lower(p_email);
+end $$;
+revoke execute on function public.admin_remove_signup(text) from public, anon;
+grant execute on function public.admin_remove_signup(text) to authenticated;
