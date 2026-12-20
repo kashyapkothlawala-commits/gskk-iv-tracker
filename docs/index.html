@@ -14,11 +14,13 @@
   #t thead tr.grp th{top:0;height:28px;padding:4px 11px;font-size:11px;text-align:center;cursor:default;color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--soft));border-bottom:0;letter-spacing:.06em}
   #t thead tr.cols th{top:28px}
   #t thead th.sorted{color:var(--acc)}
+  /* header always above the cells (the Range bar used to slide over it while scrolling) */
+  #t thead th{z-index:3} #t thead th:first-child,#t tr.cols th:nth-child(2){z-index:5}
   #t .gs{border-left:2px solid color-mix(in srgb,var(--mute) 28%,var(--line))}
   #t td:first-child,#t th:first-child{width:128px;min-width:128px;max-width:128px;overflow:hidden;text-overflow:ellipsis;box-shadow:inset -1px 0 0 var(--line)}
-  #t td:nth-child(2),#t tr.cols th:nth-child(2){position:sticky;left:128px;z-index:1;box-shadow:inset -2px 0 0 color-mix(in srgb,var(--mute) 28%,var(--line))}
-  #t tr.cols th:nth-child(2){z-index:3}
-  #t td.iv{font-size:15px;font-weight:800}
+  #t td:nth-child(2){z-index:1} #t td:first-child{z-index:2}
+  #t td:nth-child(2),#t tr.cols th:nth-child(2){position:sticky;left:128px;box-shadow:inset -2px 0 0 color-mix(in srgb,var(--mute) 28%,var(--line))}
+    #t td.iv{font-size:15px;font-weight:800}
   #t td.iv:not(.nearhi):not(.nearlo){background:color-mix(in srgb,var(--acc) 6%,var(--card))}
   #t .na{color:var(--mute);opacity:.55}
   #t td.dhi{color:var(--down);font-weight:700} #t td.dlo{color:var(--up);font-weight:700}

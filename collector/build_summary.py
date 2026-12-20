@@ -92,8 +92,16 @@ def main():
         ivp = round(100.0 * sum(1 for x in yr[:-1] if x < cur) / max(1, len(yr) - 1), 1) if len(yr) > 20 else None
         lo, hi = (min(yr), max(yr)) if yr else (None, None)
         ivrank = round(100.0 * (cur - lo) / (hi - lo), 1) if yr and hi > lo else None
-        nxt = [d for d, _ in all_res.get(sym, []) if d >= today]
-        res = nxt[0].isoformat() if nxt else ((results.get(sym) or {}).get('result_date') or '')
+        # next result date; without one, the latest past result (an empty Excel cell gave 1899-12-30: skipped)
+        known = [d for d, _ in all_res.get(sym, [])]
+        try:
+            xd = dt.date.fromisoformat((results.get(sym) or {}).get('result_date') or '')
+            if xd.year >= 2000:
+                known.append(xd)
+        except ValueError:
+            pass
+        nxt = sorted(d for d in known if d >= today)
+        res = (nxt[0] if nxt else max(known)).isoformat() if known else ''
         dor = (dt.date.fromisoformat(res) - today).days if res else None
         m = moves.get(sym) or {}
         mv = moves_from_px(sym) or [m.get('move_%d' % n, '') for n in MOVE_DAYS]
