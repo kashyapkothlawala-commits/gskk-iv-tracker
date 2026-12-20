@@ -5,6 +5,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 WINDOW = 90          # Min / Avg / Max over the 9:30 / 3:25 readings of the last 90 trading days (also 30)
 EXCEL_SLOTS = ('09:30', '15:25')
+WINDOWS = (30, 60, 90, 120, 360)
 MOVE_DAYS = (2, 5, 10, 120)   # Excel MOVE columns: average daily movement % of the last N trading days
 SPIKE_HI, SPIKE_LO = 2.2, 0.45  # a reading this far from its neighbours is a typing / feed slip (311 for 31.1)
 
@@ -82,7 +83,12 @@ def main():
         slot_rd = [(t, v) for t, v in good if t[11:] in EXCEL_SLOTS]
         days = sorted({t[:10] for t, _ in slot_rd})
         base = [v for t, v in slot_rd if t[:10] >= days[-min(WINDOW, len(days))]] if days else []
-        b30 = [v for t, v in slot_rd if t[:10] >= days[-min(30, len(days))]] if days else []   # the page can switch 90 / 30 days
+        b30 = [v for t, v in slot_rd if t[:10] >= days[-min(30, len(days))]] if days else []
+        # the page can switch 30 / 60 / 90 / 120 / 360 days: [min, avg, max] for each
+        wins = {}
+        for w in WINDOWS:
+            bw = [v for t, v in slot_rd if t[:10] >= days[-min(w, len(days))]] if days else []
+            wins[str(w)] = [min(bw), round(sum(bw) / len(bw), 2), max(bw)] if bw else [None, None, None]
         day = {t[11:]: v for t, v in iv if t[:10] == last_day}
         prev_days = sorted({t[:10] for t, _ in iv if t[:10] < last_day})
         prev_close = None
@@ -129,7 +135,7 @@ def main():
             'q': qf.get(iv[-1][0], (None, ''))[1], 'qk': qf.get(iv[-1][0], (None, ''))[0],
             'qd': {t[11:]: [k, fl] for t, (k, fl) in qf.items() if t[:10] == last_day and fl != 'A'},
             'min30': min(b30) if b30 else None, 'avg30': round(sum(b30) / len(b30), 2) if b30 else None,
-            'max30': max(b30) if b30 else None,
+            'max30': max(b30) if b30 else None, 'w': wins,
         })
     out = {'updated': last_ts, 'rows': rows}
     with open(os.path.join(ROOT, 'docs', 'data', 'latest.json'), 'w') as f:
