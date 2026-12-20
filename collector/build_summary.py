@@ -55,6 +55,7 @@ def main():
     today = dt.datetime.now(IST).date()
     results, moves = read_csv('results.csv'), read_csv('moves.csv')
     sectors = {**read_csv('sectors_extra.csv'), **read_csv('sectors.csv')}   # the Excel sector wins
+    segments = read_csv('segments.csv')   # IV page grouping: segment (indices first, PSU / private bank ...) and peer order
     # next result date: NSE, BSE, live watch and your data/results.csv (your date wins)
     try:
         from build_analytics import load_results
@@ -112,6 +113,8 @@ def main():
         px_today = {t[11:]: v for t, v in d.get('px', []) if t[:10] == last_day}
         rows.append({
             's': sym, 'sec': ((sectors.get(sym) or {}).get('sector') or '').strip(),
+            'seg': (segments.get(sym) or {}).get('segment') or ((sectors.get(sym) or {}).get('sector') or '').strip(),
+            'ord': int((segments.get(sym) or {}).get('order') or 9999),
             'iv': iv[-1][1], 'nx': nx[-1] if nx else None, 't': iv[-1][0], 'day': day, 'prev': prev_close,
             'min': min(base) if base else None, 'avg': round(sum(base) / len(base), 2) if base else None,
             'max': max(base) if base else None, 'n': len(iv),
