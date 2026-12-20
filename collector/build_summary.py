@@ -3,7 +3,7 @@ import csv, datetime as dt, glob, json, os, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-WINDOW = 90          # same as the Excel: last 90 entries of the 9:30 / 3:25 readings
+WINDOW = 90          # Min / Avg / Max over the 9:30 / 3:25 readings of the last 90 trading days (also 30)
 EXCEL_SLOTS = ('09:30', '15:25')
 MOVE_DAYS = (2, 5, 10, 120)   # Excel MOVE columns: average daily movement % of the last N trading days
 SPIKE_HI, SPIKE_LO = 2.2, 0.45  # a reading this far from its neighbours is a typing / feed slip (311 for 31.1)
@@ -79,8 +79,10 @@ def main():
         qf = {t: (k, fl) for t, k, fl in d.get('q', [])}
         bad = set(spikes([v for _, v in iv])) | {i for i, (t, _) in enumerate(iv) if qf.get(t, (0, ''))[1] == 'L'}
         good = [(t, v) for i, (t, v) in enumerate(iv) if i not in bad or i == len(iv) - 1]
-        base = [v for t, v in good if t[11:] in EXCEL_SLOTS][-WINDOW:]
-        b30 = base[-30:]   # the same, last 30 readings (the page can switch 90 / 30)
+        slot_rd = [(t, v) for t, v in good if t[11:] in EXCEL_SLOTS]
+        days = sorted({t[:10] for t, _ in slot_rd})
+        base = [v for t, v in slot_rd if t[:10] >= days[-min(WINDOW, len(days))]] if days else []
+        b30 = [v for t, v in slot_rd if t[:10] >= days[-min(30, len(days))]] if days else []   # the page can switch 90 / 30 days
         day = {t[11:]: v for t, v in iv if t[:10] == last_day}
         prev_days = sorted({t[:10] for t, _ in iv if t[:10] < last_day})
         prev_close = None

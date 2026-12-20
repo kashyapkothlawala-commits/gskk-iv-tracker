@@ -99,9 +99,9 @@
 <script>
 const SLOTS=['09:30','10:30','11:30','12:00','12:30','13:30','14:30','15:25'];
 // [key, label, group]; a new group starts a thick divider line
-// order asked for: Script · IV · IV now · Last readings · Average daily move · Today every hour · Result
-let WIN=+(localStorage.ivwin||90);   // Min / Avg / Max of the last 90 or 30 readings
-const GROUPS={a:'',i:'',b:L('IV now','અત્યારની IV'),d:()=>L('Last '+WIN+' readings','છેલ્લા '+WIN+' રીડિંગ્સ')+[90,30].map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${w}</button>`).join(''),
+// order asked for: Script · IV · IV now · Last 90 / 30 days · Average daily move · Today every hour · Result
+let WIN=+(localStorage.ivwin||90);   // Min / Avg / Max of the last 90 or 30 trading days
+const GROUPS={a:'',i:'',b:L('IV now','અત્યારની IV'),d:()=>L('Last '+WIN+' days','છેલ્લા '+WIN+' દિવસ')+[90,30].map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${w}</button>`).join(''),
   f:L('Average daily move % (days)','રોજનો સરેરાશ મૂવ % (દિવસ)'),c:L('Today, every hour','આજે, દરેક કલાક'),e:L('Result','રિઝલ્ટ')};
 const COLS=[
   ['s',L('Script','સ્ક્રિપ્ટ'),'a'],['iv','IV','i'],['ivp','IVP','b'],['ivrk','IV Rank','b'],['nx',L('Next M','નેક્સ્ટ M'),'b'],['chg',L('Change','ફેરફાર'),'b'],
@@ -133,7 +133,7 @@ Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
 const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when IV was lower than today. 80+ = IV expensive (consider selling options), below 20 = IV cheap (consider buying options).','IV પર્સેન્ટાઇલ (1 વર્ષ): છેલ્લા 252 ટ્રેડિંગ દિવસમાં કેટલા % દિવસે IV આજ કરતાં ઓછી હતી. 80+ = IV મોંઘી (ઓપ્શન વેચવાનો વિચાર), 20 થી ઓછી = IV સસ્તી (ઓપ્શન ખરીદવાનો વિચાર).'),
   ivrk:L('IV Rank (1 year): where today\'s IV sits between the 1-year Low (0) and High (100). (IV − Low) ÷ (High − Low) × 100.','IV રેન્ક (1 વર્ષ): આજની IV, 1 વર્ષના Low (0) અને High (100) ની વચ્ચે ક્યાં છે. (IV − Low) ÷ (High − Low) × 100.'),
   nx:L('Next-month IV, saved only in the last 5 days before expiry.','નેક્સ્ટ મહિનાની IV, ફક્ત એક્સપાયરીના છેલ્લા 5 દિવસમાં સેવ થાય છે.'),
-  min:L('Lowest IV of the last 90 readings (9:30 and 3:25).','છેલ્લા 90 રીડિંગ્સ (9:30 અને 3:25) ની સૌથી ઓછી IV.'),avg:L('Average IV of the last 90 readings.','છેલ્લા 90 રીડિંગ્સની સરેરાશ IV.'),max:L('Highest IV of the last 90 readings.','છેલ્લા 90 રીડિંગ્સની સૌથી વધુ IV.'),
+  min:L('Lowest IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસ (9:30 અને 3:25 રીડિંગ) ની સૌથી ઓછી IV.'),avg:L('Average IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસની સરેરાશ IV (9:30 અને 3:25 રીડિંગ).'),max:L('Highest IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસની સૌથી વધુ IV (9:30 અને 3:25 રીડિંગ).'),
   pos:L('Where today\'s IV is between Min (left) and Max (right).','આજની IV, Min (ડાબે) અને Max (જમણે) ની વચ્ચે ક્યાં છે.'),dor:L('Days to result (negative = days since the last result).','રિઝલ્ટ સુધીના દિવસ (માઇનસ = છેલ્લા રિઝલ્ટને કેટલા દિવસ થયા).'),
   chg:L('Today\'s IV minus the last IV of the previous trading day.','આજની IV માઇનસ ગયા ટ્રેડિંગ દિવસની છેલ્લી IV.'),
   res:L('Next result date (NSE, BSE and your result list).','આગળની રિઝલ્ટ તારીખ (NSE, BSE અને તમારી રિઝલ્ટ લિસ્ટ).'),
@@ -147,8 +147,8 @@ TIPS.min+=' '+L('Typing / feed slips (e.g. 311 for 31.1) are left out.','ટા�
 const QF=[['all',L('All','બધી'),()=>true,L('Every script.','બધી સ્ક્રિપ્ટ.')],
   ['ivhi',L('IVP 80+ (IV costly)','IVP 80+ (IV મોંઘી)'),r=>r.ivp>=80,L('IV Percentile 80 or more: today\'s IV is higher than on 80% of the days of the last year. Options are costly.','IV પર્સેન્ટાઇલ 80 કે વધુ: આજની IV છેલ્લા 1 વર્ષના 80% દિવસો કરતાં વધારે છે. ઓપ્શન મોંઘા છે.')],
   ['ivlo',L('IVP 20 or less (IV cheap)','IVP 20 કે ઓછી (IV સસ્તી)'),r=>r.ivp!=null&&r.ivp<=20,L('IV Percentile 20 or less: today\'s IV is lower than on 80% of the days of the last year. Options are cheap.','IV પર્સેન્ટાઇલ 20 કે ઓછી: આજની IV છેલ્લા 1 વર્ષના 80% દિવસો કરતાં ઓછી છે. ઓપ્શન સસ્તા છે.')],
-  ['nmax',L('Near Max','Max ની નજીક'),r=>r.pos!=null&&r.pos>=.9,()=>L('Today\'s IV is in the top 10% of the Min–Max range of the last '+WIN+' readings (Range 90% or more).','આજની IV છેલ્લા '+WIN+' રીડિંગ્સની Min–Max રેન્જના ઉપરના 10% માં છે (રેન્જ 90% કે વધુ).')],
-  ['nmin',L('Near Min','Min ની નજીક'),r=>r.pos!=null&&r.pos<=.1,()=>L('Today\'s IV is in the bottom 10% of the Min–Max range of the last '+WIN+' readings (Range 10% or less).','આજની IV છેલ્લા '+WIN+' રીડિંગ્સની Min–Max રેન્જના નીચેના 10% માં છે (રેન્જ 10% કે ઓછી).')],
+  ['nmax',L('Near Max','Max ની નજીક'),r=>r.pos!=null&&r.pos>=.9,()=>L('Today\'s IV is in the top 10% of the Min–Max range of the last '+WIN+' days (Range 90% or more).','આજની IV છેલ્લા '+WIN+' દિવસની Min–Max રેન્જના ઉપરના 10% માં છે (રેન્જ 90% કે વધુ).')],
+  ['nmin',L('Near Min','Min ની નજીક'),r=>r.pos!=null&&r.pos<=.1,()=>L('Today\'s IV is in the bottom 10% of the Min–Max range of the last '+WIN+' days (Range 10% or less).','આજની IV છેલ્લા '+WIN+' દિવસની Min–Max રેન્જના નીચેના 10% માં છે (રેન્જ 10% કે ઓછી).')],
   ['up',L('IV up today','આજે IV વધી'),r=>r.chg>0,L('Today\'s IV is higher than the last IV of the previous trading day (Change is plus).','આજની IV ગયા ટ્રેડિંગ દિવસની છેલ્લી IV કરતાં વધારે છે (ફેરફાર પ્લસ).')],
   ['dn',L('IV down today','આજે IV ઘટી'),r=>r.chg<0,L('Today\'s IV is lower than the last IV of the previous trading day (Change is minus).','આજની IV ગયા ટ્રેડિંગ દિવસની છેલ્લી IV કરતાં ઓછી છે (ફેરફાર માઇનસ).')],
   ['res7',L('Result in 7 days','7 દિવસમાં રિઝલ્ટ'),r=>r.dor!=null&&r.dor>=0&&r.dor<=7,L('The company\'s result comes in the next 7 days (DOR 0 to 7).','કંપનીનું રિઝલ્ટ આવતા 7 દિવસમાં છે (DOR 0 થી 7).')]];
@@ -157,7 +157,7 @@ const esc=t=>String(t).replace(/"/g,'&quot;');
 function setWin(w){WIN=w;localStorage.ivwin=w;
   rows.forEach(o=>{['min','avg','max'].forEach(k=>o[k]=w===30?o[k+'30']:o[k+'90']);
     o.pos=o.max!=null&&o.max>o.min?(o.iv-o.min)/(o.max-o.min):null});
-  ['min','avg','max'].forEach(k=>TIPS[k]=TIPS[k].replace(/\d+ (readings|રીડિંગ્સ)/,w+' $1'));render()}
+  ['min','avg','max'].forEach(k=>TIPS[k]=TIPS[k].replace(/\d+ (days|દિવસ)/,w+' $1'));render()}
 function head(){
   const ar=k=>k===sortKey?(sortDir>0?' ▲':' ▼'):'';
   let g='',i=0;
@@ -235,12 +235,12 @@ function open(sym){
     $('ptitle').textContent=sym+'  ·  IV '+t2(r.iv);
     $('pinfo').textContent=`IVP ${t2(r.ivp)}% · IV Rank ${t2(r.ivrk)} · 1Y Low ${t2(r.lo1y)} / High ${t2(r.hi1y)} · ${L('Last '+WIN,'છેલ્લા '+WIN)}: Min ${t2(r.min)} · Avg ${t2(r.avg)} · Max ${t2(r.max)}`+(r.res?` · Result ${r.res.split('-').reverse().join('-')}`:'')+` · ${d.iv.length} readings`;
     $('ranges').innerHTML=['1M','3M','6M','1Y','All'].map(x=>`<button class="${x===curRange?'on':''}" data-r="${x}">${x}</button>`).join('');
-    $('legend').innerHTML=`<span class="sw" style="background:var(--acc)"></span>ATM IV · <span class="sw" style="background:#e8833a"></span>${L('next-month IV in expiry week','એક્સપાયરી વીકમાં નેક્સ્ટ મહિનાની IV')} · ${L('Dotted lines: Min / Avg / Max of the last '+WIN+' readings · Typing slips are left out of the line and of Min / Avg / Max, and shown struck through in the table below','ટપકાંવાળી લાઇન: છેલ્લા '+WIN+' રીડિંગ્સનું Min / Avg / Max · ટાઇપ ભૂલ લાઇનમાં અને Min / Avg / Max માં નથી, નીચેના ટેબલમાં છેકેલી દેખાય છે')}`;
+    $('legend').innerHTML=`<span class="sw" style="background:var(--acc)"></span>ATM IV · <span class="sw" style="background:#e8833a"></span>${L('next-month IV in expiry week','એક્સપાયરી વીકમાં નેક્સ્ટ મહિનાની IV')} · ${L('Dotted lines: Min / Avg / Max of the last '+WIN+' days · Typing slips are left out of the line and of Min / Avg / Max, and shown struck through in the table below','ટપકાંવાળી લાઇન: છેલ્લા '+WIN+' દિવસનું Min / Avg / Max · ટાઇપ ભૂલ લાઇનમાં અને Min / Avg / Max માં નથી, નીચેના ટેબલમાં છેકેલી દેખાય છે')}`;
     draw(r); hours(d);
     $('pop').scrollTop=0; $('pclose').focus({preventScroll:true});
   })}
 // Min / Avg / Max worked out here from the script's own readings, typing slips left out (same rule as the daily build)
-function stats(d){const good=noSpikes(d.iv,lowOf(d)),b=good.filter(p=>/ (09:30|15:25)$/.test(p[0])).map(p=>p[1]).slice(-WIN);if(!b.length)return {};
+function stats(d){const good=noSpikes(d.iv,lowOf(d)),sl=good.filter(p=>/ (09:30|15:25)$/.test(p[0])),dys=[...new Set(sl.map(p=>p[0].slice(0,10)))].sort(),from=dys[Math.max(0,dys.length-WIN)],b=sl.filter(p=>p[0].slice(0,10)>=from).map(p=>p[1]);if(!b.length)return {};
   const o={min:Math.min(...b),max:Math.max(...b),avg:+(b.reduce((a,c)=>a+c,0)/b.length).toFixed(2)};
   // 1-year Low / High, IVP and IV Rank the same way (last reading of each day, last 252 days)
   const day={};good.forEach(([t,v])=>day[t.slice(0,10)]=v);const yr=Object.keys(day).sort().slice(-252).map(k=>day[k]),c=d.iv.at(-1)[1];
