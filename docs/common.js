@@ -92,7 +92,14 @@ function gateUI(html){let el=document.getElementById('gate');
 async function gate(){
   const st=document.createElement('style');st.textContent=`#gate{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;align-items:center;justify-content:center}
   .gbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(380px,92vw);display:grid;gap:10px}
-  .gbox h2{margin:0 0 4px}.gbox input{width:100%}.gbox .err{color:var(--down);font-size:13px;min-height:1em}`;document.head.appendChild(st);
+  .gbox h2{margin:0 0 4px}.gbox input{width:100%;padding:10px 12px}.gbox .err{color:var(--down);font-size:13px;min-height:1em}
+  .gtabs{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+  .gtabs button{border:0;border-radius:8px;padding:8px;font-weight:700;background:none;color:var(--mute)}
+  .gtabs button.on{background:var(--card);color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .gform{display:grid;gap:10px}.gform #gGo{padding:10px;font-weight:700;font-size:15px}.gform #gGo:disabled{opacity:.7;cursor:wait}
+  .gpw{position:relative}.gpw input{padding-right:44px}.gpw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;padding:4px 8px;font-size:15px;opacity:.65}
+  .gforgot{justify-self:end;font-size:13px;margin-top:-4px;text-decoration:none}.gforgot:hover,.gback:hover{text-decoration:underline}
+  .gback{font-size:13px;text-decoration:none}.gtitle{font-weight:800;font-size:16px}`;document.head.appendChild(st);
   for(;;){
     const {data:{session}}=await SB.auth.getSession();
     if(session){
@@ -105,20 +112,33 @@ async function gate(){
         el.querySelector('#gRe').onclick=res;el.querySelector('#gOut').onclick=()=>SB.auth.signOut().then(res)});
       continue}
     await new Promise(res=>{let mode='in';
-      const draw=()=>{const el=gateUI(`<div class="sub">${mode==='in'?L('Log in','લૉગિન કરો'):mode==='up'?L('Create a new account','નવું એકાઉન્ટ બનાવો'):L('Forgot password?','પાસવર્ડ ભૂલી ગયા?')}</div>
-        <input id="gE" type="email" placeholder="${L('Email','ઈમેલ')}" autocomplete="email">
-        ${mode!=='reset'?'<input id="gP" type="password" placeholder="'+L('Password (8+ characters)','પાસવર્ડ (8+ અક્ષર)')+'" autocomplete="'+(mode==='in'?'current':'new')+'-password">':''}
-        <button id="gGo" class="on">${mode==='in'?L('Log in','લૉગિન'):mode==='up'?L('Create account','એકાઉન્ટ બનાવો'):L('Send reset link','રીસેટ લિંક મોકલો')}</button><div class="err" id="gErr"></div>
-        <div class="sub">${mode!=='in'?'<a href="#" data-m="in">'+L('Log in','લૉગિન')+'</a> · ':''}${mode!=='up'?'<a href="#" data-m="up">'+L('New account','નવું એકાઉન્ટ')+'</a> · ':''}${mode!=='reset'?'<a href="#" data-m="reset">'+L('Forgot password','પાસવર્ડ ભૂલી ગયા')+'</a>':''}</div>`);
+      // Log in / New account as two tabs on top, "Forgot password?" under the password box, Enter submits
+      const draw=()=>{const tab=(m,t)=>`<button type="button" data-m="${m}" class="${mode===m?'on':''}">${t}</button>`;
+        const el=gateUI(`${mode==='reset'?`<div class="gtitle">${L('Reset your password','પાસવર્ડ રીસેટ કરો')}</div><div class="sub">${L('Type your email. We will send you a link to set a new password.','તમારો ઈમેલ લખો. નવો પાસવર્ડ રાખવાની લિંક ઈમેલમાં આવશે.')}</div>`
+            :`<div class="gtabs">${tab('in',L('Log in','લૉગિન'))}${tab('up',L('New account','નવું એકાઉન્ટ'))}</div>`}
+        <form id="gF" class="gform" novalidate>
+        <input id="gE" type="email" placeholder="${L('Email','ઈમેલ')}" autocomplete="email" required>
+        ${mode!=='reset'?'<div class="gpw"><input id="gP" type="password" placeholder="'+L('Password (8+ characters)','પાસવર્ડ (8+ અક્ષર)')+'" autocomplete="'+(mode==='in'?'current':'new')+'-password"><button type="button" id="gEye" title="'+L('Show / hide password','પાસવર્ડ બતાવો / છુપાવો')+'">👁</button></div>':''}
+        ${mode==='in'?'<a href="#" data-m="reset" class="gforgot">'+L('Forgot password?','પાસવર્ડ ભૂલી ગયા?')+'</a>':''}
+        <button id="gGo" type="submit" class="on">${mode==='in'?L('Log in','લૉગિન'):mode==='up'?L('Create account','એકાઉન્ટ બનાવો'):L('Send reset link','રીસેટ લિંક મોકલો')}</button>
+        </form><div class="err" id="gErr"></div>
+        ${mode==='reset'?'<a href="#" data-m="in" class="gback">← '+L('Back to log in','લૉગિન પર પાછા')+'</a>':''}`);
         el.querySelectorAll('[data-m]').forEach(a=>a.onclick=e=>{e.preventDefault();mode=a.dataset.m;draw()});
-        el.querySelector('#gGo').onclick=async()=>{const email=el.querySelector('#gE').value.trim(),pw=el.querySelector('#gP')?.value;let r;
+        const eye=el.querySelector('#gEye');if(eye)eye.onclick=()=>{const p=el.querySelector('#gP');p.type=p.type==='password'?'text':'password'};
+        el.querySelector('#gE').focus();
+        el.querySelector('#gF').onsubmit=async ev=>{ev.preventDefault();const go=el.querySelector('#gGo'),err=el.querySelector('#gErr');
+          const email=el.querySelector('#gE').value.trim(),pw=el.querySelector('#gP')?.value;let r;
+          if(!email){err.textContent=L('Type your email.','ઈમેલ લખો.');return}
+          if(mode!=='reset'&&!pw){err.textContent=L('Type your password.','પાસવર્ડ લખો.');return}
+          const t=go.textContent;go.disabled=true;go.textContent=L('Please wait…','રાહ જુઓ…');err.textContent='';
+          try{
           if(mode==='in')r=await SB.auth.signInWithPassword({email,password:pw});
           else if(mode==='up')r=await SB.auth.signUp({email,password:pw});
           else r=await SB.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
           if(r.error){el.querySelector('#gErr').textContent=r.error.message;return}
           if(mode==='reset'){el.querySelector('#gErr').textContent=L('Check your email.','ઈમેલ ચેક કરો.');return}
           if(mode==='up'&&!r.data.session){el.querySelector('#gErr').textContent=L('Confirm your account from the email link, then log in.','ઈમેલમાં આવેલી લિંકથી એકાઉન્ટ કન્ફર્મ કરો, પછી લૉગિન કરો.');return}
-          res()}};
+          res()}finally{go.disabled=false;go.textContent=t}}};
       draw()});
   }}
 function addUserBar(a){const w=document.getElementById('who');if(!w)return;
