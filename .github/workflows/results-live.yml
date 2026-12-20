@@ -85,6 +85,7 @@ jobs:
           python collector/build_analytics.py
           python collector/build_summary.py
           python collector/build_traps.py || echo "traps failed"
+          python collector/build_signals.py || echo "signals failed"
           python collector/build_zigzag.py || echo "zigzag failed"
           python collector/store.py push
       - name: Save

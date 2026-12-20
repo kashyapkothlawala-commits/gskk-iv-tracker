@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IV Signals · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:12px 14px}
+.rule{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.rule h3{margin:0 0 6px;font-size:14px}
+.rule .nums{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
+.rule .nums div{font-size:11.5px;color:var(--mute)}.rule .nums b{display:block;font-size:18px;color:var(--ink)}
+.rule.watch .nums b{color:var(--mute)}
+.banner{margin:12px 14px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--acc) 12%,var(--card));font-weight:600}
+h2.sec{font-size:16px;margin:0;padding:12px 14px 0}
+.why{font-size:12px;color:var(--mute)}
+</style></head>
+<body>
+<header><div><h1 data-en="IV Signals (backtested)">IV સિગ્નલ (બેકટેસ્ટ કરેલા)</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…">
+<button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<section class="card"><div class="note" style="font-size:13px" data-en="<b>Data-based signals, not advice.</b> Each rule was backtested on the Excel history (IV 2022-2026, daily moves 2019-2026, results 2009+). Only rules that won <b>70%+</b> of 300+ trades, held 70%+ in 2025-26 alone, and still held 70%+ when moves were counted 40% bigger (for overnight gaps) are shown as signals. <b>No buy rule reached 70%</b>, so buy setups are only a watch list. Sell trades win often but a loss can be large: always hedge and keep a stop-loss. P&amp;L is modelled on the ATM straddle, without brokerage or slippage. No guarantee of returns.">
+<b>આ ડેટા પર આધારિત સિગ્નલ છે, સલાહ નથી.</b> દરેક નિયમ Excel ના ઇતિહાસ (IV 2022-2026, રોજના મૂવ 2019-2026, રિઝલ્ટ 2009+) પર બેકટેસ્ટ કર્યો છે. ફક્ત એ જ નિયમ સિગ્નલ તરીકે દેખાય છે જે 300+ ટ્રેડમાં <b>70%+</b> જીત્યા, ફક્ત 2025-26 માં પણ 70%+ રહ્યા, અને મૂવ 40% વધારે ગણતા (રાતના ગેપ માટે) પણ 70%+ રહ્યા. <b>કોઈ બાય નિયમ 70% સુધી નથી પહોંચ્યો</b>, એટલે બાય સેટઅપ ફક્ત વૉચ લિસ્ટ છે. સેલ ટ્રેડ વધારે વાર જીતે પણ નુકસાન મોટું હોઈ શકે: હંમેશા હેજ અને સ્ટોપલોસ રાખો. P&amp;L ATM સ્ટ્રેડલ પરથી ગણ્યો છે, બ્રોકરેજ કે સ્લિપેજ વગર. રિટર્નની કોઈ ગેરંટી નથી.</div></section>
+
+<section class="card"><h2 class="sec" data-en="Sell signals today (backtest 70%+)">આજના સેલ સિગ્નલ (બેકટેસ્ટ 70%+)</h2>
+<div id="ew"></div>
+<div class="wrap"><table id="ts"></table></div>
+<div class="rules" id="rs"></div></section>
+
+<section class="card"><h2 class="sec" data-en="Buy watch list (below 70%, not a signal)">બાય વૉચ લિસ્ટ (70% થી નીચે, સિગ્નલ નથી)</h2>
+<div class="note" style="padding-bottom:0" data-en="These setups were tested and won less than 70%. Shown so you can see the real numbers and decide yourself.">આ સેટઅપ ટેસ્ટ કર્યા અને 70% થી ઓછા જીત્યા. સાચા આંકડા જોઈને તમે જાતે નક્કી કરી શકો એ માટે બતાવ્યા છે.</div>
+<div class="wrap"><table id="tw"></table></div>
+<div class="rules" id="rw"></div></section>
+
+<section class="card"><h2 class="sec" data-en="Tested, but no edge">ટેસ્ટ કર્યું, પણ ફાયદો નથી</h2>
+<div class="note" id="nu"></div>
+<div class="note" id="bs"></div></section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+let D,rows=[],tS,tW;
+const T=a=>Array.isArray(a)?L(a[0],a[1]):a;
+const NAME={TRAP_SELL:L('Trap: IV jump, no move','ટ્રેપ: IV ઉછળી, મૂવ નહીં'),IV_TOP5_SELL:L('IV top 5% of year','IV વર્ષના ટોપ 5% માં'),IV_2X_MOVE_SELL:L('IV 2x actual move','IV ખરેખર મૂવ કરતાં 2 ગણી'),
+  IV_DROP_BUY:L('IV sudden drop','IV અચાનક ઘટી'),SECTOR_LAG_BUY:L('Sector laggard','સેક્ટરમાં પાછળ'),PRE_RESULT_BUY:L('Before result','રિઝલ્ટ પહેલા')};
+const pill=(k,st)=>'<span class="pill '+st.side+'" title="'+T([st.en,st.gu])+'">'+(st.side==='sell'?'SELL':'WATCH')+' · '+NAME[k]+'</span>';
+function ruleCard(k,st){const w=st.side==='buy';
+  return `<div class="rule${w?' watch':''}"><h3>${pill(k,st)}</h3><div class="why">${T([st.en,st.gu])}</div><div class="nums">
+  <div><b>${st.win}%</b>${L('win','જીત')} (${L('hold','હોલ્ડ')} ${st.hold} ${L('d','દિ')})</div>
+  <div><b>${st.oos}%</b>${L('in 2025-26','2025-26 માં')}</div><div><b>${st.safe}%</b>${L('gap-safe','ગેપ ગણીને')}</div>
+  <div><b>${st.n.toLocaleString()}</b>${L('trades','ટ્રેડ')} · ${st.days} ${L('days','દિવસ')}</div>
+  <div><b>${st.avg>0?'+':''}${st.avg}%</b>${L('avg P&L of premium','પ્રીમિયમ પર સરેરાશ P&L')}</div></div>
+  ${st.ivup?`<div class="why" style="margin-top:6px">${L('IV rose till the day before the result in ','રિઝલ્ટના આગલા દિવસ સુધી IV વધી: ')}${st.ivup}%${L(' of cases',' કેસમાં')}</div>`:''}
+  ${st.small?`<div class="why" style="margin-top:6px;color:var(--down)">${L('Small sample: treat with care.','નાનો સેમ્પલ: સાવચેતી રાખો.')}</div>`:''}</div>`}
+const cols=[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['sig',L('Signal','સિગ્નલ'),v=>v.map(([k])=>pill(k,D.stats[k])).join(''),'l'],
+  ['why',L('Why','કારણ'),v=>'<span class="why">'+v+'</span>','l'],['iv','IV',f],['div',L('IV chg %','IV ફેરફાર %'),sgn,'',L('Change vs previous day close IV','આગલા દિવસની IV સામે ફેરફાર')],
+  ['ivp','IVP %',f,'',L('IV Percentile (1 year)','IV પર્સેન્ટાઇલ (1 વર્ષ)')],['rv','RV 20d',f,'',L('Actual 20-day volatility from daily high-low','રોજના હાઈ-લો પરથી 20 દિવસની ખરેખર વોલેટિલિટી')],
+  ['rng',L('Range %','રેન્જ %'),f,'',L('Today high-low as % of previous close','આજનો હાઈ-લો, આગલા બંધ ભાવના % માં')],['sec',L('Sector','સેક્ટર'),null,'l'],['smed',L('Sector IV chg %','સેક્ટર IV ફેરફાર %'),sgn],
+  ['res',L('Result','રિઝલ્ટ'),dmy],['bb',L('Buyback','બાયબેક'),v=>v?'<b>'+dmy(v)+'</b>':'','',L('Buyback board meeting in the last 30 days: IV can stay low','છેલ્લા 30 દિવસમાં બાયબેક બોર્ડ મીટિંગ: IV નીચી રહી શકે')]];
+const mk=(r,side)=>{const sg=r.sig.filter(([k])=>D.stats[k].side===side);return sg.length?{...r,sig:sg,why:sg.map(x=>T(x[1])).join('<br>')+(r.prov?' <span class="mute">('+L('live, day not closed','લાઇવ, દિવસ બંધ નથી')+')</span>':'')}:null};
+getJSON('data/signals.json').then(d=>{D=d;
+  $('upd').textContent=L('As of ','તારીખ ')+dmy(d.asof)+' · '+L('updated ','અપડેટ ')+d.updated.slice(11)+' · Expiry '+dmy(d.expiry)+' ('+d.dte+L(' trading days',' ટ્રેડિંગ દિવસ')+')';
+  if(d.expiry_week)$('ew').innerHTML='<div class="banner">'+L('Expiry week: signals are off. The backtest has no current-month data for the last days before expiry.','એક્સપાયરી વીક: સિગ્નલ બંધ છે. બેકટેસ્ટમાં એક્સપાયરી પહેલાના છેલ્લા દિવસોનો કરંટ મંથ ડેટા નથી.')+'</div>';
+  const S=Object.entries(d.stats);
+  $('rs').innerHTML=S.filter(([,s])=>s.side==='sell').map(([k,s])=>ruleCard(k,s)).join('');
+  $('rw').innerHTML=S.filter(([,s])=>s.side==='buy').map(([k,s])=>ruleCard(k,s)).join('');
+  $('nu').innerHTML='<ul style="margin:0;padding-left:18px">'+d.not_useful.map(x=>'<li>'+T(x)+'</li>').join('')+'</ul>';
+  $('bs').innerHTML=L('For comparison, on any normal day an option sell won ','સરખામણી માટે, કોઈ પણ સામાન્ય દિવસે ઓપ્શન સેલ ')+d.base.sell1+'% (1 '+L('day','દિવસ')+') / '+d.base.sell3+'% (3 '+L('days','દિવસ')+L(') and a buy won ',') જીત્યો અને બાય ')+d.base.buy1+'%'+L('. A signal is useful only by how much it beats this.','. સિગ્નલ નો ફાયદો એટલો જ છે જેટલો તે આનાથી વધારે છે.');
+  rows=d.rows;
+  tS=table($('ts'),cols,[],{sort:'s',dir:1,click:s=>location.href='index.html#'+s});
+  tW=table($('tw'),cols,[],{sort:'s',dir:1,click:s=>location.href='index.html#'+s});filt();
+}).catch(()=>{$('upd').textContent=L('Signals are not built yet. They appear after the next data run.','સિગ્નલ હજુ બન્યા નથી. આગલા ડેટા રન પછી દેખાશે.')});
+function filt(){const q=$('q').value.toUpperCase(),r=rows.filter(x=>x.s.includes(q));
+  const s=r.map(x=>mk(x,'sell')).filter(Boolean),w=r.map(x=>mk(x,'buy')).filter(Boolean);tS.set(s);tW.set(w);
+  if(!s.length)$('ts').innerHTML='<tbody><tr><td class="mute" style="padding:12px 14px">'+L('No sell signal today.','આજે કોઈ સેલ સિગ્નલ નથી.')+'</td></tr></tbody>';
+  if(!w.length)$('tw').innerHTML='<tbody><tr><td class="mute" style="padding:12px 14px">'+L('Nothing on the watch list today.','આજે વૉચ લિસ્ટમાં કંઈ નથી.')+'</td></tr></tbody>'}
+$('q').oninput=filt;
+$('dl').onclick=()=>saveCSV('iv-signals.csv',[['Script','Side','Signal','Why','IV','IV chg %','IVP','RV20','Range %','Sector','Result','Buyback']].concat(rows.flatMap(r=>r.sig.map(([k,w])=>[r.s,D.stats[k].side==='sell'?'SELL':'WATCH',k,T(w),r.iv,r.div,r.ivp,r.rv,r.rng,r.sec,r.res,r.bb]))));
+</script></body></html>

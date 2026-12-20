@@ -83,7 +83,7 @@ jobs:
         env:
           BACKFILL: ${{ inputs.results_backfill && '1' || '' }}
         run: python collector/fetch_results_bse.py
-      - run: python collector/build_summary.py && python collector/build_analytics.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_sheets.py || echo "sheets failed")
+      - run: python collector/build_summary.py && python collector/build_analytics.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_sheets.py || echo "sheets failed")
         if: ${{ !inputs.dry_run }}
       - name: Upload data to private storage
         if: ${{ !inputs.dry_run }}
