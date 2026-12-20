@@ -53,7 +53,8 @@ def read_csv(name):
 
 def main():
     today = dt.datetime.now(IST).date()
-    results, moves, sectors = read_csv('results.csv'), read_csv('moves.csv'), read_csv('sectors.csv')
+    results, moves = read_csv('results.csv'), read_csv('moves.csv')
+    sectors = {**read_csv('sectors_extra.csv'), **read_csv('sectors.csv')}   # the Excel sector wins
     # next result date: NSE, BSE, live watch and your data/results.csv (your date wins)
     try:
         from build_analytics import load_results
@@ -76,6 +77,7 @@ def main():
         bad = spikes([v for _, v in iv])
         good = [(t, v) for i, (t, v) in enumerate(iv) if i not in bad or i == len(iv) - 1]
         base = [v for t, v in good if t[11:] in EXCEL_SLOTS][-WINDOW:]
+        b30 = base[-30:]   # the same, last 30 readings (the page can switch 90 / 30)
         day = {t[11:]: v for t, v in iv if t[:10] == last_day}
         prev_days = sorted({t[:10] for t, _ in iv if t[:10] < last_day})
         prev_close = None
@@ -109,7 +111,7 @@ def main():
         st_prev = [v for t, v in d.get('st', []) if t[:10] < last_day]
         px_today = {t[11:]: v for t, v in d.get('px', []) if t[:10] == last_day}
         rows.append({
-            's': sym, 'sec': (sectors.get(sym) or {}).get('sector', ''),
+            's': sym, 'sec': ((sectors.get(sym) or {}).get('sector') or '').strip(),
             'iv': iv[-1][1], 'nx': nx[-1] if nx else None, 't': iv[-1][0], 'day': day, 'prev': prev_close,
             'min': min(base) if base else None, 'avg': round(sum(base) / len(base), 2) if base else None,
             'max': max(base) if base else None, 'n': len(iv),
@@ -117,6 +119,8 @@ def main():
             'ivp': ivp, 'ivrk': ivrank, 'lo1y': lo, 'hi1y': hi,
             'st': st_today, 'stp': st_prev[-1] if st_prev else None, 'px': px_today,
             'mv': mv, 'skip': len(bad),
+            'min30': min(b30) if b30 else None, 'avg30': round(sum(b30) / len(b30), 2) if b30 else None,
+            'max30': max(b30) if b30 else None,
         })
     out = {'updated': last_ts, 'rows': rows}
     with open(os.path.join(ROOT, 'docs', 'data', 'latest.json'), 'w') as f:
