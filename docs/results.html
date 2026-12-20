@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Results · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
-<style>.ev td{font-size:12px;padding:4px 6px}.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.pick button{font-size:12px;padding:3px 8px}.ev td.d0,.ev th.d0{background:color-mix(in srgb,var(--acc) 12%,var(--card))}</style></head>
+<style>.ev td{font-size:12px;padding:4px 6px}.ssw{position:relative;display:inline-block;margin-right:8px}#sq{width:230px;font-weight:600;text-transform:uppercase}.sdd{display:none;position:fixed;z-index:20;min-width:230px;max-height:300px;overflow:auto;background:var(--card);border:1px solid var(--line,#ccc);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15)}.sdd div{padding:6px 10px;cursor:pointer;font-size:13px}.sdd div.on,.sdd div:hover{background:color-mix(in srgb,var(--acc) 15%,var(--card))}.ev td.d0,.ev th.d0{background:color-mix(in srgb,var(--acc) 12%,var(--card))}</style></head>
 <body>
 <header><div><h1 data-en="Results">રિઝલ્ટ</h1><div class="sub" id="upd"></div></div>
 <nav><a href="index.html" data-p="index">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" class="on">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
@@ -18,7 +18,7 @@
   <div id="vlive" style="display:none"><div class="box sub" id="lsum"></div><div class="wrap"><table id="tlive"></table></div>
     <div class="note" data-en="Checked on NSE (corporate announcements, event calendar) and BSE (result announcements, forthcoming results) every 10 minutes in result season (Jan, Feb, Apr, May, Jul, Aug, Oct, Nov), every 2 hours in other months. GitHub can start a check a few minutes late. Last 3 days are kept.">NSE (કોર્પોરેટ જાહેરાત, ઇવેન્ટ કેલેન્ડર) અને BSE (રિઝલ્ટ જાહેરાત, આવનારા રિઝલ્ટ) પર રિઝલ્ટ સીઝન (જાન્યુ, ફેબ્રુ, એપ્રિલ, મે, જુલાઈ, ઓગસ્ટ, ઓક્ટોબર, નવેમ્બર) માં દર 10 મિનિટે, બાકીના મહિનામાં દર 2 કલાકે ચેક થાય છે. GitHub ક્યારેક થોડી મિનિટ મોડું ચલાવે છે. છેલ્લા 3 દિવસ રાખે છે.</div></div>
   <div id="vscan" style="display:none">
-    <div class="box"><span class="sub" data-en="Click a script (from the upcoming/past list) or search. ">સ્ક્રિપ્ટ પર ક્લિક કરો (આવનારા/જૂના લિસ્ટમાંથી) કે શોધો. </span>
+    <div class="box"><span class="ssw"><input id="sq" autocomplete="off" placeholder="સ્ક્રિપ્ટનું નામ લખો…" data-en-ph="Type script name…"><div id="sdd" class="sdd"></div></span>
       <button id="mIV" class="on">IV</button><button id="mP" data-en="Price % (from pre-result close)">ભાવ % (રિઝલ્ટ પહેલાના ક્લોઝથી)</button><button id="mHL">(H−L)/C %</button></div>
     <div class="box" id="ssum"></div>
     <div class="wrap"><table id="tev" class="ev"></table></div>
@@ -61,7 +61,7 @@ function chkCell(v,r){const lk=`<a href="${NSEQ(r.s)}" target="_blank" rel="noop
   return '<span class="chk down">'+L('Not on NSE / BSE yet: check','હજુ NSE / BSE પર નથી: ચેક કરો')+'</span> '+lk}
 document.querySelector('.tabs').onclick=e=>{const t=e.target.dataset.t;if(t)setTab(t)};
 function setTab(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  ['up','old','scan','live'].forEach(x=>$('v'+x).style.display=x===t?'block':'none');draw()}
+  ['up','old','scan','live'].forEach(x=>$('v'+x).style.display=x===t?'block':'none');draw();if(t==='scan'&&!scanSym)setTimeout(()=>$('sq').focus(),0)}
 $('q').oninput=draw;$('win').onchange=draw;$('vf').onchange=draw;$('vchk').onchange=draw;
 function draw(){if(!R)return;const q=$('q').value.trim().toUpperCase();
   if(tab==='up'){const w=+$('win').value,ck=$('vchk').value;const all=liveRows().filter(r=>r.days>=-1&&r.days<=w);
@@ -80,14 +80,24 @@ function draw(){if(!R)return;const q=$('q').value.trim().toUpperCase();
       it,{sort:'t',dir:-1,click:s=>{setTab('scan');scan(s)}})}
   if(tab==='old'){const rows=R.old.filter(r=>(!q||r[0].includes(q))&&(!$('vf')||!$('vf').value||vkind(r[3])===$('vf').value)).slice(0,3000).map(r=>({s:r[0],d:r[1],n:r[2],v:r[3],ex:r[4],b:r[5]||''}));
     table($('told'),[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['d',L('Result date','રિઝલ્ટ તારીખ'),dmy,'l'],['v',L('Excel vs NSE check','Excel vs NSE ચેક'),vcell,'l',L('Your Excel date compared with the NSE board-meeting date','તમારી Excel ની તારીખ NSE ની બોર્ડ મીટિંગ તારીખ સાથે સરખાવી')],['b','BSE',(v,r)=>v?(v===r.d?'<span class="up">✓</span>':'<b class="down">'+dmy(v)+'</b>'):'<span class="mute">-</span>','',L('BSE date of the same result (✓ = same day)','BSE પર એ જ રિઝલ્ટની તારીખ (✓ = એ જ દિવસ)')],['n',L('Note','નોંધ'),null,'l']],rows,{sort:'d',dir:-1,click:s=>{setTab('scan');scan(s)}})}
-  if(tab==='scan'){const all=[...new Set(R.upcoming.map(r=>r.s).concat(R.old.map(r=>r[0])))].sort();
-    if(q&&q!==scanSym&&all.includes(q))return scan(q);
-    if(q===scanSym&&scanSym)return;
-    // no script chosen yet (or a part of a name typed): show the scripts to pick from, never a blank page
-    const m=all.filter(s=>!q||s.includes(q));scanSym=null;ev=null;$('tev').innerHTML='';
-    $('ssum').innerHTML=(m.length?L('Pick a script','સ્ક્રિપ્ટ પસંદ કરો')+' ('+m.length+'):':L('No script matches ','કોઈ સ્ક્રિપ્ટ મળી નથી: ')+q)+
-      '<div class="pick">'+m.slice(0,400).map(s=>'<button data-s="'+s+'">'+s+'</button>').join('')+'</div>';
-    $('ssum').querySelectorAll('.pick button').forEach(b=>b.onclick=()=>scan(b.dataset.s))}}
+  if(tab==='scan'){if(q&&q!==scanSym&&allSyms().includes(q))return scan(q);
+    if(!scanSym){$('ssum').innerHTML='<span class="mute">'+L('Type a script name in the box above (e.g. TCS) and pick it.','ઉપરના બોક્સમાં સ્ક્રિપ્ટનું નામ લખો (દા.ત. TCS) અને પસંદ કરો.')+'</span>';$('tev').innerHTML=''}}}
+let SYMS=null;const allSyms=()=>SYMS||(SYMS=[...new Set(R.upcoming.map(r=>r.s).concat(R.old.map(r=>r[0])))].sort());
+// scanner search box: suggestions while typing, arrow keys + Enter, or click
+let sdi=0;const sq=$('sq'),sdd=$('sdd');
+function sMatch(){const v=sq.value.trim().toUpperCase();if(!v||!R)return [];const a=allSyms();
+  return a.filter(s=>s.startsWith(v)).concat(a.filter(s=>!s.startsWith(v)&&s.includes(v))).slice(0,30)}
+function sDraw(){const m=sMatch();if(!m.length){sdd.style.display=sq.value.trim()?'block':'none';sPos();sdd.innerHTML=sq.value.trim()?'<div class="mute">'+L('No script found','સ્ક્રિપ્ટ મળી નથી')+'</div>':'';return}
+  sdi=Math.min(sdi,m.length-1);sPos();sdd.innerHTML=m.map((s,i)=>'<div data-s="'+s+'"'+(i===sdi?' class="on"':'')+'>'+s+'</div>').join('');sdd.style.display='block'}
+function sPos(){const r=sq.getBoundingClientRect();sdd.style.left=r.left+'px';sdd.style.top=r.bottom+2+'px';sdd.style.width=r.width+'px'}
+addEventListener('scroll',()=>{if(sdd.style.display==='block')sPos()},true);
+function sPick(s){if(!s)return;sq.value=s;sdd.style.display='none';scan(s)}
+sq.oninput=()=>{sdi=0;sDraw()};sq.onfocus=()=>{if(sq.value&&sq.value!==scanSym)sDraw()};
+sq.onkeydown=e=>{const m=sMatch();if(e.key==='ArrowDown'){sdi=Math.min(sdi+1,m.length-1);sDraw();e.preventDefault()}
+  else if(e.key==='ArrowUp'){sdi=Math.max(sdi-1,0);sDraw();e.preventDefault()}
+  else if(e.key==='Enter'){sPick(m[sdi]);e.preventDefault()}else if(e.key==='Escape')sdd.style.display='none'};
+sdd.onmousedown=e=>{const d=e.target.closest('[data-s]');if(d){e.preventDefault();sPick(d.dataset.s)}};
+sq.onblur=()=>setTimeout(()=>sdd.style.display='none',150);
 function vkind(v){return v==='ok'?'ok':v==='nse'||v==='bse'?'nse':v==='nse-'||v==='old'?'ex':'diff'}
 function vcell(v,r){if(v==='ok')return '<span class="up">✓ '+L('Same in Excel and NSE','Excel અને NSE માં સરખી')+'</span>';
   if(v==='nse')return '<span class="mute">'+L('From NSE (not in Excel)','NSE માંથી (Excel માં નથી)')+'</span>';
@@ -95,7 +105,7 @@ function vcell(v,r){if(v==='ok')return '<span class="up">✓ '+L('Same in Excel 
   if(v==='nse-')return '<span class="down">'+L('Only in Excel, not found on NSE','ફક્ત Excel માં, NSE પર નથી મળી')+'</span>';
   if(v==='old')return '<span class="mute">'+L('Excel (before NSE data)','Excel (NSE ડેટા પહેલાની)')+'</span>';
   return '<b class="down">'+L('Different: Excel ','ફરક: Excel ')+dmy(r.ex)+' · NSE '+dmy(r.d)+' ('+v+L(' days',' દિવસ')+')</b>'}
-function scan(s){scanSym=s;location.hash=s;$('q').value=s;
+function scan(s){scanSym=s;location.hash=s;$('q').value=s;$('sq').value=s;
   getJSON('data/res/'+safe(s)+'.json').then(d=>{ev=d.ev;show()}).catch(()=>{ev=[];show()})}
 ['mIV','mP','mHL'].forEach(id=>$(id).onclick=()=>{mode={mIV:'iv',mP:'p',mHL:'hl'}[id];['mIV','mP','mHL'].forEach(x=>$(x).classList.toggle('on',x===id));show()});
 function show(){if(!ev)return;
