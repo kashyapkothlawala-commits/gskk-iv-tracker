@@ -55,7 +55,7 @@ def main():
     today = dt.datetime.now(IST).date()
     results, moves = read_csv('results.csv'), read_csv('moves.csv')
     sectors = {**read_csv('sectors_extra.csv'), **read_csv('sectors.csv')}   # the Excel sector wins
-    segments = read_csv('segments.csv')   # IV page grouping: segment (indices first, PSU / private bank ...) and peer order
+    segments = read_csv('../docs/segments.csv')   # IV page grouping (the page also reads it directly): segment (indices first, PSU / private bank ...) and peer order
     # next result date: NSE, BSE, live watch and your data/results.csv (your date wins)
     try:
         from build_analytics import load_results

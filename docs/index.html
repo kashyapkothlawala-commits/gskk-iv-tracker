@@ -107,10 +107,13 @@ const n2=v=>v==null||v===''||isNaN(+v)?'<span class="na">–</span>':(+v).toFixe
 const t2=v=>v==null||v===''||isNaN(+v)?'':(+v).toFixed(2);   // same, plain text (CSV, chart)
 let rows=[],sortKey='ord',sortDir=1,cur=null,curRange='1Y',qf='all',bySec=localStorage.ivbysec!=='0';
 
-getJSON('data/latest.json').then(d=>{
+// segment + peer order straight from segments.csv (public file on the site), so a change shows without waiting for a data run
+const SEGS=fetch('segments.csv?v='+Date.now()).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{const m={};
+  t.trim().split('\n').slice(1).forEach(l=>{const [s,g,o]=l.trim().split(',');if(s&&g)m[s]={g,o:+o}});return m});
+Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
   $('upd').textContent=L('Last update: ','છેલ્લું અપડેટ: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
   rows=d.rows.map(r=>{
-    const o={...r,chg:r.prev!=null&&r.iv!=null?+(r.iv-r.prev).toFixed(2):null,min90:r.min,avg90:r.avg,max90:r.max,sec:r.seg||r.sec||L('OTHER','અન્ય'),ord:r.ord??9999};
+    const o={...r,chg:r.prev!=null&&r.iv!=null?+(r.iv-r.prev).toFixed(2):null,min90:r.min,avg90:r.avg,max90:r.max,sec:SEG[r.s]?.g||r.seg||r.sec||L('OTHER','અન્ય'),ord:SEG[r.s]?.o??r.ord??9999};
     SLOTS.forEach(s=>o['h'+s]=r.day[s]);
     r.mv.forEach((m,i)=>o['mv'+i]=m===''?null:+m);
     return o});
