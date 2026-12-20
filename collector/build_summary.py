@@ -75,7 +75,9 @@ def main():
         if (today - dt.date.fromisoformat(last_day)).days > 30:
             continue  # no longer in F&O
         last_ts = max(last_ts, iv[-1][0])
-        bad = spikes([v for _, v in iv])
+        # which strike each reading came from: A = ATM, F = nearby liquid strike, L = nothing liquid
+        qf = {t: (k, fl) for t, k, fl in d.get('q', [])}
+        bad = set(spikes([v for _, v in iv])) | {i for i, (t, _) in enumerate(iv) if qf.get(t, (0, ''))[1] == 'L'}
         good = [(t, v) for i, (t, v) in enumerate(iv) if i not in bad or i == len(iv) - 1]
         base = [v for t, v in good if t[11:] in EXCEL_SLOTS][-WINDOW:]
         b30 = base[-30:]   # the same, last 30 readings (the page can switch 90 / 30)
@@ -122,6 +124,8 @@ def main():
             'ivp': ivp, 'ivrk': ivrank, 'lo1y': lo, 'hi1y': hi,
             'st': st_today, 'stp': st_prev[-1] if st_prev else None, 'px': px_today,
             'mv': mv, 'skip': len(bad),
+            'q': qf.get(iv[-1][0], (None, ''))[1], 'qk': qf.get(iv[-1][0], (None, ''))[0],
+            'qd': {t[11:]: [k, fl] for t, (k, fl) in qf.items() if t[:10] == last_day and fl != 'A'},
             'min30': min(b30) if b30 else None, 'avg30': round(sum(b30) / len(b30), 2) if b30 else None,
             'max30': max(b30) if b30 else None,
         })

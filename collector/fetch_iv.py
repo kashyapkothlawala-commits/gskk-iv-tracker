@@ -5,7 +5,10 @@ Credentials come only from environment variables (GitHub Secrets):
   ANGEL_API_KEY, ANGEL_CLIENT_CODE, ANGEL_PIN, ANGEL_TOTP_SECRET
 
 ATM IV = average of CE and PE implied volatility at the strike nearest to the
-spot price. Current-month expiry; in the last 5 days before expiry the
+spot price, but only when that strike really trades (see pick_liquid): if the ATM
+CE / PE has no volume, a wide bid-ask gap or a last trade older than 10 minutes,
+the most traded liquid strike next to it is used instead, and the reading is
+marked ('q' series: A = ATM, F = nearby strike used, L = nothing liquid nearby). Current-month expiry; in the last 5 days before expiry the
 next month is saved too, and on expiry day only the next month is used.
 """
 import datetime as dt
@@ -37,6 +40,11 @@ NSE_INDEX_NAMES = {'FINNIFTY': 'Nifty Fin Service', 'MIDCPNIFTY': 'NIFTY MID SEL
 BSE_INDEX = ('SENSEX', 'BANKEX')
 RATE = float(os.environ.get('IV_RATE', '0.065'))
 VIX_TOKEN = '99926017'
+# liquidity rules for the strike whose IV is saved
+LIQ_MAX_AGE_MIN = float(os.environ.get('LIQ_MAX_AGE_MIN', '10'))   # last trade not older than this
+LIQ_MAX_SPREAD = float(os.environ.get('LIQ_MAX_SPREAD', '0.10'))   # (ask - bid) / mid at most 10 %
+LIQ_MIN_SPREAD_RS = 0.25        # a gap of 25 paise is always fine (cheap options)
+LIQ_SIDE = 2                    # look this many strikes each side of ATM
 GREEK_GAP = float(os.environ.get('GREEK_GAP_SEC', '1.1'))  # stay under the API rate limit
 
 
@@ -317,6 +325,92 @@ def wait_until(slot):
         time.sleep(secs)
 
 
+def parse_time(v):
+    for fmt in ('%d-%b-%Y %H:%M:%S', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M:%S'):
+        try:
+            return dt.datetime.strptime(str(v)[:20].strip(), fmt).replace(tzinfo=IST)
+        except ValueError:
+            pass
+    return None
+
+
+def liquid(q, now):
+    """(ok, volume, why) for one option FULL quote"""
+    if not q:
+        return False, 0, 'no quote'
+    vol = float(q.get('tradeVolume') or 0)
+    if vol <= 0:
+        return False, 0, 'no volume'
+    t = parse_time(q.get('exchTradeTime') or q.get('lastTradeTime'))
+    if t and (now - t).total_seconds() > LIQ_MAX_AGE_MIN * 60:
+        return False, vol, 'last trade %d min ago' % ((now - t).total_seconds() // 60)
+    dep = q.get('depth') or {}
+    try:
+        bid = float((dep.get('buy') or [{}])[0].get('price') or 0)
+        ask = float((dep.get('sell') or [{}])[0].get('price') or 0)
+    except (TypeError, ValueError, IndexError, AttributeError):
+        bid = ask = 0
+    if bid > 0 and ask > 0:
+        gap, mid = ask - bid, (ask + bid) / 2
+        if gap > max(LIQ_MAX_SPREAD * mid, LIQ_MIN_SPREAD_RS):
+            return False, vol, 'bid-ask gap %.0f%%' % (100 * gap / mid)
+    elif ask <= 0 or bid <= 0:
+        return False, vol, 'no buyer or no seller'
+    return True, vol, ''
+
+
+def strike_ivs(chain):
+    """{strike: {'CE': iv%, 'PE': iv%}} from the option greeks"""
+    out = defaultdict(dict)
+    for g in chain:
+        try:
+            iv, k = float(g['impliedVolatility']), float(g['strikePrice'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if iv > 0:
+            out[k][g.get('optionType', '')[:2].upper()] = iv * 100 if iv < 3 else iv
+    return out
+
+
+def pick_liquid(ivs, atm_k, n, e, opt_tok, quotes, now):
+    """strike to take the IV from: the ATM strike if both CE and PE trade properly, else the
+    liquid strike with the most volume within LIQ_SIDE strikes of ATM (round figure strikes
+    usually win because most trading happens there). Returns (iv, strike, flag, note)."""
+    ks = sorted(k for k in ivs if len(ivs[k]) == 2)
+    if atm_k not in ks:
+        ks = sorted(set(ks) | {atm_k})
+    i = ks.index(atm_k)
+    cand = ks[max(0, i - LIQ_SIDE): i + LIQ_SIDE + 1]
+    info = {}
+    for k in cand:
+        ce, pe = opt_tok.get((n, e, round(k, 2), 'CE')), opt_tok.get((n, e, round(k, 2), 'PE'))
+        (oc, vc, wc), (op, vp, wp) = liquid(quotes.get(ce or ''), now), liquid(quotes.get(pe or ''), now)
+        info[k] = (oc and op, vc + vp, wc or wp)
+    avg = lambda k: round(sum(ivs[k].values()) / len(ivs[k]), 2) if ivs.get(k) else None
+    if info.get(atm_k, (False,))[0] and avg(atm_k):
+        return avg(atm_k), atm_k, 'A', ''
+    good = [k for k in cand if info[k][0] and avg(k) and len(ivs[k]) == 2]
+    if good:
+        k = max(good, key=lambda k: (info[k][1], -abs(k - atm_k)))
+        return avg(k), k, 'F', 'ATM %g: %s' % (atm_k, info.get(atm_k, (0, 0, 'no data'))[2])
+    return avg(atm_k), atm_k, 'L', info.get(atm_k, (0, 0, 'no data'))[2]
+
+
+def save_q(sym, ts, strike, flag):
+    """which strike the IV came from and how liquid it was: [ts, strike, flag]"""
+    if DRY_RUN:
+        print('DRY q', sym, ts, strike, flag)
+        return
+    path = os.path.join(SYM_DIR, safe(sym) + '.json')
+    if not os.path.exists(path):
+        return
+    with open(path) as f:
+        data = json.load(f)
+    data['q'] = sorted([p for p in data.get('q', []) if p[0] != ts] + [[ts, strike, flag]])
+    with open(path, 'w') as f:
+        json.dump(data, f, separators=(',', ':'))
+
+
 def save(sym, ts, iv, key='iv'):
     if DRY_RUN:
         print('DRY', sym, key, ts, iv)
@@ -379,6 +473,7 @@ def main():
 
     ok = 0
     atm = {}   # name -> (expiry, strike) of the main series
+    first_iv = {}  # name -> plain ATM IV (used if the liquidity check cannot run)
     chains = {}  # name -> option greeks of the main expiry (IV / delta per strike, for the option chain page)
     for n in names:
         exp, nxt = pick_expiries(monthly[n], today)
@@ -392,20 +487,57 @@ def main():
             time.sleep(GREEK_GAP)
             iv, strike = atm_iv(chain, sp)
             if iv:
-                save(n, ts, iv, key)
-                ok += key == 'iv'
-                if key == 'iv':
+                if key == 'iv':   # saved after the liquidity check below
                     atm[n] = (e, strike)
                     chains[n] = chain
+                    first_iv[n] = iv
+                else:
+                    save(n, ts, iv, key)
             else:
                 print('no IV for', n, e)
+    # liquidity check: FULL quotes (volume, bid / ask, last trade time) of the ATM strike and
+    # LIQ_SIDE strikes each side, then the IV of the strike that really trades is saved
+    oq, ivmap, fb = {}, {}, defaultdict(int)
+    try:
+        need = set()
+        for n, (e, k) in atm.items():
+            ivmap[n] = strike_ivs(chains[n])
+            ks = sorted(set(x for x in ivmap[n] if len(ivmap[n][x]) == 2) | {k})
+            i = ks.index(k)
+            for x in ks[max(0, i - LIQ_SIDE): i + LIQ_SIDE + 1]:
+                for cp in ('CE', 'PE'):
+                    t = opt_tok.get((n, e, round(x, 2), cp))
+                    if t:
+                        need.add(t)
+        oq = api.full({'NFO': sorted(need)}, gap=GREEK_GAP)
+    except Exception as ex:  # noqa: BLE001
+        print('liquidity check failed, plain ATM IV saved:', repr(ex))
+    qnow = dt.datetime.now(IST)
+    for n, (e, k) in atm.items():
+        if oq:
+            iv, used, flag, why = pick_liquid(ivmap[n], k, n, e, opt_tok, oq, qnow)
+        else:
+            iv, used, flag, why = first_iv[n], k, '', ''
+        if not iv:
+            continue
+        save(n, ts, iv, 'iv')
+        ok += 1
+        if flag:
+            save_q(n, ts, used, flag)
+            fb[flag] += 1
+        if flag != 'A' and why:
+            print('IV %s: %s %s -> strike %g' % (flag, n, why, used))
+    print('IV source: ATM %d, nearby strike %d, not liquid %d' % (fb['A'], fb['F'], fb['L']))
     # spot price and ATM straddle premium (CE + PE) of the main expiry
     want = {}
     for n, (e, k) in atm.items():
         ce, pe = opt_tok.get((n, e, round(k, 2), 'CE')), opt_tok.get((n, e, round(k, 2), 'PE'))
         if ce and pe:
             want[n] = (ce, pe)
-    prem = api.ltp({'NFO': [t for pair in want.values() for t in pair]})
+    prem = {t: float(r['ltp']) for t, r in oq.items() if r.get('ltp') is not None}
+    miss = [t for pair in want.values() for t in pair if t not in prem]
+    if miss:
+        prem.update(api.ltp({'NFO': miss}))
     for n in atm:
         sp = quotes.get(spot_tok.get(n) or '')
         if sp:
