@@ -99,7 +99,7 @@ function gateUI(html){let el=document.getElementById('gate');
   el.querySelector('#gLang').onclick=e=>{e.preventDefault();localStorage.lang=LANG==='en'?'gu':'en';location.reload()};return el}
 async function gate(){
   const st=document.createElement('style');st.textContent=`#gate{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;align-items:center;justify-content:center}
-  .gbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(380px,92vw);display:grid;gap:10px}
+  .gbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(380px,92vw);display:grid;grid-template-columns:minmax(0,1fr);gap:10px;box-sizing:border-box}
   .gbox h2{margin:0 0 4px}.gbox input{width:100%;padding:10px 12px}.gbox .err{color:var(--down);font-size:13px;min-height:1em}
   .gtabs{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
   .gtabs button{border:0;border-radius:8px;padding:8px;font-weight:700;background:none;color:var(--mute)}
@@ -154,7 +154,7 @@ async function gate(){
           if(mode==='in')r=await SB.auth.signInWithPassword({email,password:pw});
           else if(mode==='up')r=await SB.auth.signUp({email,password:pw,options:{data:{name,mobile},emailRedirectTo:location.origin+location.pathname}});
           else r=await SB.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
-          if(r.error){el.querySelector('#gErr').textContent=/database error saving new user/i.test(r.error.message)?L('Check your name, mobile number and email.','નામ, મોબાઇલ નંબર અને ઈમેલ ચેક કરો.'):r.error.message;return}
+          if(r.error){el.querySelector('#gErr').textContent=/rate limit|too many/i.test(r.error.message)?L('Too many emails were sent in the last hour. Please try again after some time. If it keeps happening, tell the admin.','છેલ્લા કલાકમાં ઘણા ઈમેલ મોકલાયા છે. થોડી વાર પછી ફરી પ્રયત્ન કરો. વારંવાર થાય તો એડમિનને જણાવો.'):/database error saving new user/i.test(r.error.message)?L('Check your name, mobile number and email.','નામ, મોબાઇલ નંબર અને ઈમેલ ચેક કરો.'):r.error.message;return}
           if(mode==='up'&&r.data.user&&Array.isArray(r.data.user.identities)&&!r.data.user.identities.length){err.textContent=L('An account with this email already exists. Log in, or use Forgot password.','આ ઈમેલથી એકાઉન્ટ પહેલેથી છે. લૉગિન કરો, કે Forgot password વાપરો.');return}
           if(mode==='reset'){el.querySelector('#gErr').textContent=L('Check your email.','ઈમેલ ચેક કરો.');return}
           if(mode==='up'&&!r.data.session){el.querySelector('#gErr').innerHTML='<span class="gok">'+L('Almost done. We sent a link to <b>'+gEsc(email)+'</b>. Open it to confirm your email, then log in.','લગભગ થઈ ગયું. <b>'+gEsc(email)+'</b> પર લિંક મોકલી છે. એ ખોલીને ઈમેલ કન્ફર્મ કરો, પછી લૉગિન કરો.')+'</span>';return}
