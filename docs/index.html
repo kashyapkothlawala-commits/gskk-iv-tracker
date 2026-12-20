@@ -114,8 +114,7 @@ const t2=v=>v==null||v===''||isNaN(+v)?'':(+v).toFixed(2);   // same, plain text
 let rows=[],sortKey='ord',sortDir=1,cur=null,curRange='1Y',qf='all',view=localStorage.ivview||(localStorage.ivbysec==='0'?'list':'sec'),menu=false;   // view: sec / grp / list
 
 // segment + peer order straight from segments.csv (public file on the site), so a change shows without waiting for a data run
-const SEGS=fetch('segments.csv?v='+Date.now()).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{const m={};
-  t.trim().split('\n').slice(1).forEach(l=>{const [s,g,o,b]=l.trim().split(',');if(s&&g)m[s]={g,o:+o,b:b||''}});return m});
+const SEGS=segMap();
 Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
   $('upd').textContent=L('Last update: ','છેલ્લું અપડેટ: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
   rows=d.rows.map(r=>{

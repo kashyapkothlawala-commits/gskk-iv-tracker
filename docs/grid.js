@@ -1,19 +1,34 @@
 // Excel-style sheet page (VOL / JODI / MOVEMENT): one row per script, one column per date, like the Excel.
 // The page sets window.GRID = {k:'vol'|'jodi'|'move', xl:'VOL_Sheet.xlsx'} before loading this file.
 (function(){
-const G=window.GRID,cache={};let idx=null,year=null;
+const G=window.GRID,cache={};let idx=null,year=null,SEG={};
+// same segments and views as the IV dashboard: sector-wise (indices first, peers side by side), group-wise, plain list
+const VIEWS=[['sec',L('Sector-wise','સેક્ટર પ્રમાણે')],['grp',L('Group-wise (Adani, Tata…)','ગ્રુપ પ્રમાણે (અદાણી, ટાટા…)')],['list',L('Plain list (A–Z)','સાદું લિસ્ટ (A–Z)')]];
+let view=['sec','grp','list'].includes(localStorage.ivview)?localStorage.ivview:'sec';
+const segOf=r=>SEG[r[0]]?.g||r[1]||L('OTHER','અન્ય'),ordOf=r=>SEG[r[0]]?.o??9999,grpOf=r=>SEG[r[0]]?.b||'';
+document.head.insertAdjacentHTML('beforeend',`<style>
+#t tr.secrow td{position:static!important;background:color-mix(in srgb,var(--acc) 13%,var(--card))!important;color:var(--acc);font-weight:800;font-size:13px;letter-spacing:.04em;padding:6px 12px;text-align:left;box-shadow:none!important}
+#t tr.secrow td span{position:sticky;left:12px;display:inline-block}#t tr.secrow td small{color:var(--mute);font-weight:600;letter-spacing:0;margin-left:8px}</style>`);
 async function year_(y){if(!cache[y])cache[y]=await getJSON('data/grid/'+G.k+'_'+y+'.json');return cache[y]}
 function heat(v,avg){if(v==null||!avg)return '';const r=v/avg;
   return r>=1.3?' class="q4"':r>=1.12?' class="q3"':r<=0.75?' class="q1"':r<=0.88?' class="q2"':''}
 async function draw(){
   const d=await year_(year),q=$('q').value.trim().toUpperCase(),sec=$('sec').value,live=$('live').checked;
   const lv=new Set(idx.live);
-  const rows=d.rows.filter(r=>(!q||r[0].includes(q))&&(!sec||r[1]===sec)&&(!live||lv.has(r[0])));
-  const dd=d.dates,sh=idx.sumh;
-  let h='<thead><tr><th class="l">'+L('Script','સ્ક્રિપ્ટ')+'</th><th class="l">'+L('Sector','સેક્ટર')+'</th>'+sh.map(x=>'<th class="sm">'+x+'</th>').join('')+
+  const rows=d.rows.filter(r=>(!q||r[0].includes(q))&&(!sec||segOf(r)===sec)&&(!live||lv.has(r[0])));
+  // order: segment (set order) then peers; group-wise: business groups first (bigger on top), then the rest by segment
+  const so={};d.rows.forEach(r=>so[segOf(r)]=Math.min(so[segOf(r)]??1e9,ordOf(r)));
+  const gsz={};d.rows.forEach(r=>{const g=grpOf(r);if(g)gsz[g]=(gsz[g]||0)+1});
+  const key=r=>view==='grp'&&grpOf(r)?grpOf(r):segOf(r),rank=r=>view==='grp'&&grpOf(r)?-gsz[grpOf(r)]:1e6+so[segOf(r)];
+  if(view==='list')rows.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+  else rows.sort((a,b)=>rank(a)-rank(b)||(key(a)<key(b)?-1:key(a)>key(b)?1:0)||ordOf(a)-ordOf(b)||(a[0]<b[0]?-1:1));
+  const cnt={};rows.forEach(r=>cnt[key(r)]=(cnt[key(r)]||0)+1);let last=null;
+  const dd=d.dates,sh=idx.sumh,ncol=2+sh.length+dd.length;
+  let h='<thead><tr><th class="l">'+L('Script','સ્ક્રિપ્ટ')+'</th><th class="l">'+L('Segment','સેગમેન્ટ')+'</th>'+sh.map(x=>'<th class="sm">'+x+'</th>').join('')+
     dd.map((x,i)=>'<th'+(i===dd.length-1?' class="lastc"':'')+'>'+x.slice(8,10)+'-'+x.slice(5,7)+'<br><span class="mute">'+x.slice(2,4)+'</span></th>').join('')+'</tr></thead><tbody>';
   for(const r of rows){const s=idx.sum[r[0]]||[],xs=r[2].filter(v=>v!=null),avg=xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;   // colour vs the script's average in this year
-    h+='<tr><td class="l"><b>'+r[0]+'</b></td><td class="l mute">'+(r[1]||'')+'</td>'+s.map(v=>'<td class="sm">'+f(v)+'</td>').join('')+
+    const k=key(r);if(view!=='list'&&k!==last)h+='<tr class="secrow"><td colspan="'+ncol+'"><span>'+k+'<small>'+cnt[k]+L(' scripts',' સ્ક્રિપ્ટ')+'</small></span></td></tr>';last=k;
+    h+='<tr><td class="l"><b>'+r[0]+'</b></td><td class="l mute">'+segOf(r)+'</td>'+s.map(v=>'<td class="sm">'+f(v)+'</td>').join('')+
       r[2].map(v=>'<td'+heat(v,avg)+'>'+f(v)+'</td>').join('')+'</tr>'}
   $('t').innerHTML=h+'</tbody>';
   $('cnt').textContent=rows.length+L(' scripts · ',' સ્ક્રિપ્ટ · ')+dd.length+L(' days',' દિવસ');
@@ -25,13 +40,17 @@ async function draw(){
 getJSON('data/grid/'+G.k+'.json').then(async i=>{idx=i;year=i.years.at(-1);
   $('upd').textContent=dmy(i.from)+' → '+dmy(i.to)+' · '+L('Updated ','અપડેટ ')+dmy(i.upd)+' '+(i.upd||'').slice(11);
   $('yr').innerHTML=i.years.slice().reverse().map(y=>'<option>'+y+'</option>').join('');
-  const d=await year_(year),secs=[...new Set(Object.values(d.rows).map(r=>r[1]).filter(Boolean))].sort();
-  $('sec').innerHTML='<option value="">'+L('All sectors','બધા સેક્ટર')+'</option>'+secs.map(s=>'<option>'+s+'</option>').join('');
+  const [d,sm]=await Promise.all([year_(year),segMap()]);SEG=sm;
+  // segment list in the same order as the IV dashboard, with how many scripts each has
+  const so={},n={};d.rows.forEach(r=>{const g=segOf(r);so[g]=Math.min(so[g]??1e9,ordOf(r));n[g]=(n[g]||0)+1});
+  $('sec').innerHTML='<option value="">'+L('All segments','બધા સેગમેન્ટ')+'</option>'+Object.keys(so).sort((a,b)=>so[a]-so[b]).map(s=>'<option value="'+s+'">'+s+' ('+n[s]+')</option>').join('');
+  $('sec').insertAdjacentHTML('afterend','<select id="view" title="'+L('How to arrange the scripts','સ્ક્રિપ્ટ કેવી રીતે ગોઠવવી')+'">'+VIEWS.map(([v,t])=>'<option value="'+v+'"'+(v===view?' selected':'')+'>'+t+'</option>').join('')+'</select>');
+  $('view').onchange=()=>{view=$('view').value;localStorage.ivview=view;draw()};
   draw()}).catch(()=>{$('upd').textContent=L('Sheet not made yet. It is made after the next run.','શીટ હજુ બની નથી. આગલા રન પછી બનશે.')});
 $('yr').onchange=()=>{year=$('yr').value;draw()};
 $('q').oninput=$('sec').onchange=$('live').onchange=draw;
 $('dl').onclick=async()=>{const d=await year_(year);
-  saveCSV(G.k+'_'+year+'.csv',[['Script','Sector',...idx.sumh,...d.dates]].concat(d.rows.map(r=>[r[0],r[1],...(idx.sum[r[0]]||[]),...r[2]])))};
+  saveCSV(G.k+'_'+year+'.csv',[['Script','Segment',...idx.sumh,...d.dates]].concat(d.rows.map(r=>[r[0],segOf(r),...(idx.sum[r[0]]||[]),...r[2]])))};
 $('xl').onclick=async()=>{if(!CANDL)return;const b=$('xl'),t=b.textContent;b.disabled=true;b.textContent=L('Downloading…','ડાઉનલોડ થાય છે…');
   try{await ready;let blob;
     if(!SB){const r=await fetch('data/sheets/'+G.xl+'?v='+Date.now());if(!r.ok)throw 0;blob=await r.blob()}
