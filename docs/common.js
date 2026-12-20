@@ -85,10 +85,55 @@ function dlUI(){document.documentElement.classList.toggle('nodl',!CANDL)}
 (function(){const st=document.createElement('style');st.textContent='html.nodl button[id^="dl"],html.nodl #xl,html.nodl button[data-f],html.nodl .side a[href="sheets.html"]{display:none!important}';document.head.appendChild(st)})();
 if(SB)document.documentElement.classList.add('nodl');
 const ready=SB?gate():Promise.resolve();
-async function getJSON(u){await ready;
-  if(!SB)return fetch(u+(u.includes('?')?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error(u);return r.json()});
-  const {data,error}=await SB.storage.from('data').download(u.replace(/^data\//,''),{},{v:Date.now()});
-  if(error)throw error;return JSON.parse(await data.text())}
+// ---- data cache: a file already downloaded is reused on the next page or click instead of waiting for the network.
+// It is reused while the data stamp (changed by every collector push) is the same; files sent on their own
+// (news, live results, backtest, old sheets) and everything else are reused for 60 seconds at most without a check.
+const DC={mem:new Map(),box:'gskk-data-1',fresh:60e3,solo:/^data\/(news|result_live|zigzag_bt|stamp)\.json|^data\/old\//};
+function netText(u){
+  if(!SB)return fetch(u+(u.includes('?')?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error(u);return r.text()});
+  return SB.storage.from('data').download(u.replace(/^data\//,''),{},{v:Date.now()}).then(({data,error})=>{if(error)throw error;return data.text()})}
+const dcKey=u=>new URL('/__data_cache__/'+u,location.origin).href;
+async function dcGet(u){try{if(!window.caches)return null;const r=await (await caches.open(DC.box)).match(dcKey(u));
+  return r?{t:+r.headers.get('x-t')||0,s:r.headers.get('x-s')||'',text:await r.text()}:null}catch(e){return null}}
+function dcPut(u,text,s){try{if(window.caches)caches.open(DC.box).then(c=>c.put(dcKey(u),new Response(text,{headers:{'content-type':'application/json','x-t':String(Date.now()),'x-s':s||''}}))).catch(()=>{})}catch(e){}}
+function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});sessionStorage.removeItem('dstamp')}
+// the data stamp: checked at most every 30 seconds, shared by all pages of the tab
+let _stamp=null;
+function stampNow(){if(_stamp&&_stamp.v!=null&&Date.now()-_stamp.t<30e3)return _stamp.v;
+  try{const ss=JSON.parse(sessionStorage.dstamp||'null');if(ss&&Date.now()-ss.t<30e3)return ss.v}catch(e){}return null}
+function dataStamp(){if(_stamp&&Date.now()-_stamp.t<30e3)return _stamp.p;
+  const known=stampNow(),st={t:Date.now(),v:known};
+  st.p=known!=null?Promise.resolve(known):netText('data/stamp.json').then(t=>{const v=String(JSON.parse(t).stamp||'');st.v=v;sessionStorage.dstamp=JSON.stringify({v,t:Date.now()});return v}).catch(()=>'');
+  _stamp=st;return st.p}
+function getText(u){const m=DC.mem.get(u);if(m&&Date.now()-m.t<20e3)return m.p;
+  const p=(async()=>{const solo=DC.solo.test(u),c=await dcGet(u);
+    if(c&&Date.now()-c.t<DC.fresh)return c.text;
+    const sp=solo?Promise.resolve(''):dataStamp();
+    // a saved copy is used when the data has not changed since it was saved
+    let tag=solo?'':stampNow();
+    if(c&&!solo){const s=await sp;if(s&&c.s===s)return c.text;tag=s}
+    // the stamp is only written on a copy when it was known before the download began, so a copy is never marked newer than it is
+    busy(1);try{const text=await netText(u);dcPut(u,text,tag||'');return text}finally{busy(-1)}})();
+  p.catch(()=>DC.mem.delete(u));DC.mem.set(u,{p,t:Date.now()});return p}
+async function getJSON(u){await ready;return JSON.parse(await getText(u))}
+// the browser fetches a page in the background when its link is pointed at, so the click opens it at once
+try{if(HTMLScriptElement.supports&&HTMLScriptElement.supports('speculationrules')){const sr=document.createElement('script');sr.type='speculationrules';
+  sr.textContent=JSON.stringify({prefetch:[{where:{href_matches:'*.html'},eagerness:'moderate'}]});document.head.appendChild(sr)}}catch(e){}
+// thin bar at the top while data is on its way, so a click always shows it was taken
+let _busy=0,_busyT=0;
+function busy(n){_busy+=n;let b=document.getElementById('ldbar');
+  if(!b){b=document.createElement('div');b.id='ldbar';document.documentElement.appendChild(b)}
+  clearTimeout(_busyT);if(_busy>0)_busyT=setTimeout(()=>b.classList.add('on'),120);else b.classList.remove('on');
+  document.documentElement.classList.toggle('busy',_busy>0)}
+// warm the cache for a page when its menu link is pointed at, so the page opens with its data already here
+const PREF={index:['latest'],alerts:['news','traps'],movement:['movement'],sector:['sectors'],results:['results'],scanner:['scanner'],
+  zigzag:['zigzag'],straddle:['latest'],strategy:['contracts','latest','scanner'],chain:['oi'],oi:['oi'],
+  'vol-sheet':['grid/vol'],'jodi-sheet':['grid/jodi'],'move-sheet':['grid/move']};
+(function(){const side=document.querySelector('.side');if(!side)return;let tm=0;
+  const warm=a=>{const pg=(a.getAttribute('href')||'').replace('.html','');(PREF[pg]||[]).forEach(f=>ready.then(()=>getText('data/'+f+'.json')).catch(()=>{}))};
+  side.addEventListener('pointerover',e=>{const a=e.target.closest('a.nl');clearTimeout(tm);if(a)tm=setTimeout(()=>warm(a),70)});
+  side.addEventListener('touchstart',e=>{const a=e.target.closest('a.nl');if(a)warm(a)},{passive:true});
+  side.addEventListener('focusin',e=>{const a=e.target.closest('a.nl');if(a)warm(a)})})();
 // sign-up checks: Indian mobile (10 digits, starts 6-9) and no throw-away email services
 const normMobile=v=>{v=String(v||'').replace(/[\s\-()]/g,'').replace(/^(\+?91|0)(?=\d{10}$)/,'');return /^[6-9]\d{9}$/.test(v)?v:''};
 const BADMAIL=/(^|\.)(mailinator|yopmail|guerrillamail|sharklasers|10minutemail|tempmail|temp-mail|tempmailo|trashmail|getnada|maildrop|dispostable|fakeinbox|throwawaymail|mohmal|emailondeck|mintemail|mailnesia|spamgourmet|tempinbox|burnermail|moakt|tempr|discard|minuteinbox|example)\./i;
@@ -114,13 +159,20 @@ async function gate(){
     const {data:{session}}=await SB.auth.getSession();
     if(session&&RECOVERY){await setNewPassword();RECOVERY=false;history.replaceState(null,'',location.pathname);continue}
     if(session){
-      const {data}=await SB.rpc('my_access');const a=data&&data[0];ACCESS=a;
+      // access checked on an earlier page is reused for up to 6 hours, and confirmed with the server in the background
+      const ck='gacc_'+session.user.id,today=new Date().toISOString().slice(0,10);let a=null;
+      try{const c=JSON.parse(localStorage[ck]||'null');if(c&&Date.now()-c.t<6*36e5&&c.a&&c.a.ok&&(!c.a.expires_on||c.a.expires_on>=today))a=c.a}catch(e){}
+      if(a){const was=JSON.stringify(a);SB.rpc('my_access').then(({data,error})=>{if(error)return;const b=data&&data[0];
+          if(b&&b.ok){localStorage[ck]=JSON.stringify({t:Date.now(),a:b});if(JSON.stringify(b)!==was){ACCESS=b;CANDL=b.plan==='admin'||b.can_dl===true;dlUI();addUserBar(b)}}
+          else{localStorage.removeItem(ck);location.reload()}}).catch(()=>{})}
+      else{const {data}=await SB.rpc('my_access');a=data&&data[0];if(a&&a.ok)localStorage[ck]=JSON.stringify({t:Date.now(),a});else localStorage.removeItem(ck)}
+      ACCESS=a;
       if(a&&a.ok){document.getElementById('gate')?.remove();CANDL=a.plan==='admin'||a.can_dl===true;dlUI();addUserBar(a);return}
       await new Promise(res=>{const el=gateUI(`<div>${L('Logged in','લૉગિન')}: <b>${session.user.email}</b></div>
         <div>${a&&a.plan&&a.expires_on?L('Your plan ended on '+dmy(a.expires_on)+'.','તમારો પ્લાન '+dmy(a.expires_on)+' એ પૂરો થયો છે.'):L('You do not have access yet.','તમને હજુ ઍક્સેસ મળ્યો નથી.')}</div>
         <div class="sub">${L('Contact the admin for access','ઍક્સેસ માટે એડમિનનો સંપર્ક કરો')}${CFG.CONTACT?': '+CFG.CONTACT:''}. ${L('Refresh the page after you get access.','ઍક્સેસ મળ્યા પછી પેજ રિફ્રેશ કરો.')}</div>
         <button id="gRe">${L('Check again','ફરી ચેક કરો')}</button><button id="gOut">${L('Logout','લૉગઆઉટ')}</button>`);
-        el.querySelector('#gRe').onclick=res;el.querySelector('#gOut').onclick=()=>SB.auth.signOut().then(res)});
+        el.querySelector('#gRe').onclick=res;el.querySelector('#gOut').onclick=()=>{dcWipe();SB.auth.signOut().then(res)}});
       continue}
     await new Promise(res=>{let mode=(RECOVERY||LINKERR)?'reset':'in';
       // Log in / New account as two tabs on top, "Forgot password?" under the password box, Enter submits
@@ -166,7 +218,7 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   w.innerHTML='<div style="color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis">'+a.email+'</div>'+a.plan.toUpperCase()+
     (a.expires_on?' · '+L('till ','')+dmy(a.expires_on)+L('',' સુધી')+(left!=null&&left<=5?' <b class="down">('+left+L(' days left',' દિવસ બાકી')+')</b>':''):'')+' · <a href="#" id="logout">'+L('Logout','લૉગઆઉટ')+'</a>';
   if(a.plan==='admin')document.querySelector('.side .adm').style.display='flex';
-  w.querySelector('#logout').onclick=e=>{e.preventDefault();SB.auth.signOut().then(()=>location.reload())}}
+  w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
 // password reset link lands here: let the user set a new password
 if(SB)SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')RECOVERY=true});
 // "Set a new password" screen, opened from the reset email link
@@ -203,13 +255,22 @@ function saveCSV(name,rows){if(!CANDL){alert(L('Downloads are only for the admin
 let _seg=null;
 function segMap(){return _seg??=fetch('segments.csv?v='+Date.now()).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{const m={};
   t.trim().split('\n').slice(1).forEach(l=>{const [s,g,o,b]=l.trim().split(',');if(s&&g)m[s]={g,o:+o,b:b||''}});return m})}
+// add the rest of a long table in small steps; a newer draw of the same table stops the older one
+function moreRows(el,rest,row,done,per=400){const tok=el._rowTok=(el._rowTok||0)+1,tb=el.tBodies[0];let i=0;
+  const step=()=>{if(el._rowTok!==tok)return;const end=Math.min(rest.length,i+per);let h='';for(;i<end;i++)h+=row(rest[i]);
+    if(h)tb.insertAdjacentHTML('beforeend',h);if(i<rest.length)setTimeout(step,0);else if(done)done()};
+  if(rest.length)setTimeout(step,0);else if(done)done()}
 function table(el,cols,rows,opts={}){
   let key=opts.sort||cols[0][0],dir=opts.dir||1;
   const draw=()=>{
     const list=[...rows].sort((a,b)=>{const x=a[key],y=b[key];
       if(x==null||x==='')return 1;if(y==null||y==='')return -1;return (x>y?1:x<y?-1:0)*dir});
+    const row=r=>`<tr data-s="${r.s||''}">`+cols.map(([k,,fn,c])=>`<td class="${c||''}">${fn?fn(r[k],r):r[k]??''}</td>`).join('')+'</tr>';
+    // a long list shows its first rows at once and adds the rest right after, so the click answers without a pause
+    const first=list.length>400?250:list.length;
     el.innerHTML='<thead><tr>'+cols.map(([k,l,,c,tip])=>`<th data-k="${k}" class="${c||''}"${tip?` title="${tip}" style="cursor:help"`:''}>${l}${tip?' <span class="mute" style="font-size:10px">ⓘ</span>':''}</th>`).join('')+'</tr></thead><tbody>'+
-      list.map(r=>`<tr data-s="${r.s||''}">`+cols.map(([k,,fn,c])=>`<td class="${c||''}">${fn?fn(r[k],r):r[k]??''}</td>`).join('')+'</tr>').join('')+'</tbody>';
+      list.slice(0,first).map(row).join('')+'</tbody>';
+    moreRows(el,list.slice(first),row);
   };
   el.onclick=e=>{const th=e.target.closest('th');if(th){const k=th.dataset.k;dir=key===k?-dir:-1;key=k;draw();return}
     const tr=e.target.closest('tbody tr');if(tr&&opts.click)opts.click(tr.dataset.s)};
