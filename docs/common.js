@@ -1,6 +1,6 @@
 // Shared helpers for all pages
-// ---- language: Gujarati (default) / English. Static HTML: Gujarati text inside, English in data-en / data-en-ph / data-en-title
-const LANG=localStorage.lang||'gu';
+// ---- language: English (default) / Gujarati. Static HTML: Gujarati text inside, English in data-en / data-en-ph / data-en-title
+const LANG=localStorage.lang||'en';
 const L=(en,gu)=>LANG==='en'?en:gu;
 function applyLang(root=document){
   document.documentElement.lang=LANG;
@@ -87,7 +87,8 @@ async function getJSON(u){await ready;
   if(error)throw error;return JSON.parse(await data.text())}
 function gateUI(html){let el=document.getElementById('gate');
   if(!el){el=document.createElement('div');el.id='gate';document.body.appendChild(el)}
-  el.innerHTML='<div class="gbox"><h2 style="display:flex;align-items:center;gap:10px"><img src="logo.svg?v=3" alt="" width="44" height="44">GSKK VolEdge</h2>'+html+'<div class="sub" style="text-align:center;margin-top:6px">'+L('Owner','માલિક')+': <b>KASHYAP KOTHLAWALA</b></div></div>';return el}
+  el.innerHTML='<div class="gbox"><h2 style="display:flex;align-items:center;gap:10px"><img src="logo.svg?v=3" alt="" width="44" height="44">GSKK VolEdge</h2>'+html+'<div class="sub" style="text-align:center;margin-top:6px">'+L('Owner','માલિક')+': <b>KASHYAP KOTHLAWALA</b> · <a href="#" id="gLang">'+L('ગુજરાતી માં જુઓ','View in English')+'</a></div></div>';
+  el.querySelector('#gLang').onclick=e=>{e.preventDefault();localStorage.lang=LANG==='en'?'gu':'en';location.reload()};return el}
 async function gate(){
   const st=document.createElement('style');st.textContent=`#gate{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;align-items:center;justify-content:center}
   .gbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(380px,92vw);display:grid;gap:10px}
