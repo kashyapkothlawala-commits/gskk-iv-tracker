@@ -1,4 +1,4 @@
-name: TEMP probe live oi
+name: TEMP verify mwpl
 on:
   push:
     branches: [claude/project-thread-rdnf8e]
@@ -8,30 +8,39 @@ jobs:
     steps:
       - run: |
           python3 - <<'PY'
-          import requests, json
-          s = requests.Session(); s.headers.update({'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36','Accept':'application/json,*/*','Referer':'https://www.nseindia.com/market-data/oi-spurts'})
-          s.get('https://www.nseindia.com/', timeout=20); s.get('https://www.nseindia.com/market-data/oi-spurts', timeout=20)
-          for u in ['https://www.nseindia.com/api/live-analysis-oi-spurts-underlyings',
-                    'https://www.nseindia.com/api/live-analysis-oi-spurts-contracts',
-                    'https://www.nseindia.com/api/snapshot-derivatives-equity?index=futures',
-                    'https://www.nseindia.com/api/securities-in-ban',
-                    'https://www.nseindia.com/api/mwpl']:
-              try:
-                  r = s.get(u, timeout=25); print('==', u, r.status_code, len(r.content))
-                  j = r.json()
-                  def show(x, d=0):
-                      if isinstance(x, dict):
-                          print(' '*d, 'keys', list(x)[:30])
-                          for k, v in list(x.items())[:6]:
-                              if isinstance(v, (list, dict)): print(' '*d, k); show(v, d+2)
-                              else: print(' '*d, k, '=', str(v)[:120])
-                      elif isinstance(x, list):
-                          print(' '*d, 'list', len(x))
-                          if x: show(x[0], d+2)
-                  show(j)
-                  if 'oi-spurts-underlyings' in u:
-                      rows = j.get('data') or []
-                      for r_ in rows:
-                          if r_.get('symbol') in ('SAIL','AMBUJACEM','LICHSGFIN','MANAPPURAM'): print(json.dumps(r_))
-              except Exception as e: print('ERR', u, type(e).__name__, str(e)[:200])
+          import requests, io, zipfile, csv, datetime as dt
+          s = requests.Session(); s.headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0 Safari/537.36'
+          s.get('https://www.nseindia.com/', timeout=20)
+          d = dt.date(2026, 12, 18); days = []
+          while len(days) < 25 and d > dt.date(2026, 10, 1):
+              if d.weekday() < 5:
+                  r = s.get('https://nsearchives.nseindia.com/archives/nsccl/mwpl/combineoi_%s.zip' % d.strftime('%d%m%Y'), timeout=25)
+                  if r.ok and r.content[:2] == b'PK':
+                      z = zipfile.ZipFile(io.BytesIO(r.content)); n = [x for x in z.namelist() if x.endswith('.csv')][0]
+                      rows = list(csv.reader(io.StringIO(z.read(n).decode('latin1'))))
+                      h = [x.strip() for x in rows[0]]
+                      m = {}
+                      for x in rows[1:]:
+                          rec = dict(zip(h, [y.strip() for y in x]))
+                          try: m[rec['NSE Symbol']] = (float(rec['Future Equivalent Open Interest']) / float(rec['MWPL']) * 100, rec['Limit for Next Day'])
+                          except Exception: pass
+                      days.append((d, m))
+              d -= dt.timedelta(days=1)
+          days.reverse()
+          print('files', len(days), days[0][0], days[-1][0])
+          ok = bad = 0; prevban = set()
+          for i, (d, m) in enumerate(days):
+              nse_ban = {k for k, (u, lim) in m.items() if 'no fresh' in lim.lower()}
+              mine = {k for k, (u, lim) in m.items() if u >= 95 or (k in prevban and u >= 80)}
+              if i == 0:
+                  prevban = nse_ban; print(d, 'NSE ban', sorted(nse_ban)); continue
+              agree = nse_ban == mine
+              ok += agree; bad += not agree
+              print(d, 'agree' if agree else 'DIFF', 'NSE-only', sorted(nse_ban - mine), 'mine-only', sorted(mine - nse_ban),
+                    ' '.join('%s=%.1f' % (k, m[k][0]) for k in sorted(nse_ban ^ mine)))
+              prevban = nse_ban
+          print('agree days', ok, 'diff days', bad)
+          lims = {}
+          for d, m in days[-1:]:
+              for k, (u, lim) in sorted(m.items(), key=lambda x: -x[1][0])[:12]: print(k, round(u, 1), lim)
           PY
