@@ -88,6 +88,15 @@ jobs:
           python collector/build_signals.py || echo "signals failed"
           python collector/build_zigzag.py || echo "zigzag failed"
           python collector/store.py push
+      # keep the pushed data (and its stamp) in the cache, so the next IV run does not download the whole bucket again
+      - name: Save data cache
+        if: ${{ steps.live.outputs.rebuild == 'true' && !inputs.dry_run }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            docs/data
+            .store_mark.json
+          key: data-${{ github.run_id }}
       - name: Save
         if: ${{ !inputs.dry_run && !inputs.test_telegram && inputs.symbol == '' }}
         run: |
