@@ -20,7 +20,7 @@ function applyLang(root=document){
   const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),movement:L('Movement','મૂવમેન્ટ'),sector:L('Sector Movement','સેક્ટર મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),alerts:L('Trap & News Alerts','ટ્રેપ અને ન્યૂઝ એલર્ટ'),sheets:L('Excel Sheets','એક્સેલ શીટ'),'vol-sheet':L('VOL Sheet','VOL શીટ'),'jodi-sheet':L('JODI Sheet','જોડી શીટ'),'move-sheet':L('Movement Sheet','મૂવમેન્ટ શીટ'),admin:L('Admin','એડમિન')};
   const page=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
   const side=document.createElement('aside');side.className='side';
-  side.innerHTML='<div class="brand"><img src="logo.svg?v=3" alt="GSKK"><div>GSKK VolEdge<small>'+L('NSE F&amp;O volatility','NSE F&amp;O વોલેટિલિટી')+'</small></div></div>'+
+  side.innerHTML='<div class="brand"><img src="logo.svg?v=5" alt="GSKK"><div>GSKK VolEdge<small>'+L('NSE F&amp;O volatility','NSE F&amp;O વોલેટિલિટી')+'</small></div></div>'+
     ['index','alerts','movement','sector','results','scanner','vol-sheet','jodi-sheet','move-sheet','sheets'].map(p=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]||ICON.vsheet}</svg>${NAMES[p]}</a>`).join('')+
     '<a class="nl adm" href="admin.html" style="display:none"><svg viewBox="0 0 24 24">'+ICON.admin+'</svg>'+NAMES.admin+'</a>'+
     '<div class="grow"></div><div class="foot"><div id="who"></div><button id="langBtn">'+L('ગુજરાતી માં જુઓ','View in English')+'</button><button id="themeBtn"></button></div>';
@@ -50,7 +50,7 @@ function applyLang(root=document){
 })();
 applyLang();
 // ---- small logo in the page title (shown on phones, where the sidebar is hidden); after applyLang so English text doesn't wipe it
-document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class="mlogo" src="logo.svg?v=3" alt="GSKK">');
+document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class="mlogo" src="logo.svg?v=5" alt="GSKK">');
 // ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day
 (function(){
   const HOLIDAYS=['2026-12-25']; // NSE trading holidays (YYYY-MM-DD); add next year's list when NSE publishes it
@@ -95,7 +95,7 @@ const BADMAIL=/(^|\.)(mailinator|yopmail|guerrillamail|sharklasers|10minutemail|
 const gEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 function gateUI(html){let el=document.getElementById('gate');
   if(!el){el=document.createElement('div');el.id='gate';document.body.appendChild(el)}
-  el.innerHTML='<div class="gbox"><h2 style="display:flex;align-items:center;gap:10px"><img src="logo.svg?v=3" alt="" width="44" height="44">GSKK VolEdge</h2>'+html+'<div class="ownr" style="margin-top:14px"><i>'+L('Owner','માલિક')+'</i><b>KASHYAP KOTHLAWALA</b></div><div class="sub" style="text-align:center;margin-top:8px"><a href="#" id="gLang">'+L('ગુજરાતી માં જુઓ','View in English')+'</a></div></div>';
+  el.innerHTML='<div class="gbox"><h2 style="display:flex;align-items:center;gap:10px"><img src="logo.svg?v=5" alt="" width="44" height="44">GSKK VolEdge</h2>'+html+'<div class="ownr" style="margin-top:14px"><i>'+L('Owner','માલિક')+'</i><b>KASHYAP KOTHLAWALA</b></div><div class="sub" style="text-align:center;margin-top:8px"><a href="#" id="gLang">'+L('ગુજરાતી માં જુઓ','View in English')+'</a></div></div>';
   el.querySelector('#gLang').onclick=e=>{e.preventDefault();localStorage.lang=LANG==='en'?'gu':'en';location.reload()};return el}
 async function gate(){
   const st=document.createElement('style');st.textContent=`#gate{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;align-items:center;justify-content:center}

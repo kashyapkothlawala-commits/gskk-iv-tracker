@@ -110,7 +110,7 @@
   .brand img{width:34px;height:34px;flex:none;filter:drop-shadow(0 2px 3px rgba(10,20,60,.25))}
   html.splash body>*{visibility:hidden}
   html.splash::before{content:"";position:fixed;inset:0;z-index:999;background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--acc) 22%,var(--bg)),var(--bg) 60%);transition:opacity .35s ease}
-  html.splash::after{content:"";position:fixed;left:50%;top:46%;width:min(220px,52vw);aspect-ratio:1;z-index:1000;background:url(logo.svg?v=3) center/contain no-repeat;transform:translate(-50%,-50%);animation:spIn .55s cubic-bezier(.2,.9,.3,1.25) both;transition:opacity .35s ease,transform .35s ease}
+  html.splash::after{content:"";position:fixed;left:50%;top:46%;width:min(220px,52vw);aspect-ratio:1;z-index:1000;background:url(logo.svg?v=5) center/contain no-repeat;transform:translate(-50%,-50%);animation:spIn .55s cubic-bezier(.2,.9,.3,1.25) both;transition:opacity .35s ease,transform .35s ease}
   html.splash.out::before,html.splash.out::after{opacity:0}
   html.splash.out::after{transform:translate(-50%,-50%) scale(1.15)}
   html.splash.out body>*{visibility:visible}
