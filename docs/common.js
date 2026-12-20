@@ -73,6 +73,10 @@ const sgn=v=>v==null?'':`<span class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':'
 const safe=s=>s.replace(/[^A-Z0-9_-]/g,'_');
 // ---- login gate (Supabase). Without config, data is read from the public folder.
 const CFG=window.VOLEDGE||{};
+// password-reset link: remember it before the Supabase client reads (and clears) the address bar
+const URLH=location.hash+'&'+location.search;
+let RECOVERY=/type=recovery/.test(URLH);
+const LINKERR=/error_code=|error=/.test(URLH)?decodeURIComponent((URLH.match(/error_description=([^&]+)/)||[,''])[1].replace(/\+/g,' ')):'';
 const SB=(CFG.SUPABASE_URL&&window.supabase)?window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY):null;
 let ACCESS=null;
 // downloads (CSV / Excel) only for the admin and members the admin allows; storage rules enforce the Excel part too
@@ -108,6 +112,7 @@ async function gate(){
   .gmob input{border-radius:0 8px 8px 0;flex:1;min-width:0}.gok{color:var(--up,#16a34a);font-weight:600}`;document.head.appendChild(st);
   for(;;){
     const {data:{session}}=await SB.auth.getSession();
+    if(session&&RECOVERY){await setNewPassword();RECOVERY=false;history.replaceState(null,'',location.pathname);continue}
     if(session){
       const {data}=await SB.rpc('my_access');const a=data&&data[0];ACCESS=a;
       if(a&&a.ok){document.getElementById('gate')?.remove();CANDL=a.plan==='admin'||a.can_dl===true;dlUI();addUserBar(a);return}
@@ -117,7 +122,7 @@ async function gate(){
         <button id="gRe">${L('Check again','ફરી ચેક કરો')}</button><button id="gOut">${L('Logout','લૉગઆઉટ')}</button>`);
         el.querySelector('#gRe').onclick=res;el.querySelector('#gOut').onclick=()=>SB.auth.signOut().then(res)});
       continue}
-    await new Promise(res=>{let mode='in';
+    await new Promise(res=>{let mode=(RECOVERY||LINKERR)?'reset':'in';
       // Log in / New account as two tabs on top, "Forgot password?" under the password box, Enter submits
       const draw=()=>{const tab=(m,t)=>`<button type="button" data-m="${m}" class="${mode===m?'on':''}">${t}</button>`;
         const el=gateUI(`${mode==='reset'?`<div class="gtitle">${L('Reset your password','પાસવર્ડ રીસેટ કરો')}</div><div class="sub">${L('Type your email. We will send you a link to set a new password.','તમારો ઈમેલ લખો. નવો પાસવર્ડ રાખવાની લિંક ઈમેલમાં આવશે.')}</div>`
@@ -130,6 +135,7 @@ async function gate(){
         <button id="gGo" type="submit" class="on">${mode==='in'?L('Log in','લૉગિન'):mode==='up'?L('Create account','એકાઉન્ટ બનાવો'):L('Send reset link','રીસેટ લિંક મોકલો')}</button>
         </form><div class="err" id="gErr"></div>
         ${mode==='reset'?'<a href="#" data-m="in" class="gback">← '+L('Back to log in','લૉગિન પર પાછા')+'</a>':''}`);
+        if(LINKERR&&mode==='reset'){el.querySelector('#gErr').textContent=L('This reset link has expired or was already used. Type your email below to get a fresh link, and open only the newest email.','આ રીસેટ લિંક જૂની થઈ ગઈ છે કે વપરાઈ ગઈ છે. નીચે ઈમેલ લખી નવી લિંક મંગાવો, અને ફક્ત સૌથી નવો ઈમેલ ખોલો.');history.replaceState(null,'',location.pathname)}
         el.querySelectorAll('[data-m]').forEach(a=>a.onclick=e=>{e.preventDefault();mode=a.dataset.m;draw()});
         const eye=el.querySelector('#gEye');if(eye)eye.onclick=()=>{const p=el.querySelector('#gP');p.type=p.type==='password'?'text':'password'};
         (el.querySelector('#gN')||el.querySelector('#gE')).focus();
@@ -162,7 +168,26 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   if(a.plan==='admin')document.querySelector('.side .adm').style.display='flex';
   w.querySelector('#logout').onclick=e=>{e.preventDefault();SB.auth.signOut().then(()=>location.reload())}}
 // password reset link lands here: let the user set a new password
-if(SB)SB.auth.onAuthStateChange(async(ev)=>{if(ev==='PASSWORD_RECOVERY'){const pw=prompt(L('New password (8+ characters)','નવો પાસવર્ડ (8+ અક્ષર)'));if(pw)await SB.auth.updateUser({password:pw});location.hash=''}});
+if(SB)SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')RECOVERY=true});
+// "Set a new password" screen, opened from the reset email link
+function setNewPassword(){return new Promise(res=>{
+  const el=gateUI(`<div class="gtitle">${L('Set a new password','નવો પાસવર્ડ રાખો')}</div>
+    <form id="gF" class="gform" novalidate>
+    <div class="gpw"><input id="gP" type="password" placeholder="${L('New password (8+ characters)','નવો પાસવર્ડ (8+ અક્ષર)')}" autocomplete="new-password"><button type="button" id="gEye" title="${L('Show / hide password','પાસવર્ડ બતાવો / છુપાવો')}">👁</button></div>
+    <input id="gP2" type="password" placeholder="${L('Type it again','ફરી લખો')}" autocomplete="new-password">
+    <button id="gGo" type="submit" class="on">${L('Save new password','નવો પાસવર્ડ સેવ કરો')}</button>
+    </form><div class="err" id="gErr"></div>`);
+  el.querySelector('#gEye').onclick=()=>{['#gP','#gP2'].forEach(i=>{const p=el.querySelector(i);p.type=p.type==='password'?'text':'password'})};
+  el.querySelector('#gP').focus();
+  el.querySelector('#gF').onsubmit=async ev=>{ev.preventDefault();const err=el.querySelector('#gErr'),go=el.querySelector('#gGo');
+    const pw=el.querySelector('#gP').value,pw2=el.querySelector('#gP2').value;
+    if(pw.length<8){err.textContent=L('Password must be 8+ characters.','પાસવર્ડ 8+ અક્ષરનો રાખો.');return}
+    if(pw!==pw2){err.textContent=L('The two passwords are not the same.','બંને પાસવર્ડ સરખા નથી.');return}
+    go.disabled=true;go.textContent=L('Please wait…','રાહ જુઓ…');err.textContent='';
+    const {error}=await SB.auth.updateUser({password:pw});
+    go.disabled=false;go.textContent=L('Save new password','નવો પાસવર્ડ સેવ કરો');
+    if(error){err.textContent=/different from the old/i.test(error.message)?L('Choose a password different from the old one.','જૂના કરતાં અલગ પાસવર્ડ રાખો.'):error.message;return}
+    err.innerHTML='<span class="gok">'+L('Password saved. Opening the website…','પાસવર્ડ સેવ થઈ ગયો. વેબસાઇટ ખુલે છે…')+'</span>';setTimeout(res,900)}})}
 // site-wide risk strip: shown on every page when the market risk is "Caution" or higher
 ready.then(()=>{if(location.pathname.endsWith('alerts.html'))return;
   getJSON('data/news.json').then(n=>{const r=n&&n.risk;if(!r||r.lvl<2)return;
