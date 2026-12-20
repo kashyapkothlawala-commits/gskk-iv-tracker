@@ -1,0 +1,23 @@
+name: Keep scheduled jobs on
+
+# GitHub turns off scheduled workflows in a repository with no activity for 60 days.
+# Every week this turns all workflows of the repository on again, which also restarts that 60-day count.
+on:
+  schedule:
+    - cron: '30 2 * * 0'   # Sunday 08:00 IST
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/${{ github.repository }}/actions/workflows?per_page=100" --jq '.workflows[] | select(.path | startswith(".github/workflows/")) | select(.name | test("^(TEMP|Temp)") | not) | .id'); do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$id/enable" && echo "on: $id" || echo "could not turn on $id"
+          done

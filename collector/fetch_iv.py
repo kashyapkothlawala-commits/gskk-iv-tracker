@@ -63,15 +63,30 @@ class Angel:
             'X-PrivateKey': self.key,
         }
 
-    def login(self):
-        body = {'clientcode': os.environ['ANGEL_CLIENT_CODE'], 'password': os.environ['ANGEL_PIN'],
-                'totp': pyotp.TOTP(os.environ['ANGEL_TOTP_SECRET']).now()}
-        r = self.post('/rest/auth/angelbroking/user/v1/loginByPassword', body, auth=False)
-        self.headers['Authorization'] = 'Bearer ' + r['data']['jwtToken']
+    def login(self, tries=4):
+        # a TOTP code read at the end of its 30 s window, or a short Angel outage, fails a login: try again with a fresh code
+        r = {}
+        for i in range(tries):
+            body = {'clientcode': os.environ['ANGEL_CLIENT_CODE'], 'password': os.environ['ANGEL_PIN'],
+                    'totp': pyotp.TOTP(os.environ['ANGEL_TOTP_SECRET']).now()}
+            r = self.post('/rest/auth/angelbroking/user/v1/loginByPassword', body, auth=False)
+            tok = (r.get('data') or {}).get('jwtToken')
+            if tok:
+                self.headers['Authorization'] = 'Bearer ' + tok
+                return
+            print('Angel login failed (try %d): %s' % (i + 1, str(r.get('message') or r)[:200]))
+            time.sleep(35)
+        raise RuntimeError('Angel login failed: %s' % str(r.get('message') or r)[:200])
 
     def post(self, path, body, auth=True, tries=4):
+        data = {'status': False, 'message': 'no answer'}
         for i in range(tries):
-            resp = self.s.post(BASE + path, json=body, headers=self.headers, timeout=30)
+            try:
+                resp = self.s.post(BASE + path, json=body, headers=self.headers, timeout=30)
+            except requests.RequestException as e:   # dropped connection / timeout: wait and try again
+                data = {'status': False, 'message': type(e).__name__}
+                time.sleep(3 * (i + 1))
+                continue
             try:
                 data = resp.json()
             except ValueError:
