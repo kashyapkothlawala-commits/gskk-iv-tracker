@@ -198,6 +198,11 @@ function saveCSV(name,rows){if(!CANDL){alert(L('Downloads are only for the admin
   const t=rows.map(r=>r.map(v=>v==null?'':(''+v).includes(',')?`"${v}"`:v).join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;a.click()}
 // sortable table: cols=[[key,label,renderFn?,cls?]], rows=array of objects
+// segments.csv (public file): symbol → {g: segment, o: order (peers side by side), b: business group}.
+// One list for the IV dashboard and the VOL / Movement / Jodi sheets, so they always group the same way.
+let _seg=null;
+function segMap(){return _seg??=fetch('segments.csv?v='+Date.now()).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{const m={};
+  t.trim().split('\n').slice(1).forEach(l=>{const [s,g,o,b]=l.trim().split(',');if(s&&g)m[s]={g,o:+o,b:b||''}});return m})}
 function table(el,cols,rows,opts={}){
   let key=opts.sort||cols[0][0],dir=opts.dir||1;
   const draw=()=>{
