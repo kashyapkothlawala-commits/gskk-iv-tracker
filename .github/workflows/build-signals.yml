@@ -1,0 +1,48 @@
+name: Build IV signals
+
+# Rebuilds docs/data/signals.json from the stored data (no Angel login needed).
+# Runs when the signal rules change, or by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths:
+      - collector/build_signals.py
+      - .github/workflows/build-signals.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: collect-iv
+  cancel-in-progress: false
+
+jobs:
+  signals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r collector/requirements.txt
+      - name: Restore data cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            docs/data
+            .store_mark.json
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Download data from private storage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/store.py pull
+      - run: python collector/build_signals.py
+      - name: Upload data to private storage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/store.py push
