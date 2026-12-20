@@ -161,3 +161,8 @@
   .side .foot .ownr{padding-top:6px}
   .side .foot .ownr b{font-size:13px;letter-spacing:.06em}
   .side .foot .ownr b::before,.side .foot .ownr b::after{display:none}
+/* ---- loading bar: shows at the top while data is on its way (only when it takes longer than a blink) ---- */
+#ldbar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:2000;pointer-events:none;opacity:0;transform-origin:0 50%;transform:scaleX(0);background:var(--acc);transition:opacity .2s}
+#ldbar.on{opacity:1;animation:ldgo 1.6s cubic-bezier(.1,.7,.3,1) forwards}
+@keyframes ldgo{from{transform:scaleX(.05)}to{transform:scaleX(.85)}}
+html.busy{cursor:progress}

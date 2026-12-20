@@ -26,17 +26,23 @@ async function draw(){
   const dd=d.dates,sh=idx.sumh,ncol=2+sh.length+dd.length;
   let h='<thead><tr><th class="l">'+L('Script','સ્ક્રિપ્ટ')+'</th><th class="l">'+L('Segment','સેગમેન્ટ')+'</th>'+sh.map(x=>'<th class="sm">'+x+'</th>').join('')+
     dd.map((x,i)=>'<th'+(i===dd.length-1?' class="lastc"':'')+'>'+x.slice(8,10)+'-'+x.slice(5,7)+'<br><span class="mute">'+x.slice(2,4)+'</span></th>').join('')+'</tr></thead><tbody>';
-  for(const r of rows){const s=idx.sum[r[0]]||[],xs=r[2].filter(v=>v!=null),avg=xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;   // colour vs the script's average in this year
-    const k=key(r);if(view!=='list'&&k!==last)h+='<tr class="secrow"><td colspan="'+ncol+'"><span>'+k+'<small>'+cnt[k]+L(' scripts',' સ્ક્રિપ્ટ')+'</small></span></td></tr>';last=k;
-    h+='<tr><td class="l"><b>'+r[0]+'</b></td><td class="l mute">'+segOf(r)+'</td>'+s.map(v=>'<td class="sm">'+f(v)+'</td>').join('')+
-      r[2].map(v=>'<td'+heat(v,avg)+'>'+f(v)+'</td>').join('')+'</tr>'}
-  $('t').innerHTML=h+'</tbody>';
+  // one HTML piece per script (with its segment heading); the first ones show at once, the rest follow right after
+  const pieces=rows.map(r=>{let p='';const s=idx.sum[r[0]]||[],xs=r[2].filter(v=>v!=null),avg=xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;   // colour vs the script's average in this year
+    const k=key(r);if(view!=='list'&&k!==last)p+='<tr class="secrow"><td colspan="'+ncol+'"><span>'+k+'<small>'+cnt[k]+L(' scripts',' સ્ક્રિપ્ટ')+'</small></span></td></tr>';last=k;
+    return {r,s,avg,p}});
+  const piece=({r,s,avg,p})=>p+'<tr><td class="l"><b>'+r[0]+'</b></td><td class="l mute">'+segOf(r)+'</td>'+s.map(v=>'<td class="sm">'+f(v)+'</td>').join('')+
+      r[2].map(v=>'<td'+heat(v,avg)+'>'+f(v)+'</td>').join('')+'</tr>';
+  const FIRST=40;
+  $('t').innerHTML=h+pieces.slice(0,FIRST).map(piece).join('')+'</tbody>';
   $('cnt').textContent=rows.length+L(' scripts · ',' સ્ક્રિપ્ટ · ')+dd.length+L(' days',' દિવસ');
   // freeze Script, Sector and the yellow columns (like Excel's freeze panes)
-  const ths=$('t').querySelectorAll('thead th');let x=0,css='';
-  for(let i=0;i<2+sh.length;i++){css+=`#t th:nth-child(${i+1}),#t td:nth-child(${i+1}){position:sticky;left:${x}px;z-index:2}#t thead th:nth-child(${i+1}){z-index:4}`;x+=ths[i].offsetWidth}
-  $('frz').textContent=css+`#t th:nth-child(${2+sh.length}),#t td:nth-child(${2+sh.length}){box-shadow:3px 0 4px -2px rgba(0,0,0,.25)}`;
-  const w=$('t').parentElement;w.scrollLeft=w.scrollWidth}   // latest date on the right, like the Excel
+  const freeze=()=>{const ths=$('t').querySelectorAll('thead th');let x=0,css='';
+    for(let i=0;i<2+sh.length;i++){css+=`#t th:nth-child(${i+1}),#t td:nth-child(${i+1}){position:sticky;left:${x}px;z-index:2}#t thead th:nth-child(${i+1}){z-index:4}`;x+=ths[i].offsetWidth}
+    css+=`#t th:nth-child(${2+sh.length}),#t td:nth-child(${2+sh.length}){box-shadow:3px 0 4px -2px rgba(0,0,0,.25)}`;if($('frz').textContent!==css)$('frz').textContent=css};
+  freeze();
+  const w=$('t').parentElement;w.scrollLeft=w.scrollWidth;const setL=w.scrollLeft;   // latest date on the right, like the Excel
+  // once all rows are in, keep the latest date in view (unless the user has already scrolled sideways)
+  moreRows($('t'),pieces.slice(FIRST),piece,()=>{const keep=Math.abs(w.scrollLeft-setL)<2;freeze();if(keep)w.scrollLeft=w.scrollWidth},25)}
 getJSON('data/grid/'+G.k+'.json').then(async i=>{idx=i;year=i.years.at(-1);
   $('upd').textContent=dmy(i.from)+' → '+dmy(i.to)+' · '+L('Updated ','અપડેટ ')+dmy(i.upd)+' '+(i.upd||'').slice(11);
   $('yr').innerHTML=i.years.slice().reverse().map(y=>'<option>'+y+'</option>').join('');
@@ -48,7 +54,8 @@ getJSON('data/grid/'+G.k+'.json').then(async i=>{idx=i;year=i.years.at(-1);
   $('view').onchange=()=>{view=$('view').value;localStorage.ivview=view;draw()};
   draw()}).catch(()=>{$('upd').textContent=L('Sheet not made yet. It is made after the next run.','શીટ હજુ બની નથી. આગલા રન પછી બનશે.')});
 $('yr').onchange=()=>{year=$('yr').value;draw()};
-$('q').oninput=$('sec').onchange=$('live').onchange=draw;
+let qT=0;$('q').oninput=()=>{clearTimeout(qT);qT=setTimeout(draw,150)};   // wait for a short pause in typing, so each key press stays instant
+$('sec').onchange=$('live').onchange=draw;
 $('dl').onclick=async()=>{const d=await year_(year);
   saveCSV(G.k+'_'+year+'.csv',[['Script','Segment',...idx.sumh,...d.dates]].concat(d.rows.map(r=>[r[0],segOf(r),...(idx.sum[r[0]]||[]),...r[2]])))};
 $('xl').onclick=async()=>{if(!CANDL)return;const b=$('xl'),t=b.textContent;b.disabled=true;b.textContent=L('Downloading…','ડાઉનલોડ થાય છે…');

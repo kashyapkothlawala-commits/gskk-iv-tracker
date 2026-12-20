@@ -168,16 +168,21 @@ function ivpCell(v){if(v==null)return n2(v);return `<span class="ivp ${v>=80?'hi
 const VIEWS=[['sec',L('Sector-wise','સેક્ટર પ્રમાણે'),L('Scripts under their sector (indices first, peers side by side)','સ્ક્રિપ્ટ એના સેક્ટર નીચે (ઇન્ડેક્સ પહેલા, સરખા શેર બાજુ બાજુમાં)')],
   ['grp',L('Group-wise','ગ્રુપ પ્રમાણે'),L('Business groups first (Adani, Tata, Bajaj ...), then the rest by sector','બિઝનેસ ગ્રુપ પહેલા (અદાણી, ટાટા, બજાજ ...), પછી બાકીના સેક્ટર પ્રમાણે')],
   ['list',L('Plain list','સાદી લિસ્ટ'),L('One list, no headings','એક જ લિસ્ટ, હેડિંગ વગર')]];
-function render(){
-  const q=$('q').value.trim().toUpperCase(),sec=$('sec').value;
-  const base=rows.filter(r=>(!q||r.s.includes(q))&&(!sec||r.sec===sec));
-  const test=(QF.find(x=>x[0]===qf)||QF[0])[2],list=base.filter(test);
-  // 'All' holds the view choice (sector-wise / group-wise / plain list) in its own small menu, to save space
+// the filter buttons on their own: opening or closing the small 'All' menu redraws only these, not the whole table
+let lastBase=[];
+function drawQF(base){
   const vn=VIEWS.find(v=>v[0]===view)||VIEWS[0];
   $('qf').innerHTML=QF.map(([k,l,fn,tip])=>k==='all'
     ?`<span class="allw"><button data-q="all" class="${qf==='all'?'on':''}" title="${esc(L('All scripts. Click to choose: sector-wise, group-wise or a plain list.','બધી સ્ક્રિપ્ટ. ક્લિક કરો: સેક્ટર પ્રમાણે, ગ્રુપ પ્રમાણે કે સાદી લિસ્ટ.'))}">${l}<b>${base.length}</b> · ${vn[1]} ▾</button>`+
       (menu?`<span class="vmenu">${VIEWS.map(([v,n,d])=>`<button data-v="${v}" class="${v===view?'on':''}">${n}<small>${d}</small></button>`).join('')}</span>`:'')+'</span>'
     :`<button data-q="${k}" class="${k===qf?'on':''}" title="${esc(typeof tip==='function'?tip():tip)}">${typeof l==='function'?l():l}<b>${base.filter(fn).length}</b></button>`).join('');
+}
+function render(){
+  const q=$('q').value.trim().toUpperCase(),sec=$('sec').value;
+  const base=rows.filter(r=>(!q||r.s.includes(q))&&(!sec||r.sec===sec));
+  const test=(QF.find(x=>x[0]===qf)||QF[0])[2],list=base.filter(test);
+  // 'All' holds the view choice (sector-wise / group-wise / plain list) in its own small menu, to save space
+  lastBase=base;drawQF(base);
   head();
   list.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];
     if(x==null||x==='')return 1; if(y==null||y==='')return -1;
@@ -208,9 +213,9 @@ function render(){
 }
 $('qf').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.v){view=b.dataset.v;localStorage.ivview=view;menu=false}
-  else if(b.dataset.q==='all'){menu=qf==='all'?!menu:true;qf='all'}
+  else if(b.dataset.q==='all'){if(qf==='all'){menu=!menu;drawQF(lastBase);return}menu=true;qf='all'}
   else{qf=b.dataset.q;menu=false}render()};
-document.addEventListener('click',e=>{if(menu&&!e.target.closest('.allw')){menu=false;render()}});
+document.addEventListener('click',e=>{if(menu&&!e.target.closest('.allw')){menu=false;drawQF(lastBase)}});
 $('q').oninput=render; $('sec').onchange=render;
 $('hdr').onclick=e=>{const w=e.target.closest('[data-w]');if(w){setWin(+w.dataset.w);return}
   const k=e.target.closest('th')?.dataset.k;if(!k)return;
