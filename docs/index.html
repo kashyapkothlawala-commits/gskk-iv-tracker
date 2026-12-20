@@ -7,6 +7,36 @@
 <link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=3"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#05231e"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
 
+<style>
+  /* ---- IV table: clear groups, 2-decimal numbers lined up ---- */
+  #t th,#t td{padding:7px 11px}
+  #t td{font-size:14px}
+  #t thead tr.grp th{top:0;height:28px;padding:4px 11px;font-size:11px;text-align:center;cursor:default;color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--soft));border-bottom:0;letter-spacing:.06em}
+  #t thead tr.cols th{top:28px}
+  #t thead th.sorted{color:var(--acc)}
+  #t .gs{border-left:2px solid color-mix(in srgb,var(--mute) 28%,var(--line))}
+  #t td:first-child,#t th:first-child{width:128px;min-width:128px;max-width:128px;overflow:hidden;text-overflow:ellipsis;box-shadow:inset -1px 0 0 var(--line)}
+  #t td:nth-child(2),#t tr.cols th:nth-child(2){position:sticky;left:128px;z-index:1;box-shadow:inset -2px 0 0 color-mix(in srgb,var(--mute) 28%,var(--line))}
+  #t tr.cols th:nth-child(2){z-index:3}
+  #t td.iv{font-size:15px;font-weight:800}
+  #t td.iv:not(.nearhi):not(.nearlo){background:color-mix(in srgb,var(--acc) 6%,var(--card))}
+  #t .na{color:var(--mute);opacity:.55}
+  #t td.dhi{color:var(--down);font-weight:700} #t td.dlo{color:var(--up);font-weight:700}
+  .ivp{display:inline-block;min-width:54px;padding:1px 7px;border-radius:6px;font-weight:800;text-align:right}
+  .ivp.hi{background:color-mix(in srgb,var(--down) 15%,var(--card));color:var(--down)}
+  .ivp.lo{background:color-mix(in srgb,var(--up) 15%,var(--card));color:var(--up)}
+  .rng{display:inline-flex;align-items:center;gap:7px}
+  .rng .bar{width:76px;height:8px;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--up) 35%,var(--line)),var(--line) 50%,color-mix(in srgb,var(--down) 35%,var(--line)))}
+  .rng .bar i{top:-3px;width:4px;height:14px;background:var(--ink)}
+  .rng b{min-width:44px}
+  .soon{display:inline-block;padding:1px 7px;border-radius:6px;font-weight:800;background:color-mix(in srgb,var(--warn) 18%,var(--card));color:var(--warn)}
+  .qf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .qf button{font-size:13px;font-weight:600;padding:5px 10px}
+  .qf button b{margin-left:4px;font-weight:800}
+  .qf .cnt{margin-left:auto}
+  #hours td.dhi{color:var(--down);font-weight:700} #hours td.dlo{color:var(--up);font-weight:700}
+  @media (max-width:860px){.qf{flex-wrap:nowrap;overflow-x:auto}.qf button{white-space:nowrap;flex:none}.qf .cnt{white-space:nowrap}}
+</style>
 </head>
 <body>
 <header>
@@ -33,8 +63,9 @@
     <div class="row" style="margin-top:10px"><span class="sub" data-en="Download the full history (every hour)">આખી હિસ્ટ્રી (દરેક કલાક) ડાઉનલોડ કરો</span><button id="dl1" data-en="CSV of this script">આ સ્ક્રિપ્ટનું CSV</button></div>
   </section>
   <section class="card">
+    <div class="qf" id="qf"></div>
     <div class="wrap">
-      <table id="t"><thead><tr id="hdr"></tr></thead><tbody id="body"></tbody></table>
+      <table id="t"><thead id="hdr"></thead><tbody id="body"></tbody></table>
     </div>
   </section>
 </main>
@@ -43,22 +74,26 @@
 <script src="common.js"></script>
 <script>
 const SLOTS=['09:30','10:30','11:30','12:00','12:30','13:30','14:30','15:25'];
+// [key, label, group]; a new group starts a thick divider line
+const GROUPS={a:'',b:L('IV now','અત્યારની IV'),c:L('Today, every hour','આજે, દરેક કલાક'),d:L('Last 90 readings','છેલ્લા 90 રીડિંગ્સ'),e:L('Result','રિઝલ્ટ'),f:L('Average daily move % (days)','રોજનો સરેરાશ મૂવ % (દિવસ)')};
 const COLS=[
-  ['s',L('Script','સ્ક્રિપ્ટ')],['iv','IV'],['ivp','IVP'],['ivrk','IV Rank'],['nx',L('Next M','નેક્સ્ટ M')],['chg',L('Change','ફેરફાર')],...SLOTS.map(s=>['h'+s,s]),
-  ['min','Min'],['avg','Avg'],['max','Max'],['pos',L('Range','રેન્જ')],['res',L('Result','રિઝલ્ટ')],['dor','DOR'],
-  ['mv0','Move 2'],['mv1','Move 5'],['mv2','Move 10'],['mv3','Move 120']];
-let rows=[],sortKey='s',sortDir=1,cur=null,curRange='1Y';
+  ['s',L('Script','સ્ક્રિપ્ટ'),'a'],['iv','IV','b'],['ivp','IVP','b'],['ivrk','IV Rank','b'],['nx',L('Next M','નેક્સ્ટ M'),'b'],['chg',L('Change','ફેરફાર'),'b'],...SLOTS.map(s=>['h'+s,s,'c']),
+  ['min','Min','d'],['avg','Avg','d'],['max','Max','d'],['pos',L('Range','રેન્જ'),'d'],['res',L('Date','તારીખ'),'e'],['dor','DOR','e'],
+  ['mv0','2','f'],['mv1','5','f'],['mv2','10','f'],['mv3','120','f']];
+const GS=new Set(COLS.filter((c,i)=>i&&c[2]!==COLS[i-1][2]).map(c=>c[0]));   // first column of each group
+const n2=v=>v==null||v===''||isNaN(+v)?'<span class="na">–</span>':(+v).toFixed(2);   // every figure as 12.00 / 30.00
+const t2=v=>v==null||v===''||isNaN(+v)?'':(+v).toFixed(2);   // same, plain text (CSV, chart)
+let rows=[],sortKey='s',sortDir=1,cur=null,curRange='1Y',qf='all';
 
 getJSON('data/latest.json').then(d=>{
   $('upd').textContent=L('Last update: ','છેલ્લું અપડેટ: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
   rows=d.rows.map(r=>{
-    const o={...r,chg:r.prev!=null?+(r.iv-r.prev).toFixed(2):null,
+    const o={...r,chg:r.prev!=null&&r.iv!=null?+(r.iv-r.prev).toFixed(2):null,
       pos:r.max>r.min?(r.iv-r.min)/(r.max-r.min):null};
     SLOTS.forEach(s=>o['h'+s]=r.day[s]);
     r.mv.forEach((m,i)=>o['mv'+i]=m===''?null:+m);
     return o});
   [...new Set(rows.map(r=>r.sec).filter(Boolean))].sort().forEach(s=>$('sec').add(new Option(s,s)));
-  $('hdr').innerHTML=COLS.map(([k,l])=>`<th data-k="${k}"${TIPS[k]?` title="${TIPS[k]}" style="cursor:help"`:''}>${l}${TIPS[k]?' <span class="mute" style="font-size:10px">ⓘ</span>':''}</th>`).join('');
   render();
   const h=decodeURIComponent(location.hash.slice(1)); if(h) open(h);
 });
@@ -68,33 +103,58 @@ const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when I
   nx:L('Next-month IV, saved only in the last 5 days before expiry.','નેક્સ્ટ મહિનાની IV, ફક્ત એક્સપાયરીના છેલ્લા 5 દિવસમાં સેવ થાય છે.'),
   min:L('Lowest IV of the last 90 readings (9:30 and 3:25).','છેલ્લા 90 રીડિંગ્સ (9:30 અને 3:25) ની સૌથી ઓછી IV.'),avg:L('Average IV of the last 90 readings.','છેલ્લા 90 રીડિંગ્સની સરેરાશ IV.'),max:L('Highest IV of the last 90 readings.','છેલ્લા 90 રીડિંગ્સની સૌથી વધુ IV.'),
   pos:L('Where today\'s IV is between Min (left) and Max (right).','આજની IV, Min (ડાબે) અને Max (જમણે) ની વચ્ચે ક્યાં છે.'),dor:L('Days to result (negative = days since the last result).','રિઝલ્ટ સુધીના દિવસ (માઇનસ = છેલ્લા રિઝલ્ટને કેટલા દિવસ થયા).'),
-  mv0:L('Average move after results (from your Excel).','રિઝલ્ટ પછીનો સરેરાશ મૂવ (તમારી Excel માંથી).')};
-function ivpCell(v){if(v==null)return '';const c=v>=80?'down':v<=20?'up':'';return `<b class="${c}">${f(v)}</b>`}
+  chg:L('Today\'s IV minus the last IV of the previous trading day.','આજની IV માઇનસ ગયા ટ્રેડિંગ દિવસની છેલ્લી IV.'),
+  res:L('Next result date (NSE, BSE and your result list).','આગળની રિઝલ્ટ તારીખ (NSE, BSE અને તમારી રિઝલ્ટ લિસ્ટ).'),
+  mv0:L('Average daily movement % (True Range) of the last 2 trading days.','છેલ્લા 2 ટ્રેડિંગ દિવસનો રોજનો સરેરાશ મૂવ % (True Range).'),
+  mv1:L('Average daily movement % (True Range) of the last 5 trading days.','છેલ્લા 5 ટ્રેડિંગ દિવસનો રોજનો સરેરાશ મૂવ % (True Range).'),
+  mv2:L('Average daily movement % (True Range) of the last 10 trading days.','છેલ્લા 10 ટ્રેડિંગ દિવસનો રોજનો સરેરાશ મૂવ % (True Range).'),
+  mv3:L('Average daily movement % (True Range) of the last 120 trading days.','છેલ્લા 120 ટ્રેડિંગ દિવસનો રોજનો સરેરાશ મૂવ % (True Range).')};
+TIPS.min+=' '+L('Typing / feed slips (e.g. 311 for 31.1) are left out.','ટાઇપ ભૂલ (જેમ કે 31.1 ની જગ્યાએ 311) ગણતરીમાં નથી લીધી.');
+// quick filters above the table
+const QF=[['all',L('All','બધી'),()=>true],['ivhi',L('IVP 80+ (IV costly)','IVP 80+ (IV મોંઘી)'),r=>r.ivp>=80],['ivlo',L('IVP 20 or less (IV cheap)','IVP 20 કે ઓછી (IV સસ્તી)'),r=>r.ivp!=null&&r.ivp<=20],
+  ['nmax',L('Near Max','Max ની નજીક'),r=>r.pos!=null&&r.pos>=.9],['nmin',L('Near Min','Min ની નજીક'),r=>r.pos!=null&&r.pos<=.1],
+  ['up',L('IV up today','આજે IV વધી'),r=>r.chg>0],['dn',L('IV down today','આજે IV ઘટી'),r=>r.chg<0],['res7',L('Result in 7 days','7 દિવસમાં રિઝલ્ટ'),r=>r.dor!=null&&r.dor>=0&&r.dor<=7]];
+function head(){
+  const ar=k=>k===sortKey?(sortDir>0?' ▲':' ▼'):'';
+  let g='',i=0;
+  while(i<COLS.length){const grp=COLS[i][2];let n=0;while(i+n<COLS.length&&COLS[i+n][2]===grp)n++;
+    g+=`<th colspan="${n}" class="${i?'gs':''}">${GROUPS[grp]}</th>`;i+=n}
+  $('hdr').innerHTML='<tr class="grp">'+g+'</tr><tr class="cols">'+COLS.map(([k,l])=>`<th data-k="${k}" class="${GS.has(k)?'gs ':''}${k===sortKey?'sorted':''}"${TIPS[k]?` title="${TIPS[k]}" style="cursor:help"`:''}>${l}${ar(k)}${TIPS[k]&&k!==sortKey?' <span class="mute" style="font-size:10px">ⓘ</span>':''}</th>`).join('')+'</tr>'}
+function ivpCell(v){if(v==null)return n2(v);return `<span class="ivp ${v>=80?'hi':v<=20?'lo':''}">${n2(v)}</span>`}
 function render(){
   const q=$('q').value.trim().toUpperCase(),sec=$('sec').value;
-  const list=rows.filter(r=>(!q||r.s.includes(q))&&(!sec||r.sec===sec));
+  const base=rows.filter(r=>(!q||r.s.includes(q))&&(!sec||r.sec===sec));
+  const test=(QF.find(x=>x[0]===qf)||QF[0])[2],list=base.filter(test);
+  $('qf').innerHTML=QF.map(([k,l,fn])=>`<button data-q="${k}" class="${k===qf?'on':''}">${l}<b>${base.filter(fn).length}</b></button>`).join('')+
+    `<span class="sub cnt">${list.length} / ${rows.length} ${L('scripts','સ્ક્રિપ્ટ')}</span>`;
+  head();
   list.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];
     if(x==null||x==='')return 1; if(y==null||y==='')return -1;
     return (x>y?1:x<y?-1:0)*sortDir});
+  const td=(k,html,c='')=>`<td class="${GS.has(k)?'gs ':''}${c}">${html}</td>`;
   $('body').innerHTML=list.map(r=>{
     const cls=r.pos==null?'':r.pos>=.9?'nearhi':r.pos<=.1?'nearlo':'';
-    const chg=r.chg==null?'':`<span class="${r.chg>0?'up':r.chg<0?'down':'mute'}">${r.chg>0?'+':''}${f(r.chg)}</span>`;
-    const bar=r.pos==null?'':`<span class="bar"><i style="left:${Math.max(0,Math.min(1,r.pos))*57}px"></i></span>`;
-    const dor=r.dor==null?'':r.dor<0?`<span class="mute">${r.dor}</span>`:r.dor;
-    return `<tr data-s="${r.s}"><td>${r.s}</td><td class="iv ${cls}">${f(r.iv)}</td><td>${ivpCell(r.ivp)}</td><td>${f(r.ivrk)}</td><td class="mute">${f(r.nx)}</td><td>${chg}</td>`+
-      SLOTS.map(s=>`<td>${f(r['h'+s])}</td>`).join('')+
-      `<td>${f(r.min)}</td><td>${f(r.avg)}</td><td>${f(r.max)}</td><td>${bar}</td>`+
-      `<td>${r.res?r.res.split('-').reverse().join('-'):''}</td><td>${dor}</td>`+
-      [0,1,2,3].map(i=>`<td>${f(r['mv'+i])}</td>`).join('')+'</tr>'}).join('');
+    const chg=r.chg==null?n2(null):`<b class="${r.chg>0?'up':r.chg<0?'down':'mute'}">${r.chg>0?'+':''}${n2(r.chg)}</b>`;
+    const p=r.pos==null?null:Math.max(0,Math.min(1,r.pos));
+    const bar=p==null?n2(null):`<span class="rng"><span class="bar"><i style="left:calc(${(p*100).toFixed(1)}% - 2px)"></i></span><b>${(p*100).toFixed(2)}%</b></span>`;
+    const dor=r.dor==null?n2(null):r.dor<0?`<span class="mute">${r.dor}</span>`:r.dor<=7?`<span class="soon">${r.dor}</span>`:r.dor;
+    // the day's highest / lowest hourly IV in red / green (only when there are 3+ readings)
+    const hv=SLOTS.map(s=>r['h'+s]).filter(v=>v!=null),dh=hv.length>2?Math.max(...hv):null,dl=hv.length>2?Math.min(...hv):null;
+    return `<tr data-s="${r.s}"><td>${r.s}</td>`+td('iv',n2(r.iv),'iv '+cls)+td('ivp',ivpCell(r.ivp))+td('ivrk',n2(r.ivrk))+td('nx',n2(r.nx),'mute')+td('chg',chg)+
+      SLOTS.map(s=>{const v=r['h'+s];return td('h'+s,n2(v),dh!==dl&&v!=null?(v===dh?'dhi':v===dl?'dlo':''):'')}).join('')+
+      td('min',n2(r.min))+td('avg',n2(r.avg))+td('max',n2(r.max))+td('pos',bar)+
+      td('res',r.res?dmy(r.res):n2(null))+td('dor',dor)+
+      [0,1,2,3].map(i=>td('mv'+i,n2(r['mv'+i]))).join('')+'</tr>'}).join('');
 }
+$('qf').onclick=e=>{const b=e.target.closest('button');if(!b)return;qf=b.dataset.q;render()};
 $('q').oninput=render; $('sec').onchange=render;
-$('hdr').onclick=e=>{const k=e.target.dataset.k;if(!k)return;
+$('hdr').onclick=e=>{const k=e.target.closest('th')?.dataset.k;if(!k)return;
   sortDir=sortKey===k?-sortDir:(k==='s'||k==='res'?1:-1);sortKey=k;render()};
 $('body').onclick=e=>{const tr=e.target.closest('tr');if(tr)open(tr.dataset.s)};
 
 $('dl').onclick=()=>{ 
   const head=['Script','IV','IVP','IVRank','NextMonth','Change',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
-  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.ivp,r.ivrk,r.nx,r.chg,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map(v=>v==null?'':v).join(',')));
+  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.ivp,r.ivrk,r.nx,r.chg,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map((v,i)=>v==null?'':i===18||typeof v!=='number'?v:t2(v)).join(',')));
   save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
 function save(name,text){if(!CANDL)return;const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
@@ -103,8 +163,8 @@ function open(sym){
   getJSON('data/sym/'+safe(sym)+'.json').then(d=>{
     cur=d; location.hash=sym; $('panel').style.display='block';
     const r=rows.find(x=>x.s===sym)||{};
-    $('ptitle').textContent=sym+'  ·  IV '+f(r.iv);
-    $('pinfo').textContent=`IVP ${f(r.ivp)}% · IV Rank ${f(r.ivrk)} · 1Y Low ${f(r.lo1y)} / High ${f(r.hi1y)} · Min ${f(r.min)} · Avg ${f(r.avg)} · Max ${f(r.max)}`+(r.res?` · Result ${r.res.split('-').reverse().join('-')}`:'')+` · ${d.iv.length} readings`;
+    $('ptitle').textContent=sym+'  ·  IV '+t2(r.iv);
+    $('pinfo').textContent=`IVP ${t2(r.ivp)}% · IV Rank ${t2(r.ivrk)} · 1Y Low ${t2(r.lo1y)} / High ${t2(r.hi1y)} · Min ${t2(r.min)} · Avg ${t2(r.avg)} · Max ${t2(r.max)}`+(r.res?` · Result ${r.res.split('-').reverse().join('-')}`:'')+` · ${d.iv.length} readings`;
     $('ranges').innerHTML=['1M','3M','6M','1Y','All'].map(x=>`<button class="${x===curRange?'on':''}" data-r="${x}">${x}</button>`).join('');
     draw(r); hours(d);
     $('panel').scrollIntoView({behavior:'smooth'});
@@ -114,12 +174,16 @@ $('ranges').onclick=e=>{const x=e.target.dataset.r;if(!x||!cur)return;curRange=x
   draw(rows.find(r=>r.s===cur.symbol)||{})};
 $('dl1').onclick=()=>cur&&save(cur.symbol+'_IV.csv','Date,Time,IV\n'+cur.iv.map(([t,v])=>t.replace(' ',',')+','+v).join('\n'));
 
+// same rule as the daily build: a reading over 2.2x or under 0.45x the median of its 10 neighbours is a typing / feed slip
+function noSpikes(a){const v=a.map(p=>p[1]);return a.filter((p,i)=>{if(i===a.length-1)return true;
+  const nb=v.slice(Math.max(0,i-5),i).concat(v.slice(i+1,i+6)).sort((x,y)=>x-y);if(nb.length<4)return true;
+  const m=nb[nb.length>>1];return !(m>0&&(v[i]>2.2*m||v[i]<.45*m))})}
 function draw(r){
   const days={'1M':31,'3M':92,'6M':183,'1Y':366,All:1e5}[curRange];
   const last=new Date(cur.iv.at(-1)[0].slice(0,10));
   const from=new Date(last-days*864e5).toISOString().slice(0,10);
-  const pts=cur.iv.filter(p=>p[0].slice(0,10)>=from);
-  const svg=$('chart'),W=svg.clientWidth||800,H=300,L=40,R=10,T=10,B=24;
+  const pts=noSpikes(cur.iv).filter(p=>p[0].slice(0,10)>=from);
+  const svg=$('chart'),W=svg.clientWidth||800,H=300,L=46,R=10,T=10,B=24;
   if(!pts.length){svg.innerHTML='';return}
   let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));
   [r.min,r.max].forEach(v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}});
@@ -127,10 +191,10 @@ function draw(r){
   const x=i=>L+i*(W-L-R)/Math.max(1,pts.length-1),y=v=>T+(hi-v)*(H-T-B)/(hi-lo);
   const css=getComputedStyle(document.body),acc=css.getPropertyValue('--acc'),mute=css.getPropertyValue('--mute'),line=css.getPropertyValue('--line');
   let g='';
-  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${line}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="${mute}">${v.toFixed(1)}</text>`}
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${line}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="${mute}">${v.toFixed(2)}</text>`}
   const step=Math.max(1,Math.floor(pts.length/6));
   for(let i=0;i<pts.length;i+=step)g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="${mute}">${pts[i][0].slice(2,10).split('-').reverse().join('-')}</text>`;
-  [['min',r.min],['avg',r.avg],['max',r.max]].forEach(([n,v])=>{if(v!=null)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${mute}" stroke-dasharray="4 4"/><text x="${W-R}" y="${y(v)-3}" text-anchor="end" font-size="10" fill="${mute}">${n} ${f(v)}</text>`});
+  [['min',r.min],['avg',r.avg],['max',r.max]].forEach(([n,v])=>{if(v!=null)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${mute}" stroke-dasharray="4 4"/><text x="${W-R}" y="${y(v)-3}" text-anchor="end" font-size="10" fill="${mute}">${n} ${t2(v)}</text>`});
   const nxp=(cur.nx||[]).filter(p=>p[0].slice(0,10)>=from),idx=Object.fromEntries(pts.map((p,i)=>[p[0],i]));
   const nxs=nxp.filter(p=>p[0] in idx);
   if(nxs.length)g+=`<polyline fill="none" stroke="#e8833a" stroke-width="1.8" points="${nxs.map(p=>x(idx[p[0]]).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}"/>`;
@@ -140,7 +204,7 @@ function draw(r){
   svg.onmousemove=e=>{const bx=svg.getBoundingClientRect();const px=(e.clientX-bx.left)*W/bx.width;
     const i=Math.max(0,Math.min(pts.length-1,Math.round((px-L)/(W-L-R)*(pts.length-1))));
     const tx=Math.min(x(i)+8,W-150);
-    $('tip').innerHTML=`<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H-B}" stroke="${mute}"/><circle cx="${x(i)}" cy="${y(pts[i][1])}" r="4" fill="${acc}"/><text x="${tx}" y="${T+14}" font-size="12" fill="currentColor">${pts[i][0].split(' ')[0].split('-').reverse().join('-')} ${pts[i][0].split(' ')[1]} · ${f(pts[i][1])}</text>`};
+    $('tip').innerHTML=`<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H-B}" stroke="${mute}"/><circle cx="${x(i)}" cy="${y(pts[i][1])}" r="4" fill="${acc}"/><text x="${tx}" y="${T+14}" font-size="12" fill="currentColor">${pts[i][0].split(' ')[0].split('-').reverse().join('-')} ${pts[i][0].split(' ')[1]} · ${t2(pts[i][1])}</text>`};
   svg.onmouseleave=()=>$('tip').innerHTML='';
 }
 function hours(d){
@@ -148,7 +212,9 @@ function hours(d){
   (d.nx||[]).forEach(([t,v])=>{(nxDay[t.slice(0,10)]??={})[t.slice(11)]=v});
   const ds=Object.keys(byDay).sort().reverse().slice(0,10);
   $('hours').innerHTML='<tr><th>'+L('Date','તારીખ')+'</th>'+SLOTS.map(s=>`<th>${s}</th>`).join('')+'</tr>'+
-    ds.map(dd=>`<tr><td>${dd.split('-').reverse().join('-')}</td>`+SLOTS.map(s=>`<td>${f(byDay[dd][s])}${nxDay[dd]?.[s]!=null?` <span class="mute">/ ${f(nxDay[dd][s])}</span>`:''}</td>`).join('')+'</tr>').join('');
+    ds.map(dd=>{const hv=Object.values(byDay[dd]),dh=hv.length>2?Math.max(...hv):null,dl=hv.length>2?Math.min(...hv):null;
+      return `<tr><td>${dd.split('-').reverse().join('-')}</td>`+SLOTS.map(s=>{const v=byDay[dd][s];
+        return `<td class="${dh!==dl&&v!=null?(v===dh?'dhi':v===dl?'dlo':''):''}">${v==null?'<span class="mute">–</span>':t2(v)}${nxDay[dd]?.[s]!=null?` <span class="mute">/ ${t2(nxDay[dd][s])}</span>`:''}</td>`}).join('')+'</tr>'}).join('');
 }
 </script>
 </body>
