@@ -360,17 +360,51 @@ def mwpl(today, ban_syms):
         return None
     day, cur = got[0]
     prev = got[1][1] if len(got) > 1 else {}
+    live, live_t = live_oi(day)
     rows = []
     for s_, u in cur.items():
         inban = s_ in ban_syms
-        if u < 75 and not inban:
+        lu = None
+        if s_ in live:
+            lu = round(u * live[s_], 1)
+        if max(u, lu or 0) < 75 and not inban:
             continue
         p = prev.get(s_)
-        rows.append({'s': s_, 'u': u, 'p': p, 'chg': round(u - p, 1) if p is not None else None, 'ban': inban})
-    rows.sort(key=lambda r: -r['u'])
-    print('MWPL', day, 'rows', len(cur), 'watch', len(rows))
+        rows.append({'s': s_, 'u': u, 'p': p, 'chg': round(u - p, 1) if p is not None else None, 'ban': inban, 'lu': lu})
+    rows.sort(key=lambda r: -(r['lu'] if r['lu'] is not None else r['u']))
+    print('MWPL', day, 'rows', len(cur), 'watch', len(rows), 'live', len(live), live_t)
     return {'date': day.isoformat(), 'prev': got[1][0].isoformat() if len(got) > 1 else None,
-            'in': BAN_IN, 'out': BAN_OUT, 'rows': rows}
+            'in': BAN_IN, 'out': BAN_OUT, 'rows': rows, 'live_t': live_t}
+
+
+def live_oi(file_day):
+    """Live OI from NSE (OI spurts). Returns {symbol: latest OI / OI at the close of file_day}, time.
+    Used only while the NSE end-of-day file is from the previous trading day, i.e. during the market.
+    NSE's file uses delta-based (future-equivalent) OI; this live ratio uses plain OI, so it is an estimate."""
+    nse('https://nsearchives.nseindia.com/content/fo/fo_secban.csv')   # make sure the cookies are set
+    try:
+        r = S.get('https://www.nseindia.com/api/live-analysis-oi-spurts-underlyings', timeout=25,
+                  headers={'Accept': 'application/json', 'Referer': 'https://www.nseindia.com/market-data/oi-spurts'})
+        j = r.json()
+        prev_day = dt.datetime.strptime(j['prevTradingDate'], '%d-%b-%Y').date()
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        print('live OI: not available')
+        return {}, None
+    if prev_day != file_day:       # after the close the file is already today's: nothing to add
+        return {}, None
+    out = {}
+    for x in j.get('data') or []:
+        try:
+            if float(x['prevOI']) > 0:
+                out[x['symbol']] = float(x['latestOI']) / float(x['prevOI'])
+        except (KeyError, TypeError, ValueError):
+            pass
+    t = j.get('timestamp', '')
+    try:
+        t = dt.datetime.strptime(t, '%d-%b-%Y %H:%M:%S').strftime('%Y-%m-%d %H:%M')
+    except ValueError:
+        pass
+    return out, t
 
 
 # ---------------------------------------------------------------- events
