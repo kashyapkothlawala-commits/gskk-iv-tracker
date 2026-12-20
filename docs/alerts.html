@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trap Alerts · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<title>Trap, News &amp; Ban Alerts · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
 <style>
   .lv3{--lc:var(--down)} .lv2{--lc:var(--warn)} .lv1{--lc:var(--acc)} .lv0{--lc:var(--up)}
@@ -37,17 +37,17 @@
   .mw{position:relative;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
   .mw i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
   .mw s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.45}
-  .tabbar{position:sticky;top:var(--hh,58px);z-index:4;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--bg);padding:4px 0}
+  .tabbar{position:sticky;top:var(--hh,58px);z-index:4;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;background:var(--bg);padding:4px 0}
   .tabbar button{padding:10px 8px;font-weight:600;font-size:13.5px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tabbar button b{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:12px;font-weight:700}
   .tabbar button.on b{background:rgba(255,255,255,.25);color:#fff}
   [data-pane]{display:none} [data-pane].show{display:block} .grid[data-pane].show{display:grid}
   .why{columns:2;column-gap:24px}
   @media (max-width:860px){body.app>header{position:static}.tabbar{top:0}}
-  @media (max-width:700px){.tabbar{grid-template-columns:repeat(2,1fr)}.tabbar button{padding:8px 6px;font-size:12.5px}.why li:nth-child(n+4){display:none}.lab{font-size:17px}.meter{gap:12px}.why{columns:1}.score{width:84px;height:84px}.score b{font-size:24px}}
+  @media (max-width:700px){.tabbar{grid-template-columns:repeat(6,1fr)}.tabbar button{grid-column:span 2}.tabbar button:nth-child(-n+2){grid-column:span 3}.tabbar button{padding:8px 6px;font-size:12.5px}.why li:nth-child(n+4){display:none}.lab{font-size:17px}.meter{gap:12px}.why{columns:1}.score{width:84px;height:84px}.score b{font-size:24px}}
 </style></head>
 <body>
-<header><div><h1 data-en="Trap &amp; News Alerts">ટ્રેપ અને ન્યૂઝ એલર્ટ</h1><div class="sub" id="upd"></div></div>
+<header><div><h1 data-en="Trap, News &amp; Ban Alerts">ટ્રેપ, ન્યૂઝ અને બેન એલર્ટ</h1><div class="sub" id="upd"></div></div>
 <nav><a href="index.html">IV</a><a href="alerts.html" class="on">Alerts</a></nav>
 <div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…">
 <select id="lv"><option value="1" data-en="All alerts">બધા એલર્ટ</option><option value="2" data-en="Caution and above">સાવધાન અને ઉપર</option><option value="3" data-en="High risk only">ફક્ત હાઈ રિસ્ક</option></select>
@@ -57,15 +57,14 @@
 <div class="tabbar" id="tabs">
   <button data-tab="traps"><span data-en="⚠ Trap alerts">⚠ ટ્રેપ એલર્ટ</span> <b id="cT"></b></button>
   <button data-tab="news"><span data-en="📰 News">📰 ન્યૂઝ</span> <b id="cN"></b></button>
+  <button data-tab="ban"><span data-en="⛔ Ban list">⛔ બેન લિસ્ટ</span> <b id="cB"></b></button>
   <button data-tab="markets"><span data-en="🌍 World markets">🌍 દુનિયાના માર્કેટ</span></button>
-  <button data-tab="events"><span data-en="📅 Events &amp; ban list">📅 ઇવેન્ટ અને બેન લિસ્ટ</span> <b id="cE"></b></button>
+  <button data-tab="events"><span data-en="📅 Events">📅 ઇવેન્ટ</span> <b id="cE"></b></button>
 </div>
 <section class="card" data-pane="markets"><h3 data-en="World markets">દુનિયાના માર્કેટ</h3><div class="tiles" id="mk"></div><div class="note" id="mkn"></div></section>
-<div class="grid" data-pane="events">
-  <section class="card"><h3 data-en="Coming events (next 3 weeks)">આવતી ઇવેન્ટ (3 અઠવાડિયા)</h3><div id="ev"></div></section>
-  <section class="card"><h3 data-en="F&amp;O ban list (NSE)">F&amp;O બેન લિસ્ટ (NSE)</h3><div id="ban"></div>
+<section class="card" data-pane="events"><h3 data-en="Coming events (next 3 weeks)">આવતી ઇવેન્ટ (3 અઠવાડિયા)</h3><div id="ev"></div></section>
+<section class="card" data-pane="ban"><h3 data-en="F&amp;O ban list (NSE)">F&amp;O બેન લિસ્ટ (NSE)</h3><div id="ban"></div>
     <div class="note" data-en="Stocks in the ban period: no new F&amp;O positions, only closing. Opening a new position is penalised, and these stocks often move sharply.">બેન પિરિયડના સ્ટોક: નવી F&amp;O પોઝિશન નહીં, ફક્ત કાપી શકાય. નવી પોઝિશન પર પેનલ્ટી લાગે, અને આ સ્ટોકમાં ઘણીવાર ઝડપી મૂવ આવે.</div></section>
-</div>
 <section class="card" data-pane="traps"><h3 data-en="Trap alerts: indices and F&amp;O stocks">ટ્રેપ એલર્ટ: ઇન્ડેક્સ અને F&amp;O સ્ટોક</h3><div class="sub" style="padding:2px 14px 0" id="tn"></div>
   <div class="chips" id="tk"></div><div id="traps"></div></section>
 <section class="card" data-pane="news"><h3 data-en="News that can move the market">માર્કેટ હલાવી શકે એવા સમાચાર</h3>
@@ -171,7 +170,8 @@ showTab(TAB);
 function counts(){const lv=+$('lv').value;
   $('cT').textContent=trapRows().filter(r=>r.alerts.some(a=>a.lvl>=lv)).length;
   $('cN').textContent=((N&&N.news)||[]).filter(n=>n.lvl>=Math.max(lv,2)).length;
-  $('cE').textContent=((N&&N.events)||[]).length+((N&&N.ban&&N.ban.syms.length)||0)+((N&&N.mwpl&&N.mwpl.rows.filter(r=>!r.ban&&r.u>=90).length)||0)}
+  $('cE').textContent=((N&&N.events)||[]).length;
+  $('cB').textContent=((N&&N.ban&&N.ban.syms.length)||0)+((N&&N.mwpl&&N.mwpl.rows.filter(r=>!r.ban&&(r.lu!=null?r.lu:r.u)>=90).length)||0)}
 function drawAll(){counts();drawRisk();drawMarkets();drawEvents();drawTraps();drawNews();
   $('upd').textContent=N?L('News & world markets updated ','ન્યૂઝ અને દુનિયાના માર્કેટ અપડેટ: ')+dmy(N.updated)+' '+N.updated.slice(11)+' IST':''}
 async function load(){

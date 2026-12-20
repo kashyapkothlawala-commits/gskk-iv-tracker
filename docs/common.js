@@ -17,7 +17,7 @@ function applyLang(root=document){
     sheets:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
     vsheet:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16M13 9v11M18 9v11"/>',
     admin:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>'};
-  const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),movement:L('Movement','મૂવમેન્ટ'),sector:L('Sector Movement','સેક્ટર મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),alerts:L('Trap & News Alerts','ટ્રેપ અને ન્યૂઝ એલર્ટ'),sheets:L('Excel Sheets','એક્સેલ શીટ'),'vol-sheet':L('VOL Sheet','VOL શીટ'),'jodi-sheet':L('JODI Sheet','જોડી શીટ'),'move-sheet':L('Movement Sheet','મૂવમેન્ટ શીટ'),admin:L('Admin','એડમિન')};
+  const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),movement:L('Movement','મૂવમેન્ટ'),sector:L('Sector Movement','સેક્ટર મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),alerts:L('Trap, News & Ban Alerts','ટ્રેપ, ન્યૂઝ અને બેન એલર્ટ'),sheets:L('Excel Sheets','એક્સેલ શીટ'),'vol-sheet':L('VOL Sheet','VOL શીટ'),'jodi-sheet':L('JODI Sheet','જોડી શીટ'),'move-sheet':L('Movement Sheet','મૂવમેન્ટ શીટ'),admin:L('Admin','એડમિન')};
   const page=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
   const side=document.createElement('aside');side.className='side';
   side.innerHTML='<div class="brand"><img src="logo.svg?v=5" alt="GSKK"><div>GSKK VolEdge<small>'+L('NSE F&amp;O volatility','NSE F&amp;O વોલેટિલિટી')+'</small></div></div>'+
