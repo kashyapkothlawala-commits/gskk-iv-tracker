@@ -48,7 +48,7 @@
   #t tr.secrow td{position:static;max-width:none;width:auto;overflow:visible;background:color-mix(in srgb,var(--acc) 13%,var(--card))!important;color:var(--acc);font-weight:800;font-size:13px;letter-spacing:.04em;padding:6px 12px;cursor:default;box-shadow:none;text-align:left}
   #t tr.secrow td span{position:sticky;left:12px;display:inline-block}
   #t tr.secrow td small{color:var(--mute);font-weight:600;letter-spacing:0;margin-left:8px}
-  #t thead th .wb{padding:0 7px;font-size:11px;margin-left:6px;line-height:18px;border-radius:5px}
+  #t thead th .wb{padding:0 6px;font-size:11px;margin-left:3px;line-height:18px;border-radius:5px}#t thead th .wb:first-of-type{margin-left:8px}
   td.skip{color:var(--mute);text-decoration:line-through}
   .qb{cursor:help;display:inline-block;margin-left:4px;padding:0 4px;border-radius:4px;font-size:10px;font-weight:800;line-height:14px;vertical-align:2px;text-decoration:none}.qb.qf{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}.qb.ql{background:#f59e0b;color:#fff}
   /* script detail opens as a pop-up over the table; Esc or ✕ closes it */
@@ -100,8 +100,8 @@
 const SLOTS=['09:30','10:30','11:30','12:00','12:30','13:30','14:30','15:25'];
 // [key, label, group]; a new group starts a thick divider line
 // order asked for: Script · IV · IV now · Last 90 / 30 days · Average daily move · Today every hour · Result
-let WIN=+(localStorage.ivwin||90);   // Min / Avg / Max of the last 90 or 30 trading days
-const GROUPS={a:'',i:'',b:L('IV now','અત્યારની IV'),d:()=>L('Last '+WIN+' days','છેલ્લા '+WIN+' દિવસ')+[90,30].map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${w}</button>`).join(''),
+let WIN=[30,60,90,120,360].includes(+localStorage.ivwin)?+localStorage.ivwin:90;   // Min / Avg / Max of the last 30 / 60 / 90 / 120 / 360 trading days
+const GROUPS={a:'',i:'',b:L('IV now','અત્યારની IV'),d:()=>L('Last '+WIN+' days','છેલ્લા '+WIN+' દિવસ')+[30,60,90,120,360].map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${w}</button>`).join(''),
   f:L('Average daily move % (days)','રોજનો સરેરાશ મૂવ % (દિવસ)'),c:L('Today, every hour','આજે, દરેક કલાક'),e:L('Result','રિઝલ્ટ')};
 const COLS=[
   ['s',L('Script','સ્ક્રિપ્ટ'),'a'],['iv','IV','i'],['ivp','IVP','b'],['ivrk','IV Rank','b'],['nx',L('Next M','નેક્સ્ટ M'),'b'],['chg',L('Change','ફેરફાર'),'b'],
@@ -153,9 +153,9 @@ const QF=[['all',L('All','બધી'),()=>true,L('Every script.','બધી સ�
   ['dn',L('IV down today','આજે IV ઘટી'),r=>r.chg<0,L('Today\'s IV is lower than the last IV of the previous trading day (Change is minus).','આજની IV ગયા ટ્રેડિંગ દિવસની છેલ્લી IV કરતાં ઓછી છે (ફેરફાર માઇનસ).')],
   ['res7',L('Result in 7 days','7 દિવસમાં રિઝલ્ટ'),r=>r.dor!=null&&r.dor>=0&&r.dor<=7,L('The company\'s result comes in the next 7 days (DOR 0 to 7).','કંપનીનું રિઝલ્ટ આવતા 7 દિવસમાં છે (DOR 0 થી 7).')]];
 const esc=t=>String(t).replace(/"/g,'&quot;');
-// Min / Avg / Max / Range for the chosen window (30 comes with the next data run; until then it shows –)
+// Min / Avg / Max / Range for the chosen window of trading days (from the summary's 'w'; older summaries only have 90 / 30)
 function setWin(w){WIN=w;localStorage.ivwin=w;
-  rows.forEach(o=>{['min','avg','max'].forEach(k=>o[k]=w===30?o[k+'30']:o[k+'90']);
+  rows.forEach(o=>{const x=(o.w||{})[w];['min','avg','max'].forEach((k,i)=>o[k]=x?x[i]:w===30?o[k+'30']:w===90?o[k+'90']:null);
     o.pos=o.max!=null&&o.max>o.min?(o.iv-o.min)/(o.max-o.min):null});
   ['min','avg','max'].forEach(k=>TIPS[k]=TIPS[k].replace(/\d+ (days|દિવસ)/,w+' $1'));render()}
 function head(){
