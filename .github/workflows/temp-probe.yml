@@ -1,0 +1,37 @@
+name: TEMP probe live oi
+on:
+  push:
+    branches: [claude/project-thread-rdnf8e]
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import requests, json
+          s = requests.Session(); s.headers.update({'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36','Accept':'application/json,*/*','Referer':'https://www.nseindia.com/market-data/oi-spurts'})
+          s.get('https://www.nseindia.com/', timeout=20); s.get('https://www.nseindia.com/market-data/oi-spurts', timeout=20)
+          for u in ['https://www.nseindia.com/api/live-analysis-oi-spurts-underlyings',
+                    'https://www.nseindia.com/api/live-analysis-oi-spurts-contracts',
+                    'https://www.nseindia.com/api/snapshot-derivatives-equity?index=futures',
+                    'https://www.nseindia.com/api/securities-in-ban',
+                    'https://www.nseindia.com/api/mwpl']:
+              try:
+                  r = s.get(u, timeout=25); print('==', u, r.status_code, len(r.content))
+                  j = r.json()
+                  def show(x, d=0):
+                      if isinstance(x, dict):
+                          print(' '*d, 'keys', list(x)[:30])
+                          for k, v in list(x.items())[:6]:
+                              if isinstance(v, (list, dict)): print(' '*d, k); show(v, d+2)
+                              else: print(' '*d, k, '=', str(v)[:120])
+                      elif isinstance(x, list):
+                          print(' '*d, 'list', len(x))
+                          if x: show(x[0], d+2)
+                  show(j)
+                  if 'oi-spurts-underlyings' in u:
+                      rows = j.get('data') or []
+                      for r_ in rows:
+                          if r_.get('symbol') in ('SAIL','AMBUJACEM','LICHSGFIN','MANAPPURAM'): print(json.dumps(r_))
+              except Exception as e: print('ERR', u, type(e).__name__, str(e)[:200])
+          PY
