@@ -10,6 +10,7 @@ next month is saved too, and on expiry day only the next month is used.
 """
 import datetime as dt
 import json
+import math
 import os
 import sys
 import time
@@ -29,6 +30,12 @@ DRY_RUN = bool(os.environ.get('DRY_RUN'))  # test: print only, save nothing
 NEXT_DAYS = int(os.environ.get('NEXT_DAYS', '5'))
 SLOTS = ['09:30', '10:30', '11:30', '12:00', '12:30', '13:30', '14:30', '15:25']
 INDEX_TOKENS = {'NIFTY': '99926000', 'BANKNIFTY': '99926009'}
+# other NSE index options: spot token looked up in the scrip master by the index name
+NSE_INDEX_NAMES = {'FINNIFTY': 'Nifty Fin Service', 'MIDCPNIFTY': 'NIFTY MID SELECT', 'NIFTYNXT50': 'Nifty Next 50'}
+# BSE index options (BFO). Angel's option greeks are NSE only, so their IV is worked out here
+# with Black-Scholes from the ATM CE / PE price.
+BSE_INDEX = ('SENSEX', 'BANKEX')
+RATE = float(os.environ.get('IV_RATE', '0.065'))
 VIX_TOKEN = '99926017'
 GREEK_GAP = float(os.environ.get('GREEK_GAP_SEC', '1.1'))  # stay under the API rate limit
 
@@ -116,6 +123,8 @@ def load_master():
     eq = {}
     opt_tok = {}                  # (name, expiry, strike, 'CE'/'PE') -> NFO token
     lots = {}                     # name -> lot size (for the strategy builder)
+    idx_tok = {}                  # index name -> NSE / BSE index token
+    bfo = {'exp': defaultdict(set), 'tok': {}, 'spot': {}}   # SENSEX / BANKEX options
     fut_tok = {}                  # (name, expiry) -> NFO futures token (for OI buildup)
     for r in rows:
         seg, typ = r.get('exch_seg'), r.get('instrumenttype')
@@ -139,9 +148,28 @@ def load_master():
                 fut_tok[(r['name'], e)] = r['token']
         elif seg == 'NSE' and r.get('symbol', '').endswith('-EQ'):
             eq[r['name']] = r['token']
+        elif seg in ('NSE', 'BSE') and typ == 'AMXIDX':
+            idx_tok[(seg, r.get('name', '').upper())] = r['token']
+        elif seg == 'BFO' and r.get('name') in BSE_INDEX and typ in ('OPTIDX', 'FUTIDX'):
+            try:
+                e = dt.datetime.strptime(r['expiry'], '%d%b%Y').date()
+            except (KeyError, ValueError):
+                continue
+            if e < today:
+                continue
+            if typ == 'FUTIDX':
+                bfo['exp'][r['name']].add(e)   # futures expiries == monthly expiries
+            else:
+                try:
+                    bfo['tok'][(r['name'], e, float(r['strike']), r['symbol'][-2:])] = r['token']   # raw strike, scaled below
+                except (KeyError, ValueError):
+                    pass
     names = sorted(n for n in opts if n in expiries)
     for n in names:
-        spot[n] = INDEX_TOKENS.get(n) or eq.get(n)
+        spot[n] = INDEX_TOKENS.get(n) or idx_tok.get(('NSE', NSE_INDEX_NAMES.get(n, '').upper())) or eq.get(n)
+    for n in BSE_INDEX:
+        bfo['spot'][n] = idx_tok.get(('BSE', n))
+    load_master.bfo = bfo
     return names, expiries, spot, opt_tok, lots, fut_tok
 
 
@@ -204,6 +232,66 @@ def atm_iv(chain, spot_price):
     if v < 3:   # API gave a fraction, convert to percent
         v *= 100
     return round(v, 2), strike
+
+
+def bs_price(cp, s, k, t, v, r=RATE):
+    if t <= 0 or v <= 0:
+        return max(0.0, (s - k) if cp == 'CE' else (k - s))
+    d1 = (math.log(s / k) + (r + v * v / 2) * t) / (v * math.sqrt(t))
+    d2 = d1 - v * math.sqrt(t)
+    n = lambda x: 0.5 * (1 + math.erf(x / math.sqrt(2)))
+    return s * n(d1) - k * math.exp(-r * t) * n(d2) if cp == 'CE' else k * math.exp(-r * t) * n(-d2) - s * n(-d1)
+
+
+def bs_iv(cp, price, s, k, t):
+    """implied volatility in % by bisection, None if the price is outside what any IV can give"""
+    lo, hi = 0.01, 3.0
+    if not (bs_price(cp, s, k, t, lo) < price < bs_price(cp, s, k, t, hi)):
+        return None
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        if bs_price(cp, s, k, t, mid) < price:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2 * 100
+
+
+def bse_index_iv(api, ts, today, now):
+    """SENSEX / BANKEX ATM IV (CE + PE average) from BFO option prices. Never stops the NSE run."""
+    bfo = getattr(load_master, 'bfo', None)
+    if not bfo:
+        return 0
+    spots = api.ltp({'BSE': [t for t in bfo['spot'].values() if t]})
+    saved = 0
+    for n in BSE_INDEX:
+        sp = spots.get(bfo['spot'].get(n) or '')
+        exp, nxt = pick_expiries(bfo['exp'][n], today)
+        if not sp or not exp:
+            print('no BSE index data for', n); continue
+        save(n, ts, round(sp, 2), 'px')
+        for key, e in (('iv', exp), ('nx', nxt)):
+            if not e:
+                continue
+            raw = sorted({k for (m, x, k, _c) in bfo['tok'] if m == n and x == e})
+            if not raw:
+                continue
+            # strikes in the master are in paise for NFO; pick the scale that puts the strikes around the spot
+            sc = min((100, 1, 10000), key=lambda f: abs(math.log(max(raw[len(raw) // 2] / f, 1e-9) / sp)))
+            kr = min(raw, key=lambda x: abs(x / sc - sp))
+            k = kr / sc
+            ce, pe = bfo['tok'].get((n, e, kr, 'CE')), bfo['tok'].get((n, e, kr, 'PE'))
+            px = api.ltp({'BFO': [t for t in (ce, pe) if t]})
+            close = dt.datetime.combine(e, dt.time(15, 30), tzinfo=IST)
+            t = max((close - now).total_seconds(), 60) / (365 * 86400)
+            ivs = [v for v in (bs_iv('CE', px.get(ce or ''), sp, k, t) if px.get(ce or '') else None,
+                               bs_iv('PE', px.get(pe or ''), sp, k, t) if px.get(pe or '') else None) if v]
+            if ivs:
+                save(n, ts, round(sum(ivs) / len(ivs), 2), key)
+                saved += key == 'iv'
+            if key == 'iv' and px.get(ce or '') and px.get(pe or ''):
+                save(n, ts, round(px[ce] + px[pe], 2), 'st')
+    return saved
 
 
 def current_slot(now):
@@ -331,6 +419,11 @@ def main():
             oi_snapshot.collect(api, ts, atm, opt_tok, fut_tok, chains, quotes, spot_tok, dry=DRY_RUN)
         except Exception as ex:  # noqa: BLE001
             print('OI snapshot failed:', repr(ex))
+    try:
+        ok_bse = bse_index_iv(api, ts, today, dt.datetime.now(IST))
+        print('BSE index IV saved:', ok_bse)
+    except Exception as ex:  # noqa: BLE001
+        print('BSE index IV failed:', repr(ex))
     print('saved %d scripts for %s, straddles %d' % (ok, ts, len(want)))
     if ok == 0:
         sys.exit(1)

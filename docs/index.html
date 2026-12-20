@@ -9,6 +9,7 @@
 
 <style>
   /* ---- IV table: clear groups, 2-decimal numbers lined up ---- */
+  #sec{max-width:230px}
   #t th,#t td{padding:7px 11px}
   #t td{font-size:14px}
   #t thead tr.grp th{top:0;height:28px;padding:4px 11px;font-size:11px;text-align:center;cursor:default;color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--soft));border-bottom:0;letter-spacing:.06em}
@@ -104,16 +105,18 @@ const COLS=[
 const GS=new Set(COLS.filter((c,i)=>i&&c[2]!==COLS[i-1][2]).map(c=>c[0]));   // first column of each group
 const n2=v=>v==null||v===''||isNaN(+v)?'<span class="na">–</span>':(+v).toFixed(2);   // every figure as 12.00 / 30.00
 const t2=v=>v==null||v===''||isNaN(+v)?'':(+v).toFixed(2);   // same, plain text (CSV, chart)
-let rows=[],sortKey='s',sortDir=1,cur=null,curRange='1Y',qf='all',bySec=localStorage.ivbysec!=='0';
+let rows=[],sortKey='ord',sortDir=1,cur=null,curRange='1Y',qf='all',bySec=localStorage.ivbysec!=='0';
 
 getJSON('data/latest.json').then(d=>{
   $('upd').textContent=L('Last update: ','છેલ્લું અપડેટ: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
   rows=d.rows.map(r=>{
-    const o={...r,chg:r.prev!=null&&r.iv!=null?+(r.iv-r.prev).toFixed(2):null,min90:r.min,avg90:r.avg,max90:r.max,sec:r.sec||L('OTHER','અન્ય')};
+    const o={...r,chg:r.prev!=null&&r.iv!=null?+(r.iv-r.prev).toFixed(2):null,min90:r.min,avg90:r.avg,max90:r.max,sec:r.seg||r.sec||L('OTHER','અન્ય'),ord:r.ord??9999};
     SLOTS.forEach(s=>o['h'+s]=r.day[s]);
     r.mv.forEach((m,i)=>o['mv'+i]=m===''?null:+m);
     return o});
-  [...new Set(rows.map(r=>r.sec).filter(Boolean))].sort().forEach(s=>$('sec').add(new Option(s+' ('+rows.filter(r=>r.sec===s).length+')',s)));
+  // segments in their set order (indices first), not A-Z
+  const so={};rows.forEach(r=>so[r.sec]=Math.min(so[r.sec]??1e9,r.ord));
+  [...new Set(rows.map(r=>r.sec).filter(Boolean))].sort((a,b)=>so[a]-so[b]||(a<b?-1:1)).forEach(s=>$('sec').add(new Option(s+' ('+rows.filter(r=>r.sec===s).length+')',s)));
   setWin(WIN);
   const h=decodeURIComponent(location.hash.slice(1)); if(h) open(h);
 });
@@ -164,7 +167,10 @@ function render(){
   list.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];
     if(x==null||x==='')return 1; if(y==null||y==='')return -1;
     return (x>y?1:x<y?-1:0)*sortDir});
-  if(bySec)list.sort((a,b)=>a.sec<b.sec?-1:a.sec>b.sec?1:0);   // stable: keeps the chosen order inside each sector
+  // sector-wise: segments in their set order (indices first); inside a segment, peers stay next to each other
+  // (or the column you sorted by)
+  const so={};rows.forEach(r=>so[r.sec]=Math.min(so[r.sec]??1e9,r.ord));
+  if(bySec)list.sort((a,b)=>so[a.sec]-so[b.sec]||(a.sec<b.sec?-1:a.sec>b.sec?1:0));
   const cnt={};list.forEach(r=>cnt[r.sec]=(cnt[r.sec]||0)+1);let lastSec=null;
   const td=(k,html,c='')=>`<td class="${GS.has(k)?'gs ':''}${c}">${html}</td>`;
   $('body').innerHTML=list.map(r=>{
@@ -187,7 +193,8 @@ $('qf').onclick=e=>{const b=e.target.closest('button');if(!b)return;
 $('q').oninput=render; $('sec').onchange=render;
 $('hdr').onclick=e=>{const w=e.target.closest('[data-w]');if(w){setWin(+w.dataset.w);return}
   const k=e.target.closest('th')?.dataset.k;if(!k)return;
-  sortDir=sortKey===k?-sortDir:(k==='s'||k==='res'?1:-1);sortKey=k;render()};
+  const d0=k==='s'||k==='res'?1:-1;   // 1st click: sort, 2nd: reverse, 3rd: back to segment / peer order
+  if(sortKey===k&&sortDir===-d0){sortKey='ord';sortDir=1}else{sortDir=sortKey===k?-sortDir:d0;sortKey=k}render()};
 $('body').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;
   if(tr.dataset.sec!=null)return;   // sector heading: a label only (pick a sector from the sector list at the top)
   open(tr.dataset.s)};
