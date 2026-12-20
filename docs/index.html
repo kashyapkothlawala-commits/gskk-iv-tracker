@@ -144,10 +144,10 @@ TIPS.min+=' '+L('Typing / feed slips (e.g. 311 for 31.1) are left out.','ટા�
 // quick filters above the table
 // [key, label, test, what it means (shown when the mouse is over the button)]
 const QF=[['all',L('All','બધી'),()=>true,L('Every script.','બધી સ્ક્રિપ્ટ.')],
-  ['ivhi',L('IVP 80+ (IV costly)','IVP 80+ (IV મોંઘી)'),r=>r.ivp>=80,L('IV Percentile 80 or more: today\'s IV is higher than on 80% of the days of the last year. Options are costly.','IV પર્સેન્ટાઇલ 80 કે વધુ: આજની IV છેલ્લા 1 વર્ષના 80% દિવસો કરતાં વધારે છે. ઓપ્શન મોંઘા છે.')],
-  ['ivlo',L('IVP 20 or less (IV cheap)','IVP 20 કે ઓછી (IV સસ્તી)'),r=>r.ivp!=null&&r.ivp<=20,L('IV Percentile 20 or less: today\'s IV is lower than on 80% of the days of the last year. Options are cheap.','IV પર્સેન્ટાઇલ 20 કે ઓછી: આજની IV છેલ્લા 1 વર્ષના 80% દિવસો કરતાં ઓછી છે. ઓપ્શન સસ્તા છે.')],
-  ['nmax',L('Near Max','Max ની નજીક'),r=>r.pos!=null&&r.pos>=.9,()=>L('Today\'s IV is in the top 10% of the Min–Max range of the last '+WIN+' days (Range 90% or more).','આજની IV છેલ્લા '+WIN+' દિવસની Min–Max રેન્જના ઉપરના 10% માં છે (રેન્જ 90% કે વધુ).')],
-  ['nmin',L('Near Min','Min ની નજીક'),r=>r.pos!=null&&r.pos<=.1,()=>L('Today\'s IV is in the bottom 10% of the Min–Max range of the last '+WIN+' days (Range 10% or less).','આજની IV છેલ્લા '+WIN+' દિવસની Min–Max રેન્જના નીચેના 10% માં છે (રેન્જ 10% કે ઓછી).')],
+  ['ivhi',L('IV costly (IVP ≥80)','IV મોંઘી (IVP ≥80)'),r=>r.ivp>=80,L('IV Percentile 80 or more: today\'s IV is higher than on 80% of the days of the last year. Options are costly.','IV પર્સેન્ટાઇલ 80 કે વધુ: આજની IV છેલ્લા 1 વર્ષના 80% દિવસો કરતાં વધારે છે. ઓપ્શન મોંઘા છે.')],
+  ['ivlo',L('IV cheap (IVP ≤20)','IV સસ્તી (IVP ≤20)'),r=>r.ivp!=null&&r.ivp<=20,L('IV Percentile 20 or less: today\'s IV is lower than on 80% of the days of the last year. Options are cheap.','IV પર્સેન્ટાઇલ 20 કે ઓછી: આજની IV છેલ્લા 1 વર્ષના 80% દિવસો કરતાં ઓછી છે. ઓપ્શન સસ્તા છે.')],
+  ['nmax',()=>L('IV near '+WIN+'-day high','IV '+WIN+' દિવસની ટોચ નજીક'),r=>r.pos!=null&&r.pos>=.9,()=>L('Today\'s IV is in the top 10% of the Min–Max range of the last '+WIN+' days (Range 90% or more).','આજની IV છેલ્લા '+WIN+' દિવસની Min–Max રેન્જના ઉપરના 10% માં છે (રેન્જ 90% કે વધુ).')],
+  ['nmin',()=>L('IV near '+WIN+'-day low','IV '+WIN+' દિવસના તળિયા નજીક'),r=>r.pos!=null&&r.pos<=.1,()=>L('Today\'s IV is in the bottom 10% of the Min–Max range of the last '+WIN+' days (Range 10% or less).','આજની IV છેલ્લા '+WIN+' દિવસની Min–Max રેન્જના નીચેના 10% માં છે (રેન્જ 10% કે ઓછી).')],
   ['up',L('IV up today','આજે IV વધી'),r=>r.chg>0,L('Today\'s IV is higher than the last IV of the previous trading day (Change is plus).','આજની IV ગયા ટ્રેડિંગ દિવસની છેલ્લી IV કરતાં વધારે છે (ફેરફાર પ્લસ).')],
   ['dn',L('IV down today','આજે IV ઘટી'),r=>r.chg<0,L('Today\'s IV is lower than the last IV of the previous trading day (Change is minus).','આજની IV ગયા ટ્રેડિંગ દિવસની છેલ્લી IV કરતાં ઓછી છે (ફેરફાર માઇનસ).')],
   ['res7',L('Result in 7 days','7 દિવસમાં રિઝલ્ટ'),r=>r.dor!=null&&r.dor>=0&&r.dor<=7,L('The company\'s result comes in the next 7 days (DOR 0 to 7).','કંપનીનું રિઝલ્ટ આવતા 7 દિવસમાં છે (DOR 0 થી 7).')]];
@@ -177,7 +177,7 @@ function render(){
   $('qf').innerHTML=QF.map(([k,l,fn,tip])=>k==='all'
     ?`<span class="allw"><button data-q="all" class="${qf==='all'?'on':''}" title="${esc(L('All scripts. Click to choose: sector-wise, group-wise or a plain list.','બધી સ્ક્રિપ્ટ. ક્લિક કરો: સેક્ટર પ્રમાણે, ગ્રુપ પ્રમાણે કે સાદી લિસ્ટ.'))}">${l}<b>${base.length}</b> · ${vn[1]} ▾</button>`+
       (menu?`<span class="vmenu">${VIEWS.map(([v,n,d])=>`<button data-v="${v}" class="${v===view?'on':''}">${n}<small>${d}</small></button>`).join('')}</span>`:'')+'</span>'
-    :`<button data-q="${k}" class="${k===qf?'on':''}" title="${esc(typeof tip==='function'?tip():tip)}">${l}<b>${base.filter(fn).length}</b></button>`).join('');
+    :`<button data-q="${k}" class="${k===qf?'on':''}" title="${esc(typeof tip==='function'?tip():tip)}">${typeof l==='function'?l():l}<b>${base.filter(fn).length}</b></button>`).join('');
   head();
   list.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];
     if(x==null||x==='')return 1; if(y==null||y==='')return -1;
