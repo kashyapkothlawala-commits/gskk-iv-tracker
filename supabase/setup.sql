@@ -96,3 +96,34 @@ create policy "data: members can read" on storage.objects
     bucket_id = 'data' and public.has_access()
     and (name not like 'sheets/%' or public.can_download())
     and (name not like 'uploads/%' or public.is_admin()));
+
+-- 6) New account needs full name + a valid Indian mobile number, and no throw-away email. Run this part once, any time.
+--    The website checks this too; this rule makes sure nobody skips it. The Admin page then shows every sign-up
+--    with name, mobile and whether the email is confirmed (Supabase → Authentication → Sign In / Providers →
+--    Email → "Confirm email" must be ON, so a fake email can never log in).
+create or replace function public.check_signup() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare m text := coalesce(new.raw_user_meta_data ->> 'mobile', '');
+        n text := btrim(coalesce(new.raw_user_meta_data ->> 'name', ''));
+        d text := lower(split_part(coalesce(new.email, ''), '@', 2));
+begin
+  if exists (select 1 from members where lower(email) = lower(new.email)) then return new; end if;  -- people you added yourself
+  if m !~ '^[6-9][0-9]{9}$' then raise exception 'mobile number required'; end if;
+  if length(n) < 3 then raise exception 'full name required'; end if;
+  if d ~ '(^|\.)(mailinator|yopmail|guerrillamail|sharklasers|10minutemail|tempmail|temp-mail|tempmailo|trashmail|getnada|maildrop|dispostable|fakeinbox|throwawaymail|mohmal|emailondeck|mintemail|mailnesia|spamgourmet|tempinbox|burnermail|moakt|tempr|discard|minuteinbox|example)\.'
+    then raise exception 'temporary email not allowed'; end if;
+  return new;
+end $$;
+drop trigger if exists check_signup on auth.users;
+create trigger check_signup before insert on auth.users for each row execute function public.check_signup();
+
+-- Admin page list: everyone who signed up, with name, mobile and email-confirmed status (admins only)
+create or replace function public.admin_signups()
+returns table(email text, name text, mobile text, confirmed boolean, signed_up timestamptz, last_login timestamptz)
+language sql stable security definer set search_path = public, auth as $$
+  select lower(u.email)::text, (u.raw_user_meta_data ->> 'name')::text, (u.raw_user_meta_data ->> 'mobile')::text,
+         u.email_confirmed_at is not null, u.created_at, u.last_sign_in_at
+  from auth.users u where public.is_admin() order by u.created_at desc
+$$;
+revoke execute on function public.admin_signups() from public, anon;
+grant execute on function public.admin_signups() to authenticated;

@@ -85,6 +85,10 @@ async function getJSON(u){await ready;
   if(!SB)return fetch(u+(u.includes('?')?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error(u);return r.json()});
   const {data,error}=await SB.storage.from('data').download(u.replace(/^data\//,''),{},{v:Date.now()});
   if(error)throw error;return JSON.parse(await data.text())}
+// sign-up checks: Indian mobile (10 digits, starts 6-9) and no throw-away email services
+const normMobile=v=>{v=String(v||'').replace(/[\s\-()]/g,'').replace(/^(\+?91|0)(?=\d{10}$)/,'');return /^[6-9]\d{9}$/.test(v)?v:''};
+const BADMAIL=/(^|\.)(mailinator|yopmail|guerrillamail|sharklasers|10minutemail|tempmail|temp-mail|tempmailo|trashmail|getnada|maildrop|dispostable|fakeinbox|throwawaymail|mohmal|emailondeck|mintemail|mailnesia|spamgourmet|tempinbox|burnermail|moakt|tempr|discard|minuteinbox|example)\./i;
+const gEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 function gateUI(html){let el=document.getElementById('gate');
   if(!el){el=document.createElement('div');el.id='gate';document.body.appendChild(el)}
   el.innerHTML='<div class="gbox"><h2 style="display:flex;align-items:center;gap:10px"><img src="logo.svg?v=3" alt="" width="44" height="44">GSKK VolEdge</h2>'+html+'<div class="ownr" style="margin-top:14px"><i>'+L('Owner','માલિક')+'</i><b>KASHYAP KOTHLAWALA</b></div><div class="sub" style="text-align:center;margin-top:8px"><a href="#" id="gLang">'+L('ગુજરાતી માં જુઓ','View in English')+'</a></div></div>';
@@ -99,7 +103,9 @@ async function gate(){
   .gform{display:grid;gap:10px}.gform #gGo{padding:10px;font-weight:700;font-size:15px}.gform #gGo:disabled{opacity:.7;cursor:wait}
   .gpw{position:relative}.gpw input{padding-right:44px}.gpw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;padding:4px 8px;font-size:15px;opacity:.65}
   .gforgot{justify-self:end;font-size:13px;margin-top:-4px;text-decoration:none}.gforgot:hover,.gback:hover{text-decoration:underline}
-  .gback{font-size:13px;text-decoration:none}.gtitle{font-weight:800;font-size:16px}`;document.head.appendChild(st);
+  .gback{font-size:13px;text-decoration:none}.gtitle{font-weight:800;font-size:16px}
+  .gmob{display:flex;align-items:stretch}.gmob span{display:flex;align-items:center;padding:0 10px;border:1px solid var(--line);border-right:0;border-radius:8px 0 0 8px;background:var(--soft);color:var(--mute);font-weight:600}
+  .gmob input{border-radius:0 8px 8px 0;flex:1;min-width:0}.gok{color:var(--up,#16a34a);font-weight:600}`;document.head.appendChild(st);
   for(;;){
     const {data:{session}}=await SB.auth.getSession();
     if(session){
@@ -117,6 +123,7 @@ async function gate(){
         const el=gateUI(`${mode==='reset'?`<div class="gtitle">${L('Reset your password','પાસવર્ડ રીસેટ કરો')}</div><div class="sub">${L('Type your email. We will send you a link to set a new password.','તમારો ઈમેલ લખો. નવો પાસવર્ડ રાખવાની લિંક ઈમેલમાં આવશે.')}</div>`
             :`<div class="gtabs">${tab('in',L('Log in','લૉગિન'))}${tab('up',L('New account','નવું એકાઉન્ટ'))}</div>`}
         <form id="gF" class="gform" novalidate>
+        ${mode==='up'?'<input id="gN" placeholder="'+L('Full name','પૂરું નામ')+'" autocomplete="name"><div class="gmob"><span>+91</span><input id="gM" type="tel" inputmode="numeric" maxlength="16" placeholder="'+L('Mobile number (10 digits)','મોબાઇલ નંબર (10 અંક)')+'" autocomplete="tel-national"></div>':''}
         <input id="gE" type="email" placeholder="${L('Email','ઈમેલ')}" autocomplete="email" required>
         ${mode!=='reset'?'<div class="gpw"><input id="gP" type="password" placeholder="'+L('Password (8+ characters)','પાસવર્ડ (8+ અક્ષર)')+'" autocomplete="'+(mode==='in'?'current':'new')+'-password"><button type="button" id="gEye" title="'+L('Show / hide password','પાસવર્ડ બતાવો / છુપાવો')+'">👁</button></div>':''}
         ${mode==='in'?'<a href="#" data-m="reset" class="gforgot">'+L('Forgot password?','પાસવર્ડ ભૂલી ગયા?')+'</a>':''}
@@ -125,19 +132,26 @@ async function gate(){
         ${mode==='reset'?'<a href="#" data-m="in" class="gback">← '+L('Back to log in','લૉગિન પર પાછા')+'</a>':''}`);
         el.querySelectorAll('[data-m]').forEach(a=>a.onclick=e=>{e.preventDefault();mode=a.dataset.m;draw()});
         const eye=el.querySelector('#gEye');if(eye)eye.onclick=()=>{const p=el.querySelector('#gP');p.type=p.type==='password'?'text':'password'};
-        el.querySelector('#gE').focus();
+        (el.querySelector('#gN')||el.querySelector('#gE')).focus();
         el.querySelector('#gF').onsubmit=async ev=>{ev.preventDefault();const go=el.querySelector('#gGo'),err=el.querySelector('#gErr');
           const email=el.querySelector('#gE').value.trim(),pw=el.querySelector('#gP')?.value;let r;
           if(!email){err.textContent=L('Type your email.','ઈમેલ લખો.');return}
           if(mode!=='reset'&&!pw){err.textContent=L('Type your password.','પાસવર્ડ લખો.');return}
+          let name='',mobile='';
+          if(mode==='up'){name=el.querySelector('#gN').value.trim().replace(/\s+/g,' ');mobile=normMobile(el.querySelector('#gM').value);
+            if(name.length<3){err.textContent=L('Type your full name.','પૂરું નામ લખો.');return}
+            if(!mobile){err.textContent=L('Type a valid 10-digit mobile number.','સાચો 10 અંકનો મોબાઇલ નંબર લખો.');return}
+            if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)||BADMAIL.test(email.split('@')[1])){err.textContent=L('Use your real email. Temporary / fake email addresses are not allowed.','તમારો સાચો ઈમેલ વાપરો. ટેમ્પરરી / ખોટા ઈમેલ ચાલશે નહીં.');return}
+            if(pw.length<8){err.textContent=L('Password must be 8+ characters.','પાસવર્ડ 8+ અક્ષરનો રાખો.');return}}
           const t=go.textContent;go.disabled=true;go.textContent=L('Please wait…','રાહ જુઓ…');err.textContent='';
           try{
           if(mode==='in')r=await SB.auth.signInWithPassword({email,password:pw});
-          else if(mode==='up')r=await SB.auth.signUp({email,password:pw});
+          else if(mode==='up')r=await SB.auth.signUp({email,password:pw,options:{data:{name,mobile},emailRedirectTo:location.origin+location.pathname}});
           else r=await SB.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
-          if(r.error){el.querySelector('#gErr').textContent=r.error.message;return}
+          if(r.error){el.querySelector('#gErr').textContent=/database error saving new user/i.test(r.error.message)?L('Check your name, mobile number and email.','નામ, મોબાઇલ નંબર અને ઈમેલ ચેક કરો.'):r.error.message;return}
+          if(mode==='up'&&r.data.user&&Array.isArray(r.data.user.identities)&&!r.data.user.identities.length){err.textContent=L('An account with this email already exists. Log in, or use Forgot password.','આ ઈમેલથી એકાઉન્ટ પહેલેથી છે. લૉગિન કરો, કે Forgot password વાપરો.');return}
           if(mode==='reset'){el.querySelector('#gErr').textContent=L('Check your email.','ઈમેલ ચેક કરો.');return}
-          if(mode==='up'&&!r.data.session){el.querySelector('#gErr').textContent=L('Confirm your account from the email link, then log in.','ઈમેલમાં આવેલી લિંકથી એકાઉન્ટ કન્ફર્મ કરો, પછી લૉગિન કરો.');return}
+          if(mode==='up'&&!r.data.session){el.querySelector('#gErr').innerHTML='<span class="gok">'+L('Almost done. We sent a link to <b>'+gEsc(email)+'</b>. Open it to confirm your email, then log in.','લગભગ થઈ ગયું. <b>'+gEsc(email)+'</b> પર લિંક મોકલી છે. એ ખોલીને ઈમેલ કન્ફર્મ કરો, પછી લૉગિન કરો.')+'</span>';return}
           res()}finally{go.disabled=false;go.textContent=t}}};
       draw()});
   }}
