@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Results · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
-<style>.ev td{font-size:12px;padding:4px 6px}.ev td.d0,.ev th.d0{background:color-mix(in srgb,var(--acc) 12%,var(--card))}</style></head>
+<style>.ev td{font-size:12px;padding:4px 6px}.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.pick button{font-size:12px;padding:3px 8px}.ev td.d0,.ev th.d0{background:color-mix(in srgb,var(--acc) 12%,var(--card))}</style></head>
 <body>
 <header><div><h1 data-en="Results">રિઝલ્ટ</h1><div class="sub" id="upd"></div></div>
 <nav><a href="index.html" data-p="index">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" class="on">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
@@ -80,7 +80,14 @@ function draw(){if(!R)return;const q=$('q').value.trim().toUpperCase();
       it,{sort:'t',dir:-1,click:s=>{setTab('scan');scan(s)}})}
   if(tab==='old'){const rows=R.old.filter(r=>(!q||r[0].includes(q))&&(!$('vf')||!$('vf').value||vkind(r[3])===$('vf').value)).slice(0,3000).map(r=>({s:r[0],d:r[1],n:r[2],v:r[3],ex:r[4],b:r[5]||''}));
     table($('told'),[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['d',L('Result date','રિઝલ્ટ તારીખ'),dmy,'l'],['v',L('Excel vs NSE check','Excel vs NSE ચેક'),vcell,'l',L('Your Excel date compared with the NSE board-meeting date','તમારી Excel ની તારીખ NSE ની બોર્ડ મીટિંગ તારીખ સાથે સરખાવી')],['b','BSE',(v,r)=>v?(v===r.d?'<span class="up">✓</span>':'<b class="down">'+dmy(v)+'</b>'):'<span class="mute">-</span>','',L('BSE date of the same result (✓ = same day)','BSE પર એ જ રિઝલ્ટની તારીખ (✓ = એ જ દિવસ)')],['n',L('Note','નોંધ'),null,'l']],rows,{sort:'d',dir:-1,click:s=>{setTab('scan');scan(s)}})}
-  if(tab==='scan'&&q&&q!==scanSym&&R.upcoming.concat(R.old.map(r=>({s:r[0]}))).some(r=>r.s===q))scan(q)}
+  if(tab==='scan'){const all=[...new Set(R.upcoming.map(r=>r.s).concat(R.old.map(r=>r[0])))].sort();
+    if(q&&q!==scanSym&&all.includes(q))return scan(q);
+    if(q===scanSym&&scanSym)return;
+    // no script chosen yet (or a part of a name typed): show the scripts to pick from, never a blank page
+    const m=all.filter(s=>!q||s.includes(q));scanSym=null;ev=null;$('tev').innerHTML='';
+    $('ssum').innerHTML=(m.length?L('Pick a script','સ્ક્રિપ્ટ પસંદ કરો')+' ('+m.length+'):':L('No script matches ','કોઈ સ્ક્રિપ્ટ મળી નથી: ')+q)+
+      '<div class="pick">'+m.slice(0,400).map(s=>'<button data-s="'+s+'">'+s+'</button>').join('')+'</div>';
+    $('ssum').querySelectorAll('.pick button').forEach(b=>b.onclick=()=>scan(b.dataset.s))}}
 function vkind(v){return v==='ok'?'ok':v==='nse'||v==='bse'?'nse':v==='nse-'||v==='old'?'ex':'diff'}
 function vcell(v,r){if(v==='ok')return '<span class="up">✓ '+L('Same in Excel and NSE','Excel અને NSE માં સરખી')+'</span>';
   if(v==='nse')return '<span class="mute">'+L('From NSE (not in Excel)','NSE માંથી (Excel માં નથી)')+'</span>';
@@ -95,7 +102,7 @@ function show(){if(!ev)return;
   if(!ev.length){$('ssum').innerHTML='<b>'+scanSym+'</b>: '+L('no past result data','જૂના રિઝલ્ટનો ડેટા નથી');$('tev').innerHTML='';return}
   const mv=ev.map(e=>e.mv).filter(x=>x!=null),cr=ev.map(e=>e.crush).filter(x=>x!=null),rp=ev.map(e=>e.ramp).filter(x=>x!=null);
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
-  $('ssum').innerHTML='<b>'+scanSym+'</b> · '+ev.length+' results · Avg |move| '+f(avg(mv.map(Math.abs)))+'% · Up '+mv.filter(x=>x>0).length+'/'+mv.length+
+  $('ssum').innerHTML='<b>'+scanSym+'</b> · '+ev.length+' results · Avg |move| '+(mv.length?f(avg(mv.map(Math.abs)))+'%':'– ('+L('no price data','ભાવનો ડેટા નથી')+')')+' · Up '+mv.filter(x=>x>0).length+'/'+mv.length+
     ' · Avg IV ramp '+sgn(avg(rp))+' · Avg IV crush '+sgn(avg(cr));
   const k=mode;const fmt=k==='p'?sgn:f;
   const rows=ev.map(e=>{const o={d:e.d,mv:e.mv,crush:e.crush};D.forEach((x,i)=>o[x]=e[k][i]);return o});
