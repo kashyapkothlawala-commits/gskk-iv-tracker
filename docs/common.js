@@ -87,7 +87,7 @@ async function getJSON(u){await ready;
   if(error)throw error;return JSON.parse(await data.text())}
 function gateUI(html){let el=document.getElementById('gate');
   if(!el){el=document.createElement('div');el.id='gate';document.body.appendChild(el)}
-  el.innerHTML='<div class="gbox"><h2 style="display:flex;align-items:center;gap:10px"><img src="logo.svg?v=3" alt="" width="44" height="44">GSKK VolEdge</h2>'+html+'</div>';return el}
+  el.innerHTML='<div class="gbox"><h2 style="display:flex;align-items:center;gap:10px"><img src="logo.svg?v=3" alt="" width="44" height="44">GSKK VolEdge</h2>'+html+'<div class="sub" style="text-align:center;margin-top:6px">'+L('Owner','માલિક')+': <b>KASHYAP KOTHLAWALA</b></div></div>';return el}
 async function gate(){
   const st=document.createElement('style');st.textContent=`#gate{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;align-items:center;justify-content:center}
   .gbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(380px,92vw);display:grid;gap:10px}
@@ -264,4 +264,5 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
     else if(e.key==='m'||e.key==='M'){e.preventDefault();if(innerWidth<=860)document.body.classList.add('navopen');const l=links();(l[cur()]||l[0]).focus()}});
   const foot=side.querySelector('.foot');
   if(foot){const b=document.createElement('button');b.textContent='⌨  '+L('Shortcuts','શોર્ટકટ')+'  (?)';b.onclick=showHelp;foot.append(b)}
+  if(foot){const o=document.createElement('div');o.className='owner';o.innerHTML=L('Owner','માલિક')+': <b>KASHYAP KOTHLAWALA</b>';foot.append(o)}
 })();
