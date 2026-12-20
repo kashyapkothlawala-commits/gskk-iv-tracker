@@ -58,8 +58,10 @@ const cols=[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['sig',L('S
   ['rng',L('Range %','રેન્જ %'),f,'',L('Today high-low as % of previous close','આજનો હાઈ-લો, આગલા બંધ ભાવના % માં')],['sec',L('Sector','સેક્ટર'),null,'l'],['smed',L('Sector IV chg %','સેક્ટર IV ફેરફાર %'),sgn],
   ['res',L('Result','રિઝલ્ટ'),dmy],['bb',L('Buyback','બાયબેક'),v=>v?'<b>'+dmy(v)+'</b>':'','',L('Buyback board meeting in the last 30 days: IV can stay low','છેલ્લા 30 દિવસમાં બાયબેક બોર્ડ મીટિંગ: IV નીચી રહી શકે')]];
 const mk=(r,side)=>{const sg=r.sig.filter(([k])=>D.stats[k].side===side);return sg.length?{...r,sig:sg,why:sg.map(x=>T(x[1])).join('<br>')+(r.prov?' <span class="mute">('+L('live, day not closed','લાઇવ, દિવસ બંધ નથી')+')</span>':'')}:null};
-getJSON('data/signals.json').then(d=>{D=d;
-  $('upd').textContent=L('As of ','તારીખ ')+dmy(d.asof)+' · '+L('updated ','અપડેટ ')+d.updated.slice(11)+' · Expiry '+dmy(d.expiry)+' ('+d.dte+L(' trading days',' ટ્રેડિંગ દિવસ')+')';
+Promise.all([fetch('signals-rules.json?v='+Date.now()).then(r=>r.json()),getJSON('data/signals.json').catch(()=>null)]).then(([rules,d])=>{
+  const nodata=!d;d=d||{rows:[]};D={...rules,...d,stats:d.stats||rules.stats,not_useful:d.not_useful||rules.not_useful,base:d.base||rules.base};d=D;
+  if(nodata)$('upd').textContent=L('Today\'s list is not built yet. It appears after the next market-day data run (from 9:30 AM).','આજનું લિસ્ટ હજુ બન્યું નથી. આગલા માર્કેટ દિવસના ડેટા રન પછી (સવારે 9:30 થી) દેખાશે.');
+  else $('upd').textContent=L('As of ','તારીખ ')+dmy(d.asof)+' · '+L('updated ','અપડેટ ')+d.updated.slice(11)+' · Expiry '+dmy(d.expiry)+' ('+d.dte+L(' trading days',' ટ્રેડિંગ દિવસ')+')';
   if(d.expiry_week)$('ew').innerHTML='<div class="banner">'+L('Expiry week: signals are off. The backtest has no current-month data for the last days before expiry.','એક્સપાયરી વીક: સિગ્નલ બંધ છે. બેકટેસ્ટમાં એક્સપાયરી પહેલાના છેલ્લા દિવસોનો કરંટ મંથ ડેટા નથી.')+'</div>';
   const S=Object.entries(d.stats);
   $('rs').innerHTML=S.filter(([,s])=>s.side==='sell').map(([k,s])=>ruleCard(k,s)).join('');
@@ -69,7 +71,7 @@ getJSON('data/signals.json').then(d=>{D=d;
   rows=d.rows;
   tS=table($('ts'),cols,[],{sort:'s',dir:1,click:s=>location.href='index.html#'+s});
   tW=table($('tw'),cols,[],{sort:'s',dir:1,click:s=>location.href='index.html#'+s});filt();
-}).catch(()=>{$('upd').textContent=L('Signals are not built yet. They appear after the next data run.','સિગ્નલ હજુ બન્યા નથી. આગલા ડેટા રન પછી દેખાશે.')});
+}).catch(e=>{$('upd').textContent=L('Could not load: ','લોડ ન થયું: ')+e.message});
 function filt(){const q=$('q').value.toUpperCase(),r=rows.filter(x=>x.s.includes(q));
   const s=r.map(x=>mk(x,'sell')).filter(Boolean),w=r.map(x=>mk(x,'buy')).filter(Boolean);tS.set(s);tW.set(w);
   if(!s.length)$('ts').innerHTML='<tbody><tr><td class="mute" style="padding:12px 14px">'+L('No sell signal today.','આજે કોઈ સેલ સિગ્નલ નથી.')+'</td></tr></tbody>';
