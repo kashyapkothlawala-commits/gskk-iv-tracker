@@ -35,12 +35,11 @@
   .qf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
   .qf button{font-size:13px;font-weight:600;padding:5px 10px}
   .qf button b{margin-left:4px;font-weight:800}
-  .qf .cnt{margin-left:auto}
   #hours td.dhi{color:var(--down);font-weight:700} #hours td.dlo{color:var(--up);font-weight:700}
   .qf button[title]{cursor:help}
   .qf .sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
   #t tr.grp th:nth-child(2){position:sticky;left:128px;z-index:5}
-  #t tr.secrow td{position:static;max-width:none;width:auto;overflow:visible;background:color-mix(in srgb,var(--acc) 13%,var(--card))!important;color:var(--acc);font-weight:800;font-size:13px;letter-spacing:.04em;padding:6px 12px;cursor:pointer;box-shadow:none;text-align:left}
+  #t tr.secrow td{position:static;max-width:none;width:auto;overflow:visible;background:color-mix(in srgb,var(--acc) 13%,var(--card))!important;color:var(--acc);font-weight:800;font-size:13px;letter-spacing:.04em;padding:6px 12px;cursor:default;box-shadow:none;text-align:left}
   #t tr.secrow td span{position:sticky;left:12px;display:inline-block}
   #t tr.secrow td small{color:var(--mute);font-weight:600;letter-spacing:0;margin-left:8px}
   #t thead th .wb{padding:0 7px;font-size:11px;margin-left:6px;line-height:18px;border-radius:5px}
@@ -51,7 +50,7 @@
   #pop #panel{display:block;width:min(1180px,100%);padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
   #pop .px{font-size:18px;line-height:1;padding:6px 11px}
   .sw{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
-  @media (max-width:860px){.qf{flex-wrap:nowrap;overflow-x:auto}.qf button{white-space:nowrap;flex:none}.qf .cnt{white-space:nowrap}}
+  @media (max-width:860px){.qf{flex-wrap:nowrap;overflow-x:auto}.qf button{white-space:nowrap;flex:none}}
 </style>
 </head>
 <body>
@@ -160,8 +159,7 @@ function render(){
   const base=rows.filter(r=>(!q||r.s.includes(q))&&(!sec||r.sec===sec));
   const test=(QF.find(x=>x[0]===qf)||QF[0])[2],list=base.filter(test);
   $('qf').innerHTML=QF.map(([k,l,fn,tip])=>`<button data-q="${k}" class="${k===qf?'on':''}" title="${esc(typeof tip==='function'?tip():tip)}">${l}<b>${base.filter(fn).length}</b></button>`).join('')+
-    `<span class="sep"></span><button data-g="1" class="${bySec?'on':''}" title="${esc(L('Show the scripts sector by sector, with the sector name above each group. Click a sector name to see only that sector.','સ્ક્રિપ્ટ સેક્ટર પ્રમાણે ગોઠવો, દરેક ગ્રુપ ઉપર સેક્ટરનું નામ. સેક્ટરના નામ પર ક્લિક કરો તો ફક્ત એ સેક્ટર દેખાશે.'))}">▦ ${L('Sector-wise','સેક્ટર પ્રમાણે')}</button>`+
-    `<span class="sub cnt">${list.length} / ${rows.length} ${L('scripts','સ્ક્રિપ્ટ')}</span>`;
+    `<span class="sep"></span><button data-g="1" class="${bySec?'on':''}" title="${esc(L('Show the scripts sector by sector, with the sector name above each group. To see one sector, pick it from the sector list at the top.','સ્ક્રિપ્ટ સેક્ટર પ્રમાણે ગોઠવો, દરેક ગ્રુપ ઉપર સેક્ટરનું નામ. એક જ સેક્ટર જોવા ઉપરની સેક્ટર લિસ્ટમાંથી પસંદ કરો.'))}">▦ ${L('Sector-wise','સેક્ટર પ્રમાણે')}</button>`;
   head();
   list.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];
     if(x==null||x==='')return 1; if(y==null||y==='')return -1;
@@ -191,7 +189,7 @@ $('hdr').onclick=e=>{const w=e.target.closest('[data-w]');if(w){setWin(+w.datase
   const k=e.target.closest('th')?.dataset.k;if(!k)return;
   sortDir=sortKey===k?-sortDir:(k==='s'||k==='res'?1:-1);sortKey=k;render()};
 $('body').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;
-  if(tr.dataset.sec!=null){const sel=$('sec');sel.value=sel.value===tr.dataset.sec?'':tr.dataset.sec;render();return}   // click a sector name: only that sector (click again: all)
+  if(tr.dataset.sec!=null)return;   // sector heading: a label only (pick a sector from the sector list at the top)
   open(tr.dataset.s)};
 
 $('dl').onclick=()=>{ 
