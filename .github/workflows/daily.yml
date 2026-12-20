@@ -73,6 +73,12 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         working-directory: collector
         run: python fetch_prices.py
+      - name: Check that every IV slot of today was saved
+        if: ${{ !inputs.dry_run && !inputs.backfill }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python collector/alert.py --slots
       - name: Result dates from NSE
         continue-on-error: true
         env:
@@ -102,3 +108,10 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "Daily data $(TZ=Asia/Kolkata date '+%Y-%m-%d')"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+      - name: Alert the admin if this run failed
+        if: ${{ failure() && !inputs.dry_run }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python collector/alert.py "Daily run (prices, movement, jodi, results) failed. Check GitHub Actions: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

@@ -86,3 +86,10 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "IV $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+      - name: Alert the admin if this run failed
+        if: ${{ failure() && !inputs.dry_run }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python collector/alert.py "IV run failed at $(TZ=Asia/Kolkata date '+%d-%m %H:%M') IST. Check GitHub Actions: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
