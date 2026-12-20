@@ -9,7 +9,7 @@ about 110 rule variants, ATM straddle P&L modelled from IV and daily range (no b
 The numbers in STATS come from that run; they are data-based statistics, not advice.
 
 Inputs : docs/data/sym/*.json (IV), docs/data/px/*.json (daily OHLC), result dates, data/sectors.csv
-Runs after build_traps.py (hourly and daily).
+Runs after build_traps.py (hourly and daily), and from build-signals.yml when the rules change.
 """
 import csv
 import datetime as dt
