@@ -155,7 +155,9 @@
   .ownr i{font-style:normal;font-size:9px;font-weight:700;letter-spacing:.28em;text-transform:uppercase;color:var(--mute)}
   .ownr b{font-family:'Cinzel',Georgia,serif;font-weight:900;font-size:15px;letter-spacing:.12em;white-space:nowrap;color:var(--ink)}
   .ownr b::before,.ownr b::after{content:'';display:inline-block;width:14px;height:1px;background:currentColor;vertical-align:middle;margin:0 6px}
-  .gbox .ownr b{font-size:20px}
+  .gbox .ownr{max-width:100%}
+  .gbox .ownr b{font-size:clamp(13px,4.6vw,20px);letter-spacing:clamp(.03em,.6vw,.12em);max-width:100%}
+  @media (max-width:520px){.gbox .ownr b::before,.gbox .ownr b::after{display:none}}
   .side .foot .ownr{padding-top:6px}
   .side .foot .ownr b{font-size:13px;letter-spacing:.06em}
   .side .foot .ownr b::before,.side .foot .ownr b::after{display:none}
