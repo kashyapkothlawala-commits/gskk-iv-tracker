@@ -11,7 +11,12 @@
   .kpi{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.kpi .stat{font-size:19px}
   .zz{display:inline-block;min-width:26px;padding:1px 6px;border-radius:6px;font-weight:800;text-align:center}
   #pchart{height:260px}
-  #panel{scroll-margin-top:130px}
+  /* script popup: same as the IV Dashboard (Esc / ✕ / click outside closes) */
+  #pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
+  #pop.open{display:flex}
+  #pop #panel{display:block;width:min(1180px,100%);margin:0;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  @media(max-width:600px){#pop{padding:10px 6px}#pop .kpis{grid-template-columns:repeat(2,1fr)}}
+  #pop .px{float:right;font-size:18px;line-height:1;padding:6px 11px;margin-left:10px}
 </style></head>
 <body>
 <header><div><h1 data-en="Zigzag Scanner (long / short gamma)">ઝિગઝેગ સ્કેનર (લોંગ / શોર્ટ ગામા)</h1><div class="sub" id="upd"></div></div>
@@ -24,13 +29,13 @@
   <input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…">
   <button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
 <main>
-<section class="card" id="panel">
-  <div class="box" style="padding:14px"><h2 id="pt"></h2><div class="sub" id="pi"></div>
+<div id="pop"><section class="card" id="panel">
+  <div class="box" style="padding:14px"><button class="px" id="pclose" title="Close (Esc)" aria-label="Close">✕</button><h2 id="pt"></h2><div class="sub" id="pi"></div>
   <div class="kpis" id="pk"></div></div>
   <svg id="pchart"></svg>
   <div class="note" id="pnote"></div>
   <div class="wrap" style="max-height:420px"><table id="dt"></table></div>
-</section>
+</section></div>
 <section class="card"><div class="sub" id="cnt" style="padding:8px 14px"></div><div class="wrap"><table id="t"></table></div>
 <div class="note" data-en="How it works: we replay each day's price path (hourly readings from the IV collector when available, otherwise Open → Low/High → Close) as a long straddle that is made delta neutral every time price moves one hedge step (1.5 %) from the last hedge. <b>Hedges</b> = how many times delta had to be adjusted. <b>Zigzag</b> = hedges in the opposite direction to the previous one (up 1.5 % then down 1.5 %): each one locks in profit for long gamma. <b>Range</b> = average (High − Low) ÷ previous close %. <b>Flips</b> = days when the close-to-close direction changed. <b>Chop %</b> = 100 − (net move ÷ total path × 100): high = price went up and down without going anywhere. <b>RV</b> = actual volatility from High/Low (Parkinson, yearly %). <b>RV/IV</b> above 1 = the stock moved more than the option price assumed, which is good for option buyers. <b>Zigzag/day 20D</b> = the same count averaged over 20 days, to see if it happens regularly. <b>Long gamma</b> list: stocks that zigzag a lot and move more than their IV prices in (good to buy options and scalp delta). <b>Short gamma</b> list: the opposite, IV high compared with the movement and little zigzag (better for selling options).<br><b>Note:</b> daily candles show only 4 points of the day, so the real number of hedges is usually higher. Past movement, not a guarantee. Check yourself before trading.">કેવી રીતે ગણાય: દરેક દિવસનો ભાવનો રસ્તો (IV collector ના કલાકના ભાવ હોય તો તે, નહીંતર Open → Low/High → Close) એવી રીતે ચલાવીએ જાણે લોંગ સ્ટ્રેડલ છે અને છેલ્લા હેજથી ભાવ 1 હેજ સ્ટેપ (1.5 %) ચાલે ત્યારે ડેલ્ટા ન્યુટ્રલ કરીએ. <b>Hedges</b> = કેટલી વાર ડેલ્ટા સરખો કરવો પડ્યો. <b>Zigzag</b> = આગલા હેજથી ઊંધી દિશાનો હેજ (1.5 % ઉપર પછી 1.5 % નીચે): દરેક વખતે લોંગ ગામામાં નફો લૉક થાય. <b>Range</b> = સરેરાશ (High − Low) ÷ આગલો ક્લોઝ %. <b>Flips</b> = કેટલા દિવસ ક્લોઝ-ટુ-ક્લોઝ દિશા બદલાઈ. <b>Chop %</b> = 100 − (નેટ મૂવ ÷ કુલ રસ્તો × 100): વધુ = ભાવ ઉપર-નીચે થયો પણ ક્યાંય ગયો નહીં. <b>RV</b> = High/Low પરથી ખરેખર વોલેટિલિટી (Parkinson, વાર્ષિક %). <b>RV/IV</b> 1 થી વધુ = ઓપ્શનના ભાવે ધાર્યું તેના કરતાં શેર વધુ હાલ્યો, ઓપ્શન ખરીદનાર માટે સારું. <b>Zigzag/day 20D</b> = 20 દિવસની સરેરાશ, એટલે આવું રોજ થાય છે કે નહીં. <b>લોંગ ગામા</b> લિસ્ટ: જે શેર ખૂબ ઝિગઝેગ કરે અને IV ના ભાવ કરતાં વધુ હાલે (ઓપ્શન ખરીદી ડેલ્ટા સ્કૅલ્પ કરવા સારું). <b>શોર્ટ ગામા</b> લિસ્ટ: તેનાથી ઊંધું, મૂવમેન્ટના પ્રમાણમાં IV વધુ અને ઝિગઝેગ ઓછો (ઓપ્શન વેચવા વધુ સારું).<br><b>ધ્યાન:</b> ડેઇલી કેન્ડલમાં દિવસના ફક્ત 4 પોઇન્ટ હોય, એટલે ખરેખર હેજ ઘણી વાર આના કરતાં વધુ થાય. આ જૂનો મૂવમેન્ટ છે, ગેરંટી નથી. ટ્રેડ કરતા પહેલા પોતે ચેક કરો.</div></section>
 <section class="card" id="bt" style="display:none"><div class="box" style="padding:14px">
@@ -131,7 +136,7 @@ getJSON('data/zigzag.json').then(d=>{raw=d.rows;
   $('upd').textContent=raw.length?L('Last day: ','છેલ્લો દિવસ: ')+dmy(d.last)+' · '+raw.length+L(' scripts',' સ્ક્રિપ્ટ')+' · '+L('updated ','અપડેટ ')+dmy(d.built.slice(0,10))+' '+d.built.slice(11):L('No price data yet','ભાવનો ડેટા હજુ આવ્યો નથી');
   calc();const h=decodeURIComponent(location.hash.slice(1));if(h)open(h)}).catch(()=>{$('upd').textContent=L('Zigzag data not built yet: it is made after the next daily run.','ઝિગઝેગ ડેટા હજુ બન્યો નથી: આગલા ડેઇલી રન પછી બનશે.')});
 
-function open(s,quiet){const r=all.find(x=>x.s===s);if(!r)return;cur=s;location.hash=s;$('panel').style.display='block';
+function open(s,quiet){const r=all.find(x=>x.s===s);if(!r)return;cur=s;history.replaceState(null,'','#'+encodeURIComponent(s));const was=$('pop').classList.contains('open');$('pop').classList.add('open');document.body.style.overflow='hidden';
   const stp=+$('stp').value||1.5;
   $('pt').innerHTML=s+' · '+T('last ','છેલ્લા ')+win+T(' days',' દિવસ')+' · '+T('step ','સ્ટેપ ')+stp+'%';
   $('pi').textContent='Close '+f(r.c)+' · IV '+f(r.iv)+(r.ivr!=null?' · IVP '+f(r.ivr)+'%':'')+(r.st?' · Straddle '+f(r.st):'')+(r.dte!=null?' · DTE '+r.dte:'')+(r.res?' · Result '+dmy(r.res):'');
@@ -145,7 +150,13 @@ function open(s,quiet){const r=all.find(x=>x.s===s);if(!r)return;cur=s;location.
     ['src',T('Path','રસ્તો'),v=>v==='H'?T('hourly','કલાકના'):'OHLC','',T('hourly = from the IV collector readings, OHLC = only daily candle','કલાકના = IV collector ના ભાવ, OHLC = ફક્ત ડેઇલી કેન્ડલ')]],ds,{sort:'d',dir:-1});
   $('pnote').innerHTML=T('Line = price path of the selected days. <b class="up">▲</b> = price rose one step: long gamma became long delta, so <b>sell</b> delta (futures/CE). <b class="down">▼</b> = price fell one step: <b>buy</b> delta. Every ▲ followed by ▼ (or ▼ then ▲) is one zigzag.',
     'લાઇન = પસંદ કરેલા દિવસોનો ભાવનો રસ્તો. <b class="up">▲</b> = ભાવ 1 સ્ટેપ વધ્યો: લોંગ ગામામાં ડેલ્ટા પ્લસ થયો, એટલે ડેલ્ટા <b>વેચો</b> (ફ્યુચર/CE). <b class="down">▼</b> = ભાવ 1 સ્ટેપ ઘટ્યો: ડેલ્ટા <b>ખરીદો</b>. દરેક ▲ પછી ▼ (કે ▼ પછી ▲) = 1 ઝિગઝેગ.');
-  if(!quiet)$('panel').scrollIntoView({behavior:'smooth'})}
+  if(!was){$('pop').scrollTop=0;$('pclose').focus({preventScroll:true})}}
+function closePop(){if(!$('pop').classList.contains('open'))return;$('pop').classList.remove('open');document.body.style.overflow='';
+  history.replaceState(null,'',location.pathname+location.search);
+  const tr=cur&&$('t').querySelector(`tr[data-s="${cur}"]`);cur=null;if(tr)tr.scrollIntoView({block:'nearest'})}
+$('pclose').onclick=closePop;
+$('pop').onclick=e=>{if(e.target===$('pop'))closePop()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('pop').classList.contains('open')){e.preventDefault();e.stopImmediatePropagation();closePop()}},true);
 
 function chart(r){const svg=$('pchart'),W=svg.clientWidth||800,H=260,PL=50,PB=22,PT=10;
   const raw0=raw.find(x=>x.s===r.s),w=r.days.slice(-win),i0=w[0].i,pts=[];
