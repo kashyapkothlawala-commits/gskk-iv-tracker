@@ -125,7 +125,7 @@ def main(xlsx):
         w.writerow(['symbol', 'result_date'])
         for r in sorted(res):
             s, d = res[r].get(6), res[r].get(7)
-            if s and d and re.fullmatch(r'\d+(\.0+)?', d):
+            if s and d and re.fullmatch(r'\d+(\.0+)?', d) and int(float(d)) > 36000:   # 0 / empty cell = 1899
                 w.writerow([s.strip().upper(), excel_date(d).isoformat()])
     # sectors: 'Sheet1' columns A (symbol) / B (sector)
     sec = read_rows(z, sheet_path(z, 'Sheet1'), 400, 2)
