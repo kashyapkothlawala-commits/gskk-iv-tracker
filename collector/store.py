@@ -8,7 +8,7 @@
 Env: SUPABASE_URL, SUPABASE_SECRET_KEY (GitHub Secrets). Without them nothing happens,
 so the site keeps working from the public docs/data folder.
 """
-import json, os, sys, time
+import glob, hashlib, json, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -114,9 +114,23 @@ def push():
             print('store: could not upload', rel, type(e).__name__, '(sent again next run)')
             failed.append(rel)
     stamp = '%d' % (time.time() * 1000)
-    retry(client().upload, 'stamp.json', json.dumps({'stamp': stamp}).encode(), {'content-type': 'application/json', 'upsert': 'true'})
+    body = {'stamp': stamp, 'f': file_versions()}
+    retry(client().upload, 'stamp.json', json.dumps(body, separators=(',', ':')).encode(), {'content-type': 'application/json', 'upsert': 'true'})
     json.dump({'stamp': stamp, 'time': time.time(), 'pending': failed}, open(MARK, 'w'))
     print('store: uploaded %d files%s' % (len(files) - len(failed), ', %d sheets pending' % len(failed) if failed else ''))
+
+
+def file_versions():
+    """short content hash of the main page files and sheet files: the website keeps its saved copy of
+    a file until this hash changes, so a file that did not change is not downloaded again every hour"""
+    out = {}
+    for p in sorted(glob.glob(os.path.join(LOCAL, '*.json')) + glob.glob(os.path.join(LOCAL, 'grid', '*.json'))):
+        rel = os.path.relpath(p, LOCAL).replace(os.sep, '/')
+        if rel == 'stamp.json':
+            continue
+        with open(p, 'rb') as f:
+            out[rel] = hashlib.md5(f.read()).hexdigest()[:10]
+    return out
 
 
 def upload_file(rel, tries=8):
