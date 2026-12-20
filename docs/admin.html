@@ -27,6 +27,11 @@
   <div class="f" style="margin-top:8px"><input id="upf" type="file" accept=".xlsx"><button id="upb" class="on" data-en="Upload">અપલોડ</button><span id="upm" class="sub"></span></div>
   <div class="note" style="padding:8px 0 0" data-en="The file goes to the private storage. The next daily run (4 PM, or Actions → Daily → Run workflow) reads the VOLL, JODI and Sheet2 sheets into the VOL, JODI and Movement sheets, then deletes the uploaded file. First time only: run part 4 of supabase/setup.sql in Supabase → SQL Editor.">ફાઇલ પ્રાઇવેટ સ્ટોરેજમાં જાય છે. આગલો ડેઇલી રન (સાંજે 4, કે Actions → Daily → Run workflow) VOLL, JODI અને Sheet2 શીટ VOL, જોડી અને મૂવમેન્ટ શીટમાં ઉમેરે છે, પછી અપલોડ કરેલી ફાઇલ કાઢી નાખે છે. પહેલી વાર જ: supabase/setup.sql નો ભાગ 4 Supabase → SQL Editor માં Run કરો.</div>
 </section>
+<section class="card box" id="suBox">
+  <b data-en="New sign-ups (no access yet)">નવા સાઇન-અપ (હજુ ઍક્સેસ નથી)</b> <span class="sub" id="suN"></span>
+  <div class="note" style="padding:6px 0 0" data-en="People who created an account on the website. ✓ = email confirmed (real email). Click Give access to fill the form above.">વેબસાઇટ પર એકાઉન્ટ બનાવનાર લોકો. ✓ = ઈમેલ કન્ફર્મ (સાચો ઈમેલ). ઉપરનું ફોર્મ ભરવા "ઍક્સેસ આપો" દબાવો.</div>
+  <div class="wrap" style="margin-top:8px"><table id="su"></table></div>
+</section>
 <section class="card"><div class="wrap"><table id="t"></table></div></section>
 </main>
 <script src="supabase.js"></script>
@@ -43,7 +48,17 @@ async function load(){await ready;
   rows=data.map(r=>({...r,s:r.email,st:r.plan==='blocked'?'B':(r.expires_on&&r.expires_on<today?'E':'A')}));
   const act=rows.filter(r=>r.st==='A');
   $('upd').textContent=rows.length+L(' members · active ',' મેમ્બર્સ · ચાલુ ')+act.length+' (paid '+act.filter(r=>r.plan==='paid').length+', free '+act.filter(r=>r.plan==='free').length+')';
-  draw()}
+  draw();loadSignups()}
+let sups=[];
+async function loadSignups(){const {data,error}=await SB.rpc('admin_signups');
+  if(error){$('suN').textContent=/admin_signups/.test(error.message)?L('(run part 6 of supabase/setup.sql in Supabase → SQL Editor)','(supabase/setup.sql નો ભાગ 6 Supabase → SQL Editor માં Run કરો)'):error.message;return}
+  const have=new Set(rows.map(r=>r.email));sups=(data||[]).map(r=>({...r,s:gEsc(r.email)})).filter(r=>!have.has(r.email));
+  $('suN').textContent='· '+sups.length;
+  table($('su'),[['email',L('Email','ઈમેલ'),gEsc,'l'],['name',L('Name','નામ'),v=>v?gEsc(v):'—','l'],['mobile',L('Mobile','મોબાઇલ'),v=>/^\d{10}$/.test(v||'')?'<a href="tel:+91'+v+'">'+v+'</a>':'—'],
+    ['confirmed',L('Email confirmed','ઈમેલ કન્ફર્મ'),v=>v?'<span class="up">✓</span>':'<span class="down">✗</span>'],['signed_up',L('Signed up','સાઇન-અપ'),dmy],
+    ['email','',()=>'<button class="give">'+L('Give access','ઍક્સેસ આપો')+'</button>']],sups,{sort:'signed_up',dir:-1})}
+$('su').addEventListener('click',e=>{if(!e.target.classList.contains('give'))return;const r=sups.find(x=>x.s===e.target.closest('tr').dataset.s);if(!r)return;
+  $('em').value=r.email;$('pl').value='free';$('nt').value=[r.name,r.mobile].filter(Boolean).join(' · ');scrollTo(0,0);$('ex').focus()});
 function draw(){const q=$('q').value.toLowerCase();
   table($('t'),[['email',L('Email','ઈમેલ'),null,'l'],['plan',L('Plan','પ્લાન'),v=>v.toUpperCase()],['st',L('Status','સ્થિતિ'),v=>v==='A'?'<span class="up">'+L('Active','ચાલુ')+'</span>':'<span class="down">'+(v==='B'?L('Blocked','બ્લોક'):L('Expired','પૂરું'))+'</span>'],
     ['expires_on',L('Expiry','એક્સપાયરી'),v=>v?dmy(v):'—'],['amount','₹',f],['can_download',L('Download','ડાઉનલોડ'),v=>v?'<span class="up">✓</span>':'—'],['note',L('Note','નોંધ'),null,'l'],['added_on',L('Added','ઉમેર્યું'),dmy],
