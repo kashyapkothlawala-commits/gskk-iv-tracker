@@ -302,17 +302,40 @@ def bse_index_iv(api, ts, today, now):
     return saved
 
 
+LATE_OK = int(os.environ.get('LATE_OK_MIN', '15'))   # a slot may still be saved this many minutes after its time
+EARLY_MAX = 40                                         # a run starts at most this many minutes before its slot
+
+
+def mins(s):
+    h, m = map(int, s.split(':'))
+    return h * 60 + m
+
+
+def slots_done(today):
+    """slots already saved today (NIFTY's reading), so a second run for the same slot does nothing"""
+    try:
+        with open(os.path.join(SYM_DIR, 'NIFTY.json')) as f:
+            iv = json.load(f).get('iv', [])
+    except Exception:
+        return set()
+    day = today.isoformat()
+    return {ts[11:16] for ts, _ in iv if ts[:10] == day}
+
+
 def current_slot(now):
-    hm = now.strftime('%H:%M')
+    """the first slot of today that is not saved yet and is due: from 40 minutes before its time
+    (the run waits) to LATE_OK minutes after it. GitHub often starts scheduled runs late, so every
+    slot has two triggers (35 and 15 minutes early); the second one finds the slot done and stops."""
     forced = os.environ.get('SLOT')
     if forced:
         return forced
-    # the slot whose time is closest to now (runs start a few minutes early and wait)
-    def mins(s):
-        h, m = map(int, s.split(':'))
-        return h * 60 + m
-    n = mins(hm)
-    return min(SLOTS, key=lambda s: abs(mins(s) - n))
+    n = mins(now.strftime('%H:%M'))
+    done = set() if DRY_RUN else slots_done(now.date())
+    for s in SLOTS:
+        if s in done or n > mins(s) + LATE_OK:
+            continue
+        return s if mins(s) - n <= EARLY_MAX else None
+    return None
 
 
 def wait_until(slot):
@@ -320,7 +343,7 @@ def wait_until(slot):
     h, m = map(int, slot.split(':'))
     target = now.replace(hour=h, minute=m, second=0, microsecond=0)
     secs = (target - now).total_seconds()
-    if 0 < secs < 40 * 60:
+    if 0 < secs <= EARLY_MAX * 60 + 60:
         print('waiting %.0f s for %s' % (secs, slot))
         time.sleep(secs)
 
@@ -452,6 +475,9 @@ def main():
     if now.weekday() >= 5 and not os.environ.get('FORCE'):
         print('weekend, nothing to do'); return
     slot = current_slot(now)
+    if not slot:
+        print('no slot due now (done today: %s)' % (', '.join(sorted(slots_done(now.date()))) or '-')); return
+    print('slot', slot)
     if not DRY_RUN:
         wait_until(slot)
     today = dt.datetime.now(IST).date()

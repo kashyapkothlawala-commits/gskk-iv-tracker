@@ -2,19 +2,21 @@ name: Collect ATM IV
 
 on:
   schedule:
-    # Times are UTC. Each run starts ~15 min early and waits for the exact IST slot.
-    - cron: '45 3 * * 1-5'    # 09:30 IST
-    - cron: '45 4 * * 1-5'    # 10:30 IST
-    - cron: '45 5 * * 1-5'    # 11:30 IST
-    - cron: '15 6 * * 1-5'    # 12:00 IST (for the 12 PM column of the IV History sheet)
-    - cron: '45 6 * * 1-5'    # 12:30 IST
-    - cron: '45 7 * * 1-5'    # 13:30 IST
-    - cron: '45 8 * * 1-5'    # 14:30 IST
-    - cron: '40 9 * * 1-5'    # 15:25 IST
+    # GitHub often starts scheduled runs 10-40 minutes late (or skips one), so every slot has two
+    # triggers: 35 and 15 minutes before it. The run waits for the slot time; a run that finds the
+    # slot already saved stops at once (collector/fetch_iv.py current_slot). Times below are UTC.
+    - cron: '25,45 3 * * 1-5'   # 09:30 IST slot (runs 08:55 / 09:15 IST)
+    - cron: '25,45 4 * * 1-5'   # 10:30 IST slot
+    - cron: '25,45 5 * * 1-5'   # 11:30 IST slot
+    - cron: '55 5 * * 1-5'      # 12:00 IST slot (11:25 IST; for the 12 PM column of the IV History sheet)
+    - cron: '15,25,45 6 * * 1-5'  # 12:00 backup (11:45), 12:30 slot (11:55 / 12:15 IST)
+    - cron: '25,45 7 * * 1-5'   # 13:30 IST slot
+    - cron: '25,45 8 * * 1-5'   # 14:30 IST slot
+    - cron: '20,40 9 * * 1-5'   # 15:25 IST slot (14:50 / 15:10 IST)
   workflow_dispatch:
     inputs:
       slot:
-        description: 'Slot to save (e.g. 09:30). Empty = nearest slot to now'
+        description: 'Slot to save (e.g. 09:30). Empty = the next slot that is due and not saved yet'
         required: false
       force:
         description: 'Run even on a weekend / holiday (testing)'
@@ -35,7 +37,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -103,15 +103,17 @@ function stampNow(){if(_stamp&&_stamp.v!=null&&Date.now()-_stamp.t<30e3)return _
   try{const ss=JSON.parse(sessionStorage.dstamp||'null');if(ss&&Date.now()-ss.t<30e3)return ss.v}catch(e){}return null}
 function dataStamp(){if(_stamp&&Date.now()-_stamp.t<30e3)return _stamp.p;
   const known=stampNow(),st={t:Date.now(),v:known};
-  st.p=known!=null?Promise.resolve(known):netText('data/stamp.json').then(t=>{const v=String(JSON.parse(t).stamp||'');st.v=v;sessionStorage.dstamp=JSON.stringify({v,t:Date.now()});return v}).catch(()=>'');
+  st.p=known!=null?Promise.resolve(known):netText('data/stamp.json').then(t=>{const j=JSON.parse(t),v={s:String(j.stamp||''),f:j.f||{}};st.v=v;sessionStorage.dstamp=JSON.stringify({v,t:Date.now()});return v}).catch(()=>null);
   _stamp=st;return st.p}
 function getText(u){const m=DC.mem.get(u);if(m&&Date.now()-m.t<20e3)return m.p;
   const p=(async()=>{const solo=DC.solo.test(u),c=await dcGet(u);
     if(c&&Date.now()-c.t<DC.fresh)return c.text;
-    const sp=solo?Promise.resolve(''):dataStamp();
-    // a saved copy is used when the data has not changed since it was saved
-    let tag=solo?'':stampNow();
-    if(c&&!solo){const s=await sp;if(s&&c.s===s)return c.text;tag=s}
+    const sp=solo?Promise.resolve(null):dataStamp();
+    // a saved copy is used when the data has not changed since it was saved: main files by their own
+    // content hash (so the big results file is not fetched again every hour), the rest by the push stamp
+    const tagOf=v=>{if(!v)return '';const h=v.f&&v.f[u.replace(/^data\//,'')];return h?'h'+h:v.s||''};
+    let tag=solo?'':tagOf(stampNow());
+    if(c&&!solo){const s=tagOf(await sp);if(s&&c.s===s)return c.text;tag=s}
     // the stamp is only written on a copy when it was known before the download began, so a copy is never marked newer than it is
     busy(1);try{const text=await netText(u);dcPut(u,text,tag||'');return text}finally{busy(-1)}})();
   p.catch(()=>DC.mem.delete(u));DC.mem.set(u,{p,t:Date.now()});return p}
