@@ -78,6 +78,7 @@ def main():
         print('summary: result dates only from results.csv', type(e).__name__)
         all_res = {}
     rows, last_ts = [], ''
+    ivday = {}   # sym -> today's IV numbers for live.json
     for path in sorted(glob.glob(os.path.join(ROOT, 'docs', 'data', 'sym', '*.json'))):
         with open(path) as f:
             d = json.load(f)
@@ -153,10 +154,62 @@ def main():
             'min30': min(b30) if b30 else None, 'avg30': round(sum(b30) / len(b30), 2) if b30 else None,
             'max30': max(b30) if b30 else None, 'w': wins,
         })
+        gd = [v for t, v in good if t[:10] == last_day]
+        cp = [v for t, v in d.get('cp', []) if t[:10] == last_day]
+        ivday[sym] = {'day': last_day, 'iv': iv[-1][1], 'ivh': max(gd) if gd else None, 'ivl': min(gd) if gd else None,
+                      'iva': round(sum(gd) / len(gd), 2) if gd else None, 'n': len(gd),
+                      'ce': cp[-1][0] if cp else None, 'pe': cp[-1][1] if cp else None}
     out = {'updated': last_ts, 'rows': rows}
     with open(os.path.join(ROOT, 'docs', 'data', 'latest.json'), 'w') as f:
         json.dump(out, f, separators=(',', ':'))
     print('summary rows', len(rows), 'last', last_ts)
+    try:
+        build_live(ivday, sectors)
+    except Exception as e:      # never let this stop the IV table
+        print('live.json failed:', repr(e))
+
+
+def build_live(ivday, sectors):
+    """docs/data/live.json: today's live price move of every script (from the IV run's quotes) with its
+    IV numbers, and the sector averages, so the Movement and Sector pages are live during the day."""
+    from build_analytics import true_range, load_sectors, SPLIT_CHG
+    path = os.path.join(ROOT, 'docs', 'data', 'live_ohlc.json')
+    if not os.path.exists(path):
+        return
+    with open(path) as f:
+        lo = json.load(f)
+    day = lo['t'][:10]
+    secmap = load_sectors()
+    rows, per = [], {}
+    for s, (o, h, l, c, pc) in lo['q'].items():
+        if not (h and l and c):
+            continue
+        chg = round((c / pc - 1) * 100, 2) if pc else None
+        if chg is not None and abs(chg) >= SPLIT_CHG:
+            chg = None
+        rng = true_range(h, l, c, pc)
+        x = ivday.get(s) or {}
+        if x.get('day') != day:
+            x = {}
+        sec = secmap.get(s, 'OTHER')
+        rows.append({'s': s, 'sec': sec, 'o': o, 'h': h, 'l': l, 'c': c, 'pc': pc, 'chg': chg,
+                     'rng': round(rng, 2) if rng is not None else None,
+                     **{k: x.get(k) for k in ('iv', 'ivh', 'ivl', 'iva', 'n', 'ce', 'pe')}})
+        if s == 'INDIAVIX' or rng is None:
+            continue
+        for g in [sec] + ([] if sec == 'INDX' else ['ALL']):
+            per.setdefault(g, []).append((s, rng, chg))
+    secs = {}
+    for g, lst in per.items():
+        ch = [x[2] for x in lst if x[2] is not None]
+        secs[g] = {'cnt': len(lst), 'rng': round(sum(x[1] for x in lst) / len(lst), 2),
+                   'ac': round(sum(abs(c) for c in ch) / len(ch), 2) if ch else None,
+                   'chg': round(sum(ch) / len(ch), 2) if ch else None,
+                   'up': sum(c > 0 for c in ch), 'dn': sum(c < 0 for c in ch),
+                   'm': [[x[0], round(x[1], 2), x[2]] for x in lst]}
+    with open(os.path.join(ROOT, 'docs', 'data', 'live.json'), 'w') as f:
+        json.dump({'t': lo['t'], 'rows': rows, 'sec': secs}, f, separators=(',', ':'))
+    print('live rows', len(rows), 'sectors', len(secs), 'at', lo['t'])
 
 
 if __name__ == '__main__':

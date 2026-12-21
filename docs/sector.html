@@ -5,6 +5,15 @@
 <style>
 #g td{cursor:pointer;font-weight:600} #g td.sel{outline:2px solid var(--acc);outline-offset:-2px}
 #g th{text-transform:none} .chip{font-size:11px;color:var(--mute);font-weight:600}
+/* sector and script popups (Esc / ✕ / click outside closes) */
+.pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
+.pop.open{display:flex} #xpop{z-index:80}
+.pop>section{display:block!important;width:min(1180px,100%);margin:0;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#xpop>section{width:min(620px,100%)}
+.pop .px{float:right;font-size:18px;line-height:1;padding:6px 11px;margin-left:10px}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:0 14px 14px}
+.kp>div{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.kp b{display:block;font-size:19px;margin-top:2px}
+@media(max-width:600px){.pop{padding:10px 6px}}
 </style></head>
 <body>
 <header><div><h1 data-en="Sector-wise Average Movement">સેક્ટર પ્રમાણે સરેરાશ મૂવમેન્ટ</h1><div class="sub" id="upd"></div></div>
@@ -18,8 +27,8 @@
 <div class="wrap"><table id="t"></table></div>
 <div class="note" data-en="Range % = True Range % of each script (max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100), then the plain average of all scripts of the sector that traded that day. Chg % = close vs previous close. |Chg| = the same without the sign. ALL = every F&amp;O stock (indices not included). 5D / 20D / 6M = average of the sector's daily range over that many trading days up to the selected date. Today ÷ 20D above 1.3 = the sector moved much more than usual. A sector uses today's list of scripts for past dates too. Days with a move of 30% or more (split/bonus) are left out of Chg.">Range % = દરેક શેરની True Range % (max(High − Low, High − આગલો Close, આગલો Close − Low) ÷ Close × 100), પછી તે દિવસે ટ્રેડ થયેલા સેક્ટરના બધા શેરની સાદી સરેરાશ. Chg % = આગલા ક્લોઝથી ફરક. |Chg| = એ જ, + / − વગર. ALL = બધા F&amp;O શેર (ઇન્ડેક્સ સિવાય). 5D / 20D / 6M = પસંદ કરેલી તારીખ સુધીના એટલા ટ્રેડિંગ દિવસની સેક્ટરની સરેરાશ રેન્જ. આજ ÷ 20D 1.3 થી વધુ = સેક્ટર રોજ કરતાં ઘણું વધારે હાલ્યું. જૂની તારીખ માટે પણ આજનું સેક્ટર લિસ્ટ વપરાય છે. 30% કે વધુ મૂવવાળા દિવસ (સ્પ્લિટ/બોનસ) Chg માં ગણાતા નથી.</div></section>
 
-<section class="card" id="panel">
-  <div class="box row"><div><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div><div class="sub" id="pspan"></div></div><div class="tools" id="per"></div></div>
+<div class="pop" id="spop"><section class="card" id="panel">
+  <div class="box row"><button class="px" data-close="spop" title="Close (Esc)" aria-label="Close">✕</button><div><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div><div class="sub" id="pspan"></div></div><div class="tools" id="per"></div></div>
   <svg id="rbar" style="width:100%"></svg>
   <div class="note" data-en="Each bar = 1 trading day. Bar height = the sector's average range % that day. Green up = the sector's average change was up, red down = down.">દરેક લાઇન = 1 ટ્રેડિંગ દિવસ. લંબાઈ = તે દિવસે સેક્ટરની સરેરાશ રેન્જ %. લીલી ઉપર = સેક્ટરનો સરેરાશ ભાવ વધ્યો, લાલ નીચે = ઘટ્યો.</div>
   <div class="grid" style="padding:0 14px 14px">
@@ -27,7 +36,8 @@
     <div><div class="sub" style="padding:4px 0" data-en="Day by day (selected period)">રોજે રોજ (પસંદ કરેલો સમય)</div><div class="wrap" style="max-height:420px;border:1px solid var(--line);border-radius:8px"><table id="hist"></table></div></div>
   </div>
   <div class="box"><button id="dl1" data-en="CSV of this sector (full history)" title="આ સેક્ટરનો શરૂઆતથી આજ સુધીનો રોજનો ડેટા CSV માં." data-en-title="This sector's daily data from the start until today as CSV.">આ સેક્ટરનું CSV (આખો ઇતિહાસ)</button></div>
-</section>
+</section></div>
+<div class="pop" id="xpop"><section class="card"><div class="box"><button class="px" data-close="xpop" title="Close (Esc)" aria-label="Close">✕</button><h2 id="xt" style="margin:0;font-size:17px"></h2><div class="sub" id="xi"></div></div><div class="kp" id="xk"></div><div class="note" id="xn"></div></section></div>
 
 <section class="card">
   <div class="box row"><div><h2 style="margin:0;font-size:16px" data-en="Date-wise: every sector, every day">તારીખ પ્રમાણે: દરેક સેક્ટર, દરેક દિવસ</h2>
@@ -65,15 +75,22 @@ const cols=[
  ['r6m','Avg 6M',f,'',L('Average daily range of the last ~125 trading days: the sector\'s normal movement.','છેલ્લા ~125 ટ્રેડિંગ દિવસની સરેરાશ રેન્જ: સેક્ટરનો નોર્મલ મૂવમેન્ટ.')],
  ['ratio',L('Day ÷ 20D','દિવસ ÷ 20D'),rat,'',L('That day\'s range divided by the 20-day average. Above 1.3 (red) = unusually big move; below 0.7 (green) = very quiet.','તે દિવસની રેન્જ ÷ 20 દિવસની સરેરાશ. 1.3 થી વધુ (લાલ) = અસામાન્ય મોટો મૂવ; 0.7 થી ઓછું (લીલો) = બહુ શાંત.')]];
 let tb;
-getJSON('data/sectors.json').then(d=>{D=d;di=d.days.length-1;
+let LV=null,LVD='',LR={},LT={};
+Promise.all([getJSON('data/sectors.json'),getJSON('data/live.json').catch(()=>null),getJSON('data/latest.json').catch(()=>null)]).then(([d,lv,lt])=>{D=d;
+  (lt&&lt.rows||[]).forEach(r=>LT[r.s]=r);(lv&&lv.rows||[]).forEach(r=>LR[r.s]=r);LV=lv;
+  // today's live numbers (saved with every hourly IV reading) are added as the last day until the 4 PM daily run
+  if(lv&&lv.t.slice(0,10)>(d.days.at(-1)||'')){LVD=lv.t.slice(0,10);d.days.push(LVD);
+    d.rows.forEach(s=>{const x=lv.sec[s.k];D.v[s.k].push(x?[x.cnt,x.rng,x.ac,x.chg,x.up,x.dn]:null)})}
+  di=d.days.length-1;
   $('upd').textContent=d.days.length?(L('Last day: ','છેલ્લો દિવસ: ')+dmy(d.days[di])+' · '+(d.rows.length)+L(' sectors',' સેક્ટર')):L('No data yet','હજુ ડેટા નથી');
-  $('day').innerHTML=d.days.map((x,i)=>`<option value="${i}">${dmy(x)}</option>`).reverse().join('');
+  $('day').innerHTML=d.days.map((x,i)=>`<option value="${i}">${dmy(x)}${x===LVD?' · LIVE '+lv.t.slice(11):''}</option>`).reverse().join('');
+  if(LVD)$('upd').innerHTML='<b class="up">● LIVE</b> '+dmy(LVD)+' '+lv.t.slice(11)+' IST'+L(' (updates every hour, final at 4 PM)',' (દર કલાકે અપડેટ, સાંજે 4 વાગ્યે ફાઇનલ)')+' · '+d.rows.length+L(' sectors',' સેક્ટર');
   $('met').innerHTML=METS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
   $('gper').innerHTML=[[20,'1M'],[60,'3M'],[125,'6M'],[250,'1Y']].map(([n,l])=>`<button data-n="${n}" class="${n===gN?'on':''}">${l}</button>`).join(' ');
   drawDay();drawGrid();
   const h=decodeURIComponent(location.hash.slice(1));if(h&&D.v[h])openSec(h,false)
 }).catch(()=>{$('upd').textContent=L('No data yet. It is built after the daily price run (4 PM).','હજુ ડેટા નથી. રોજ સાંજે 4 વાગ્યે ભાવ આવ્યા પછી બને છે.')});
-function drawDay(){$('dt').textContent=L('Sectors on ','સેક્ટર, તારીખ ')+dmy(D.days[di]);$('day').value=di;
+function drawDay(){$('dt').textContent=L('Sectors on ','સેક્ટર, તારીખ ')+dmy(D.days[di])+(D.days[di]===LVD?' · LIVE':'');$('day').value=di;
   const rows=rowsFor(di);if(tb)tb.set(rows);else tb=table($('t'),cols,rows,{sort:'rng',dir:-1,click:k=>openSec(k,true)});
   if(sel&&secData)drawMembers()}
 $('day').onchange=()=>{di=+$('day').value;drawDay();drawGrid()};
@@ -88,10 +105,33 @@ function drawGrid(){const ks=D.rows.map(r=>r.k),idx=[];for(let i=D.days.length-1
     idx.map(i=>`<tr><td class="l${i===di?' sel':''}" data-i="${i}">${dmy(D.days[i])}</td>`+ks.map(k=>{const x=D.v[k][i],v=x?x[met]:null;
       return `<td data-i="${i}" data-k="${k}" class="${i===di&&k===sel?'sel':''}" style="${heat(k,i,v)}">${met===3?sgn(v):f(v)}</td>`}).join('')+'</tr>').join('')+'</tbody>'}
 $('g').onclick=e=>{const td=e.target.closest('td');if(!td)return;di=+td.dataset.i;drawDay();if(td.dataset.k)openSec(td.dataset.k,true);drawGrid()};
-function openSec(k,scroll){sel=k;location.hash=k;getJSON('data/sec/'+sf(k)+'.json').then(d=>{secData=d;showSec();if(scroll)$('panel').scrollIntoView({behavior:'smooth'})})
-  .catch(()=>{$('panel').style.display='block';$('pt').textContent=nm(k);$('pi').textContent=L('No data for this sector yet','આ સેક્ટરનો ડેટા હજુ નથી')})}
+function openSec(k){sel=k;history.replaceState(null,'','#'+encodeURIComponent(k));openPop('spop');getJSON('data/sec/'+sf(k)+'.json').then(d=>{
+    if(LVD&&LV.sec[k]){const x=LV.sec[k];d.m=d.m||{};if(k!=='ALL')d.m[LVD]=x.m;if(!d.d.length||d.d.at(-1)[0]<LVD)d.d.push([LVD,x.cnt,x.rng,x.ac,x.chg,x.up,x.dn])}
+    secData=d;showSec()})
+  .catch(()=>{$('pt').textContent=nm(k);$('pi').textContent=L('No data for this sector yet','આ સેક્ટરનો ડેટા હજુ નથી')})}
+function openPop(id){$(id).classList.add('open');document.body.style.overflow='hidden';$(id).scrollTop=0}
+function closePop(id){if(!$(id).classList.contains('open'))return;$(id).classList.remove('open');
+  if(id==='spop'){history.replaceState(null,'',location.pathname+location.search);const td=$('t').querySelector(`tr[data-s="${sel}"]`);if(td)td.scrollIntoView({block:'nearest'})}
+  if(!document.querySelector('.pop.open'))document.body.style.overflow=''}
+document.querySelectorAll('.pop').forEach(p=>p.onclick=e=>{if(e.target===p||e.target.dataset.close)closePop(p.id)});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const o=[...document.querySelectorAll('.pop.open')].pop();if(o){e.preventDefault();e.stopImmediatePropagation();closePop(o.id)}},true);
+// script popup: live price, today's ATM IV (call / put) and the day's IV high / low / average
+function openScript(s){const x=LR[s],t=LT[s]||{},live=x&&LVD&&x.s;
+  const same=t.t&&(!LVD||t.t.slice(0,10)===LVD),dv=same?Object.entries(t.day||{}).sort().map(e=>e[1]).filter(v=>v!=null):[];
+  const ivh=x&&x.ivh!=null?x.ivh:dv.length?Math.max(...dv):null,ivl=x&&x.ivl!=null?x.ivl:dv.length?Math.min(...dv):null,iva=x&&x.iva!=null?x.iva:dv.length?dv.reduce((a,b)=>a+b,0)/dv.length:null;
+  const day=D.days[di],m=((secData&&secData.m)||{})[day]||[],mm=m.find(y=>y[0]===s);
+  $('xt').innerHTML=s+(x?` · <span>${f(x.c)}</span> <b class="${x.chg>0?'up':x.chg<0?'down':'mute'}">${sgn(x.chg)}%</b>`:'');
+  $('xi').textContent=(x?(live&&LVD?L('Live ','લાઇવ ')+LV.t.slice(11)+' IST · ':'')+'Open '+f(x.o)+' · High '+f(x.h)+' · Low '+f(x.l)+' · '+L('Prev close ','આગલો ક્લોઝ ')+f(x.pc):'')+(mm&&day!==LVD?' · '+dmy(day)+': Range '+f(mm[1])+'% · Chg '+sgn(mm[2])+'%':'');
+  const k=(l,v,s2)=>`<div><span class="sub">${l}</span><b>${v}</b>${s2?`<span class="sub">${s2}</span>`:''}</div>`;
+  const n2=v=>v==null?'–':(+v).toFixed(2);
+  $('xk').innerHTML=k('ATM IV',n2(x&&x.iv!=null?x.iv:t.iv),t.t?L('reading ','રીડિંગ ')+(same?'':dmy(t.t.slice(0,10))+' ')+t.t.slice(11):'')+k(L('Call IV (CE)','કોલ IV (CE)'),n2(x&&x.ce))+k(L('Put IV (PE)','પુટ IV (PE)'),n2(x&&x.pe))+
+    k(L('Today IV High','આજની IV હાઇ'),n2(ivh))+k(L('Today IV Low','આજની IV લો'),n2(ivl))+k(L('Today IV Avg','આજની IV સરેરાશ'),n2(iva),dv.length?dv.length+L(' readings',' રીડિંગ'):'')+
+    k('Range %',n2(x&&x.rng),L('today, with the gap','આજે, ગેપ સાથે'));
+  $('xn').innerHTML=L('ATM IV = average of the call and put IV of the ATM strike (the strike that really trades). Call / Put IV fill from the next hourly reading. ','ATM IV = ATM સ્ટ્રાઇકની કોલ અને પુટ IV ની સરેરાશ (જે સ્ટ્રાઇક ખરેખર ટ્રેડ થાય છે). કોલ / પુટ IV આવતી કલાકની રીડિંગથી આવશે. ')+
+    `<a href="index.html#${encodeURIComponent(s)}">${L('IV chart','IV ચાર્ટ')}</a> · <a href="movement.html#${encodeURIComponent(s)}">${L('Movement','મૂવમેન્ટ')}</a>`;
+  openPop('xpop')}
 $('per').onclick=e=>{const p=e.target.dataset.p;if(p&&secData){period=p;showSec()}};
-function showSec(){const d=secData,k=d.k;$('panel').style.display='block';
+function showSec(){const d=secData,k=d.k;
   const from=new Date(Date.now()-PER[period]*864e5).toISOString().slice(0,10);
   $('per').innerHTML=Object.keys(PER).map(p=>`<button data-p="${p}" class="${p===period?'on':''}">${p}</button>`).join('');
   const rows=d.d.filter(r=>r[0]>=from).map(r=>({dd:r[0],n:r[1],rng:r[2],ac:r[3],chg:r[4],ud:r[5]+' / '+r[6]}));
@@ -104,8 +144,8 @@ function showSec(){const d=secData,k=d.k;$('panel').style.display='block';
   drawMembers()}
 function drawMembers(){const d=secData,day=D.days[di],m=(d.m||{})[day];
   $('mt').textContent=L('Scripts on ','શેર, તારીખ ')+dmy(day)+(d.k==='ALL'?L(' (see the Movement page for every stock)',' (બધા શેર માટે Movement પેજ જુઓ)'):'');
-  table($('mem'),[['s',L('Script','શેર'),v=>`<a href="movement.html#${encodeURIComponent(v)}">${v}</a>`,'l',L('Opens the script on the Movement page','Movement પેજ પર શેર ખુલશે')],
-    ['rng','Range %',f],['chg','Chg %',sgn]],(m||[]).map(x=>({s:x[0],rng:x[1],chg:x[2]})),{sort:'rng',dir:-1})}
+  table($('mem'),[['s',L('Script','શેર'),v=>`<b style="color:var(--acc)">${v}</b>`,'l',L('Click: live price, ATM call / put IV and today\'s IV high / low / average','ક્લિક: લાઇવ ભાવ, ATM કોલ / પુટ IV અને આજની IV હાઇ / લો / સરેરાશ')],
+    ['rng','Range %',f],['chg','Chg %',sgn]],(m||[]).map(x=>({s:x[0],rng:x[1],chg:x[2]})),{sort:'rng',dir:-1,click:openScript})}
 const csvDay=()=>[[ 'Date','Sector','Scripts traded','Scripts in sector','Avg Range %','Avg Chg %','Avg |Chg| %','Up / Down','Avg 5D','Avg 20D','Avg 6M','Day / 20D']]
   .concat(rowsFor(di).map(r=>[D.days[di],r.s,r.cnt,r.n,r.rng,r.chg,r.ac,r.ud,r.r5&&r.r5.toFixed(2),r.r20&&r.r20.toFixed(2),r.r6m&&r.r6m.toFixed(2),r.ratio&&r.ratio.toFixed(2)]));
 $('dlDay').onclick=()=>D&&saveCSV('sectors_'+D.days[di]+'.csv',csvDay());

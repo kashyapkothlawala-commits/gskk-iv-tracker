@@ -499,6 +499,26 @@ def save_contracts(atm, opt_tok, lots, quotes, spot_tok, ts):
         json.dump({'t': ts, 'c': out}, f, separators=(',', ':'))
 
 
+def save_live_ohlc(api, spot_tok, ts):
+    """today's Open / High / Low / last price / previous close of every F&O stock and index, so the
+    Movement and Sector pages are live between the daily runs. Never stops the IV run."""
+    try:
+        tok = {t: n for n, t in spot_tok.items() if t}
+        fq = api.full({'NSE': sorted(tok)})
+        live = {}
+        for t, r in fq.items():
+            try:
+                live[tok[t]] = [float(r['open']), float(r['high']), float(r['low']), float(r['ltp']), float(r['close'])]
+            except (KeyError, TypeError, ValueError):
+                continue
+        print('live OHLC:', len(live))
+        if live and not DRY_RUN:
+            with open(os.path.join(os.path.dirname(SYM_DIR), 'live_ohlc.json'), 'w') as f:
+                json.dump({'t': ts, 'q': live}, f, separators=(',', ':'))
+    except Exception as ex:  # noqa: BLE001
+        print('live OHLC failed:', repr(ex))
+
+
 def early_push():
     """put the new IV and signals on the website at once; the workflow builds and uploads
     everything again (next expiry IV, OI, sheets) when the run ends. A failure here only means
@@ -590,6 +610,9 @@ def main():
             continue
         save(n, ts, iv, 'iv')
         ok += 1
+        cp = (ivmap.get(n) or {}).get(used) or {}   # call and put IV of the strike used (Sector page popup)
+        if cp.get('CE') and cp.get('PE'):
+            save(n, ts, [round(cp['CE'], 2), round(cp['PE'], 2)], 'cp')
         if flag:
             save_q(n, ts, used, flag)
             fb[flag] += 1
@@ -613,6 +636,7 @@ def main():
         if n in want and want[n][0] in prem and want[n][1] in prem:
             save(n, ts, round(prem[want[n][0]] + prem[want[n][1]], 2), 'st')
     save_contracts(atm, opt_tok, lots, quotes, spot_tok, ts)
+    save_live_ohlc(api, spot_tok, ts)
     try:
         ok_bse = bse_index_iv(api, ts, today, dt.datetime.now(IST))
         print('BSE index IV saved:', ok_bse)
