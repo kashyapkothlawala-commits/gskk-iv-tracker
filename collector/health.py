@@ -369,13 +369,16 @@ def check_angel(prev):
             'Angel scrip master માં ફક્ત %d F&O script છે' % len(names),
             'Angel may have changed the file. Tell Claude.', 'Angel એ ફાઇલ બદલી હોઈ શકે. Claude ને કહો.')
         return
-    one = [n for n in names if len([e for e in expiries[n] if e >= TODAY]) < 2]
     nexp = sorted(e for e in expiries.get('NIFTY', ()) if e >= TODAY)
-    no_spot = [n for n in names if not spot.get(n)]
+    # the IV run needs next month's contracts only in the last NEXT_DAYS before expiry (a script leaving F&O has none)
+    near = bool(nexp) and (nexp[0] - TODAY).days <= fetch_iv.NEXT_DAYS
+    one = [n for n in names if near and len([e for e in expiries[n] if e >= TODAY]) < 2]
+    # index price tokens (FINNIFTY, MIDCPNIFTY ...) are not in the cash list: only stocks are checked
+    no_spot = [n for n in names if not spot.get(n) and 'NIFTY' not in n and n not in fetch_iv.BSE_INDEX]
     msgs_en, msgs_gu = [], []
     if one:
-        msgs_en.append('next month expiry not listed yet for %d scripts (%s)' % (len(one), ', '.join(one[:6])))
-        msgs_gu.append('%d script માં આવતા મહિનાની expiry હજુ નથી (%s)' % (len(one), ', '.join(one[:6])))
+        msgs_en.append('next month expiry not listed for %d scripts, leaving F&O? (%s)' % (len(one), ', '.join(one[:6])))
+        msgs_gu.append('%d script માં આવતા મહિનાની expiry નથી, F&O માંથી નીકળે છે? (%s)' % (len(one), ', '.join(one[:6])))
     if no_spot:
         msgs_en.append('no cash price token for %s' % ', '.join(no_spot[:6]))
         msgs_gu.append('%s નો cash ભાવ token નથી' % ', '.join(no_spot[:6]))
