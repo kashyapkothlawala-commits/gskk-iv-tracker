@@ -68,6 +68,12 @@ jobs:
           SLOT: ${{ inputs.slot }}
           FORCE: ${{ inputs.force && '1' || '' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          # put the new IV + signals on the website as soon as they are saved (about 5 min after
+          # the slot); next expiry IV, OI and sheets follow in the upload step at the end
+          EARLY_PUSH: '1'
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          PYTHONUNBUFFERED: '1'
         run: python collector/fetch_iv.py
       - run: python collector/build_summary.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_sheets.py iv || echo "IV sheet failed")
         if: ${{ !inputs.dry_run }}
