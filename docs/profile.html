@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Profile · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  main{max-width:900px}
+  .hero{display:flex;gap:16px;align-items:center;padding:18px;flex-wrap:wrap}
+  .av{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800;color:#fff;background:var(--acc);flex:none}
+  .hero h2{margin:0;font-size:20px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.04em;margin-left:6px;vertical-align:middle}
+  .b-paid{background:color-mix(in srgb,var(--up) 16%,var(--card));color:var(--up)}
+  .b-free{background:color-mix(in srgb,var(--acc) 14%,var(--card));color:var(--acc)}
+  .b-admin{background:color-mix(in srgb,var(--warn) 16%,var(--card));color:var(--warn)}
+  .b-off{background:color-mix(in srgb,var(--down) 14%,var(--card));color:var(--down)}
+  .ch{margin:0;font-size:15px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  dl{display:grid;grid-template-columns:minmax(130px,200px) 1fr;margin:0}
+  dt,dd{padding:10px 16px;border-bottom:1px solid var(--line);margin:0}
+  dt{color:var(--mute);font-weight:600}
+  dd{font-weight:700;word-break:break-word}
+  dl>:nth-last-child(-n+2){border-bottom:0}
+  .ok{color:var(--up)} .no{color:var(--down)}
+  .meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:6px;max-width:320px}
+  .meter i{display:block;height:100%;background:var(--up);border-radius:4px}
+  .meter.low i{background:var(--down)}
+  .acts{display:flex;gap:8px;flex-wrap:wrap;padding:14px 16px}
+  #pwF{display:none;gap:8px;padding:0 16px 14px;max-width:420px}
+  #pwF input{width:100%;padding:9px 11px}
+  #pwMsg{min-height:1em;font-size:13px}
+  @media (max-width:520px){dl{grid-template-columns:1fr}dt{border-bottom:0;padding-bottom:0}dd{padding-top:2px}}
+</style></head>
+<body>
+<header><div><h1 data-en="My Profile">મારી પ્રોફાઇલ</h1><div class="sub" data-en="Your account, subscription and login details">તમારું એકાઉન્ટ, સબ્સ્ક્રિપ્શન અને લૉગિનની વિગત</div></div></header>
+<main>
+<section class="card"><div class="hero"><div class="av" id="av">?</div><div><h2 id="nm">…</h2><div class="sub" id="em"></div></div></div></section>
+
+<section class="card"><h3 class="ch" data-en="Subscription">સબ્સ્ક્રિપ્શન</h3><dl id="sub"></dl></section>
+
+<section class="card"><h3 class="ch" data-en="Account details">એકાઉન્ટની વિગત</h3><dl id="acc"></dl>
+  <div class="note" id="chg"></div></section>
+
+<section class="card"><h3 class="ch" data-en="Security">સિક્યુરિટી</h3>
+  <div class="acts"><button id="pwB" data-en="Change password">પાસવર્ડ બદલો</button><button id="outB" data-en="Logout">લૉગઆઉટ</button></div>
+  <form id="pwF" novalidate>
+    <input id="p1" type="password" placeholder="નવો પાસવર્ડ (8+ અક્ષર)" data-en-ph="New password (8+ characters)" autocomplete="new-password">
+    <input id="p2" type="password" placeholder="ફરી લખો" data-en-ph="Type it again" autocomplete="new-password">
+    <button type="submit" class="on" id="pwS" data-en="Save new password">નવો પાસવર્ડ સેવ કરો</button>
+    <div id="pwMsg"></div>
+  </form>
+</section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const fmtDT=t=>t?new Date(t).toLocaleString(LANG==='en'?'en-IN':'gu-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}):'—';
+const fmtD=d=>d?new Date(d+'T00:00:00').toLocaleDateString(LANG==='en'?'en-IN':'gu-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';
+const istToday=()=>new Date(Date.now()+(330+new Date().getTimezoneOffset())*6e4).toISOString().slice(0,10);
+const rows=list=>list.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+const PLAN={paid:[L('PAID','પેઇડ'),'b-paid'],free:[L('FREE','ફ્રી'),'b-free'],admin:[L('ADMIN','એડમિન'),'b-admin'],blocked:[L('BLOCKED','બ્લૉક'),'b-off']};
+ready.then(async()=>{
+  if(!SB){$('nm').textContent=L('Login is not set up on this website','આ વેબસાઇટ પર લૉગિન ચાલુ નથી');return}
+  const {data:{session}}=await SB.auth.getSession();if(!session)return;
+  const u=session.user,md=u.user_metadata||{},a=ACCESS||{};
+  // member row (start date, download right): the database lets each user read only their own row
+  let m={};try{const r=await SB.from('members').select('plan,expires_on,added_on,can_download').eq('email',(u.email||'').toLowerCase()).maybeSingle();if(r.data)m=r.data}catch(e){}
+  const name=(md.name||'').trim(),mob=/^\d{10}$/.test(md.mobile||'')?md.mobile:'';
+  $('av').textContent=(name||u.email||'?').split(/[\s@.]+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
+  const plan=a.plan||m.plan||'',P=PLAN[plan]||[plan.toUpperCase()||'—','b-free'];
+  $('nm').innerHTML=gEsc(name||u.email.split('@')[0])+`<span class="badge ${a.ok===false?'b-off':P[1]}">${P[0]}</span>`;
+  $('em').textContent=u.email;
+  // subscription
+  const exp=a.expires_on||m.expires_on||null,today=istToday();
+  const left=exp?Math.round((new Date(exp)-new Date(today))/864e5):null;
+  const active=a.ok!==false&&(!exp||exp>=today);
+  let till=exp?fmtD(exp):L('No end date','કોઈ છેલ્લી તારીખ નથી');
+  if(exp&&active){const start=m.added_on?m.added_on.slice(0,10):null,tot=start?Math.round((new Date(exp)-new Date(start))/864e5):0;
+    const pct=tot>0?Math.max(3,Math.min(100,left/tot*100)):null;
+    till+=` <span class="${left<=5?'no':'mute'}">(${left} ${L('days left','દિવસ બાકી')})</span>`+(pct!=null?`<div class="meter${left<=5?' low':''}"><i style="width:${pct}%"></i></div>`:'')}
+  $('sub').innerHTML=rows([
+    [L('Plan','પ્લાન'),`<span class="badge ${P[1]}" style="margin:0">${P[0]}</span>`],
+    [L('Status','સ્ટેટસ'),active?`<span class="ok">● ${L('Active','ચાલુ')}</span>`:`<span class="no">● ${L('Expired','પૂરો થયો')}</span>`],
+    [L('Member since','મેમ્બર ક્યારથી'),m.added_on?fmtD(m.added_on.slice(0,10)):'—'],
+    [L('Valid till','ક્યાં સુધી'),till],
+    [L('Excel / CSV download','Excel / CSV ડાઉનલોડ'),CANDL?`<span class="ok">✓ ${L('Allowed','ચાલુ')}</span>`:`<span class="mute">${L('Not included','શામેલ નથી')}</span>`]])+
+    (exp&&left!=null&&left<=7?`<dt></dt><dd class="no" style="font-weight:600">${L('Your plan ends soon. Contact the admin to renew','પ્લાન જલ્દી પૂરો થાય છે. રિન્યૂ કરવા એડમિનનો સંપર્ક કરો')}${CFG.CONTACT?': '+gEsc(CFG.CONTACT):'.'}</dd>`:'');
+  // account
+  $('acc').innerHTML=rows([
+    [L('Full name','પૂરું નામ'),name?gEsc(name):'—'],
+    [L('Mobile','મોબાઇલ'),mob?'+91 '+mob.slice(0,5)+' '+mob.slice(5):'—'],
+    [L('Email','ઈમેલ'),gEsc(u.email)+' '+(u.email_confirmed_at?`<span class="ok" style="font-weight:600">✓ ${L('verified','વેરિફાઇડ')}</span>`:`<span class="no" style="font-weight:600">${L('not verified','વેરિફાઇ નથી')}</span>`)],
+    [L('Account created','એકાઉન્ટ બન્યું'),fmtDT(u.created_at)],
+    [L('Last login','છેલ્લું લૉગિન'),fmtDT(u.last_sign_in_at)]]);
+  $('chg').textContent=L('To change your name, mobile number or plan, contact the admin','નામ, મોબાઇલ નંબર કે પ્લાન બદલવા એડમિનનો સંપર્ક કરો')+(CFG.CONTACT?': '+CFG.CONTACT:'.');
+});
+$('outB').onclick=()=>{dcWipe();SB&&SB.auth.signOut().then(()=>location.reload())};
+$('pwB').onclick=()=>{const f=$('pwF');f.style.display=f.style.display==='grid'?'none':'grid';if(f.style.display==='grid')$('p1').focus()};
+$('pwF').onsubmit=async e=>{e.preventDefault();const msg=$('pwMsg'),p1=$('p1').value,p2=$('p2').value;msg.className='';
+  if(p1.length<8){msg.className='no';msg.textContent=L('Password must be 8+ characters.','પાસવર્ડ 8+ અક્ષરનો રાખો.');return}
+  if(p1!==p2){msg.className='no';msg.textContent=L('The two passwords are not the same.','બંને પાસવર્ડ સરખા નથી.');return}
+  $('pwS').disabled=true;const {error}=await SB.auth.updateUser({password:p1});$('pwS').disabled=false;
+  if(error){msg.className='no';msg.textContent=/different from the old/i.test(error.message)?L('Choose a password different from the old one.','જૂના કરતાં અલગ પાસવર્ડ રાખો.'):error.message;return}
+  msg.className='ok';msg.textContent=L('Password changed.','પાસવર્ડ બદલાઈ ગયો.');$('p1').value=$('p2').value=''};
+</script>
+</body></html>
