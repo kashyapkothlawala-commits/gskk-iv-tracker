@@ -3,7 +3,8 @@
 Inputs : docs/data/sym/*.json (IV history, plus spot 'px' / straddle 'st' from live runs)
          docs/data/px/*.json  (daily OHLC from Angel One)
          data/result_history.csv (Excel, 2016+), data/results_online.csv (NSE)
-Outputs: docs/data/movement.json, docs/data/results.json, docs/data/res/<S>.json,
+         data/result_times.csv, data/results_live.csv (time of the result filing, for the gap scanner)
+Outputs: docs/data/movement.json, docs/data/results.json, docs/data/res/<S>.json, docs/data/gaps.json,
          docs/data/scanner.json, docs/data/sectors.json, docs/data/sec/<SECTOR>.json,
          data/sector_moves.csv (sector-wise daily average movement, full history, opens in Excel)
 All numbers are historical statistics. They are not predictions or advice.
@@ -401,6 +402,91 @@ def results_pages(results, px, iv, tdays, today):
     return summary
 
 
+# ---------------------------------------------------------------- gap scanner (results outside market hours)
+
+GAP_COLS = ['s', 'd', 't', 'k', 'b', 'r', 'bc', 'gap', 'hi', 'lo', 'cl', 'oc', 'pre', 'd3', 'ivb', 'ivo', 'ivr', 'em']
+OPEN, CLOSE = '09:15', '15:30'
+
+
+def load_times():
+    """symbol -> sorted [datetime] of result filings (earliest filing of each result)"""
+    out = defaultdict(set)
+    for name, col in (('result_times.csv', 'time'), ('results_live.csv', 'time')):
+        path = os.path.join(ROOT, 'data', name)
+        if not os.path.exists(path):
+            continue
+        with open(path) as f:
+            for r in csv.DictReader(f):
+                try:
+                    out[r['symbol'].strip().upper()].add(dt.datetime.strptime((r.get(col) or '')[:16], '%Y-%m-%d %H:%M'))
+                except ValueError:
+                    pass
+    return {s: sorted(v) for s, v in out.items()}
+
+
+def gap_events(sym, results, rows, daily_iv, am_iv, times, tdset, first, today):
+    """one row per past result: where the result fell (after close / before open / holiday / in market / unknown)
+    and the next session's open, high, low and close against the last close before the result"""
+    bar = {r[0]: r for r in rows}
+    days = [r[0] for r in rows]
+    out = []
+    for d, _ in results:
+        if d >= today:
+            continue
+        # time of the first filing of this result (a day before to 3 days after the board meeting date)
+        cand = [t for t in times if -1 <= (t.date() - d).days <= 3]
+        t = min(cand) if cand else None
+        day = t.date() if t else d
+        ds = day.isoformat()
+        trading = day in tdset if day >= first else day.weekday() < 5
+        if t:
+            hm = t.strftime('%H:%M')
+            if trading and hm < OPEN:
+                kind = 'bmo'
+            elif trading and hm < CLOSE:
+                kind = 'mkt'
+            else:
+                kind = 'amc' if trading else 'hol'
+        else:
+            kind = 'unk' if trading else 'hol'     # unknown time: assumed after market on the result day
+        if kind in ('bmo', 'mkt'):
+            j = bisect.bisect_left(days, ds)          # reaction = the result day itself
+        else:
+            j = bisect.bisect_right(days, ds)         # reaction = the next session
+        if j < 6 or j >= len(days):
+            continue
+        b, r = bar[days[j - 1]], bar[days[j]]
+        if (dt.date.fromisoformat(r[0]) - dt.date.fromisoformat(b[0])).days > 7 or not b[4] or not r[1]:
+            continue                                  # a hole in the price data
+        bc = b[4]
+        pct = lambda x: r2((x / bc - 1) * 100) if x else None
+        p5 = bar[days[j - 6]][4]
+        d3 = bar[days[j + 2]][4] if j + 2 < len(days) else None
+        ivb, ivr = daily_iv.get(b[0]), daily_iv.get(r[0])
+        out.append([sym, d.isoformat(), t.strftime('%Y-%m-%d %H:%M') if t else '', kind, b[0], r[0], bc,
+                    pct(r[1]), pct(r[2]), pct(r[3]), pct(r[4]), r2((r[4] / r[1] - 1) * 100),
+                    r2((bc / p5 - 1) * 100) if p5 else None, pct(d3), r2(ivb), r2(am_iv.get(r[0])), r2(ivr),
+                    r2(ivb / math.sqrt(252)) if ivb else None])
+    return out
+
+
+def gap_scanner(results, px, iv, tdays, today):
+    times = load_times()
+    tdset = {d for d in tdays if d <= today}
+    first = min(tdset, default=today)
+    ev = []
+    for sym, evs in results.items():
+        rows = px.get(sym)
+        if not rows:
+            continue
+        v = iv.get(sym) or {}
+        ev += gap_events(sym, evs, rows, v.get('daily', {}), v.get('am', {}), times.get(sym, []), tdset, first, today)
+    ev.sort(key=lambda e: (e[1], e[0]), reverse=True)
+    dump('gaps.json', {'today': today.isoformat(), 'cols': GAP_COLS, 'ev': ev,
+                       'timed': sum(1 for e in ev if e[2])})
+    return len(ev)
+
+
 # ---------------------------------------------------------------- scanner
 
 def pct_rank(hist, x):
@@ -587,6 +673,7 @@ def main():
     sector_moves(px, today)
     res_sum = results_pages(results, px, iv, tdays, today)
     scanner(iv, px, results, res_sum, tdays, today)
+    print('gap scanner: %d past results' % gap_scanner(results, px, iv, tdays, today))
     print('analytics: iv %d, px %d, result symbols %d' % (len(iv), len(px), len(results)))
     firsts = sorted(r[0][0][:4] for r in px.values() if r)
     if firsts:

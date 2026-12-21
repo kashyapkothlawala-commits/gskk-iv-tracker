@@ -9,7 +9,7 @@
 <div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
 <main>
 <section class="card">
-  <div class="tabs"><button data-t="up" class="on" data-en="Upcoming results">આવનારા રિઝલ્ટ</button><button data-t="old" data-en="Past results">જૂના રિઝલ્ટ</button><button data-t="scan" data-en="Result scanner">રિઝલ્ટ સ્કેનર</button><button data-t="live" data-en="🔔 Live: new results">🔔 Live: નવા રિઝલ્ટ</button>
+  <div class="tabs"><button data-t="up" class="on" data-en="Upcoming results">આવનારા રિઝલ્ટ</button><button data-t="old" data-en="Past results">જૂના રિઝલ્ટ</button><button data-t="scan" data-en="Result scanner">રિઝલ્ટ સ્કેનર</button><button data-t="gap" data-en="Gap scanner (results after market)">ગેપ સ્કેનર (માર્કેટ પછીના રિઝલ્ટ)</button><button data-t="live" data-en="🔔 Live: new results">🔔 Live: નવા રિઝલ્ટ</button>
   <select id="win"><option value="30" data-en="Next 30 days">આવતા 30 દિવસ</option><option value="75" selected data-en="This season (75 days)">આ સીઝન (75 દિવસ)</option><option value="400" data-en="All">બધા</option></select></div>
   <div id="vup"><div class="box"><select id="vchk"><option value="" data-en="All dates">બધી તારીખ</option><option value="exp" data-en="Only Expected (not yet on NSE / BSE)">ફક્ત Expected (હજુ NSE / BSE પર નથી)</option><option value="bse" data-en="Only on BSE (not on NSE)">ફક્ત BSE પર (NSE પર નથી)</option><option value="diff" data-en="NSE and BSE dates differ">NSE અને BSE ની તારીખ જુદી</option><option value="ok" data-en="Confirmed on NSE or BSE">NSE કે BSE પર કન્ફર્મ</option></select> <span class="sub" id="csum"></span></div><div class="wrap"><table id="tup"></table></div>
     
@@ -24,6 +24,16 @@
     <div class="wrap"><table id="tev" class="ev"></table></div>
     <div class="note" data-en="D0 = result day. D-5..D-1 = trading days before the result, D+1..D+5 = after. Price % = total % change from the D-1 close (so D-1 is always 0, and D+1 is the change over D0 and D+1 together). Move % = the move of the reaction day alone (bigger of D0 or D+1 single-day change). IV crush = IV at D+2 − IV at D-1. Hover a column name for details.">D0 = રિઝલ્ટનો દિવસ. D-5..D-1 = રિઝલ્ટ પહેલાના ટ્રેડિંગ દિવસ, D+1..D+5 = પછીના. ભાવ % = D-1 ના ક્લોઝથી કુલ % ફેરફાર (એટલે D-1 હંમેશા 0, અને D+1 = D0 અને D+1 બંનેનો સાથે ફેરફાર). મૂવ % = ફક્ત રિએક્શન દિવસની મૂવ (D0 કે D+1 ના એક દિવસના ફેરફારમાંથી મોટો). IV ક્રશ = D+2 ની IV − D-1 ની IV. વધુ માટે કૉલમના નામ પર કર્સર રાખો.</div>
   </div>
+  <div id="vgap" style="display:none">
+    <div class="box"><button id="gS" class="on" data-en="By script">સ્ક્રિપ્ટ પ્રમાણે</button><button id="gE" data-en="Every result">દરેક રિઝલ્ટ</button>
+      <select id="gk"><option value="ok" data-en="Time confirmed: after close, before open or holiday">સમય કન્ફર્મ: માર્કેટ બંધ પછી, ખુલતા પહેલા કે રજાના દિવસે</option><option value="unk" data-en="+ time not known (taken as after close)">+ સમય ખબર નથી (માર્કેટ બંધ પછી ગણ્યું)</option><option value="all" data-en="All, also results in market hours">બધા, માર્કેટ ચાલુ હોય ત્યારે આવેલા પણ</option></select>
+      <select id="gy"><option value="3" data-en="Last 3 years">છેલ્લા 3 વર્ષ</option><option value="5" selected data-en="Last 5 years">છેલ્લા 5 વર્ષ</option><option value="99" data-en="All years">બધા વર્ષ</option></select>
+      <select id="gn"><option value="" data-en="All scripts">બધી સ્ક્રિપ્ટ</option><option value="7" data-en="Result in next 7 days">આવતા 7 દિવસમાં રિઝલ્ટ</option><option value="15" data-en="Result in next 15 days">આવતા 15 દિવસમાં રિઝલ્ટ</option><option value="30" data-en="Result in next 30 days">આવતા 30 દિવસમાં રિઝલ્ટ</option></select>
+      <select id="gmin"><option value="1" data-en="Min 1 result">ઓછામાં ઓછા 1 રિઝલ્ટ</option><option value="4" selected data-en="Min 4 results">ઓછામાં ઓછા 4 રિઝલ્ટ</option><option value="8" data-en="Min 8 results">ઓછામાં ઓછા 8 રિઝલ્ટ</option></select></div>
+    <div class="box sub" id="gsum"></div>
+    <div class="wrap"><table id="tgap" class="ev"></table></div>
+    <div class="note" data-en="Only results that came when the market was shut: after 3:30 PM, before 9:15 AM, or on a holiday. Base = the last close before the result. Gap % = next session's open against that close, so it is the overnight jump an option buyer gets. High % / Low % = best and worst point of that session from the same close. Close % = that session's close. Open→Close = whether the gap ran further (same sign) or filled (opposite sign). Before 5D = move of the 5 sessions before the result. D+3 = close 3 sessions after the base. IV 1-day ± = the move one day of IV prices (IV ÷ √252) at the base close; Gap ÷ IV &gt; 1 means the gap was bigger than the options priced for one day. IV 9:30 = IV at 9:30 next morning (IV crush). The time comes from the first NSE / BSE filing of the result. Past moves do not promise the next one.">ફક્ત એ રિઝલ્ટ જે માર્કેટ બંધ હતું ત્યારે આવ્યા: બપોરે 3:30 પછી, સવારે 9:15 પહેલા, કે રજાના દિવસે. Base = રિઝલ્ટ પહેલાનો છેલ્લો ક્લોઝ. ગેપ % = પછીના દિવસનો Open એ ક્લોઝ સામે, એટલે ઓપ્શન ખરીદનારને રાતોરાત મળતો ઉછાળો. High % / Low % = એ દિવસનો સૌથી ઊંચો અને નીચો ભાવ, એ જ ક્લોઝથી. Close % = એ દિવસનો ક્લોઝ. Open→Close = ગેપ આગળ વધ્યો (એ જ દિશા) કે ભરાયો (ઊલટી દિશા). પહેલા 5D = રિઝલ્ટ પહેલાના 5 દિવસની મૂવ. D+3 = Base પછી 3 દિવસનો ક્લોઝ. IV 1 દિવસ ± = Base ક્લોઝ પર IV પ્રમાણે એક દિવસની મૂવ (IV ÷ √252); ગેપ ÷ IV 1 થી વધુ = ઓપ્શને એક દિવસ માટે જેટલું ગણ્યું હતું તેનાથી મોટો ગેપ. IV 9:30 = બીજા દિવસે સવારે 9:30 ની IV (IV ક્રશ). સમય NSE / BSE પર રિઝલ્ટના પહેલા ફાઇલિંગ પરથી. જૂની મૂવ આગળની મૂવની ગેરંટી નથી.</div>
+  </div>
 </section>
 </main>
 <script src="supabase.js"></script>
@@ -35,7 +45,7 @@ const D=['D-5','D-4','D-3','D-2','D-1','D0','D+1','D+2','D+3','D+4','D+5'];
 getJSON('data/results.json').then(d=>{R=d;$('upd').textContent=L('Today: ','આજ: ')+dmy(d.today)+' · '+d.upcoming.length+L(' upcoming',' આવનારા')+' · '+d.old.length+L(' past results',' જૂના રિઝલ્ટ');const vc={};d.old.forEach(r=>{const k=vkind(r[3]);vc[k]=(vc[k]||0)+1});
   $('vsum').textContent=L('Check: ','ચેક: ')+(vc.ok||0)+L(' same, ',' સરખી, ')+(vc.diff||0)+L(' different, ',' ફરક, ')+(vc.ex||0)+L(' only in Excel, ',' ફક્ત Excel, ')+(vc.nse||0)+L(' only NSE',' ફક્ત NSE');
   draw();
-  const h=decodeURIComponent(location.hash.slice(1));if(h==='live')setTab('live');else if(h){setTab('scan');scan(h)}});
+  const h=decodeURIComponent(location.hash.slice(1));if(h==='live'||h==='gap')setTab(h);else if(h){setTab('scan');scan(h)}});
 // live NSE/BSE check (common.js polls it): newer dates replace "Expected", results already announced are highlighted
 let LV=null;window.onLive=d=>{LV=d;draw()};
 function liveRows(){if(!R)return [];const today=new Date().toISOString().slice(0,10);
@@ -61,8 +71,8 @@ function chkCell(v,r){const lk=`<a href="${NSEQ(r.s)}" target="_blank" rel="noop
   return '<span class="chk down">'+L('Not on NSE / BSE yet: check','હજુ NSE / BSE પર નથી: ચેક કરો')+'</span> '+lk}
 document.querySelector('.tabs').onclick=e=>{const t=e.target.dataset.t;if(t)setTab(t)};
 function setTab(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  ['up','old','scan','live'].forEach(x=>$('v'+x).style.display=x===t?'block':'none');draw();if(t==='scan'&&!scanSym)setTimeout(()=>$('sq').focus(),0)}
-$('q').oninput=draw;$('win').onchange=draw;$('vf').onchange=draw;$('vchk').onchange=draw;
+  ['up','old','scan','live','gap'].forEach(x=>$('v'+x).style.display=x===t?'block':'none');draw();if(t==='scan'&&!scanSym)setTimeout(()=>$('sq').focus(),0)}
+$('q').oninput=draw;['gk','gy','gn','gmin'].forEach(id=>$(id).onchange=draw);$('win').onchange=draw;$('vf').onchange=draw;$('vchk').onchange=draw;
 function draw(){if(!R)return;const q=$('q').value.trim().toUpperCase();
   if(tab==='up'){const w=+$('win').value,ck=$('vchk').value;const all=liveRows().filter(r=>r.days>=-1&&r.days<=w);
     const cnt=k=>all.filter(r=>r.chk===k).length;
@@ -80,8 +90,51 @@ function draw(){if(!R)return;const q=$('q').value.trim().toUpperCase();
       it,{sort:'t',dir:-1,click:s=>{setTab('scan');scan(s)}})}
   if(tab==='old'){const rows=R.old.filter(r=>(!q||r[0].includes(q))&&(!$('vf')||!$('vf').value||vkind(r[3])===$('vf').value)).slice(0,3000).map(r=>({s:r[0],d:r[1],n:r[2],v:r[3],ex:r[4],b:r[5]||''}));
     table($('told'),[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['d',L('Result date','રિઝલ્ટ તારીખ'),dmy,'l'],['v',L('Excel vs NSE check','Excel vs NSE ચેક'),vcell,'l',L('Your Excel date compared with the NSE board-meeting date','તમારી Excel ની તારીખ NSE ની બોર્ડ મીટિંગ તારીખ સાથે સરખાવી')],['b','BSE',(v,r)=>v?(v===r.d?'<span class="up">✓</span>':'<b class="down">'+dmy(v)+'</b>'):'<span class="mute">-</span>','',L('BSE date of the same result (✓ = same day)','BSE પર એ જ રિઝલ્ટની તારીખ (✓ = એ જ દિવસ)')],['n',L('Note','નોંધ'),null,'l']],rows,{sort:'d',dir:-1,click:s=>{setTab('scan');scan(s)}})}
+  if(tab==='gap')drawGap(q);
   if(tab==='scan'){if(q&&q!==scanSym&&allSyms().includes(q))return scan(q);
     if(!scanSym){$('ssum').innerHTML='<span class="mute">'+L('Type a script name in the box above (e.g. TCS) and pick it.','ઉપરના બોક્સમાં સ્ક્રિપ્ટનું નામ લખો (દા.ત. TCS) અને પસંદ કરો.')+'</span>';$('tev').innerHTML=''}}}
+
+// ---- gap scanner: results that came while the market was shut, next session's gap from the last close before the result
+let G=null,gview='s';
+const GK={amc:L('After close','માર્કેટ બંધ પછી'),bmo:L('Before open','ખુલતા પહેલા'),hol:L('Holiday','રજાના દિવસે'),mkt:L('In market hours','માર્કેટ ચાલુ હતું'),unk:L('Time not known','સમય ખબર નથી')};
+['gS','gE'].forEach(id=>$(id).onclick=()=>{gview=id==='gS'?'s':'e';$('gS').classList.toggle('on',gview==='s');$('gE').classList.toggle('on',gview==='e');draw()});
+function gapRows(q){const k=$('gk').value,yrs=+$('gy').value,from=new Date(Date.now()-yrs*365.25*864e5).toISOString().slice(0,10);
+  const ok=k==='all'?null:k==='unk'?['amc','bmo','hol','unk']:['amc','bmo','hol'];
+  return G.ev.map(a=>Object.fromEntries(G.cols.map((c,i)=>[c,a[i]]))).filter(e=>e.d>=from&&(!ok||ok.includes(e.k))&&(!q||e.s.includes(q)))
+    .map(e=>({...e,ag:e.gap==null?null:Math.abs(e.gap),rt:e.em&&e.gap!=null?+(Math.abs(e.gap)/e.em).toFixed(2):null,ivc:e.ivo!=null&&e.ivb!=null?+(e.ivo-e.ivb).toFixed(2):null}))}
+function nextRes(){const m={};if(R)liveRows().forEach(r=>{if(r.days>=0&&(!m[r.s]||r.d<m[r.s].d))m[r.s]=r});return m}
+function drawGap(q){if(!G){$('gsum').textContent=L('Loading…','લોડ થાય છે…');getJSON('data/gaps.json').then(d=>{G=d;draw()}).catch(()=>{$('gsum').textContent=L('No gap data yet: it is made by the evening daily run.','હજુ ગેપ ડેટા નથી: સાંજના daily run પછી બનશે.')});return}
+  const ev=gapRows(q),nx=nextRes(),nd=+$('gn').value||0;
+  const avg=a=>a.length?+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):null;
+  const known=G.ev.filter(e=>e[2]).length;
+  $('gsum').innerHTML=L('Results: ','રિઝલ્ટ: ')+ev.length+' · '+L('with filing time: ','ફાઇલિંગ સમય સાથે: ')+known+' / '+G.ev.length+
+    (known<G.ev.length/3?' · <span class="down">'+L('times of old results are still being filled from NSE / BSE (first daily run)','જૂના રિઝલ્ટના સમય હજુ NSE / BSE માંથી ભરાય છે (પહેલો daily run)')+'</span>':'');
+  const nxt=(v,r)=>{const n=nx[r.s];return n?dmy(n.d)+' <span class="mute">('+n.days+L('d','દિ')+(n.exp?', exp':'')+')</span>':''};
+  if(gview==='s'){const by={};ev.forEach(e=>(by[e.s]=by[e.s]||[]).push(e));
+    let rows=Object.entries(by).map(([s,a])=>{const g=a.filter(e=>e.gap!=null),up=g.filter(e=>e.gap>0),dn=g.filter(e=>e.gap<0),wr=a.filter(e=>e.rt!=null);
+      const mx=g.reduce((m,e)=>m==null||Math.abs(e.gap)>Math.abs(m)?e.gap:m,null),n=nx[s];
+      return {s,n:a.length,ag:avg(g.map(e=>e.ag)),upn:up.length,upa:avg(up.map(e=>e.gap)),dnn:dn.length,dna:avg(dn.map(e=>e.gap)),mx,
+        acl:avg(a.filter(e=>e.cl!=null).map(e=>Math.abs(e.cl))),rng:avg(a.filter(e=>e.hi!=null&&e.lo!=null).map(e=>e.hi-e.lo)),
+        beat:wr.length?Math.round(wr.filter(e=>e.rt>1).length/wr.length*100):null,beatn:wr.filter(e=>e.rt>1).length+'/'+wr.length,
+        ivc:avg(a.filter(e=>e.ivc!=null).map(e=>e.ivc)),last:a.slice(0,4).map(e=>e.gap),nd:n?n.d:null,ndays:n?n.days:null}})
+      .filter(r=>r.n>=+$('gmin').value&&(!nd||(r.ndays!=null&&r.ndays<=nd)));
+    table($('tgap'),[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['nd',L('Next result','આવતું રિઝલ્ટ'),nxt,'l'],['n',L('Results','રિઝલ્ટ'),null,'',L('Results counted (filter above)','ગણેલા રિઝલ્ટ (ઉપરના ફિલ્ટર પ્રમાણે)')],
+      ['ag',L('Avg gap ±%','સરેરાશ ગેપ ±%'),f,'d0',L('Average size of the opening gap, up or down, from the last close before the result','રિઝલ્ટ પહેલાના છેલ્લા ક્લોઝથી ઓપનિંગ ગેપનું સરેરાશ કદ, ઉપર કે નીચે')],
+      ['upn',L('Gap up','ગેપ અપ'),(v,r)=>`<span class="up">${v}</span> <span class="mute">${r.upa!=null?'avg +'+f(r.upa)+'%':''}</span>`,'',L('Times it opened higher, and the average gap up','કેટલી વાર ઉપર ખુલ્યો, અને સરેરાશ ગેપ અપ')],
+      ['dnn',L('Gap down','ગેપ ડાઉન'),(v,r)=>`<span class="down">${v}</span> <span class="mute">${r.dna!=null?'avg '+f(r.dna)+'%':''}</span>`,'',L('Times it opened lower, and the average gap down','કેટલી વાર નીચે ખુલ્યો, અને સરેરાશ ગેપ ડાઉન')],
+      ['mx',L('Biggest gap %','સૌથી મોટો ગેપ %'),sgn],['acl',L('Avg close ±%','સરેરાશ ક્લોઝ ±%'),f,'',L('Average size of the next-day close against the base close','Base ક્લોઝ સામે બીજા દિવસના ક્લોઝનું સરેરાશ કદ')],
+      ['rng',L('Avg High−Low %','સરેરાશ High−Low %'),f,'',L('Average range of the reaction day','રિએક્શન દિવસની સરેરાશ રેન્જ')],
+      ['beat',L('Gap > IV move','ગેપ > IV મૂવ'),(v,r)=>v==null?'':`<b class="${v>=50?'up':'mute'}">${v}%</b> <span class="mute">${r.beatn}</span>`,'',L('How often the gap was bigger than the one-day move priced by IV at the base close. High = options were cheap for the result.','કેટલી વાર ગેપ, Base ક્લોઝ પર IV પ્રમાણેની એક દિવસની મૂવ કરતાં મોટો હતો. વધુ = રિઝલ્ટ માટે ઓપ્શન સસ્તા હતા.')],
+      ['ivc',L('IV at 9:30 vs close','9:30 IV vs ક્લોઝ'),sgn,'',L('Average change of IV from the base close to 9:30 next morning (minus = IV crush)','Base ક્લોઝથી બીજા દિવસે 9:30 સુધી IV નો સરેરાશ ફેરફાર (માઇનસ = IV ક્રશ)')],
+      ['last',L('Last 4 gaps %','છેલ્લા 4 ગેપ %'),v=>v.map(sgn).join(' · '),'l']],rows,{sort:'ag',dir:-1,click:s=>{$('q').value=s;gview='e';$('gS').classList.remove('on');$('gE').classList.add('on');draw()}});
+    return}
+  table($('tgap'),[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['d',L('Result','રિઝલ્ટ'),dmy,'l'],
+    ['t',L('Filed at','ફાઇલ સમય'),(v,r)=>(v?dmy(v)+' '+v.slice(11):'')+` <span class="pill${r.k==='mkt'?' sell':r.k==='unk'?'':' buy'}">${GK[r.k]}</span>`,'l',L('First NSE / BSE filing of the result (IST)','NSE / BSE પર રિઝલ્ટનું પહેલું ફાઇલિંગ (IST)')],
+    ['b',L('Base close','Base ક્લોઝ'),(v,r)=>dmy(v)+' <span class="mute">'+f(r.bc)+'</span>','l',L('Last close before the result','રિઝલ્ટ પહેલાનો છેલ્લો ક્લોઝ')],
+    ['gap',L('Gap %','ગેપ %'),sgn,'d0',L('Next session open vs base close','પછીના દિવસનો Open, Base ક્લોઝ સામે')],['hi','High %',sgn],['lo','Low %',sgn],['cl','Close %',sgn],
+    ['oc','Open→Close %',sgn,'',L('Same sign as the gap = it ran further; opposite = it filled','ગેપ જેવી જ દિશા = આગળ વધ્યો; ઊલટી = ભરાયો')],['pre',L('Before 5D %','પહેલા 5D %'),sgn],['d3','D+3 %',sgn],
+    ['ivb',L('IV base','Base IV'),f],['ivo','IV 9:30',f],['em',L('IV 1-day ±%','IV 1 દિવસ ±%'),f,'',L('IV ÷ √252 at the base close','Base ક્લોઝ પર IV ÷ √252')],
+    ['rt',L('Gap ÷ IV','ગેપ ÷ IV'),v=>v==null?'':`<b class="${v>1?'up':'mute'}">${f(v)}×</b>`]],ev,{sort:'d',dir:-1,click:s=>{setTab('scan');scan(s)}})}
 let SYMS=null;const allSyms=()=>SYMS||(SYMS=[...new Set(R.upcoming.map(r=>r.s).concat(R.old.map(r=>r[0])))].sort());
 // scanner search box: suggestions while typing, arrow keys + Enter, or click
 let sdi=0;const sq=$('sq'),sdd=$('sdd');
@@ -126,6 +179,7 @@ function show(){if(!ev)return;
     ['crush',L('IV crush','IV ક્રશ'),sgn,'',L('IV at D+2 minus IV at D-1: how much IV fell (minus) or rose after the result. Empty when one of the two IVs is missing.','D+2 ની IV − D-1 ની IV: રિઝલ્ટ પછી IV કેટલી ઘટી (માઇનસ) કે વધી. બેમાંથી એક IV ન હોય તો ખાલી.')]],rows,{sort:'d',dir:-1})}
 $('dl').onclick=()=>{if(tab==='up')saveCSV('upcoming_results.csv',[['Script','Date','Expected','Days','Check','NSE','BSE','Prev','AvgMove','IVramp','IVcrush']].concat(liveRows().map(r=>[r.s,r.d,r.exp,r.days,r.chk,r.nse,r.bse,(r.prev||[]).at(-1),r.mv,r.ramp,r.crush])));
   else if(tab==='live')saveCSV('live_results.csv',[['Script','Time','What','Source','ResultDate','Details']].concat((LV&&LV.items||[]).map(r=>[r.s,r.t,r.k,r.src.join('+'),r.rd||r.d,(r.head||'').replace(/,/g,' ')])));
+  else if(tab==='gap'&&G)saveCSV('result_gaps.csv',[['Script','Result','FiledAt','When','BaseDate','NextDate','BaseClose','Gap%','High%','Low%','Close%','OpenToClose%','Before5D%','D+3%','IVbase','IV930','IVdayMove%']].concat(gapRows($('q').value.trim().toUpperCase()).map(e=>G.cols.map(c=>e[c]))));
   else if(tab==='old')saveCSV('old_results.csv',[['Script','Date','Note','Check','ExcelDate','BSEDate']].concat(R.old));
   else if(ev)saveCSV(scanSym+'_results.csv',[['Result',...D.map(x=>'IV '+x),...D.map(x=>'% '+x),'Move','Crush']].concat(ev.map(e=>[e.d,...e.iv,...e.p,e.mv,e.crush])))};
 </script></body></html>

@@ -138,18 +138,18 @@ def test_telegram():
 
 
 def save_found(results):
-    """add new result days to data/results_live.csv; -> how many were added"""
-    have = set()
+    """add new result days to data/results_live.csv (with the first filing time); -> how many were added"""
+    have, old = set(), []
     if os.path.exists(FOUND):
         with open(FOUND) as f:
-            have = {(r['symbol'], r['date']) for r in csv.DictReader(f)}
-    new = sorted({(it['s'], it['d'], ' + '.join(it['src']), it['head'][:80]) for it in results if (it['s'], it['d']) not in have})
+            old = list(csv.DictReader(f))
+            have = {(r['symbol'], r['date']) for r in old}
+    new = sorted({(it['s'], it['d'], ' + '.join(it['src']), it['head'][:80], it['t']) for it in results if (it['s'], it['d']) not in have})
     if new:
-        first = not os.path.exists(FOUND)
-        with open(FOUND, 'a', newline='') as f:
+        with open(FOUND, 'w', newline='') as f:
             w = csv.writer(f)
-            if first:
-                w.writerow(['symbol', 'date', 'source', 'purpose'])
+            w.writerow(['symbol', 'date', 'source', 'purpose', 'time'])
+            w.writerows([r['symbol'], r['date'], r['source'], r['purpose'], r.get('time') or ''] for r in old)
             w.writerows(new)
         print('results_live.csv: +%d (%s)' % (len(new), ', '.join(n[0] for n in new)))
     return len(new)

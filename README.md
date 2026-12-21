@@ -93,6 +93,12 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - IV table ma result date (DOR) have NSE, BSE ane live watch mathi aave chhe. `data/results.csv` ma tame lakheli date hoy to e j vapray chhe.
 - GitHub scheduled run kyarek 5-15 minute modu chalave chhe.
 
+## Gap scanner (market pachhi aavela result) — Results page → *Gap scanner* tab
+- Je result market bandh hoy tyare aavya (3:30 PM pachhi, 9:15 AM pehla ke raja na divase), emno bija divas no **gap up / gap down %**, result pehla na chhella close thi.
+- Script pramane: sarerash gap, ketli vaar gap up / down, sauthi moto gap, IV e ek divas mate ketlu ganyu hatu ena karta gap ketli vaar moto, ane 9:30 ni IV (IV crush). Script par click = darek result ni list (High, Low, Close, Open→Close, pehla 5 divas, D+3).
+- Result no **samay** NSE / BSE par result na pehla filing parthi: `data/result_times.csv` (`collector/fetch_result_times.py`). Pehla daily run ma juna results na samay ek vaar bharay chhe (lagbhag 20 minute); fari bharva hoy to *Actions → Daily prices, results, analytics → Run workflow* ma **times_backfill** tick karo. Navo samay daily run (BSE) ane live watch (`data/results_live.csv`) ma aave chhe.
+- Samay na male e results "Time not known" chhe: filter ma "+ time not known" pasand karo to e market pachhi ganay.
+
 ### Telegram alert (optional)
 1. Telegram ma **@BotFather** kholo → `/newbot` → naam ane username aapo. Te ek **token** aapse (`123456:ABC...`). Aa token kyarey chat, email ke code ma na lakhvo.
 2. Tamaro bot kholi ne **Start** dabavo (group/channel ma joie to bot ne tya add karo, channel ma admin banavo).

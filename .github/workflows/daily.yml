@@ -13,6 +13,10 @@ on:
         description: 'Re-download all NSE result dates from 2008 (and BSE for the last 200 days)'
         type: boolean
         default: false
+      times_backfill:
+        description: 'Re-download the filing time of every past result (gap scanner) from NSE + BSE'
+        type: boolean
+        default: false
       dry_run:
         description: 'Test only: print, save nothing'
         type: boolean
@@ -84,6 +88,12 @@ jobs:
         env:
           BACKFILL: ${{ (inputs.backfill || inputs.results_backfill) && '1' || '' }}
         run: python collector/fetch_results.py
+      - name: Result filing times for the gap scanner (history once, about 20 minutes)
+        continue-on-error: true
+        timeout-minutes: 45
+        env:
+          BACKFILL: ${{ inputs.times_backfill && '1' || '' }}
+        run: python collector/fetch_result_times.py
       - name: Result dates from BSE
         continue-on-error: true
         env:
