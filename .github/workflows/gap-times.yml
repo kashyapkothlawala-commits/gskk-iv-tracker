@@ -24,7 +24,7 @@ concurrency:
 jobs:
   times:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -49,7 +49,7 @@ jobs:
       - name: Result filing times from NSE + BSE
         env:
           BACKFILL: ${{ inputs.backfill && '1' || '' }}
-        run: python collector/fetch_result_times.py
+        run: python -u collector/fetch_result_times.py
       - name: Build the gap scanner data
         run: python collector/build_analytics.py
       - name: Upload only the gap scanner file

@@ -90,10 +90,10 @@ jobs:
         run: python collector/fetch_results.py
       - name: Result filing times for the gap scanner (history once, about 20 minutes)
         continue-on-error: true
-        timeout-minutes: 45
+        timeout-minutes: 55
         env:
           BACKFILL: ${{ inputs.times_backfill && '1' || '' }}
-        run: python collector/fetch_result_times.py
+        run: python -u collector/fetch_result_times.py
       - name: Result dates from BSE
         continue-on-error: true
         env:
