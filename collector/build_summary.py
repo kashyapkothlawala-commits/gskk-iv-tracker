@@ -144,16 +144,20 @@ def main():
         day = {t[11:]: v for t, v in iv if t[:10] == last_day}
         prev_days = sorted({t[:10] for t, _ in iv if t[:10] < last_day})
         prev_close = None
+        # readings that are not slips and not 'L' (no liquid strike): Change, IVP and IV Rank use only these
+        clean = [(t, v) for i, (t, v) in enumerate(iv) if i not in bad]
         if prev_days:
-            pv = [v for t, v in iv if t[:10] == prev_days[-1]]
+            pv = [v for t, v in clean if t[:10] == prev_days[-1]] or [v for t, v in iv if t[:10] == prev_days[-1]]
             prev_close = pv[-1]
+        tv = [v for t, v in clean if t[:10] == last_day]
+        ivg = tv[-1] if tv else iv[-1][1]   # every reading today was bad: the last one (the ⚠ below flags a big move)
         nx = [v for t, v in d.get('nx', []) if t[:10] == last_day]
         # IVP / IV Rank over the last 1 year (252 trading days, one closing reading per day)
         daily = {}
         for t, v in good:
             daily[t[:10]] = v
         yr = [daily[k] for k in sorted(daily)[-252:]]
-        cur = iv[-1][1]
+        cur = ivg
         ivp = round(100.0 * sum(1 for x in yr[:-1] if x < cur) / max(1, len(yr) - 1), 1) if len(yr) > 20 else None
         lo, hi = (min(yr), max(yr)) if yr else (None, None)
         ivrank = round(100.0 * (cur - lo) / (hi - lo), 1) if yr and hi > lo else None
@@ -168,6 +172,8 @@ def main():
         nxt = sorted(d for d in known if d >= today)
         res = (nxt[0] if nxt else max(known)).isoformat() if known else ''
         dor = (dt.date.fromisoformat(res) - today).days if res else None
+        # a 50 %+ IV move in a day with no result near is far more often a bad reading than news (as on IV Signals)
+        dbt = 1 if ivg and prev_close and (ivg / prev_close >= 1.5 or ivg / prev_close <= 1 / 1.5) and not (dor is not None and -3 <= dor <= 7) else 0
         m = moves.get(sym) or {}
         mv = moves_from_px(sym) or [m.get('move_%d' % n, '') for n in MOVE_DAYS]
         st_today = {t[11:]: v for t, v in d.get('st', []) if t[:10] == last_day}
@@ -180,7 +186,7 @@ def main():
             's': sym, 'sec': ((sectors.get(sym) or {}).get('sector') or '').strip(),
             'seg': (segments.get(sym) or {}).get('segment') or ((sectors.get(sym) or {}).get('sector') or '').strip(),
             'ord': int((segments.get(sym) or {}).get('order') or 9999),
-            'iv': iv[-1][1], 'nx': nx[-1] if nx else None, 't': iv[-1][0], 'day': day, 'prev': prev_close,
+            'iv': iv[-1][1], 'ivg': ivg, 'dbt': dbt, 'nx': nx[-1] if nx else None, 't': iv[-1][0], 'day': day, 'prev': prev_close,
             'min': min(base) if base else None, 'avg': round(sum(base) / len(base), 2) if base else None,
             'max': max(base) if base else None, 'n': len(iv),
             'res': res, 'dor': dor,

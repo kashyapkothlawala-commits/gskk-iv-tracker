@@ -451,6 +451,76 @@ def pick_liquid(ivs, atm_k, n, e, opt_tok, quotes, now):
     return avg(atm_k), atm_k, 'L', info.get(atm_k, (0, 0, 'no data'))[2]
 
 
+PRICE_CHECK = float(os.environ.get('PRICE_CHECK', '0.30'))   # greeks IV this far (30 %) from the price IV is replaced
+RATE = 0.065                    # risk-free rate for the price IV check
+
+
+def bs_price(s, k, t, sig, cp):
+    """Black-Scholes price of a call ('CE') or put ('PE'), no dividend"""
+    d1 = (math.log(s / k) + (RATE + sig * sig / 2) * t) / (sig * math.sqrt(t))
+    d2 = d1 - sig * math.sqrt(t)
+    nd = lambda x: 0.5 * (1 + math.erf(x / math.sqrt(2)))
+    if cp == 'CE':
+        return s * nd(d1) - k * math.exp(-RATE * t) * nd(d2)
+    return k * math.exp(-RATE * t) * nd(-d2) - s * nd(-d1)
+
+
+def price_iv(px, s, k, t, cp):
+    """IV % that gives this option price (bisection), None if the price is below intrinsic value"""
+    lo, hi = 0.01, 4.0
+    try:
+        if not (px > 0 and s > 0 and k > 0 and t > 0) or px <= bs_price(s, k, t, lo, cp) or px >= bs_price(s, k, t, hi, cp):
+            return None
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            if bs_price(s, k, t, mid, cp) < px:
+                lo = mid
+            else:
+                hi = mid
+        return (lo + hi) / 2 * 100
+    except (ValueError, ZeroDivisionError, OverflowError):
+        return None
+
+
+def opt_price(q):
+    """middle of the best bid / ask, else the last traded price"""
+    dep = (q or {}).get('depth') or {}
+    try:
+        bid = float((dep.get('buy') or [{}])[0].get('price') or 0)
+        ask = float((dep.get('sell') or [{}])[0].get('price') or 0)
+    except (TypeError, ValueError, IndexError, AttributeError):
+        bid = ask = 0
+    if bid > 0 and ask > 0:
+        return (bid + ask) / 2
+    try:
+        return float((q or {}).get('ltp') or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def price_check(iv, n, e, k, spot, opt_tok, quotes, now):
+    """Angel's greeks IV is sometimes far off for a script (ICICILIFE: 55.9 while its CE / PE prices
+    give 25). When both options of the strike trade properly, the IV is also worked out from their
+    prices; if the two differ by more than PRICE_CHECK, the price IV is used. Returns (iv, note)."""
+    if not iv or not spot:
+        return iv, ''
+    t = (dt.datetime.combine(e, dt.time(15, 30), IST) - now).total_seconds() / (365 * 86400)
+    t = max(t, 0.5 / 365)
+    out = []
+    for cp in ('CE', 'PE'):
+        q = quotes.get(opt_tok.get((n, e, round(k, 2), cp)) or '')
+        if not liquid(q, now)[0]:
+            return iv, ''
+        v = price_iv(opt_price(q), spot, k, t, cp)
+        if not v:
+            return iv, ''
+        out.append(v)
+    piv = sum(out) / 2
+    if 3 <= piv <= 250 and abs(iv / piv - 1) > PRICE_CHECK:
+        return round(piv, 2), 'greeks %.2f, option prices %.2f (CE %.2f PE %.2f)' % (iv, piv, out[0], out[1])
+    return iv, ''
+
+
 def pick_volume(ivs, atm_k, n, e, opt_tok, quotes, now):
     """strike with the most traded volume (CE + PE) among the liquid strikes within LIQ_SIDE of ATM:
     used for the far month and for F&O ban scripts, where the ATM quotes often have a wide
@@ -648,6 +718,10 @@ def main():
         if oq:
             pick = pick_volume if n in ban else pick_liquid   # F&O ban: buyer / seller gap at ATM, take the traded strike
             iv, used, flag, why = pick(ivmap[n], k, n, e, opt_tok, oq, qnow)
+            iv, pnote = price_check(iv, n, e, used, quotes.get(spot_tok.get(n) or ''), opt_tok, oq, qnow)
+            if pnote:
+                fb['P'] += 1
+                print('IV P: %s %s -> %.2f' % (n, pnote, iv))
         else:
             iv, used, flag, why = first_iv[n], k, '', ''
         if not iv:
@@ -662,7 +736,7 @@ def main():
             fb[flag] += 1
         if flag != 'A' and why:
             print('IV %s: %s %s -> strike %g' % (flag, n, why, used))
-    print('IV source: ATM %d, nearby strike %d, not liquid %d' % (fb['A'], fb['F'], fb['L']))
+    print('IV source: ATM %d, nearby strike %d, not liquid %d, greeks IV replaced by option price IV %d' % (fb['A'], fb['F'], fb['L'], fb['P']))
     # spot price and ATM straddle premium (CE + PE) of the main expiry
     want = {}
     for n, (e, k) in atm.items():
@@ -716,6 +790,11 @@ def main():
     fb, qnow = defaultdict(int), dt.datetime.now(IST)
     for n, (e, k, ivs, iv0) in far.items():
         iv, used, flag = (pick_volume(ivs, k, n, e, opt_tok, fq, qnow)[:3]) if fq else (iv0, k, '')
+        if fq:
+            iv, pnote = price_check(iv, n, e, used, quotes.get(spot_tok.get(n) or ''), opt_tok, fq, qnow)
+            if pnote:
+                fb['P'] += 1
+                print('far IV P: %s %s -> %.2f' % (n, pnote, iv))
         if not iv:
             continue
         save(n, ts, iv, 'nx')
@@ -730,7 +809,7 @@ def main():
                 save(n, ts, round(st, 2), 'stx')
         except (KeyError, TypeError, ValueError):
             pass
-    print('far month IV: %d scripts (ATM most traded %d, other strike most traded %d, not liquid %d)' % (len(far), fb['A'], fb['F'], fb['L']))
+    print('far month IV: %d scripts (ATM most traded %d, other strike most traded %d, not liquid %d, price IV used %d)' % (len(far), fb['A'], fb['F'], fb['L'], fb['P']))
     print('next expiry IV done %.0f s after start' % (time.monotonic() - t0))
     if not DRY_RUN or os.environ.get('OI_DRY'):
         try:   # option chain OI + futures OI buildup; a failure here never stops the IV run
