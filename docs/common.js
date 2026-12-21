@@ -411,3 +411,22 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   if(foot){const b=document.createElement('button');b.textContent='⌨  '+L('Shortcuts','શોર્ટકટ')+'  (?)';b.onclick=showHelp;foot.append(b)}
   if(foot){const o=document.createElement('div');o.className='ownr';o.innerHTML='<i>'+L('Owner','માલિક')+'</i><b>KASHYAP KOTHLAWALA</b>';foot.append(o)}
 })();
+// ---- F&O ban tag: a small "BAN" next to every script in today's NSE ban list, on every page.
+// Uses the ban list saved by fetch_news.py (data/news.json), so the tag goes away by itself when a script leaves the ban.
+(function(){let BAN=new Set(),pend=0;
+  const st=document.createElement('style');
+  st.textContent='.bantag{display:inline-block;margin-left:5px;padding:0 4px;border-radius:4px;font-size:9.5px;font-weight:800;line-height:14px;vertical-align:middle;letter-spacing:.3px;color:#fff;background:var(--down)}';
+  document.head.appendChild(st);
+  const tip=L('In F&O ban period: no new positions, IV and premiums are not normal','F&O બેન પિરિયડમાં: નવી પોઝિશન નહીં, IV અને પ્રીમિયમ સામાન્ય નથી');
+  function mark(){pend=0;
+    document.querySelectorAll('.bantag').forEach(t=>{const h=t.closest('[data-s]');if(!h||!BAN.has(h.dataset.s))t.remove()});
+    if(!BAN.size)return;
+    document.querySelectorAll('[data-s]').forEach(el=>{const s=el.dataset.s;if(!s||!BAN.has(s))return;
+      const host=el.tagName==='TR'?el.cells[0]:el;if(!host||host.querySelector('.bantag'))return;
+      const t=document.createElement('span');t.className='bantag';t.textContent='BAN';t.title=tip;host.appendChild(t)})}
+  const later=()=>{if(!pend)pend=requestAnimationFrame(mark)};
+  function load(){getJSON('data/news.json').then(d=>{BAN=new Set(((d&&d.ban)||{}).syms||[]);later()}).catch(()=>{})}
+  new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&!n.classList.contains('bantag'))))later()})
+    .observe(document.body,{childList:true,subtree:true});
+  load();setInterval(load,10*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+})();
