@@ -10,6 +10,8 @@
 .rule .nums div{font-size:11.5px;color:var(--mute)}.rule .nums b{display:block;font-size:18px;color:var(--ink)}
 .rule.watch .nums b{color:var(--mute)}
 .banner{margin:12px 14px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--acc) 12%,var(--card));font-weight:600}
+.edu{margin:0 0 14px;padding:10px 14px;border:1.5px solid var(--warn);border-left:6px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 10%,var(--card));font-size:13px;line-height:1.5}
+.edu b{color:var(--warn);margin-right:6px}
 h2.sec{font-size:16px;margin:0;padding:12px 14px 0}
 .why{font-size:12px;color:var(--mute)}
 </style></head>
@@ -18,6 +20,8 @@ h2.sec{font-size:16px;margin:0;padding:12px 14px 0}
 <div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…">
 <button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
 <main>
+<div class="edu" role="note"><b data-en="⚠ For education only">⚠ ફક્ત શીખવા (એજ્યુકેશન) માટે</b>
+<span data-en="These signals come from past data and statistics. They are not buy or sell advice and give no guarantee of profit. Do not apply them directly: before any trade, check the script yourself (chart, news, result, option chain, liquidity), do your own analysis, and decide your own stop-loss and position size. You are responsible for your own trades.">આ સિગ્નલ જૂના ડેટા અને આંકડા પરથી બને છે. આ ખરીદી કે વેચાણની સલાહ નથી અને નફાની કોઈ ગેરંટી નથી. તેને સીધા વાપરશો નહીં: કોઈ પણ ટ્રેડ પહેલા સ્ક્રિપ્ટ જાતે ચેક કરો (ચાર્ટ, ન્યૂઝ, રિઝલ્ટ, ઓપ્શન ચેઇન, લિક્વિડિટી), તમારું પોતાનું એનાલિસિસ કરો, અને સ્ટોપલોસ અને પોઝિશન સાઇઝ જાતે નક્કી કરો. તમારા ટ્રેડની જવાબદારી તમારી પોતાની છે.</span></div>
 <section class="card"><h2 class="sec" data-en="SELL signals (backtest 70%+)">SELL સિગ્નલ (બેકટેસ્ટ 70%+)</h2>
 <div class="note" style="padding-bottom:0" id="dd"></div>
 <div id="ew"></div>
@@ -64,8 +68,7 @@ Promise.all([fetch('signals-rules.json?v='+Date.now()).then(r=>r.json()),getJSON
   const nodata=!d;d=d||{rows:[]};D={...rules,...d,stats:d.stats||rules.stats,not_useful:d.not_useful||rules.not_useful,base:d.base||rules.base};d=D;
   if(nodata)$('upd').textContent=L('Today\'s list is not built yet. It appears after the next market-day data run (from 9:30 AM).','આજનું લિસ્ટ હજુ બન્યું નથી. આગલા માર્કેટ દિવસના ડેટા રન પછી (સવારે 9:30 થી) દેખાશે.');
   else $('upd').textContent=L('As of ','તારીખ ')+dmy(d.asof)+' · '+L('updated ','અપડેટ ')+d.updated.slice(11)+' · Expiry '+dmy(d.expiry)+' ('+d.dte+L(' trading days',' ટ્રેડિંગ દિવસ')+')';
-  $('dd').innerHTML=(nodata?'':'<b>'+L('Data date: ','ડેટા તારીખ: ')+dmy(d.asof)+'</b>'+(d.asof<new Date(Date.now()+330*60000).toISOString().slice(0,10)?L(' (last trading day; today\'s list comes after the 9:30 AM run)',' (છેલ્લો ટ્રેડિંગ દિવસ; આજનું લિસ્ટ સવારે 9:30 ના રન પછી આવશે)'):'')+' · ')+
-    L('Data-based signals from past statistics, not advice. Always keep a hedge and stop-loss.','જૂના આંકડા પર આધારિત સિગ્નલ, સલાહ નથી. હંમેશા હેજ અને સ્ટોપલોસ રાખો.');
+  $('dd').innerHTML=(nodata?'':'<b>'+L('Data date: ','ડેટા તારીખ: ')+dmy(d.asof)+'</b>'+(d.asof<new Date(Date.now()+330*60000).toISOString().slice(0,10)?L(' (last trading day; today\'s list comes after the 9:30 AM run)',' (છેલ્લો ટ્રેડિંગ દિવસ; આજનું લિસ્ટ સવારે 9:30 ના રન પછી આવશે)'):''))+'';
   if(d.expiry_week)$('ew').innerHTML='<div class="banner">'+L('Expiry week: signals are off. The backtest has no current-month data for the last days before expiry.','એક્સપાયરી વીક: સિગ્નલ બંધ છે. બેકટેસ્ટમાં એક્સપાયરી પહેલાના છેલ્લા દિવસોનો કરંટ મંથ ડેટા નથી.')+'</div>';
   const S=Object.entries(d.stats);
   $('rs').innerHTML=S.filter(([,s])=>s.side==='sell').map(([k,s])=>ruleCard(k,s)).join('');
