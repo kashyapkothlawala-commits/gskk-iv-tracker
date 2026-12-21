@@ -318,7 +318,7 @@ def bse_index_iv(api, ts, today, now):
 
 
 LATE_OK = int(os.environ.get('LATE_OK_MIN', '15'))   # a slot may still be saved this many minutes after its time
-EARLY_MAX = 40                                         # a run starts at most this many minutes before its slot
+EARLY_MAX = int(os.environ.get('EARLY_MAX_MIN', '70'))   # a run may start this many minutes before its slot (and wait)
 
 
 def mins(s):
@@ -338,9 +338,9 @@ def slots_done(today):
 
 
 def current_slot(now):
-    """the first slot of today that is not saved yet and is due: from 40 minutes before its time
-    (the run waits) to LATE_OK minutes after it. GitHub often starts scheduled runs late, so every
-    slot has two triggers (35 and 15 minutes early); the second one finds the slot done and stops."""
+    """the first slot of today that is not saved yet and is due: from EARLY_MAX minutes before its time
+    (the run waits) to LATE_OK minutes after it. Each run starts the next one (next_run.py), and the
+    cron triggers are a backup; a run that finds its slot already saved moves on to the next slot."""
     forced = os.environ.get('SLOT')
     if forced:
         return forced
