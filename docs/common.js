@@ -128,7 +128,13 @@ async function getJSON(u){await ready;return JSON.parse(await getText(u))}
     if(v.s===seen)return;seen=v.s;DC.mem.clear();
     if(typeof window.onNewData==='function'){try{window.onNewData()}catch(e){}}
     else (PREF[pg]||[]).forEach(f=>getText('data/'+f+'.json').catch(()=>{}))})};
-  ready.then(()=>{setTimeout(check,5e3);setInterval(check,120e3);document.addEventListener('visibilitychange',check)})})();
+  // every 2 min; in the minutes when a new IV slot lands (about 4 to 9 min after 9:30, 10:30 ...) every 20 s,
+  // so the new IV shows quickly without extra downloads the rest of the day
+  const SL=[570,630,690,720,750,810,870,925];let last=0;
+  const soon=()=>{const d=new Date(Date.now()+(330+new Date().getTimezoneOffset())*6e4),m=d.getHours()*60+d.getMinutes();
+    return d.getDay()>0&&d.getDay()<6&&SL.some(x=>m>=x+4&&m<=x+9)};
+  const tick=()=>{const gap=soon()?19e3:119e3;if(Date.now()-last>=gap){last=Date.now();check()}};
+  ready.then(()=>{setTimeout(()=>{last=Date.now();check()},5e3);setInterval(tick,20e3);document.addEventListener('visibilitychange',check)})})();
 // the browser fetches a page in the background when its link is pointed at, so the click opens it at once
 try{if(HTMLScriptElement.supports&&HTMLScriptElement.supports('speculationrules')){const sr=document.createElement('script');sr.type='speculationrules';
   sr.textContent=JSON.stringify({prefetch:[{where:{href_matches:'*.html'},eagerness:'moderate'}]});document.head.appendChild(sr)}}catch(e){}

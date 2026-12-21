@@ -45,7 +45,8 @@ LIQ_MAX_AGE_MIN = float(os.environ.get('LIQ_MAX_AGE_MIN', '10'))   # last trade 
 LIQ_MAX_SPREAD = float(os.environ.get('LIQ_MAX_SPREAD', '0.10'))   # (ask - bid) / mid at most 10 %
 LIQ_MIN_SPREAD_RS = 0.25        # a gap of 25 paise is always fine (cheap options)
 LIQ_SIDE = 2                    # look this many strikes each side of ATM
-GREEK_GAP = float(os.environ.get('GREEK_GAP_SEC', '1.1'))  # stay under the API rate limit
+GREEK_GAP = float(os.environ.get('GREEK_GAP_SEC', '1.05'))  # time between optionGreek calls (API rate limit)
+QUOTE_GAP = float(os.environ.get('QUOTE_GAP_SEC', '0.4'))   # time between quote calls (the OI snapshot uses the same)
 
 
 def safe(sym):
@@ -55,6 +56,7 @@ def safe(sym):
 class Angel:
     def __init__(self):
         self.s = requests.Session()
+        self.last = {}   # kind -> time the last call of that kind started
         self.key = os.environ['ANGEL_API_KEY']
         self.headers = {
             'Content-Type': 'application/json', 'Accept': 'application/json',
@@ -77,6 +79,16 @@ class Angel:
             print('Angel login failed (try %d): %s' % (i + 1, str(r.get('message') or r)[:200]))
             time.sleep(35)
         raise RuntimeError('Angel login failed: %s' % str(r.get('message') or r)[:200])
+
+    def pace(self, kind, gap):
+        """wait until `gap` seconds have passed since the last call of this kind started, so the
+        time the call itself takes counts towards the gap (faster than sleeping after each call)"""
+        t = self.last.get(kind)
+        if t is not None:
+            left = gap - (time.monotonic() - t)
+            if left > 0:
+                time.sleep(left)
+        self.last[kind] = time.monotonic()
 
     def post(self, path, body, auth=True, tries=4):
         data = {'status': False, 'message': 'no answer'}
@@ -107,13 +119,13 @@ class Angel:
             chunk = defaultdict(list)
             for ex, t in flat[i:i + 50]:
                 chunk[ex].append(t)
+            self.pace('quote', QUOTE_GAP)
             r = self.post('/rest/secure/angelbroking/market/v1/quote/', {'mode': 'LTP', 'exchangeTokens': chunk})
             for row in (r.get('data') or {}).get('fetched', []):
                 out[str(row['symbolToken'])] = float(row['ltp'])
-            time.sleep(1.1)
         return out
 
-    def full(self, exchange_tokens, gap=1.1):
+    def full(self, exchange_tokens, gap=QUOTE_GAP):
         """FULL quotes (ltp, close, OI, volume ...) in batches of 50 -> {token: row}"""
         out = {}
         flat = [(ex, t) for ex, ts in exchange_tokens.items() for t in ts]
@@ -121,18 +133,20 @@ class Angel:
             chunk = defaultdict(list)
             for ex, t in flat[i:i + 50]:
                 chunk[ex].append(t)
+            self.pace('quote', gap)
             r = self.post('/rest/secure/angelbroking/market/v1/quote/', {'mode': 'FULL', 'exchangeTokens': chunk})
             for row in (r.get('data') or {}).get('fetched', []):
                 out[str(row['symbolToken'])] = row
-            time.sleep(gap)
         return out
 
     def full_quote(self, exchange, token):
+        self.pace('quote', QUOTE_GAP)
         r = self.post('/rest/secure/angelbroking/market/v1/quote/', {'mode': 'FULL', 'exchangeTokens': {exchange: [token]}})
         rows = (r.get('data') or {}).get('fetched') or []
         return rows[0] if rows else None
 
     def greeks(self, name, expiry):
+        self.pace('greek', GREEK_GAP)
         r = self.post('/rest/secure/angelbroking/marketData/v1/optionGreek', {'name': name, 'expirydate': expiry})
         return r.get('data') or []
 
@@ -485,6 +499,21 @@ def save_contracts(atm, opt_tok, lots, quotes, spot_tok, ts):
         json.dump({'t': ts, 'c': out}, f, separators=(',', ':'))
 
 
+def early_push():
+    """put the new IV and signals on the website at once; the workflow builds and uploads
+    everything again (next expiry IV, OI, sheets) when the run ends. A failure here only means
+    the IV shows a few minutes later."""
+    import subprocess
+    here = os.path.dirname(os.path.abspath(__file__))
+    t = time.monotonic()
+    try:
+        for script, args in (('build_summary.py', []), ('build_signals.py', []), ('store.py', ['push'])):
+            subprocess.run([sys.executable, os.path.join(here, script)] + args, check=True, timeout=300)
+        print('early push done in %.0f s' % (time.monotonic() - t))
+    except Exception as ex:  # noqa: BLE001
+        print('early push failed (data goes up at the end of the run):', repr(ex))
+
+
 def main():
     now = dt.datetime.now(IST)
     if now.weekday() >= 5 and not os.environ.get('FORCE'):
@@ -493,15 +522,16 @@ def main():
     if not slot:
         print('no slot due now (done today: %s)' % (', '.join(sorted(slots_done(now.date()))) or '-')); return
     print('slot', slot)
-    if not DRY_RUN:
-        wait_until(slot)
-    today = dt.datetime.now(IST).date()
-    ts = '%s %s' % (today.isoformat(), slot)
-
+    # login and the scrip master are ready before the slot time, so fetching starts right at the slot
     api = Angel()
     api.login()
     names, monthly, spot_tok, opt_tok, lots, fut_tok = load_master()
     print('F&O names:', len(names))
+    if not DRY_RUN:
+        wait_until(slot)
+    today = dt.datetime.now(IST).date()
+    ts = '%s %s' % (today.isoformat(), slot)
+    t0 = time.monotonic()
 
     quotes = api.ltp({'NSE': [t for t in spot_tok.values() if t]})
     vix = api.full_quote('NSE', VIX_TOKEN)
@@ -516,26 +546,23 @@ def main():
     atm = {}   # name -> (expiry, strike) of the main series
     first_iv = {}  # name -> plain ATM IV (used if the liquidity check cannot run)
     chains = {}  # name -> option greeks of the main expiry (IV / delta per strike, for the option chain page)
+    later = []   # (name, next expiry): read after the main IV is on the website
     for n in names:
         exp, nxt = pick_expiries(monthly[n], today)
         if not exp:
             continue
+        if nxt:
+            later.append((n, nxt))
         sp = quotes.get(spot_tok.get(n) or '')
-        for key, e in (('iv', exp), ('nx', nxt)):
-            if not e:
-                continue
-            chain = api.greeks(n, e.strftime('%d%b%Y').upper())
-            time.sleep(GREEK_GAP)
-            iv, strike = atm_iv(chain, sp)
-            if iv:
-                if key == 'iv':   # saved after the liquidity check below
-                    atm[n] = (e, strike)
-                    chains[n] = chain
-                    first_iv[n] = iv
-                else:
-                    save(n, ts, iv, key)
-            else:
-                print('no IV for', n, e)
+        chain = api.greeks(n, exp.strftime('%d%b%Y').upper())
+        iv, strike = atm_iv(chain, sp)
+        if iv:   # saved after the liquidity check below
+            atm[n] = (exp, strike)
+            chains[n] = chain
+            first_iv[n] = iv
+        else:
+            print('no IV for', n, exp)
+    print('main expiry greeks: %d scripts in %.0f s' % (len(atm), time.monotonic() - t0))
     # liquidity check: FULL quotes (volume, bid / ask, last trade time) of the ATM strike and
     # LIQ_SIDE strikes each side, then the IV of the strike that really trades is saved
     oq, ivmap, fb = {}, {}, defaultdict(int)
@@ -550,7 +577,7 @@ def main():
                     t = opt_tok.get((n, e, round(x, 2), cp))
                     if t:
                         need.add(t)
-        oq = api.full({'NFO': sorted(need)}, gap=GREEK_GAP)
+        oq = api.full({'NFO': sorted(need)})
     except Exception as ex:  # noqa: BLE001
         print('liquidity check failed, plain ATM IV saved:', repr(ex))
     qnow = dt.datetime.now(IST)
@@ -586,17 +613,29 @@ def main():
         if n in want and want[n][0] in prem and want[n][1] in prem:
             save(n, ts, round(prem[want[n][0]] + prem[want[n][1]], 2), 'st')
     save_contracts(atm, opt_tok, lots, quotes, spot_tok, ts)
+    try:
+        ok_bse = bse_index_iv(api, ts, today, dt.datetime.now(IST))
+        print('BSE index IV saved:', ok_bse)
+    except Exception as ex:  # noqa: BLE001
+        print('BSE index IV failed:', repr(ex))
+    print('IV saved %.0f s after the slot fetch started' % (time.monotonic() - t0))
+    if os.environ.get('EARLY_PUSH') and not DRY_RUN:
+        early_push()
+    # next-expiry IV (the 'nx' column), read after the main IV is already on the website
+    for n, e in later:
+        chain = api.greeks(n, e.strftime('%d%b%Y').upper())
+        iv, _ = atm_iv(chain, quotes.get(spot_tok.get(n) or ''))
+        if iv:
+            save(n, ts, iv, 'nx')
+        else:
+            print('no IV for', n, e)
+    print('next expiry IV done %.0f s after start' % (time.monotonic() - t0))
     if not DRY_RUN or os.environ.get('OI_DRY'):
         try:   # option chain OI + futures OI buildup; a failure here never stops the IV run
             import oi_snapshot
             oi_snapshot.collect(api, ts, atm, opt_tok, fut_tok, chains, quotes, spot_tok, dry=DRY_RUN)
         except Exception as ex:  # noqa: BLE001
             print('OI snapshot failed:', repr(ex))
-    try:
-        ok_bse = bse_index_iv(api, ts, today, dt.datetime.now(IST))
-        print('BSE index IV saved:', ok_bse)
-    except Exception as ex:  # noqa: BLE001
-        print('BSE index IV failed:', repr(ex))
     print('saved %d scripts for %s, straddles %d' % (ok, ts, len(want)))
     if ok == 0:
         sys.exit(1)

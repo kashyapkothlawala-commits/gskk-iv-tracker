@@ -104,7 +104,7 @@ def push():
     files.sort(key=lambda p: p.endswith('.xlsx'))
     data = [p for p in files if not p.endswith('.xlsx')]
     sheets = [p for p in files if p.endswith('.xlsx')]
-    with ThreadPoolExecutor(2) as ex:
+    with ThreadPoolExecutor(6) as ex:   # many small files: more uploads at once
         list(ex.map(upload_file, data))
     failed = []
     for rel in sheets:
