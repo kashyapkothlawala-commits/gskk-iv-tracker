@@ -84,6 +84,19 @@
   .side .grow{flex:1}
   .side .foot{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px;font-size:12.5px;color:var(--mute);font-weight:500}
   .side .foot button,.side .foot select{width:100%;text-align:left}
+  /* folded menu: icons only (the « / » button at the top, or the [ key) */
+  #navTog{margin-left:auto;padding:3px 8px;font-size:15px;line-height:1;flex:none}
+  @media (min-width:861px){
+    html.navmini body.app{grid-template-columns:58px 1fr}
+    html.navmini .side{padding:12px 6px;overflow-x:hidden}
+    html.navmini .brand{flex-direction:column;padding:2px 0 10px;gap:6px}
+    html.navmini .brand>div{display:none}
+    html.navmini .brand img{width:30px;height:30px}
+    html.navmini #navTog{margin:0}
+    html.navmini .side a.nl{font-size:0;justify-content:center;gap:0;padding:9px 0}
+    html.navmini .side a.nl svg{width:19px;height:19px}
+    html.navmini .side a.nl kbd,html.navmini .side .foot{display:none}
+  }
   .menu{display:none}
   .mlogo{display:none;width:32px;height:32px;vertical-align:middle;margin:-4px 8px 0 0}
   @media (max-width:860px){

@@ -1,3 +1,4 @@
+if(localStorage.navMini==='1')document.documentElement.classList.add('navmini');
 // Shared helpers for all pages
 // ---- language: English (default) / Gujarati. Static HTML: Gujarati text inside, English in data-en / data-en-ph / data-en-title
 const LANG=localStorage.lang||'en';
@@ -25,6 +26,13 @@ function applyLang(root=document){
     '<a class="nl adm" href="admin.html" style="display:none"><svg viewBox="0 0 24 24">'+ICON.admin+'</svg>'+NAMES.admin+'</a>'+
     '<div class="grow"></div><div class="foot"><div id="who"></div><button id="langBtn">'+L('ગુજરાતી માં જુઓ','View in English')+'</button><button id="themeBtn"></button></div>';
   document.body.prepend(side);document.body.classList.add('app');
+  // « button / [ key: the menu folds to a thin icon strip so the page gets the whole width (remembered on every page)
+  side.querySelectorAll('a.nl').forEach(a=>a.title=a.textContent.trim());
+  const tog=document.createElement('button');tog.id='navTog';tog.title=L('Hide / show the menu names (key: [ )','મેનુના નામ છુપાવો / બતાવો (કી: [ )');
+  const setMini=on=>{document.documentElement.classList.toggle('navmini',on);localStorage.navMini=on?'1':'0';tog.textContent=on?'»':'«'};
+  tog.onclick=()=>setMini(!document.documentElement.classList.contains('navmini'));
+  side.querySelector('.brand').append(tog);setMini(localStorage.navMini==='1');
+  document.addEventListener('keydown',e=>{if(e.key==='['&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))){e.preventDefault();tog.click()}});
   if(page==='admin')side.querySelector('.adm').style.display='flex',side.querySelector('.adm').classList.add('on');
   // option tools: straddle chart, strategy builder, option chain, OI buildup (listed just above Admin)
   const TOOLS=[['zigzag',L('Zigzag Scanner','ઝિગઝેગ સ્કેનર'),'<path d="M3 16l4-8 4 8 4-8 4 8"/>'],
@@ -393,7 +401,7 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
     help.innerHTML=`<div class="card"><div class="row" style="padding:12px 16px 4px"><h2 style="margin:0;font-size:16px">⌨ ${L('Keyboard shortcuts','કીબોર્ડ શોર્ટકટ')}</h2><button class="x">✕</button></div><table>`+
       l.slice(0,KEYS.length).map((a,i)=>row('Alt '+KEYS[i],a.textContent.replace(/\d$/,''))).join('')+
       row('Alt ↓',L('Next page','આગલું પેજ'))+row('Alt ↑',L('Previous page','પાછલું પેજ'))+
-      row('M',L('Go to the menu, then ↑ ↓ to move and Enter to open','મેનુ પર જાઓ, પછી ↑ ↓ થી ફરો અને Enter થી ખોલો'))+row('Tab',L('From the menu, go into the page: ↑ ↓ move through table rows, Enter opens','મેનુમાંથી પેજમાં જાઓ: ↑ ↓ થી ટેબલની લાઇનમાં ફરો, Enter થી ખોલો'))+row('Shift Tab',L('Back to the menu','પાછા મેનુમાં'))+
+      row('[',L('Fold the menu to icons / open it again (more room for the page)','મેનુને ફક્ત આઇકન બનાવો / ફરી ખોલો (પેજ માટે વધુ જગ્યા)'))+row('M',L('Go to the menu, then ↑ ↓ to move and Enter to open','મેનુ પર જાઓ, પછી ↑ ↓ થી ફરો અને Enter થી ખોલો'))+row('Tab',L('From the menu, go into the page: ↑ ↓ move through table rows, Enter opens','મેનુમાંથી પેજમાં જાઓ: ↑ ↓ થી ટેબલની લાઇનમાં ફરો, Enter થી ખોલો'))+row('Shift Tab',L('Back to the menu','પાછા મેનુમાં'))+
       row('/',L('Search script','સ્ક્રિપ્ટ શોધો'))+row('?',L('Show / hide this list','આ લિસ્ટ બતાવો / છુપાવો'))+row('Esc',L('Close','બંધ કરો'))+'</table></div>';
     help.onclick=e=>{if(e.target===help||e.target.closest('.x'))showHelp()};document.body.append(help)}
   document.addEventListener('keydown',e=>{
