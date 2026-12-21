@@ -1,0 +1,563 @@
+"""Live corporate news + Market Eye (new day / week / month / 52-week highs and lows, pivot breakouts).
+
+Runs in a loop during market hours (.github/workflows/live.yml), and once per news run after hours
+(--news-only, from .github/workflows/news.yml) so evening results and filings also show up.
+
+  Market Eye: every EYE_GAP seconds (default 20) the price of every F&O stock (NSE "Securities in F&O"
+  list, one call; Angel One FULL quotes when NSE does not answer). Each time a stock makes a new day high /
+  low, or crosses its last-week / last-month / 52-week high or low, or its R1-R3 / S1-S3 pivot,
+  an event is saved with the time. Open = High / Open = Low is noted once a day after 09:20.
+  -> docs/data/live_eye.json
+
+  Live news: every NEWS_GAP seconds (default 60) the corporate announcements of all listed companies from
+  NSE and BSE (results, orders, board meetings, dividends, deals, management changes ...), and every few
+  minutes NSE bulk / block deals. The last 3 days are kept.
+  -> docs/data/live_news.json
+
+Both files go to the private Supabase storage after every update (or stay in docs/data without Supabase).
+Env: SUPABASE_URL, SUPABASE_SECRET_KEY; Angel One secrets only for the fallback.
+  END=HH:MM     stop at this IST time (the workflow picks the window); LIVE_TEST=N: run N rounds and stop.
+  DRY_RUN=1     print only, save and upload nothing.
+"""
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import requests
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bse  # noqa: E402
+import store  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, 'docs', 'data')
+EYE = os.path.join(DATA, 'live_eye.json')
+NEWS = os.path.join(DATA, 'live_news.json')
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+DRY_RUN = bool(os.environ.get('DRY_RUN'))
+EYE_GAP = float(os.environ.get('EYE_GAP', '20'))
+NEWS_GAP = float(os.environ.get('NEWS_GAP', '60'))
+DEALS_GAP = 300
+NEWS_DAYS = 3
+MAX_EVENTS = 2500
+SAME_EVENT_GAP = 15           # a new day high / low of a stock is logged at every check where it goes further
+OPEN_CHECK = 9 * 60 + 20      # Open = High / Low is judged after 09:20
+NSE_H = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+         'Accept': 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9',
+         'Referer': 'https://www.nseindia.com/market-data/live-equity-market'}
+
+# event codes: bullish then bearish (the website has the names in English and Gujarati)
+BULL = ('DH', 'WH', 'MH', 'YH', 'OH', 'R1', 'R2', 'R3')
+BEAR = ('DL', 'WL', 'ML', 'YL', 'OL', 'S1', 'S2', 'S3')
+
+
+def now_ist():
+    return dt.datetime.now(IST)
+
+
+def log(*a):
+    print(now_ist().strftime('%H:%M:%S'), *a, flush=True)
+
+
+# ---------------------------------------------------------------- NSE session
+
+class Nse:
+    def __init__(self):
+        self.s = None
+        self.ok_at = 0
+
+    def fresh(self):
+        self.s = requests.Session()
+        self.s.headers.update(NSE_H)
+        try:
+            self.s.get('https://www.nseindia.com/', timeout=20)
+            self.s.get('https://www.nseindia.com/market-data/live-equity-market', timeout=20)
+        except requests.RequestException:
+            pass
+        self.ok_at = time.time()
+
+    def json(self, url, tries=2):
+        if self.s is None or time.time() - self.ok_at > 20 * 60:     # cookies last a while; renew every 20 min
+            self.fresh()
+        for i in range(tries):
+            try:
+                r = self.s.get(url, timeout=25)
+                if r.status_code == 200 and r.text.strip()[:1] in '[{':
+                    return r.json()
+            except (requests.RequestException, ValueError):
+                pass
+            time.sleep(1 + i)
+            self.fresh()
+        return None
+
+
+def num(v):
+    try:
+        return float(str(v).replace(',', ''))
+    except (TypeError, ValueError):
+        return None
+
+
+# ---------------------------------------------------------------- prices
+
+def nse_quotes(nse):
+    """{symbol: (ltp, open, high, low, prev close)} of every F&O stock"""
+    j = nse.json('https://www.nseindia.com/api/equity-stockIndices?index=SECURITIES%20IN%20F%26O')
+    out = {}
+    for x in (j or {}).get('data') or []:
+        s = (x.get('symbol') or '').strip().upper()
+        q = [num(x.get(k)) for k in ('lastPrice', 'open', 'dayHigh', 'dayLow', 'previousClose')]
+        if s and None not in q and q[0] > 0 and x.get('priority', 0) == 0:
+            out[s] = tuple(q)
+    return out
+
+
+class AngelQuotes:
+    """fallback when NSE does not answer: Angel One FULL quotes (needs the Angel secrets)"""
+    def __init__(self):
+        self.api = None
+        self.tok = None
+        self.tried = 0
+
+    def quotes(self):
+        if not os.environ.get('ANGEL_API_KEY'):
+            return {}
+        try:
+            if self.api is None:
+                if time.time() - self.tried < 600:      # a failed login is tried again after 10 min only
+                    return {}
+                self.tried = time.time()
+                from fetch_iv import Angel, load_master
+                names, _, spot = load_master()[:3]
+                api = Angel()
+                api.login()
+                self.api = api
+                self.tok = {t: n for n, t in spot.items() if t and not t.startswith('999')}
+            fq = self.api.full({'NSE': sorted(self.tok)})
+            out = {}
+            for t, r in fq.items():
+                q = [num(r.get(k)) for k in ('ltp', 'open', 'high', 'low', 'close')]
+                if None not in q and q[0] > 0:
+                    out[self.tok[t]] = tuple(q)
+            return out
+        except Exception as ex:  # noqa: BLE001
+            log('angel quotes failed:', repr(ex)[:200])
+            self.api = None
+            return {}
+
+
+def load_px(symbols):
+    """daily candles of the last ~260 trading days -> {symbol: [[date,o,h,l,c,v], ...]}"""
+    b = store.client()
+    os.makedirs(os.path.join(DATA, 'px'), exist_ok=True)
+
+    def one(s):
+        rel = 'px/%s.json' % re.sub(r'[^A-Z0-9_-]', '_', s)
+        path = os.path.join(DATA, rel)
+        try:
+            if b is not None:
+                raw = store.retry(b.download, rel, tries=2)
+            else:
+                with open(path, 'rb') as f:
+                    raw = f.read()
+            return s, json.loads(raw)['d'][-270:]
+        except Exception:  # noqa: BLE001
+            return s, None
+    with ThreadPoolExecutor(8) as ex:
+        got = dict(ex.map(one, symbols))
+    return {s: d for s, d in got.items() if d}
+
+
+def levels(rows, today):
+    """yesterday's pivots and the highs / lows of the days before today"""
+    rows = [r for r in rows if r[0] < today]
+    if not rows:
+        return None
+    h, l, c = rows[-1][2], rows[-1][3], rows[-1][4]
+    p = (h + l + c) / 3
+    lv = {'R1': 2 * p - l, 'S1': 2 * p - h, 'R2': p + (h - l), 'S2': p - (h - l),
+          'R3': h + 2 * (p - l), 'S3': l - 2 * (h - p)}
+    for code, n in (('W', 5), ('M', 21), ('Y', 250)):
+        part = rows[-n:]
+        lv[code + 'H'] = max(r[2] for r in part)
+        lv[code + 'L'] = min(r[3] for r in part)
+    return {k: round(v, 2) for k, v in lv.items()}
+
+
+class Eye:
+    def __init__(self, today):
+        self.day = today.isoformat()
+        self.ev = []            # [time, symbol, ltp, chg %, code]
+        self.st = {}            # symbol -> [high, low] at the last check
+        self.last = {}          # (symbol, code) -> unix time of the last event
+        self.done = set()       # (symbol, code) once-a-day events already logged
+        self.lv = {}
+        self.q = {}
+        self.src = ''
+        old = read_json(EYE)
+        if old and old.get('day') == self.day:     # a restarted run continues the same day
+            self.ev = old.get('ev') or []
+            self.st = old.get('st') or {}
+            for e in self.ev:
+                if e[4] not in ('DH', 'DL'):
+                    self.done.add((e[1], e[4]))
+
+    def add(self, t, s, q, code):
+        k = (s, code)
+        if code in ('DH', 'DL'):
+            if time.time() - self.last.get(k, 0) < SAME_EVENT_GAP:
+                return
+        elif k in self.done:
+            return
+        self.done.add(k)
+        self.last[k] = time.time()
+        ltp, pc = q[0], q[4]
+        self.ev.append([t, s, round(ltp, 2), round((ltp / pc - 1) * 100, 2) if pc else None, code])
+
+    def update(self, quotes, now):
+        t = now.strftime('%H:%M:%S')
+        mins = now.hour * 60 + now.minute
+        n0 = len(self.ev)
+        for s, q in quotes.items():
+            ltp, op, hi, lo, pc = q
+            if hi <= 0 or lo <= 0:
+                continue
+            prev = self.st.get(s)
+            lv = self.lv.get(s) or {}
+            if prev:
+                h0, l0 = prev
+                if hi > h0:
+                    self.add(t, s, q, 'DH')
+                if lo < l0:
+                    self.add(t, s, q, 'DL')
+            else:       # first look today: levels crossed since the open count from yesterday's close
+                h0, l0 = max(pc, op) if pc else op, min(pc, op) if pc else op
+                h0 = min(h0, hi)
+                l0 = max(l0, lo)
+            for a, b in (('WH', 'WH'), ('MH', 'MH'), ('YH', 'YH'), ('R1', 'R1'), ('R2', 'R2'), ('R3', 'R3')):
+                x = lv.get(a)
+                if x and h0 <= x < hi:
+                    self.add(t, s, q, b)
+            for a, b in (('WL', 'WL'), ('ML', 'ML'), ('YL', 'YL'), ('S1', 'S1'), ('S2', 'S2'), ('S3', 'S3')):
+                x = lv.get(a)
+                if x and lo < x <= l0:
+                    self.add(t, s, q, b)
+            if mins >= OPEN_CHECK and op > 0:
+                if abs(op - hi) < 1e-6 and ltp < op:
+                    self.add(t, s, q, 'OH')
+                if abs(op - lo) < 1e-6 and ltp > op:
+                    self.add(t, s, q, 'OL')
+            self.st[s] = [hi, lo]
+            self.q[s] = [round(ltp, 2), round((ltp / pc - 1) * 100, 2) if pc else None, op, hi, lo, pc]
+        # newest first on the page; keep the newest MAX_EVENTS
+        if len(self.ev) > MAX_EVENTS:
+            self.ev = self.ev[-MAX_EVENTS:]
+        return len(self.ev) - n0
+
+    def dump(self, now):
+        return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'day': self.day, 'src': self.src,
+                'ev': self.ev, 'q': self.q, 'st': self.st,
+                'lv': {s: [v.get(k) for k in ('WH', 'WL', 'MH', 'ML', 'YH', 'YL', 'R1', 'S1')] for s, v in self.lv.items()}}
+
+
+# ---------------------------------------------------------------- news
+
+CATS = [   # (code, words) checked in this order on the category + headline
+    ('res', r'financial result|quarterly result|audited result|unaudited result|results? for the (quarter|year)|outcome of board meeting.*result'),
+    ('ord', r'\border\b|orders\b|contract|letter of award|\bloa\b|bagged|bags |awarded|work order|purchase order|tender'),
+    ('deal', r'acqui|merger|amalgamat|demerger|scheme of arrangement|stake|joint venture|\bjv\b|divest|slump sale|takeover|open offer|subsidiary|investment in'),
+    ('ca', r'dividend|bonus|split|sub-division|buy.?back|rights issue|record date|book closure|qip|preferential|fund rais|ncd|debenture|allotment'),
+    ('mgmt', r'appoint|resign|cessation|re-designat|managing director|\bceo\b|\bcfo\b|director|auditor|key managerial'),
+    ('rate', r'credit rating|rating'),
+    ('brd', r'board meeting|outcome of board|agm|egm|postal ballot|shareholders meeting'),
+    ('reg', r'sebi|penalty|show cause|litigation|order of|tribunal|nclt|court|search|income tax|gst|raid|fraud|default|insolven'),
+    ('meet', r'analyst|investor meet|institutional investor|con\.? ?call|earnings call|conference call|presentation|press release|media release'),
+]
+CATS = [(c, re.compile(w, re.I)) for c, w in CATS]
+NOISE = re.compile(r'trading window|newspaper|loss of share|duplicate share|share certificate|reg(ulation)?\.? ?74 ?\(5\)|'
+                   r'compliance certificate|certificate under reg|esop|esos|employee stock|kyc|transmission|'
+                   r'closure of trading|statement of investor complaints|demat|updates?$|copy of', re.I)
+SUBJECT_ONLY = re.compile(r'^(general updates?|updates?|others?|announcement under regulation 30 \(lodr\)[\s\-]*\w*)$', re.I)
+
+
+def category(*texts):
+    t = ' '.join(x or '' for x in texts)
+    for c, rx in CATS:
+        if rx.search(t):
+            return c
+    return 'oth'
+
+
+def tidy(text, name=''):
+    t = ' '.join((text or '').split())
+    t = re.sub(r'^(M/s\.?\s*)?' + re.escape(name) + r'\s*', '', t, flags=re.I) if name else t
+    t = re.sub(r'^(has|have)\s+informed\s+(the\s+)?exchange\s+(about|regarding|that)\s+', '', t, flags=re.I)
+    t = re.sub(r'^(limited|ltd\.?)\s+(has|have)\s+informed\s+(the\s+)?exchange\s+(about|regarding|that)\s+', '', t, flags=re.I)
+    t = t[:1].upper() + t[1:]
+    return t[:260] + ('…' if len(t) > 260 else '')
+
+
+def nse_time(v):
+    for fmt in ('%d-%b-%Y %H:%M:%S', '%Y-%m-%d %H:%M:%S', '%d-%b-%Y %H:%M'):
+        try:
+            return dt.datetime.strptime((v or '').strip(), fmt)
+        except ValueError:
+            pass
+    return None
+
+
+def nse_news(nse, day_from, day_to, fo):
+    url = 'https://www.nseindia.com/api/corporate-announcements?index=equities&from_date=%s&to_date=%s' % (
+        day_from.strftime('%d-%m-%Y'), day_to.strftime('%d-%m-%Y'))
+    j = nse.json(url)
+    if j is None:
+        return None
+    out = []
+    for x in j if isinstance(j, list) else (j.get('data') or []):
+        t = nse_time(x.get('an_dt') or x.get('sort_date'))
+        sym = (x.get('symbol') or '').strip().upper()
+        if not t or not sym:
+            continue
+        name = (x.get('sm_name') or '').strip()
+        subj = (x.get('desc') or '').strip()
+        body = (x.get('attchmntText') or '').strip()
+        head = tidy(body, name) if body and len(body) > 12 else subj
+        out.append({'id': 'N' + str(x.get('seq_id') or (sym + t.strftime('%Y%m%d%H%M%S'))), 't': t.strftime('%Y-%m-%d %H:%M:%S'),
+                    's': sym, 'n': name, 'sub': subj if not SUBJECT_ONLY.match(subj) else '', 'h': head,
+                    'c': category(subj, body[:300]), 'z': 1 if NOISE.search(subj + ' ' + body[:160]) else 0,
+                    'src': 'NSE', 'u': (x.get('attchmntFile') or '').strip(), 'fo': 1 if sym in fo else 0})
+    return out
+
+
+def bse_news(s, day_from, day_to, c2s, pages=3):
+    out = []
+    for page in range(1, pages + 1):
+        d = bse.get(s, 'AnnSubCategoryGetData/w', pageno=page, strCat=-1, strPrevDate=day_from.strftime('%Y%m%d'),
+                    strScrip='', strSearch='P', strToDate=day_to.strftime('%Y%m%d'), strType='C', subcategory=-1)
+        rows = (d or {}).get('Table') or []
+        for x in rows:
+            t = bse.pdate(x.get('NEWS_DT') or x.get('DT_TM') or '')
+            if not t:
+                continue
+            code = str(x.get('SCRIP_CD') or '').strip()
+            name = (x.get('SLONGNAME') or '').strip()
+            subj = (x.get('NEWSSUB') or '').strip()
+            head = (x.get('HEADLINE') or '').strip() or subj
+            cat = ' '.join(filter(None, [x.get('CATEGORYNAME'), x.get('SUBCATNAME')]))
+            sym = c2s.get(code, '')
+            out.append({'id': 'B' + str(x.get('NEWSID') or ''), 't': t.strftime('%Y-%m-%d %H:%M:%S'), 's': sym,
+                        'n': name, 'sub': cat, 'h': tidy(head, name), 'c': category(cat, subj, head[:300]),
+                        'z': 1 if NOISE.search(cat + ' ' + subj + ' ' + head[:160]) else 0, 'src': 'BSE', 'bse': code,
+                        'u': bse.PDF + x['ATTACHMENTNAME'] if x.get('ATTACHMENTNAME') else '', 'fo': 1 if sym else 0})
+        if len(rows) < 20:
+            break
+        time.sleep(0.6)
+    return out
+
+
+def deals(nse, fo):
+    """today's NSE bulk and block deals"""
+    j = nse.json('https://www.nseindia.com/api/snapshot-capital-market-largedeal')
+    if not j:
+        return None
+    out = []
+    for key, kind in (('BLOCK_DEALS_DATA', 'Block'), ('BULK_DEALS_DATA', 'Bulk')):
+        for x in j.get(key) or []:
+            sym = (x.get('symbol') or '').strip().upper()
+            d = bse.pdate(x.get('date') or '')
+            qty, px = num(x.get('qty')), num(x.get('watp'))
+            if not sym or not d:
+                continue
+            side = (x.get('buySell') or '').strip().upper()
+            val = qty * px / 1e7 if qty and px else None
+            h = '%s deal: %s %s %s shares @ ₹%s%s' % (
+                kind, (x.get('clientName') or '').strip().title(), 'bought' if side.startswith('B') else 'sold' if side.startswith('S') else side.lower(),
+                '{:,.0f}'.format(qty) if qty else '?', ('%.2f' % px) if px else '?', ' (₹%.1f Cr)' % val if val else '')
+            out.append({'id': 'D%s%s%s%s%s' % (kind[0], sym, d.strftime('%Y%m%d'), side[:1], int(qty or 0)), 't': d.strftime('%Y-%m-%d') + ' 17:00:00',
+                        's': sym, 'n': (x.get('name') or '').strip(), 'sub': kind + ' deal', 'h': h, 'c': 'blk', 'z': 0,
+                        'src': 'NSE', 'u': '', 'fo': 1 if sym in fo else 0, 'cr': round(val, 1) if val else None})
+    return out
+
+
+def same_story(a, b):
+    """NSE and BSE copies of one filing: same company, within 45 minutes, similar category"""
+    if abs((dt.datetime.fromisoformat(a['t']) - dt.datetime.fromisoformat(b['t'])).total_seconds()) > 45 * 60:
+        return False
+    return a['c'] == b['c']
+
+
+class News:
+    def __init__(self):
+        old = read_json(NEWS) or {}
+        self.items = {x['id']: x for x in old.get('items') or []}
+        self.ok = old.get('ok') or {}
+        self.s_bse = bse.session()
+        m = bse.load_map()
+        self.c2s = bse.code_to_symbol(m)
+        self.name2sym = {}
+        self.fo = set(bse.fo_names())
+        self.deals_at = 0
+
+    def update(self, nse, now, pages=3):
+        today = now.date()
+        n0 = len(self.items)
+        frm = today - dt.timedelta(days=1)
+        got = nse_news(nse, frm if now.hour < 10 else today, today, self.fo)
+        if got is not None:
+            self.ok['nse'] = now.strftime('%Y-%m-%d %H:%M')
+            for x in got:
+                self.items[x['id']] = x
+                self.name2sym[bse.norm(x['n'])] = x['s']
+        try:
+            b = bse_news(self.s_bse, today if now.hour >= 10 else frm, today, self.c2s, pages)
+            self.ok['bse'] = now.strftime('%Y-%m-%d %H:%M')
+        except Exception as ex:  # noqa: BLE001
+            log('bse news failed', repr(ex)[:160])
+            b = []
+        nse_by_sym = {}
+        for x in self.items.values():
+            if x['src'] == 'NSE' and x['c'] != 'blk':
+                nse_by_sym.setdefault(x['s'], []).append(x)
+        for x in b:
+            if not x['s']:
+                x['s'] = self.name2sym.get(bse.norm(x['n']), '')
+                x['fo'] = 1 if x['s'] in self.fo else 0
+            # a company on both exchanges files the same thing twice: keep the NSE copy
+            if x['s'] and any(same_story(x, y) for y in nse_by_sym.get(x['s'], [])):
+                self.items.pop(x['id'], None)
+                continue
+            self.items[x['id']] = x
+        if time.time() - self.deals_at > DEALS_GAP:
+            self.deals_at = time.time()
+            d = deals(nse, self.fo)
+            if d is not None:
+                self.ok['deals'] = now.strftime('%Y-%m-%d %H:%M')
+                for x in d:
+                    self.items[x['id']] = x
+        cut = (today - dt.timedelta(days=NEWS_DAYS)).isoformat()
+        self.items = {k: v for k, v in self.items.items() if v['t'] >= cut}
+        return len(self.items) - n0
+
+    def dump(self, now):
+        items = sorted(self.items.values(), key=lambda x: x['t'], reverse=True)[:3000]
+        return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'ok': self.ok, 'items': items}
+
+
+# ---------------------------------------------------------------- files
+
+def read_json(path):
+    rel = os.path.relpath(path, DATA).replace(os.sep, '/')
+    b = store.client()
+    if b is not None:
+        try:
+            return json.loads(store.retry(b.download, rel, tries=2))
+        except Exception:  # noqa: BLE001
+            return None
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def save(path, obj):
+    if DRY_RUN:
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as f:
+        json.dump(obj, f, separators=(',', ':'), ensure_ascii=False)
+    if store.client() is not None:
+        rel = os.path.relpath(path, DATA).replace(os.sep, '/')
+        try:
+            store.upload_file(rel, tries=3)
+        except Exception as ex:  # noqa: BLE001
+            log('upload failed', rel, type(ex).__name__)
+
+
+def market_day(d):
+    return d.weekday() < 5
+
+
+def end_time(now):
+    """the workflow passes END; without it: first half ends 12:20, the rest 15:40"""
+    e = os.environ.get('END')
+    if not e:
+        e = '12:20' if now.hour * 60 + now.minute < 12 * 60 else '15:40'
+    h, m = map(int, e.split(':'))
+    return now.replace(hour=h, minute=m, second=0, microsecond=0)
+
+
+def main():
+    now = now_ist()
+    nse = Nse()
+    if '--news-only' in sys.argv:
+        n = News()
+        added = n.update(nse, now, pages=6)
+        log('news: +%d, %d kept' % (added, len(n.items)), n.ok)
+        save(NEWS, n.dump(now_ist()))
+        return
+    test = int(os.environ.get('LIVE_TEST') or 0)
+    end = end_time(now)
+    if not test and (now >= end or not market_day(now.date())) and not os.environ.get('FORCE'):
+        log('outside the live window, nothing to do')
+        return
+    eye = Eye(now.date())
+    fo = sorted(bse.fo_names())
+    px = load_px(fo)
+    eye.lv = {s: v for s, v in ((s, levels(rows, eye.day)) for s, rows in px.items()) if v}
+    log('levels for %d of %d F&O stocks' % (len(eye.lv), len(fo)))
+    news = News()
+    angel = AngelQuotes()
+    nse_fail = 0
+    next_eye = next_news = 0
+    rounds = 0
+    while True:
+        now = now_ist()
+        if test and rounds >= test:
+            break
+        if not test and now >= end:
+            break
+        mins = now.hour * 60 + now.minute
+        if time.time() >= next_eye:
+            next_eye = time.time() + EYE_GAP
+            if 9 * 60 + 15 <= mins <= 15 * 60 + 31 or test:
+                q = nse_quotes(nse)
+                src = 'NSE'
+                if len(q) < 50:
+                    nse_fail += 1
+                    if nse_fail >= 2:
+                        q, src = angel.quotes(), 'Angel'
+                else:
+                    nse_fail = 0
+                if q:
+                    eye.src = src
+                    added = eye.update(q, now)
+                    save(EYE, eye.dump(now))
+                    log('eye %s: %d stocks, +%d events (%d today)' % (src, len(q), added, len(eye.ev)))
+                    if test:
+                        for e in eye.ev[-8:]:
+                            print('   ', e)
+                else:
+                    log('eye: no prices this round')
+            rounds += 1
+        if time.time() >= next_news:
+            next_news = time.time() + NEWS_GAP
+            try:
+                added = news.update(nse, now)
+                save(NEWS, news.dump(now))
+                log('news: +%d (%d kept)' % (added, len(news.items)), news.ok)
+                if test:
+                    for x in sorted(news.items.values(), key=lambda x: x['t'], reverse=True)[:6]:
+                        print('   ', x['t'], x['src'], x['s'] or x['n'][:20], x['c'], x['z'], x['h'][:110])
+            except Exception as ex:  # noqa: BLE001
+                log('news failed:', repr(ex)[:200])
+        time.sleep(max(1, min(next_eye, next_news) - time.time()))
+    log('live window over')
+
+
+if __name__ == '__main__':
+    main()
