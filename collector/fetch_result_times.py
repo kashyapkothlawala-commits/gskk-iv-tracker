@@ -18,6 +18,7 @@ import bse  # noqa: E402
 OUT = os.path.join(bse.ROOT, 'data', 'result_times.csv')
 START = dt.date(2015, 1, 1)
 CLUSTER_DAYS = 4
+BUDGET = int(os.environ.get('TIMES_BUDGET_SEC') or 25 * 60)   # per exchange; a later run fills the rest
 NOISE = ('intimation', 'clarification', 'sought', 'newspaper', 'trading window', 'analyst', 'investor meet',
          'earnings call', 'con. call', 'conference call', 'record date', 'dividend', 'postal ballot')
 
@@ -80,7 +81,11 @@ def nse_history(fo):
     from fetch_results import nse_session
     out = []
     s = nse_session()
+    t0 = time.time()
     for i, sym in enumerate(sorted(fo)):
+        if time.time() - t0 > BUDGET:
+            print('nse: time budget used up at %s (%d of %d scripts)' % (sym, i, len(fo)))
+            break
         if i and i % 40 == 0:
             s = nse_session()          # fresh cookies now and then
         rows = []
@@ -111,18 +116,19 @@ def bse_history(fo):
     m = bse.load_map() or bse.refresh_map(s)
     out = []
     today = dt.date.today()
+    t0 = time.time()
     for i, sym in enumerate(sorted(fo)):
+        if time.time() - t0 > BUDGET:
+            print('bse: time budget used up at %s (%d of %d scripts)' % (sym, i, len(fo)))
+            break
         code = (m.get(sym) or {}).get('code')
         if not code:
             continue
-        n, a = 0, START
-        while a <= today:
-            b = min(dt.date(a.year + 2, a.month, a.day) - dt.timedelta(days=1), today)
-            for x in bse.announcements(s, a, b, max_pages=20, scrip=code):
-                if x['time'] and not any(w in x['head'].lower() for w in NOISE):
-                    out.append((sym, x['time'], 'BSE'))
-                    n += 1
-            a = b + dt.timedelta(days=1)
+        n = 0
+        for x in bse.announcements(s, START, today, max_pages=15, scrip=code):
+            if x['time'] and not any(w in x['head'].lower() for w in NOISE):
+                out.append((sym, x['time'], 'BSE'))
+                n += 1
         if i < 3 or not n:
             print('bse %s (%s): %d filings' % (sym, code, n))
     return out
@@ -131,19 +137,17 @@ def bse_history(fo):
 def main():
     have = load()
     total = sum(len(v) for v in have.values())
-    if total >= 1500 and not os.environ.get('BACKFILL'):
+    if total >= 3000 and not os.environ.get('BACKFILL'):
         print('result times: %d rows, history already there (BACKFILL=1 to fetch again)' % total)
         return
     fo = set(bse.fo_names())
-    rows = []
     for name, fn in (('NSE', nse_history), ('BSE', bse_history)):
         try:
             got = fn(fo)
             print('%s: %d result filings with time' % (name, len(got)))
-            rows += got
+            add_times(got)              # saved after each exchange, so a slow or stopped run keeps what it got
         except Exception as e:  # noqa: BLE001  one exchange down: keep the other
             print('%s history failed: %s' % (name, e))
-    add_times(rows)
     have = load()
     print('result times: %d results of %d scripts' % (sum(len(v) for v in have.values()), len(have)))
 
