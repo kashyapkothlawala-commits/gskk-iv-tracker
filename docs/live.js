@@ -211,10 +211,10 @@ function drawNews(){document.querySelectorAll('[data-live=news]').forEach(el=>{c
   const list=base.filter(x=>st.tab==='all'?!x.mk:x.c===st.tab).slice(0,400);
   const q2=Q&&Q.q||{};
   box.innerHTML=list.length?list.map(x=>{const p=x.s&&q2[x.s],pc=p&&p[1]!=null?`<span class="pc ${p[1]>0?'up':p[1]<0?'down':'mute'}">(${p[1]>0?'+':''}${p[1].toFixed(2)}%)</span>`:'';
-    const nm=x.mk?(x.s?`<a class="co">${esc(x.s)}</a>`:''):`<a class="co" ${x.u?`href="${esc(x.u)}" target="_blank" rel="noopener"`:''} title="${esc(x.n)}">${esc(x.s||x.n)}</a>`;
-    const head=x.mk?`<a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:var(--ink);text-decoration:none">${esc(x.h)}</a>`:esc(x.h);
+    const nm=x.mk?(x.s?`<a class="co">${esc(x.s)}</a>`:''):`<a class="co" ${x.u?`href="${/^https?:\/\//i.test(x.u)?esc(x.u):'#'}" target="_blank" rel="noopener"`:''} title="${esc(x.n)}">${esc(x.s||x.n)}</a>`;
+    const head=x.mk?`<a href="${/^https?:\/\//i.test(x.u)?esc(x.u):'#'}" target="_blank" rel="noopener" style="color:var(--ink);text-decoration:none">${esc(x.h)}</a>`:esc(x.h);
     const m=impact(x);
-    return `<div class="lv-n${m.v>0?' pos':m.v<0?' neg':''}${seenNews&&!seenNews.has(x.id)?' lv-new':''}"><div class="m"><span>${ago(x.t)}</span>|<span class="c ${x.c}">${L(...(CAT[x.c]||CAT.oth))}</span>${x.sub&&!x.mk?`<span title="${esc(x.sub)}">${esc(x.sub.slice(0,60))}</span>`:''}<span>· ${esc(x.src)}</span>${x.fo&&!x.mk?'<span class="fo">F&amp;O</span>':''}${x.u&&!x.mk?`<a href="${esc(x.u)}" target="_blank" rel="noopener">PDF</a>`:''}</div>
+    return `<div class="lv-n${m.v>0?' pos':m.v<0?' neg':''}${seenNews&&!seenNews.has(x.id)?' lv-new':''}"><div class="m"><span>${ago(x.t)}</span>|<span class="c ${x.c}">${L(...(CAT[x.c]||CAT.oth))}</span>${x.sub&&!x.mk?`<span title="${esc(x.sub)}">${esc(x.sub.slice(0,60))}</span>`:''}<span>· ${esc(x.src)}</span>${x.fo&&!x.mk?'<span class="fo">F&amp;O</span>':''}${x.u&&!x.mk?`<a href="${/^https?:\/\//i.test(x.u)?esc(x.u):'#'}" target="_blank" rel="noopener">PDF</a>`:''}</div>
       <div class="h">${nm}${pc}${imTag(m)}${head}</div>${imLine(m)}</div>`}).join('')
     :`<div class="lv-empty">${L('Nothing here for this choice.','આ પસંદગીમાં કંઈ નથી.')}</div>`;
   const ok=NEWS&&NEWS.ok||{};
