@@ -12,7 +12,14 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #t td.rs{outline:2.5px solid #9333ea;outline-offset:-3px;font-weight:800;background-image:linear-gradient(color-mix(in srgb,#9333ea 22%,transparent),color-mix(in srgb,#9333ea 22%,transparent))}
 #t td.rs:empty::after{content:'R';color:#9333ea;font-size:10px}#t tr.secrow td small{color:var(--mute);font-weight:600;letter-spacing:0;margin-left:8px}</style>`);
 const RS=new WeakMap(),rset=r=>{let x=RS.get(r);if(!x)RS.set(r,x=new Set(r[3]||[]));return x};   // result-day columns of a script
-async function year_(y){if(!cache[y])cache[y]=await getJSON('data/grid/'+G.k+'_'+y+'.json');return cache[y]}
+async function year_(y){if(cache[y])return cache[y];
+  if(y==='ALL'){   // every year side by side (oldest on the left), one row per script; result-day columns shifted along
+    const ys=await Promise.all(idx.years.map(year_)),dates=[],at={},rows=[];
+    ys.forEach(d=>{const o=dates.length;dates.push(...d.dates);d.rows.forEach(r=>{let x=at[r[0]];if(!x){x=at[r[0]]=[r[0],r[1],[],[]];rows.push(x)}x[1]=r[1]||x[1];
+      while(x[2].length<o)x[2].push(null);r[2].forEach((v,i)=>x[2][o+i]=v);(r[3]||[]).forEach(i=>x[3].push(o+i))})});
+    rows.forEach(x=>{while(x[2].length<dates.length)x[2].push(null)});
+    return cache.ALL={dates,rows}}
+  return cache[y]=await getJSON('data/grid/'+G.k+'_'+y+'.json')}
 function heat(v,avg,rs){const r=v==null||!avg?1:v/avg,q=r>=1.3?'q4':r>=1.12?'q3':r<=0.75?'q1':r<=0.88?'q2':'';
   if(rs)return ' class="rs '+q+'" title="'+L('Result day','રિઝલ્ટનો દિવસ')+'"';return q?' class="'+q+'"':''}
 async function draw(){
@@ -48,7 +55,9 @@ async function draw(){
   moreRows($('t'),pieces.slice(FIRST),piece,()=>{const keep=Math.abs(w.scrollLeft-setL)<2;freeze();if(keep)w.scrollLeft=w.scrollWidth},25)}
 getJSON('data/grid/'+G.k+'.json').then(async i=>{idx=i;year=i.years.at(-1);
   $('upd').textContent=dmy(i.from)+' → '+dmy(i.to)+' · '+L('Updated ','અપડેટ ')+dmy(i.upd)+' '+(i.upd||'').slice(11);
-  $('yr').innerHTML=i.years.slice().reverse().map(y=>'<option>'+y+'</option>').join('');
+  $('yr').innerHTML=i.years.slice().reverse().map(y=>'<option value="'+y+'">'+L('Year ','વર્ષ ')+y+'</option>').join('')+
+    '<option value="ALL">'+L('All years ('+i.years[0]+' – '+i.years.at(-1)+')','બધા વર્ષ ('+i.years[0]+' – '+i.years.at(-1)+')')+'</option>';
+  $('yr').title=L('Older years: pick one here (data from '+dmy(i.from)+')','જૂના વર્ષ: અહીંથી પસંદ કરો (ડેટા '+dmy(i.from)+' થી)');
   const [d,sm]=await Promise.all([year_(year),segMap()]);SEG=sm;
   // segment list in the same order as the IV dashboard, with how many scripts each has
   const so={},n={};d.rows.forEach(r=>{const g=segOf(r);so[g]=Math.min(so[g]??1e9,ordOf(r));n[g]=(n[g]||0)+1});
@@ -59,7 +68,7 @@ getJSON('data/grid/'+G.k+'.json').then(async i=>{idx=i;year=i.years.at(-1);
 $('yr').onchange=()=>{year=$('yr').value;draw()};
 let qT=0;$('q').oninput=()=>{clearTimeout(qT);qT=setTimeout(draw,150)};   // wait for a short pause in typing, so each key press stays instant
 $('sec').onchange=$('live').onchange=draw;
-$('dl').onclick=async()=>{const d=await year_(year);
+$('dl').onclick=async()=>{const d=await year_(year);   // CSV of the year shown (or of every year)
   saveCSV(G.k+'_'+year+'.csv',[['Script','Segment',...idx.sumh,...d.dates,'Result days']].concat(d.rows.map(r=>[r[0],segOf(r),...(idx.sum[r[0]]||[]),...r[2],(r[3]||[]).map(i=>d.dates[i]).join(' ')])))};
 $('xl').onclick=async()=>{if(!CANDL)return;const b=$('xl'),t=b.textContent;b.disabled=true;b.textContent=L('Downloading…','ડાઉનલોડ થાય છે…');
   try{await ready;let blob;
