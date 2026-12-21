@@ -448,6 +448,37 @@ def pick_liquid(ivs, atm_k, n, e, opt_tok, quotes, now):
     return avg(atm_k), atm_k, 'L', info.get(atm_k, (0, 0, 'no data'))[2]
 
 
+def pick_volume(ivs, atm_k, n, e, opt_tok, quotes, now):
+    """strike with the most traded volume (CE + PE) among the liquid strikes within LIQ_SIDE of ATM:
+    used for the far month and for F&O ban scripts, where the ATM quotes often have a wide
+    buyer / seller gap. Falls back to pick_liquid's 'L' (ATM, not liquid). Returns (iv, strike, flag, note)."""
+    ks = sorted(set(k for k in ivs if len(ivs[k]) == 2) | {atm_k})
+    i = ks.index(atm_k)
+    cand = ks[max(0, i - LIQ_SIDE): i + LIQ_SIDE + 1]
+    info = {}
+    for k in cand:
+        ce, pe = opt_tok.get((n, e, round(k, 2), 'CE')), opt_tok.get((n, e, round(k, 2), 'PE'))
+        (oc, vc, wc), (op, vp, wp) = liquid(quotes.get(ce or ''), now), liquid(quotes.get(pe or ''), now)
+        info[k] = (oc and op, vc + vp, wc or wp)
+    avg = lambda k: round(sum(ivs[k].values()) / len(ivs[k]), 2) if ivs.get(k) and len(ivs[k]) == 2 else None
+    good = [k for k in cand if info[k][0] and avg(k)]
+    if good:
+        k = max(good, key=lambda k: (info[k][1], -abs(k - atm_k)))
+        return avg(k), k, 'A' if k == atm_k else 'F', '' if k == atm_k else 'most volume at %g (ATM %g)' % (k, atm_k)
+    a = avg(atm_k) or (round(sum(ivs[atm_k].values()) / len(ivs[atm_k]), 2) if ivs.get(atm_k) else None)
+    return a, atm_k, 'L', info.get(atm_k, (0, 0, 'no data'))[2]
+
+
+def load_ban():
+    """today's NSE F&O ban list (fetch_news.py writes it to news.json); empty if not known"""
+    try:
+        with open(os.path.join(os.path.dirname(SYM_DIR), 'news.json')) as f:
+            b = json.load(f).get('ban') or {}
+        return set(b.get('syms') or [])
+    except (OSError, ValueError):
+        return set()
+
+
 def save_q(sym, ts, strike, flag):
     """which strike the IV came from and how liquid it was: [ts, strike, flag]"""
     if DRY_RUN:
@@ -601,9 +632,13 @@ def main():
     except Exception as ex:  # noqa: BLE001
         print('liquidity check failed, plain ATM IV saved:', repr(ex))
     qnow = dt.datetime.now(IST)
+    ban = load_ban()
+    if ban:
+        print('F&O ban scripts (IV from the most traded strike):', ', '.join(sorted(ban)))
     for n, (e, k) in atm.items():
         if oq:
-            iv, used, flag, why = pick_liquid(ivmap[n], k, n, e, opt_tok, oq, qnow)
+            pick = pick_volume if n in ban else pick_liquid   # F&O ban: buyer / seller gap at ATM, take the traded strike
+            iv, used, flag, why = pick(ivmap[n], k, n, e, opt_tok, oq, qnow)
         else:
             iv, used, flag, why = first_iv[n], k, '', ''
         if not iv:
@@ -646,13 +681,47 @@ def main():
     if os.environ.get('EARLY_PUSH') and not DRY_RUN:
         early_push()
     # next-expiry IV (the 'nx' column), read after the main IV is already on the website
+    # far month: IV of the most traded strike near ATM, and its straddle (CE + PE) for the far-month JODI
+    far = {}
     for n, e in later:
         chain = api.greeks(n, e.strftime('%d%b%Y').upper())
-        iv, _ = atm_iv(chain, quotes.get(spot_tok.get(n) or ''))
+        iv, k = atm_iv(chain, quotes.get(spot_tok.get(n) or ''))
         if iv:
-            save(n, ts, iv, 'nx')
+            far[n] = (e, k, strike_ivs(chain), iv)
         else:
             print('no IV for', n, e)
+    fq = {}
+    try:
+        need = set()
+        for n, (e, k, ivs, _) in far.items():
+            ks = sorted(set(x for x in ivs if len(ivs[x]) == 2) | {k})
+            i = ks.index(k)
+            for x in ks[max(0, i - LIQ_SIDE): i + LIQ_SIDE + 1]:
+                for cp in ('CE', 'PE'):
+                    t = opt_tok.get((n, e, round(x, 2), cp))
+                    if t:
+                        need.add(t)
+        fq = api.full({'NFO': sorted(need)}) if need else {}
+    except Exception as ex:  # noqa: BLE001
+        print('far month quotes failed, plain ATM IV saved:', repr(ex))
+    fb, qnow = defaultdict(int), dt.datetime.now(IST)
+    for n, (e, k, ivs, iv0) in far.items():
+        iv, used, flag = (pick_volume(ivs, k, n, e, opt_tok, fq, qnow)[:3]) if fq else (iv0, k, '')
+        if not iv:
+            continue
+        save(n, ts, iv, 'nx')
+        if flag:
+            fb[flag] += 1
+            save(n, ts, [used, flag], 'nxq')
+        ce, pe = opt_tok.get((n, e, round(used, 2), 'CE')), opt_tok.get((n, e, round(used, 2), 'PE'))
+        sp = quotes.get(spot_tok.get(n) or '')
+        try:
+            st = float(fq[ce]['ltp']) + float(fq[pe]['ltp'])
+            if sp and st > 0:
+                save(n, ts, round(st, 2), 'stx')
+        except (KeyError, TypeError, ValueError):
+            pass
+    print('far month IV: %d scripts (ATM most traded %d, other strike most traded %d, not liquid %d)' % (len(far), fb['A'], fb['F'], fb['L']))
     print('next expiry IV done %.0f s after start' % (time.monotonic() - t0))
     if not DRY_RUN or os.environ.get('OI_DRY'):
         try:   # option chain OI + futures OI buildup; a failure here never stops the IV run

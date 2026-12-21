@@ -40,7 +40,7 @@ ready.then(()=>{if(!CANDL)$('upd').textContent=L('Downloads are only for the adm
 getJSON('data/sheets/info.json').then(d=>{
   $('upd').textContent=L('Updated: ','અપડેટ: ')+dmy(d.upd)+' '+(d.upd||'').slice(11);
   $('tiv').innerHTML=head+(d.iv?row(d.iv):'');
-  $('tgr').innerHTML=head.replace(L('Rows','લાઇન'),L('Dates','તારીખ'))+['vol','jodi','move'].filter(k=>d.grid&&d.grid[k]).map(k=>row({...d.grid[k],rows:d.grid[k].dates})).join('');
+  $('tgr').innerHTML=head.replace(L('Rows','લાઇન'),L('Dates','તારીખ'))+['vol','jodi','jodif','move'].filter(k=>d.grid&&d.grid[k]).map(k=>row({...d.grid[k],rows:d.grid[k].dates})).join('');
   $('tmv').innerHTML=head+(d.move||[]).map(row).join('');
   document.querySelectorAll('button[data-f]').forEach(b=>b.onclick=()=>dl(b));
 }).catch(()=>{$('upd').textContent=L('Sheets are made after the next run (IV run or 4 PM daily run).','શીટ આગલા રન (IV રન કે સાંજે 4 વાગ્યાનો ડેઇલી રન) પછી બનશે.')});
