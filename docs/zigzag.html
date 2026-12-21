@@ -109,7 +109,7 @@ const cols=()=>[
  ['iv','IV',f,'',T('Latest ATM IV.','છેલ્લી ATM IV.')],
  ['rviv','RV/IV',ratio,'',T('Above 1 = stock moved more than options priced in: good for buying options. Below 1 = options are expensive vs the movement.','1 થી વધુ = ઓપ્શને ધાર્યું તેના કરતાં શેર વધુ હાલ્યો: ઓપ્શન ખરીદવા સારું. 1 થી ઓછું = મૂવમેન્ટના પ્રમાણમાં ઓપ્શન મોંઘા.')],
  ['ivd',T('IV day move %','IV રોજનો મૂવ %'),f,'',T('Daily 1-SD move the IV assumes (IV ÷ √252). Compare with Range %.','IV પ્રમાણે રોજનો 1-SD મૂવ (IV ÷ √252). Range % સાથે સરખાવો.')],
- ['ivr','IVP %',f,'',T('IV percentile (1 year). Low = options cheap.','IV પર્સેન્ટાઇલ (1 વર્ષ). ઓછું = ઓપ્શન સસ્તા.')],
+ ['ivr','IVP %',v=>v==null?'':((mode==='L'?v<30:v>70)?'<b class="up">'+f(v)+' ✓</b>':f(v)),'',T('IV percentile (1 year). Low = options cheap. ✓ = passes the backtest rule (long: below 30, short: above 70).','IV પર્સેન્ટાઇલ (1 વર્ષ). ઓછું = ઓપ્શન સસ્તા. ✓ = બેકટેસ્ટનો નિયમ પાસ (લોંગ: 30 થી ઓછી, શોર્ટ: 70 થી વધુ).')],
  ['st','Straddle',f,'',T('ATM CE+PE premium (live when available).','ATM CE+PE પ્રીમિયમ (લાઇવ હોય તો તે).')],
  ['dte','DTE',null,'',T('Days to monthly expiry','માસિક એક્સપાયરી સુધીના દિવસ')],
  ['res',T('Result','રિઝલ્ટ'),dmy,'',T('Next result date','આગલી રિઝલ્ટ તારીખ')],
@@ -123,7 +123,8 @@ function drawMode(){$('mode').querySelectorAll('button').forEach(b=>b.classList.
 $('mode').onclick=e=>{const b=e.target.closest('button');if(b){mode=b.dataset.m;localStorage.zzMode=mode;drawMode();all.forEach(score);filt();if(cur)open(cur,true)}};
 function calc(){const s=+$('stp').value||1.5;all=raw.map(r=>stats(r,s)).filter(Boolean).map(score);filt();if(cur)open(cur,true)}
 // IVP filter is on by default: the backtest showed long straddles lose money when IVP is high
-$('ivpf').checked=localStorage.zzIvp!=='0';$('ivpf').onchange=()=>{localStorage.zzIvp=$('ivpf').checked?'1':'0';filt()};
+// off by default so every script is listed; rows that pass the backtest's IVP rule get a ✓ in the IVP column
+$('ivpf').checked=localStorage.zzIvp2==='1';$('ivpf').onchange=()=>{localStorage.zzIvp2=$('ivpf').checked?'1':'0';filt()};
 function filt(){const q=$('q').value.toUpperCase(),rv=$('rvf').checked,ip=$('ivpf').checked;
   const vis=all.filter(r=>r.s.includes(q)&&(!rv||(r.rviv!=null&&(mode==='L'?r.rviv>1:r.rviv<1)))&&(!ip||(r.ivr!=null&&(mode==='L'?r.ivr<30:r.ivr>70))));
   tb.set(vis);$('cnt').textContent=all.length?vis.length+' / '+all.length+L(' scripts shown',' સ્ક્રિપ્ટ દેખાય છે')+(vis.length<all.length?L(' (filters on)',' (ફિલ્ટર ચાલુ)'):''):''}
