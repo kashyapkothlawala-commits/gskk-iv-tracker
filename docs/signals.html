@@ -30,8 +30,8 @@ h2.sec{font-size:16px;margin:0;padding:12px 14px 0}
 <section class="card"><h2 class="sec" data-en="Watch list for buying (below 70%, not a signal)">ખરીદી માટે વૉચ લિસ્ટ (70% થી નીચે, સિગ્નલ નથી)</h2>
 <div class="wrap"><table id="tw"></table></div></section>
 
-<section class="card" id="banc" style="display:none"><h2 class="sec" data-en="F&amp;O ban scripts: signal off">F&amp;O બેન સ્ક્રિપ્ટ: સિગ્નલ બંધ</h2>
-<div class="note" style="padding-bottom:0" data-en="In the ban period no new F&amp;O positions are allowed, so option volume and buyer/seller premiums are not normal and the IV shown is not reliable. These scripts get no signal until they leave the ban.">બેન પિરિયડમાં નવી F&amp;O પોઝિશન ન લઈ શકાય, એટલે ઓપ્શનનું વોલ્યુમ અને બાયર/સેલરનું પ્રીમિયમ સામાન્ય નથી હોતું અને IV સાચી નથી. બેનમાંથી બહાર ન આવે ત્યાં સુધી આ સ્ક્રિપ્ટને સિગ્નલ નથી મળતો.</div>
+<section class="card" id="banc" style="display:none"><h2 class="sec" data-en="Signal off: F&amp;O ban or doubtful IV">સિગ્નલ બંધ: F&amp;O બેન અથવા શંકાસ્પદ IV</h2>
+<div class="note" style="padding-bottom:0" data-en="In the ban period no new F&amp;O positions are allowed, so option volume and buyer/seller premiums are not normal and the IV shown is not reliable. These scripts get no signal until they leave the ban. A one-day IV jump of 50% or more with no result near is usually a bad reading, so it gets no signal either.">બેન પિરિયડમાં નવી F&amp;O પોઝિશન ન લઈ શકાય, એટલે ઓપ્શનનું વોલ્યુમ અને બાયર/સેલરનું પ્રીમિયમ સામાન્ય નથી હોતું અને IV સાચી નથી. બેનમાંથી બહાર ન આવે ત્યાં સુધી આ સ્ક્રિપ્ટને સિગ્નલ નથી મળતો. રિઝલ્ટ વગર એક દિવસમાં IV 50% કે વધુ ઉછળે તો મોટેભાગે રીડિંગ ખોટું હોય છે, એટલે તેને પણ સિગ્નલ નથી મળતો.</div>
 <div class="wrap"><table id="tb"></table></div></section>
 
 <section class="card"><details><summary class="sec" style="cursor:pointer;font-weight:700;font-size:15px;padding:12px 14px" data-en="How these signals were tested (click to open)">આ સિગ્નલ કેવી રીતે ટેસ્ટ કર્યા (ખોલવા ક્લિક કરો)</summary>
@@ -67,7 +67,7 @@ const cols=[['s',L('Script','સ્ક્રિપ્ટ'),(v,r)=>'<b style="fon
   ['iv','IV',f],['div',L('IV chg %','IV ફેરફાર %'),sgn,'',L('Change vs previous day close IV','આગલા દિવસની IV સામે ફેરફાર')],
   ['ivp','IVP %',f,'',L('IV Percentile (1 year)','IV પર્સેન્ટાઇલ (1 વર્ષ)')],['why',L('Why','કારણ'),v=>'<span class="why">'+v+'</span>','l'],
   ['res',L('Result','રિઝલ્ટ'),dmy]];
-const mk=(r,side)=>{if(r.ban)return null;const sg=r.sig.filter(([k])=>D.stats[k]&&D.stats[k].side===side);return sg.length?{...r,sig:sg,act:ACT[side],hold:sg.map(([k])=>D.stats[k].hold).join(' / '),win:Math.max(...sg.map(([k])=>D.stats[k].win)),why:sg.map(x=>T(x[1])).join('<br>')+(r.prov?' <span class="mute">('+L('live, day not closed','લાઇવ, દિવસ બંધ નથી')+')</span>':'')}:null};
+const mk=(r,side)=>{if(r.ban||r.doubt)return null;const sg=r.sig.filter(([k])=>D.stats[k]&&D.stats[k].side===side);return sg.length?{...r,sig:sg,act:ACT[side],hold:sg.map(([k])=>D.stats[k].hold).join(' / '),win:Math.max(...sg.map(([k])=>D.stats[k].win)),why:sg.map(x=>T(x[1])).join('<br>')+(r.prov?' <span class="mute">('+L('live, day not closed','લાઇવ, દિવસ બંધ નથી')+')</span>':'')}:null};
 function load(first){Promise.all([fetch('signals-rules.json?v='+Date.now()).then(r=>r.json()),getJSON('data/signals.json').catch(()=>null)]).then(([rules,d])=>{
   const nodata=!d;d=d||{rows:[]};D={...rules,...d,stats:d.stats||rules.stats,not_useful:d.not_useful||rules.not_useful,base:d.base||rules.base};d=D;
   if(nodata)$('upd').textContent=L('Today\'s list is not built yet. It appears after the next market-day data run (from 9:30 AM).','આજનું લિસ્ટ હજુ બન્યું નથી. આગલા માર્કેટ દિવસના ડેટા રન પછી (સવારે 9:30 થી) દેખાશે.');
@@ -87,10 +87,10 @@ function load(first){Promise.all([fetch('signals-rules.json?v='+Date.now()).then
 }).catch(e=>{if(first)$('upd').textContent=L('Could not load: ','લોડ ન થયું: ')+e.message})}
 load(1);window.onNewData=()=>load();
 function filt(){const q=$('q').value.toUpperCase(),r=rows.filter(x=>x.s.includes(q));
-  const b=r.filter(x=>x.ban).map(x=>({...x,why:x.sig.map(y=>T(y[1])).join('<br>')}));$('banc').style.display=rows.some(x=>x.ban)?'':'none';tB.set(b);
+  const b=r.filter(x=>x.ban||x.doubt).map(x=>({...x,why:x.sig.map(y=>T(y[1])).join('<br>')}));$('banc').style.display=rows.some(x=>x.ban||x.doubt)?'':'none';tB.set(b);
   const s=r.map(x=>mk(x,'sell')).filter(Boolean),w=r.map(x=>mk(x,'buy')).filter(Boolean);tS.set(s);tW.set(w);
   if(!s.length)$('ts').innerHTML='<tbody><tr><td class="mute" style="padding:12px 14px">'+L('No sell signal today.','આજે કોઈ સેલ સિગ્નલ નથી.')+'</td></tr></tbody>';
   if(!w.length)$('tw').innerHTML='<tbody><tr><td class="mute" style="padding:12px 14px">'+L('Nothing on the watch list today.','આજે વૉચ લિસ્ટમાં કંઈ નથી.')+'</td></tr></tbody>'}
 $('q').oninput=filt;
-$('dl').onclick=()=>saveCSV('iv-signals.csv',[['Script','Side','Signal','Why','IV','IV chg %','IVP','RV20','Range %','Sector','Result','Buyback']].concat(rows.flatMap(r=>r.sig.map(([k,w])=>[r.s,r.ban?'BAN':D.stats[k].side==='sell'?'SELL':'WATCH',k,T(w),r.iv,r.div,r.ivp,r.rv,r.rng,r.sec,r.res,r.bb]))));
+$('dl').onclick=()=>saveCSV('iv-signals.csv',[['Script','Side','Signal','Why','IV','IV chg %','IVP','RV20','Range %','Sector','Result','Buyback']].concat(rows.flatMap(r=>r.sig.map(([k,w])=>[r.s,r.ban?'BAN':r.doubt?'CHECK DATA':D.stats[k].side==='sell'?'SELL':'WATCH',k,T(w),r.iv,r.div,r.ivp,r.rv,r.rng,r.sec,r.res,r.bb]))));
 </script></body></html>
