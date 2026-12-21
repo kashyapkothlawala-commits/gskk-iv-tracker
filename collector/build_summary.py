@@ -6,6 +6,44 @@ IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 WINDOW = 90          # Min / Avg / Max over the 9:30 / 3:25 readings of the last 90 trading days (also 30)
 EXCEL_SLOTS = ('09:30', '15:25')
 WINDOWS = (30, 60, 90, 120, 360)
+# Sector page: IV high / low over these periods (days back), all days and only days within 15 days of expiry
+IV_PERIODS = (('1M', 31), ('3M', 92), ('6M', 183), ('1Y', 366), ('3Y', 1096), ('5Y', 1827), ('10Y', 3653), ('ALL', 100000))
+EXP_DAYS = 15
+
+
+def monthly_expiry(y, m):
+    """NSE monthly F&O expiry: last Thursday of the month, last Tuesday from September 2025
+    (holiday shifts of a day are ignored: only used to mark the 15 days before expiry)"""
+    wd = 3 if (y, m) < (2025, 9) else 1
+    d = dt.date(y + (m == 12), m % 12 + 1, 1) - dt.timedelta(days=1)
+    while d.weekday() != wd:
+        d -= dt.timedelta(days=1)
+    return d
+
+
+def days_to_expiry(day):
+    e = monthly_expiry(day.year, day.month)
+    if e < day:
+        e = monthly_expiry(day.year + (day.month == 12), day.month % 12 + 1)
+    return (e - day).days
+
+
+def iv_ranges(good, today):
+    """{period: [high, low, high in expiry 15 days, low in expiry 15 days]} of the good IV readings"""
+    out, cache = {}, {}
+    for name, n in IV_PERIODS:
+        frm = (today - dt.timedelta(days=n)).isoformat()
+        a = [v for t, v in good if t[:10] >= frm]
+        e = []
+        for t, v in good:
+            if t[:10] >= frm:
+                d = t[:10]
+                if d not in cache:
+                    cache[d] = days_to_expiry(dt.date.fromisoformat(d)) <= EXP_DAYS
+                if cache[d]:
+                    e.append(v)
+        out[name] = [max(a) if a else None, min(a) if a else None, max(e) if e else None, min(e) if e else None]
+    return out
 MOVE_DAYS = (2, 5, 10, 120)   # Excel MOVE columns: average daily movement % of the last N trading days
 SPIKE_HI, SPIKE_LO = 2.2, 0.45  # a reading this far from its neighbours is a typing / feed slip (311 for 31.1)
 
@@ -158,7 +196,8 @@ def main():
         cp = [v for t, v in d.get('cp', []) if t[:10] == last_day]
         ivday[sym] = {'day': last_day, 'iv': iv[-1][1], 'ivh': max(gd) if gd else None, 'ivl': min(gd) if gd else None,
                       'iva': round(sum(gd) / len(gd), 2) if gd else None, 'n': len(gd),
-                      'ce': cp[-1][0] if cp else None, 'pe': cp[-1][1] if cp else None}
+                      'ce': cp[-1][0] if cp else None, 'pe': cp[-1][1] if cp else None,
+                      'ivr': iv_ranges(good, today)}
     out = {'updated': last_ts, 'rows': rows}
     with open(os.path.join(ROOT, 'docs', 'data', 'latest.json'), 'w') as f:
         json.dump(out, f, separators=(',', ':'))
@@ -190,11 +229,11 @@ def build_live(ivday, sectors):
         rng = true_range(h, l, c, pc)
         x = ivday.get(s) or {}
         if x.get('day') != day:
-            x = {}
+            x = {'ivr': x.get('ivr')}   # today's IV not saved yet: keep only the period high / low
         sec = secmap.get(s, 'OTHER')
         rows.append({'s': s, 'sec': sec, 'o': o, 'h': h, 'l': l, 'c': c, 'pc': pc, 'chg': chg,
                      'rng': round(rng, 2) if rng is not None else None,
-                     **{k: x.get(k) for k in ('iv', 'ivh', 'ivl', 'iva', 'n', 'ce', 'pe')}})
+                     **{k: x.get(k) for k in ('iv', 'ivh', 'ivl', 'iva', 'n', 'ce', 'pe', 'ivr')}})
         if s == 'INDIAVIX' or rng is None:
             continue
         for g in [sec] + ([] if sec == 'INDX' else ['ALL']):
