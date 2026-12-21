@@ -12,6 +12,7 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bse  # noqa: E402
+import announced  # noqa: E402
 from fetch_results import get as nse_get, is_result, nse_session, pdate as nse_pdate  # noqa: E402
 
 ROOT = bse.ROOT
@@ -203,6 +204,12 @@ def main():
             items.setdefault(iid, {'id': iid, 'k': 'date', 's': sym, 'd': now.date().isoformat(), 't': now.strftime('%Y-%m-%d %H:%M'),
                                    'rd': best, 'src': [x for x, v in (('NSE', n), ('BSE', b)) if v], 'head': '', 'url': {},
                                    'seen': now.strftime('%Y-%m-%d %H:%M')})
+    # first day a result date is seen = its announce day, for the Result IV dashboard (earliest day is kept)
+    if not DRY_RUN:
+        try:
+            announced.merge([(sym, v['nse'] or v['bse'], now.date(), 'live') for sym, v in dates.items()])
+        except OSError as e:
+            print('announce days not saved', e)
     cut = (now.date() - dt.timedelta(days=KEEP_DAYS)).isoformat()
     items = {k: v for k, v in items.items() if v['d'] >= cut}
     sent = set((prev or {}).get('sent', []))

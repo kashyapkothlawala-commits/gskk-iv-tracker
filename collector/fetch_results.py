@@ -6,6 +6,8 @@ NSE needs browser-like headers and a cookie from the home page first.
 import csv, datetime as dt, os, time
 import requests
 
+import announced
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'data', 'results_online.csv')
 H = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
@@ -51,7 +53,7 @@ def pdate(v):
 
 def main():
     s = nse_session()
-    found = {}
+    found, ann = {}, []
     if os.path.exists(OUT):
         with open(OUT) as f:
             for r in csv.DictReader(f):
@@ -63,7 +65,8 @@ def main():
             found[(e['symbol'].upper(), d.isoformat())] = e.get('purpose', '')
     # past board meetings, quarter by quarter (first run: from 2016; later: last 120 days)
     today = dt.date.today()
-    start = dt.date(2008, 1, 1) if not os.path.exists(OUT) or os.environ.get('BACKFILL') else today - dt.timedelta(days=120)
+    # also once when the announce-day file (Result IV dashboard) is new, so old results get their announce day
+    start = dt.date(2008, 1, 1) if not os.path.exists(OUT) or not os.path.exists(announced.PATH) or os.environ.get('BACKFILL') else today - dt.timedelta(days=120)
     a = start
     while a <= today + dt.timedelta(days=60):
         b = a + dt.timedelta(days=89)
@@ -73,6 +76,10 @@ def main():
             d = pdate(e.get('bm_date', ''))
             if d and is_result(e.get('bm_purpose')):
                 found[(e['bm_symbol'].upper(), d.isoformat())] = (e.get('bm_purpose') or '')[:80]
+                # when the intimation was filed = the day the result date was announced (Result IV dashboard)
+                a_day = pdate(e.get('bm_timestamp') or e.get('bm_timestamp_full') or '')
+                if a_day and a_day <= d:
+                    ann.append((e['bm_symbol'].upper(), d, a_day, 'nse'))
         time.sleep(1.5)
         a = b + dt.timedelta(days=1)
     with open(OUT, 'w', newline='') as f:
@@ -80,7 +87,7 @@ def main():
         w.writerow(['symbol', 'date', 'purpose'])
         for (sym, d), p in sorted(found.items()):
             w.writerow([sym, d, p])
-    print('online results', len(found))
+    print('online results', len(found), '| announce days added', announced.merge(ann))
     if not found:
         raise SystemExit('NSE gave no data')
 
