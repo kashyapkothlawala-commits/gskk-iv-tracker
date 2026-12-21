@@ -69,6 +69,8 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Market Eye**: dar 20 second e badha F&O stock na bhav (Angel One; na male to NSE). Navo Day High / Low, Week (chhella 5 divas), Month (21 divas), 52 Week High / Low, Open = High / Low, R1-R3 / S1-S3 pivot todyo te samay sathe `live_eye.json` ma.
 - **Company News**: dar minute NSE + BSE ni badhi corporate announcements (results, order, M&A, dividend, management, SEBI...) ane NSE bulk / block deals, `live_news.json` ma (3 divas). Market pachhi *News* run dar kalake update kare chhe.
 - Darek page par niche dabi baju **LIVE** button: Market Eye ane News nani window ma khule, khasedi ane moti-nani kari shakay.
+- **Supabase free limit (5 GB download / mahino)**: website aakhi file ek j vaar le chhe (browser ma rakhe chhe), pachhi fakt nani update file: chhella 90 second na event dar 30 second e, chhella 5 minute ni news dar 90 second e, bhav dar 3 minute e. Window bandh hoy ke tab chhupayeli hoy to kai download nathi thatu. Andaj: ek member aakho divas window khuli rakhe to ~3-4 MB/divas, etle 30 member = ~2-2.5 GB/mahino. Supabase → Usage ma Egress jota rehjo.
+- **GitHub Actions**: repo public chhe etle minutes free. Repo private karo to aa live job ekla j ~8,400 minute/mahino vapre, je free 2,000 minute karta vadhu chhe.
 
 ## Sector Movement (`sector.html`)
 - Darek sector (BANK, IT, PHARMA... ane ALL = badha F&O sher, INDX = index) ni roj ni **average True Range %** (max(H−L, H−prev C, prev C−L)/C, gap sathe), average Chg %, |Chg| %, ketla vadhya / ghatya, 5D / 20D / 6M average.
