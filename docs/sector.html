@@ -147,11 +147,25 @@ function showSec(){const d=secData,k=d.k;
 // monthly expiry: last Thursday, last Tuesday from September 2025 (same rule as build_summary.py)
 function mExp(y,m){const wd=(y<2025||(y===2025&&m<9))?4:2;const d=new Date(Date.UTC(y,m,0));while(d.getUTCDay()!==wd)d.setUTCDate(d.getUTCDate()-1);return d}
 function inExp(s){const d=new Date(s+'T00:00:00Z');let e=mExp(d.getUTCFullYear(),d.getUTCMonth()+1);if(e<d)e=mExp(d.getUTCFullYear()+(d.getUTCMonth()===11),(d.getUTCMonth()+1)%12+1);return (e-d)/864e5<=15}
+// IV High / Low by period worked out in the page from each script's IV history, for when live.json has no 'ivr' yet
+// (same rules as iv_ranges in build_summary.py: typing slips and not-liquid readings are left out)
+const IVP=[['1M',31],['3M',92],['6M',183],['1Y',366],['3Y',1096],['5Y',1827],['10Y',3653],['ALL',100000]],SYMR={};
+function ivrJS(d,today){const iv=d.iv||[],qf={};(d.q||[]).forEach(x=>qf[x[0]]=x[2]);const vals=iv.map(x=>x[1]),bad=new Set();
+  vals.forEach((v,i)=>{const nb=vals.slice(Math.max(0,i-5),i).concat(vals.slice(i+1,i+6)).sort((a,b)=>a-b);if(nb.length<4)return;const med=nb[nb.length>>1];if(med>0&&(v>2.2*med||v<0.45*med))bad.add(i)});
+  iv.forEach((x,i)=>{if(qf[x[0]]==='L')bad.add(i)});
+  const good=iv.filter((x,i)=>!bad.has(i)||i===iv.length-1),ec={},out={},T=new Date(today+'T00:00:00Z');
+  IVP.forEach(([k,n])=>{const frm=new Date(T-n*864e5).toISOString().slice(0,10);let a=[],e=[];
+    good.forEach(([t,v])=>{const dd=t.slice(0,10);if(dd<frm)return;a.push(v);if(!(dd in ec))ec[dd]=inExp(dd);if(ec[dd])e.push(v)});
+    const mx=x=>x.length?Math.max(...x):null,mn=x=>x.length?Math.min(...x):null;out[k]=[mx(a),mn(a),mx(e),mn(e)]});
+  return out}
+function loadIvr(syms,day){const need=syms.filter(s=>!(s in SYMR));if(!need.length)return;need.forEach(s=>SYMR[s]=null);
+  Promise.all(need.map(s=>getJSON('data/sym/'+safe(s)+'.json').then(d=>{SYMR[s]=ivrJS(d,day)}).catch(()=>{}))).then(()=>{if(secData)drawMembers()})}
 function drawMembers(){const d=secData,day=D.days[di],m=(d.m||{})[day]||[];
   // live price and today's IV next to each script when the day shown is the live / latest day
   const lv=LV&&LV.t.slice(0,10)===day,n2=v=>v==null?'–':(+v).toFixed(2);
-  const pr=r=>{if(period==='TODAY')return expOnly&&!inExp(day)?[null,null]:[r.ivh,r.ivl];const a=(r.ivr||{})[period];return a?(expOnly?[a[2],a[3]]:[a[0],a[1]]):[null,null]};
-  const rows=m.map(x=>{const r=lv?LR[x[0]]||{}:{},[ivh,ivl]=pr(r);return {s:x[0],rng:x[1],chg:x[2],c:r.c,ch:r.c!=null&&r.pc?r.c-r.pc:null,ce:r.ce,pe:r.pe,ivh,ivl,iv:r.iv}});
+  const pr=(r,s)=>{if(period==='TODAY')return expOnly&&!inExp(day)?[null,null]:[r.ivh,r.ivl];const a=(r.ivr||SYMR[s]||{})[period];return a?(expOnly?[a[2],a[3]]:[a[0],a[1]]):[null,null]};
+  const rows=m.map(x=>{const r=lv?LR[x[0]]||{}:{},[ivh,ivl]=pr(r,x[0]);return {s:x[0],rng:x[1],chg:x[2],c:r.c,ch:r.c!=null&&r.pc?r.c-r.pc:null,ce:r.ce,pe:r.pe,ivh,ivl,iv:r.iv}});
+  if(lv&&period!=='TODAY')loadIvr(m.map(x=>x[0]).filter(s=>!(LR[s]||{}).ivr),day);
   const pl=(period==='TODAY'?L('today','આજ'):period)+(expOnly?' · '+L('exp 15D','એક્સ. 15D'):'');
   const up=m.filter(x=>x[2]>0).length,dn=m.filter(x=>x[2]<0).length;
   $('mt').innerHTML=L('Scripts on ','શેર, તારીખ ')+dmy(day)+(lv&&day===LVD?' · <b class="up">LIVE '+LV.t.slice(11)+'</b>':'')+(m.length?` · <b class="up">▲ ${up}</b> <b class="down">▼ ${dn}</b>`:'')+(d.k==='ALL'?L(' (see the Movement page for every stock)',' (બધા શેર માટે Movement પેજ જુઓ)'):'');
