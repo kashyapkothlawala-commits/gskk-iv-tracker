@@ -98,7 +98,7 @@ const ready=SB?gate():Promise.resolve();
 // ---- data cache: a file already downloaded is reused on the next page or click instead of waiting for the network.
 // It is reused while the data stamp (changed by every collector push) is the same; files sent on their own
 // (news, live results, backtest, old sheets) and everything else are reused for 60 seconds at most without a check.
-const DC={mem:new Map(),box:'gskk-data-1',fresh:60e3,solo:/^data\/(news|live_news|live_news_d|live_eye|live_eye_d|live_q|result_live|zigzag_bt|stamp)\.json|^data\/old\//};
+const DC={mem:new Map(),box:'gskk-data-1',fresh:60e3,solo:/^data\/(news|live_news|live_news_d|live_eye|live_eye_d|live_q|result_live|zigzag_bt|stamp|health)\.json|^data\/old\//};
 function netText(u){
   if(!SB)return fetch(u+(u.includes('?')?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error(u);return r.text()});
   return SB.storage.from('data').download(u.replace(/^data\//,''),{cacheNonce:Date.now()}).then(({data,error})=>{if(error)throw error;return data.text()})}

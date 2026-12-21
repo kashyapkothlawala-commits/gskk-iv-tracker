@@ -1,0 +1,72 @@
+name: Health check (early alerts)
+
+# Finds problems BEFORE they stop the website's data (Angel One login, NSE / BSE file changes, Supabase limits,
+# GitHub jobs turned off or late, new expiry / new F&O scripts) and sends them on Telegram + the Admin page.
+#   08:00 IST weekdays : full check, one Telegram summary every day ("all OK" or the list of problems).
+#                        No morning message = something is wrong with GitHub itself.
+#   18:30 IST every day: full check, Telegram only when there is a NEW problem.
+on:
+  schedule:
+    # Times are UTC (IST = UTC + 5:30). 08:20 is a backup: it does nothing when 08:00 already ran.
+    - cron: '30,50 2 * * 1-5'
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'morning = always send the summary, evening = only new problems'
+        type: choice
+        options: [morning, evening]
+        default: morning
+      dry_run:
+        description: 'Test only: print, save nothing, send nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read     # to see if the workflows are on and when they last ran
+
+concurrency:
+  group: health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: collector/requirements.txt
+      - run: pip install -r collector/requirements.txt
+      - name: Check everything
+        env:
+          ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
+          ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
+          ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
+          ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          PYTHONUNBUFFERED: '1'
+        # by hand: the chosen mode; scheduled: morning before noon IST, else evening
+        run: |
+          MODE="${{ inputs.mode }}"
+          if [ -z "$MODE" ]; then
+            if [ "$(TZ=Asia/Kolkata date +%H)" -lt 12 ]; then MODE=morning; else MODE=evening; fi
+          fi
+          python collector/health.py "$MODE"
+      - name: Alert the admin if the health check itself failed
+        if: ${{ failure() && !inputs.dry_run }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python collector/alert.py "Health check run failed. Check GitHub Actions: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
