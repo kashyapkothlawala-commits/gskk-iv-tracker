@@ -91,7 +91,7 @@ const ready=SB?gate():Promise.resolve();
 const DC={mem:new Map(),box:'gskk-data-1',fresh:60e3,solo:/^data\/(news|result_live|zigzag_bt|stamp)\.json|^data\/old\//};
 function netText(u){
   if(!SB)return fetch(u+(u.includes('?')?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error(u);return r.text()});
-  return SB.storage.from('data').download(u.replace(/^data\//,''),{},{v:Date.now()}).then(({data,error})=>{if(error)throw error;return data.text()})}
+  return SB.storage.from('data').download(u.replace(/^data\//,''),{cacheNonce:Date.now()}).then(({data,error})=>{if(error)throw error;return data.text()})}
 const dcKey=u=>new URL('/__data_cache__/'+u,location.origin).href;
 async function dcGet(u){try{if(!window.caches)return null;const r=await (await caches.open(DC.box)).match(dcKey(u));
   return r?{t:+r.headers.get('x-t')||0,s:r.headers.get('x-s')||'',text:await r.text()}:null}catch(e){return null}}
@@ -107,17 +107,26 @@ function dataStamp(){if(_stamp&&Date.now()-_stamp.t<30e3)return _stamp.p;
   _stamp=st;return st.p}
 function getText(u){const m=DC.mem.get(u);if(m&&Date.now()-m.t<20e3)return m.p;
   const p=(async()=>{const solo=DC.solo.test(u),c=await dcGet(u);
-    if(c&&Date.now()-c.t<DC.fresh)return c.text;
-    const sp=solo?Promise.resolve(null):dataStamp();
     // a saved copy is used when the data has not changed since it was saved: main files by their own
     // content hash (so the big results file is not fetched again every hour), the rest by the push stamp
     const tagOf=v=>{if(!v)return '';const h=v.f&&v.f[u.replace(/^data\//,'')];return h?'h'+h:v.s||''};
+    // a copy younger than 60 s is used without a check, unless a newer data stamp is already known
+    if(c&&Date.now()-c.t<DC.fresh){const k=solo?'':tagOf(stampNow());if(!k||c.s===k)return c.text}
+    const sp=solo?Promise.resolve(null):dataStamp();
     let tag=solo?'':tagOf(stampNow());
     if(c&&!solo){const s=tagOf(await sp);if(s&&c.s===s)return c.text;tag=s}
     // the stamp is only written on a copy when it was known before the download began, so a copy is never marked newer than it is
     busy(1);try{const text=await netText(u);dcPut(u,text,tag||'');return text}finally{busy(-1)}})();
   p.catch(()=>DC.mem.delete(u));DC.mem.set(u,{p,t:Date.now()});return p}
 async function getJSON(u){await ready;return JSON.parse(await getText(u))}
+// live: when a new data run lands while the page is open, the page reloads itself (only changed files are
+// downloaded again). It waits while a popup is open or a box is being typed in, and checks every 2 minutes.
+(function(){let first=null;
+  const check=()=>{if(document.hidden)return;dataStamp().then(v=>{if(!v||!v.s)return;if(first==null){first=v.s;return}
+    if(v.s===first)return;
+    const busyUI=document.querySelector('.open, #gate')||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
+    if(!busyUI)location.reload()})};
+  ready.then(()=>{setTimeout(check,5e3);setInterval(check,120e3);document.addEventListener('visibilitychange',check)})})();
 // the browser fetches a page in the background when its link is pointed at, so the click opens it at once
 try{if(HTMLScriptElement.supports&&HTMLScriptElement.supports('speculationrules')){const sr=document.createElement('script');sr.type='speculationrules';
   sr.textContent=JSON.stringify({prefetch:[{where:{href_matches:'*.html'},eagerness:'moderate'}]});document.head.appendChild(sr)}}catch(e){}

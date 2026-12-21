@@ -115,7 +115,7 @@ def push():
             failed.append(rel)
     stamp = '%d' % (time.time() * 1000)
     body = {'stamp': stamp, 'f': file_versions()}
-    retry(client().upload, 'stamp.json', json.dumps(body, separators=(',', ':')).encode(), {'content-type': 'application/json', 'upsert': 'true'})
+    retry(client().upload, 'stamp.json', json.dumps(body, separators=(',', ':')).encode(), {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
     json.dump({'stamp': stamp, 'time': time.time(), 'pending': failed}, open(MARK, 'w'))
     print('store: uploaded %d files%s' % (len(files) - len(failed), ', %d sheets pending' % len(failed) if failed else ''))
 
