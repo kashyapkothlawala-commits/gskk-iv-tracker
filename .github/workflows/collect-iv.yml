@@ -2,9 +2,10 @@ name: Collect ATM IV
 
 on:
   schedule:
-    # GitHub often starts scheduled runs 10-40 minutes late (or skips one), so every slot has two
-    # triggers: 35 and 15 minutes before it. The run waits for the slot time; a run that finds the
-    # slot already saved stops at once (collector/fetch_iv.py current_slot). Times below are UTC.
+    # Each run starts the run for the next slot when it ends (collector/next_run.py), because GitHub
+    # starts scheduled runs late or skips them (both 9:30 triggers were skipped on 21-12-2026).
+    # These cron triggers are the backup that starts the chain. A run waits for its slot time; a run
+    # that finds the slot already saved moves on to the next one. Times below are UTC.
     - cron: '25,45 3 * * 1-5'   # 09:30 IST slot (runs 08:55 / 09:15 IST)
     - cron: '25,45 4 * * 1-5'   # 10:30 IST slot
     - cron: '25,45 5 * * 1-5'   # 11:30 IST slot
@@ -29,6 +30,7 @@ on:
 
 permissions:
   contents: write
+  actions: write     # to start the next run (collector/next_run.py)
 
 concurrency:
   group: collect-iv
@@ -37,7 +39,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -86,6 +88,11 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "IV $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+      - name: Start the run for the next slot (after 15:25, the daily run at 15:45)
+        if: ${{ always() && !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python collector/next_run.py
       - name: Alert the admin if this run failed
         if: ${{ failure() && !inputs.dry_run }}
         env:
