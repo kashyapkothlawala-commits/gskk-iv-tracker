@@ -37,6 +37,12 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Strategy builder** (`strategy.html`): legs (Buy/Sell, CE/PE/FUT, strike, lot, premium) nakho ke taiyar strategy pasand karo. Expiry ane koi pan divas no payoff graph, max profit/loss, breakeven, nafa ni sambhavna ane greeks. Premium aapni IV parthi Black-Scholes thi; sacho bhav type kari shakay. Lot size ane strike gap `docs/data/contracts.json` mathi (IV run banave chhe).
 - **Option chain** (`chain.html`) ane **OI buildup** (`oi.html`): `collector/oi_snapshot.py` darek IV slot e ATM ni banne baju 10 strike na OI, volume, LTP ane current month future no bhav/OI Angel thi le chhe. PCR, max pain, support/resistance, long/short buildup, short covering, long unwinding, top gainers/losers ane unusual option volume. OI ferfar gaikal na chhella snapshot sathe (pehla divase khali). Aa bhag fail thay to pan IV save thay j chhe. `OI_STRIKES` ane `OI_GAP_SEC` env thi badlay.
 
+## Result IV dashboard (`results.html#riv`)
+- Results page par **📊 Result IV dashboard** tab: darek script na darek result mate, result ni tarikh **jaher thai e divas thi** result pachhi na **5 trading days** sudhi roj ni IV (3:25 ni ke 9:30 ni). Result no divas (D0) ghatta rang nu khanu, pachhi na 5 divas aachha rang, jaher thayano divas dash vali border.
+- "Tarikh prmane" ke "D-divas prmane" (D-15 … D0 … D+5) joi shakay. Line par click karo to darek divas ni kalake kalak ni IV (9:30 … 3:25), bhav ane chart.
+- `collector/build_analytics.py` darek IV slot pachhi `docs/data/result_iv.json` banave chhe, etle IV aapo-aap bharay chhe.
+- Jaher thayano divas `data/result_announced.csv` ma: NSE board meeting intimation no samay (`fetch_results.py`, juna result pan) ane live NSE / BSE check ma tarikh pehli vaar dekhai e divas (`results_live.py`). Khoto hoy to line sudhari ne `source` = `manual` lakho. Khabar na hoy to 15 trading days pehla thi IV dekhay (≈).
+
 ## Zigzag scanner (long / short gamma) (`zigzag.html`)
 - `collector/build_zigzag.py` (daily run ane darek IV run pachhi) darek script na chhella 40 divas na OHLC, kalak na bhav ane IV `docs/data/zigzag.json` ma muke chhe.
 - Page bhav no rasto (kalak na bhav hoy to te, nahitar Open → Low/High → Close) 1.5 % hedge step thi chalave chhe: ketli vaar delta neutral karvu padyu (Hedges) ane ketli vaar ulti disha ma (Zigzag). Step page par badlay.
