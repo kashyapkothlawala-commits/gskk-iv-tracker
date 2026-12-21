@@ -90,12 +90,13 @@ def clean_daily(raw):
     """day -> last IV of the day, skipping readings marked 'L' (no liquid strike near ATM: the IV is
     not real). Also returns True when the latest reading itself was not liquid."""
     bad = {t for t, _k, fl in raw.get('q', []) if fl == 'L'}
-    daily = {}
+    daily, slots = {}, {}
     for ts, v in raw.get('iv', []):
         if ts not in bad and v:
             daily[ts[:10]] = v
+            slots.setdefault(ts[:10], {})[ts[11:16]] = v
     pts = raw.get('iv') or []
-    return daily, bool(pts and pts[-1][0] in bad)
+    return daily, slots, bool(pts and pts[-1][0] in bad)
 
 
 def load_ban():
@@ -135,7 +136,7 @@ def main():
         if sym in ('INDIAVIX',):
             continue
         data = iv[sym]
-        daily, nl_today = clean_daily(data.get('raw') or {})
+        daily, slots, nl_today = clean_daily(data.get('raw') or {})
         days = sorted(daily)
         if len(days) < 30:
             continue
@@ -146,6 +147,13 @@ def main():
         if (today - dt.date.fromisoformat(day)).days > 7:
             continue
         cur, prv = daily[day], daily[days[-2]]
+        # during the day compare with the previous day's reading at the same time (IV normally eases
+        # through the day, and the backtest compared like with like: close with close)
+        last_slot = max(slots.get(day, {'': 0}))
+        prv = slots.get(days[-2], {}).get(last_slot, prv)
+        # a 50%+ IV jump in one day with no result near is far more often a bad reading (thin strike,
+        # wide bid/ask) than real news: no signal, the page asks to check the data
+        doubt = bool(prv and cur / prv >= 1.5)
         # a new expiry series starts between the two readings: the change is a roll, not a signal
         roll = dt.date.fromisoformat(days[-2]) <= prev_exp < dt.date.fromisoformat(day) or dt.date.fromisoformat(day) == exp
         rmap = {r[0]: k for k, r in enumerate(rows)}
@@ -160,7 +168,7 @@ def main():
         nxt = [d for d, _ in res if d >= today]
         last = [d for d, _ in res if d < today]
         bb = [d for d in buybacks.get(sym, []) if 0 <= (today - d).days <= 30]
-        base[sym] = {'ban': sym in ban, 'nl': nl_today, 's': sym, 'd': day, 'sec': sectors.get(sym, ''), 'iv': cur, 'prv': prv, 'div': None if roll else pct(cur, prv),
+        base[sym] = {'ban': sym in ban, 'nl': nl_today, 'doubt': doubt, 's': sym, 'd': day, 'sec': sectors.get(sym, ''), 'iv': cur, 'prv': prv, 'div': None if roll else pct(cur, prv),
                      'ivp': ivp, 'rv': rv, 'rng': rng, 'prov': prov, 'px': rows[-1][4],
                      'res': nxt[0].isoformat() if nxt else None,
                      'nores': (not nxt or (nxt[0] - today).days > 10) and (not last or (today - last[-1]).days >= 3),
@@ -181,12 +189,14 @@ def main():
         return o[m] if len(o) % 2 else (o[m - 1] + o[m]) / 2
 
     expiry_week = dte <= 4
+    latest = max((r['d'] for r in base.values()), default='')
     out = []
     for r in base.values():
         sig = []
         smed = sec_med(r)
         exp_move = r['iv'] / math.sqrt(252) * 1.66   # expected daily high-low range from IV, %
-        if not expiry_week and r['nores']:
+        fresh = r['d'] == latest and not r['doubt']   # no fresh good reading today: no IV signal
+        if not expiry_week and r['nores'] and fresh:
             if r['div'] is not None and r['div'] >= 15 and r['rng'] is not None and r['rng'] < 1.2 * exp_move:
                 sig.append(['TRAP_SELL', ['IV %.1f → %.1f (%+.0f%%), range %.1f%% vs IV-implied %.1f%%' % (r['prv'], r['iv'], r['div'], r['rng'], exp_move),
                                           'IV %.1f → %.1f (%+.0f%%), રેન્જ %.1f%% સામે IV નો અંદાજ %.1f%%' % (r['prv'], r['iv'], r['div'], r['rng'], exp_move)]])
@@ -202,19 +212,22 @@ def main():
             if smed is not None and smed >= 8 and r['div'] is not None and r['div'] <= -2:
                 sig.append(['SECTOR_LAG_BUY', ['%s IV %+.0f%%, this script %+.0f%%' % (r['sec'], smed, r['div']),
                                                '%s IV %+.0f%%, આ સ્ક્રિપ્ટ %+.0f%%' % (r['sec'], smed, r['div'])]])
-        if not expiry_week and r['resd'] in (5, 6, 7):
+        if not expiry_week and fresh and r['resd'] in (5, 6, 7):
             sig.append(['PRE_RESULT_BUY', ['Result %s (%d trading days)' % (r['res'], r['resd']),
                                            'રિઝલ્ટ %s (%d ટ્રેડિંગ દિવસ)' % (r['res'], r['resd'])]])
+        if r['doubt'] and not r['ban'] and r['nores']:
+            sig = [['DOUBT', ['IV %.1f → %.1f (%+.0f%%) in one day: likely a bad reading, check the option chain' % (r['prv'], r['iv'], r['div'] or 0),
+                              'IV એક દિવસમાં %.1f → %.1f (%+.0f%%): ખોટું રીડિંગ હોઈ શકે, ઓપ્શન ચેઇન ચેક કરો' % (r['prv'], r['iv'], r['div'] or 0)]]]
         if not sig and not r['ban']:
             continue
         if r['ban']:   # F&O ban: premiums and IV are distorted, so no signal is given
             sig = [['BAN', ['In F&O ban period: IV is distorted, signal off', 'F&O બેન પિરિયડમાં: IV સાચી નથી, સિગ્નલ બંધ']]]
-        out.append({'ban': 1 if r['ban'] else 0, 'nl': 1 if r['nl'] else 0,'s': r['s'], 'd': r['d'], 'sec': r['sec'], 'px': r['px'], 'iv': r['iv'], 'prv': r['prv'],
+        out.append({'ban': 1 if r['ban'] else 0, 'nl': 1 if r['nl'] else 0, 'doubt': 1 if r['doubt'] else 0,'s': r['s'], 'd': r['d'], 'sec': r['sec'], 'px': r['px'], 'iv': r['iv'], 'prv': r['prv'],
                     'div': round(r['div'], 1) if r['div'] is not None else None,
                     'ivp': round(r['ivp']) if r['ivp'] is not None else None, 'rv': round(r['rv'], 1) if r['rv'] else None,
                     'rng': round(r['rng'], 2) if r['rng'] is not None else None, 'smed': round(smed, 1) if smed is not None else None,
                     'res': r['res'], 'bb': r['bb'], 'prov': 1 if r['prov'] else 0, 'sig': sig})
-    out.sort(key=lambda x: (x['ban'], -sum(STATS.get(k, {}).get('pass', 0) for k, _ in x['sig']), x['s']))
+    out.sort(key=lambda x: (x['ban'] or x['doubt'], -sum(STATS.get(k, {}).get('pass', 0) for k, _ in x['sig']), x['s']))
     dump('signals.json', {'updated': now.strftime('%Y-%m-%d %H:%M'), 'asof': max((r['d'] for r in base.values()), default=''),
                           'expiry': exp.isoformat(), 'dte': dte, 'expiry_week': expiry_week,
                           'stats': STATS, 'base': BASE, 'ban': sorted(ban), 'ban_day': ban_day, 'not_useful': NOT_USEFUL, 'rows': out})
