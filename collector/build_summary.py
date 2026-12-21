@@ -24,6 +24,19 @@ def spikes(vals):
     return bad
 
 
+def prev_close_px(sym, day):
+    """Last daily close before `day` from the saved daily OHLC (docs/data/px), or None."""
+    path = os.path.join(ROOT, 'docs', 'data', 'px', re.sub(r'[^A-Z0-9_-]', '_', sym) + '.json')
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path) as f:
+            d = [r for r in json.load(f).get('d', []) if r[4] and str(r[0])[:10] < day]
+    except Exception:
+        return None
+    return d[-1][4] if d else None
+
+
 def moves_from_px(sym):
     """Average daily True Range % over the last 2 / 5 / 10 / 120 trading days, from the daily
     OHLC that fetch_prices.py saves (same True Range % as the Movement page). None without prices."""
@@ -121,6 +134,9 @@ def main():
         st_today = {t[11:]: v for t, v in d.get('st', []) if t[:10] == last_day}
         st_prev = [v for t, v in d.get('st', []) if t[:10] < last_day]
         px_today = {t[11:]: v for t, v in d.get('px', []) if t[:10] == last_day}
+        # previous trading day's last price (spot saved with each IV reading, else the daily close), for Price %
+        px_prev = [v for t, v in d.get('px', []) if t[:10] < last_day]
+        pxp = px_prev[-1] if px_prev else prev_close_px(sym, last_day)
         rows.append({
             's': sym, 'sec': ((sectors.get(sym) or {}).get('sector') or '').strip(),
             'seg': (segments.get(sym) or {}).get('segment') or ((sectors.get(sym) or {}).get('sector') or '').strip(),
@@ -130,7 +146,7 @@ def main():
             'max': max(base) if base else None, 'n': len(iv),
             'res': res, 'dor': dor,
             'ivp': ivp, 'ivrk': ivrank, 'lo1y': lo, 'hi1y': hi,
-            'st': st_today, 'stp': st_prev[-1] if st_prev else None, 'px': px_today,
+            'st': st_today, 'stp': st_prev[-1] if st_prev else None, 'px': px_today, 'pxp': pxp,
             'mv': mv, 'skip': len(bad),
             'q': qf.get(iv[-1][0], (None, ''))[1], 'qk': qf.get(iv[-1][0], (None, ''))[0],
             'qd': {t[11:]: [k, fl] for t, (k, fl) in qf.items() if t[:10] == last_day and fl != 'A'},
