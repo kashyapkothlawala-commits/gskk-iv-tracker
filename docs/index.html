@@ -115,13 +115,19 @@ let rows=[],sortKey='ord',sortDir=1,cur=null,curRange='1Y',qf='all',view=localSt
 
 // segment + peer order straight from segments.csv (public file on the site), so a change shows without waiting for a data run
 const SEGS=segMap();
-Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
+function useLatest(d,SEG){
   $('upd').textContent=L('Last update: ','છેલ્લું અપડેટ: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
   rows=d.rows.map(r=>{
     const o={...r,chg:r.prev!=null&&r.iv!=null?+(r.iv-r.prev).toFixed(2):null,min90:r.min,avg90:r.avg,max90:r.max,sec:SEG[r.s]?.g||r.seg||r.sec||L('OTHER','અન્ય'),ord:SEG[r.s]?.o??r.ord??9999,grp:SEG[r.s]?.b||''};
     SLOTS.forEach(s=>o['h'+s]=r.day[s]);
     r.mv.forEach((m,i)=>o['mv'+i]=m===''?null:+m);
-    return o});
+    return o})}
+// a new data run while the page is open: numbers update in place, filters / sort / scroll stay as they are
+window.onNewData=()=>Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
+  const w=$('body').closest('.wrap'),sy=scrollY,st=w?w.scrollTop:0,sl=w?w.scrollLeft:0;
+  useLatest(d,SEG);setWin(WIN);if(w){w.scrollTop=st;w.scrollLeft=sl}scrollTo(0,sy)}).catch(()=>{});
+Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
+  useLatest(d,SEG);
   // segments in their set order (indices first), not A-Z
   const so={};rows.forEach(r=>so[r.sec]=Math.min(so[r.sec]??1e9,r.ord));
   [...new Set(rows.map(r=>r.sec).filter(Boolean))].sort((a,b)=>so[a]-so[b]||(a<b?-1:1)).forEach(s=>$('sec').add(new Option(s+' ('+rows.filter(r=>r.sec===s).length+')',s)));

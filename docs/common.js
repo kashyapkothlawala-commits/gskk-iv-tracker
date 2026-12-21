@@ -119,13 +119,15 @@ function getText(u){const m=DC.mem.get(u);if(m&&Date.now()-m.t<20e3)return m.p;
     busy(1);try{const text=await netText(u);dcPut(u,text,tag||'');return text}finally{busy(-1)}})();
   p.catch(()=>DC.mem.delete(u));DC.mem.set(u,{p,t:Date.now()});return p}
 async function getJSON(u){await ready;return JSON.parse(await getText(u))}
-// live: when a new data run lands while the page is open, the page reloads itself (only changed files are
-// downloaded again). It waits while a popup is open or a box is being typed in, and checks every 2 minutes.
-(function(){let first=null;
-  const check=()=>{if(document.hidden)return;dataStamp().then(v=>{if(!v||!v.s)return;if(first==null){first=v.s;return}
-    if(v.s===first)return;
-    const busyUI=document.querySelector('.open, #gate')||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
-    if(!busyUI)location.reload()})};
+// live: when a new data run lands while a page is open, the new data is fetched quietly in the background.
+// Pages that can update in place (window.onNewData, e.g. the IV dashboard) refresh their numbers without a
+// reload, flicker or scroll jump; other pages keep what is on screen and show the new data on the next visit.
+(function(){let seen=null;
+  const pg=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
+  const check=()=>{if(document.hidden)return;dataStamp().then(v=>{if(!v||!v.s)return;if(seen==null){seen=v.s;return}
+    if(v.s===seen)return;seen=v.s;DC.mem.clear();
+    if(typeof window.onNewData==='function'){try{window.onNewData()}catch(e){}}
+    else (PREF[pg]||[]).forEach(f=>getText('data/'+f+'.json').catch(()=>{}))})};
   ready.then(()=>{setTimeout(check,5e3);setInterval(check,120e3);document.addEventListener('visibilitychange',check)})})();
 // the browser fetches a page in the background when its link is pointed at, so the click opens it at once
 try{if(HTMLScriptElement.supports&&HTMLScriptElement.supports('speculationrules')){const sr=document.createElement('script');sr.type='speculationrules';
