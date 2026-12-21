@@ -1,0 +1,15 @@
+# Free https address for the live server (Cloudflare quick tunnel: no domain, no open ports needed).
+# The address changes when this restarts; live_stream.py reads it from the metrics port and tells the website.
+[Unit]
+Description=GSKK live server tunnel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=gskk
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:20241 --url http://127.0.0.1:8080
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
