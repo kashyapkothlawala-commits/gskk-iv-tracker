@@ -61,7 +61,7 @@ $('dl').onclick=async()=>{const d=await year_(year);
 $('xl').onclick=async()=>{if(!CANDL)return;const b=$('xl'),t=b.textContent;b.disabled=true;b.textContent=L('Downloading…','ડાઉનલોડ થાય છે…');
   try{await ready;let blob;
     if(!SB){const r=await fetch('data/sheets/'+G.xl+'?v='+Date.now());if(!r.ok)throw 0;blob=await r.blob()}
-    else{const {data,error}=await SB.storage.from('data').download('sheets/'+G.xl,{},{v:Date.now()});if(error)throw error;blob=data}
+    else{const {data,error}=await SB.storage.from('data').download('sheets/'+G.xl,{cacheNonce:Date.now()});if(error)throw error;blob=data}
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=G.xl;a.click()}
   catch(e){alert(L('File not ready yet.','ફાઇલ હજુ તૈયાર નથી.'))}
   b.disabled=false;b.textContent=t};

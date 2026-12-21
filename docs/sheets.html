@@ -28,7 +28,7 @@
 <script>
 async function getFile(name){await ready;
   if(!SB){const r=await fetch('data/sheets/'+name+'?v='+Date.now());if(!r.ok)throw new Error(name);return r.blob()}
-  const {data,error}=await SB.storage.from('data').download('sheets/'+name,{},{v:Date.now()});if(error)throw error;return data}
+  const {data,error}=await SB.storage.from('data').download('sheets/'+name,{cacheNonce:Date.now()});if(error)throw error;return data}
 async function dl(btn){const name=btn.dataset.f,t=btn.textContent;btn.disabled=true;btn.textContent=L('Downloading…','ડાઉનલોડ થાય છે…');
   try{const b=await getFile(name),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
   catch(e){alert(L('File not ready yet. It is made after the next run.','ફાઇલ હજુ તૈયાર નથી. આગલા રન પછી બનશે.'))}
