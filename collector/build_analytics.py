@@ -42,10 +42,19 @@ def load_json(path):
 
 
 def dump(name, obj):
+    """write a data file; a file whose content did not change is left alone, so it is not uploaded
+    again (this runs after every IV slot, and most result / sector files stay the same)"""
     path = os.path.join(DATA, name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    text = json.dumps(obj, separators=(',', ':'))
+    try:
+        with open(path) as f:
+            if f.read() == text:
+                return
+    except OSError:
+        pass
     with open(path, 'w') as f:
-        json.dump(obj, f, separators=(',', ':'))
+        f.write(text)
 
 
 def true_range(h, l, c, prev):

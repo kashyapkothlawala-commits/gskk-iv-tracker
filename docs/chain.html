@@ -44,14 +44,17 @@ let OI={},cur=null;
 const big=v=>{if(v==null)return '';const a=Math.abs(v);return (v<0?'-':'')+(a>=1e7?(a/1e7).toFixed(2)+'Cr':a>=1e5?(a/1e5).toFixed(2)+'L':a>=1e3?(a/1e3).toFixed(1)+'K':Math.round(a))};
 const sbig=v=>v==null?'':`<span class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${big(v)}</span>`;
 const BU={LB:L('Long buildup','લોંગ બિલ્ડઅપ'),SB:L('Short buildup','શોર્ટ બિલ્ડઅપ'),SC:L('Short covering','શોર્ટ કવરિંગ'),LU:L('Long unwinding','લોંગ અનવાઇન્ડિંગ')};
-getJSON('data/oi.json').then(d=>{d.rows.forEach(r=>OI[r.s]=r);const names=Object.keys(OI).sort();
+function load(first){return getJSON('data/oi.json').then(d=>{OI={};d.rows.forEach(r=>OI[r.s]=r);const names=Object.keys(OI).sort();
   $('syms').innerHTML=names.map(n=>`<option value="${n}">`).join('');
   $('upd').textContent=L('Snapshot: ','સ્નેપશોટ: ')+dmy(d.t)+' '+(d.t||'').slice(11)+' · '+names.length+L(' scripts',' સ્ક્રિપ્ટ');
+  if(!first&&cur&&OI[cur.s]){open(cur.s,1);return}
   const h=decodeURIComponent(location.hash.slice(1));open(names.includes(h)?h:names.includes('NIFTY')?'NIFTY':names[0])})
-  .catch(()=>{$('pt').textContent=L('No option chain data yet. It fills in from the next market slot.','હજુ ઓપ્શન ચેઇન ડેટા નથી. આગલા માર્કેટ સ્લોટથી ભરાશે.')});
+  .catch(()=>{if(first)$('pt').textContent=L('No option chain data yet. It fills in from the next market slot.','હજુ ઓપ્શન ચેઇન ડેટા નથી. આગલા માર્કેટ સ્લોટથી ભરાશે.')})}
+// new data while the page is open: the same script's chain is redrawn in place (no jump, no reload)
+load(1);window.onNewData=()=>load();
 $('q').onchange=()=>open($('q').value.trim().toUpperCase());
-function open(s){if(!s||!OI[s])return;
-  getJSON('data/chain/'+safe(s)+'.json').then(d=>{cur=d;location.hash=s;$('q').value=s;const o=OI[s];
+function open(s,quiet){if(!s||!OI[s])return;
+  getJSON('data/chain/'+safe(s)+'.json').then(d=>{cur=d;if(!quiet){location.hash=s;$('q').value=s}const o=OI[s];
     $('toStrat').href='strategy.html#'+encodeURIComponent(s);
     $('pt').innerHTML=s+(o.bu?' <span class="pill '+(o.bu==='LB'||o.bu==='SC'?'buy':'sell')+'">'+BU[o.bu]+'</span>':'');
     $('pi').textContent=L('Expiry ','એક્સપાયરી ')+dmy(d.exp)+' · '+L('Price ','ભાવ ')+f(d.spot)+(d.fut?' · FUT '+f(d.fut.l):'')+' · ATM '+f(d.atm)+(d.bt?' · ΔOI '+L('vs ','સામે ')+dmy(d.bt)+' '+d.bt.slice(11):'');

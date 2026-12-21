@@ -35,10 +35,12 @@ const cols=[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['px','FUT'
   ['bu',L('Buildup','બિલ્ડઅપ'),v=>v?'<span class="pill '+(v==='LB'||v==='SC'?'buy':'sell')+'">'+BU[v]+'</span>':'','l'],['pcr','PCR',f,'',L('Put OI ÷ Call OI (near ATM). Above 1 = more puts written.','પુટ OI ÷ કોલ OI (ATM પાસે). 1 થી વધુ = વધુ પુટ લખાયા.')],
   ['mp',L('Max pain','મેક્સ પેઇન'),f],['sup',L('Support','સપોર્ટ'),f,'',L('Strike with the highest put OI','સૌથી વધુ પુટ OI વાળી સ્ટ્રાઇક')],['res',L('Resistance','રેઝિસ્ટન્સ'),f,'',L('Strike with the highest call OI','સૌથી વધુ કોલ OI વાળી સ્ટ્રાઇક')],
   ['vol',L('FUT volume','FUT વોલ્યુમ'),big],['ov',L('Option volume','ઓપ્શન વોલ્યુમ'),big],['uan',L('Unusual','અસામાન્ય'),(v,r)=>r.ua.map(u=>`<span class="pill" title="${L('Strike '+f(u[1])+' '+u[0]+': today\'s volume is '+u[2]+' times its OI','સ્ટ્રાઇક '+f(u[1])+' '+u[0]+': આજનું વોલ્યુમ તેના OI કરતાં '+u[2]+' ગણું')}">${f(u[1])} ${u[0]} ×${u[2]}</span>`).join(''),'l',UATIP.replace(/"/g,'&quot;')]];
-getJSON('data/oi.json').then(d=>{all=d.rows.map(r=>({...r,uan:r.ua.length?Math.max(...r.ua.map(u=>u[2])):0}));
+function load(first){return getJSON('data/oi.json').then(d=>{all=d.rows.map(r=>({...r,uan:r.ua.length?Math.max(...r.ua.map(u=>u[2])):0}));
   $('upd').textContent=L('Snapshot: ','સ્નેપશોટ: ')+dmy(d.t)+' '+(d.t||'').slice(11)+' · '+all.length+L(' scripts',' સ્ક્રિપ્ટ')+(all.every(r=>r.oic==null)?L(' · OI change shows from the 2nd day',' · OI ફેરફાર બીજા દિવસથી દેખાશે'):'');
-  tb=table($('t'),cols,all,{sort:'oic',dir:-1,click:s=>location.href='chain.html#'+encodeURIComponent(s)});counts();filt()})
-  .catch(()=>{$('t').innerHTML='<tr><td class="l mute">'+L('No OI data yet. It fills in from the next market slot.','હજુ OI ડેટા નથી. આગલા માર્કેટ સ્લોટથી ભરાશે.')+'</td></tr>'});
+  if(!tb)tb=table($('t'),cols,all,{sort:'oic',dir:-1,click:s=>location.href='chain.html#'+encodeURIComponent(s)});counts();filt()})
+  .catch(()=>{if(first)$('t').innerHTML='<tr><td class="l mute">'+L('No OI data yet. It fills in from the next market slot.','હજુ OI ડેટા નથી. આગલા માર્કેટ સ્લોટથી ભરાશે.')+'</td></tr>'})}
+// new data while the page is open: numbers change in place, the tab, sort, search and scroll stay
+load(1);window.onNewData=()=>load();
 function counts(){const n=k=>k==='ALL'?all.length:k==='GA'?all.filter(r=>r.chg>0).length:k==='LO'?all.filter(r=>r.chg<0).length:k==='UA'?all.filter(r=>r.uan).length:all.filter(r=>r.bu===k).length;
   $('cnt').innerHTML=TABS.map(([k,l,tip])=>`<button data-k="${k}" class="${k===tab?'on':''}" title="${(tip||'').replace(/"/g,'&quot;')}"><b>${n(k)}</b><span>${l}</span></button>`).join('')}
 $('cnt').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.k;counts();filt()};

@@ -33,16 +33,18 @@ const pill=s=>'<span class="pill '+(/SHORT|CRUSH/.test(s)?'sell':/LONG/.test(s)?
 const cols=[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['sig',L('Signal','સિગ્નલ'),v=>v.map(pill).join(''),'l'],['iv','IV',f],['ivr','IVP %',f,'',L('IV Percentile (1 year): % of days IV was lower than today','IV પર્સેન્ટાઇલ (1 વર્ષ): કેટલા % દિવસે IV આજ કરતાં ઓછી હતી')],['ivhv','IV/HV',f,'',L('IV ÷ actual 20-day volatility. Above 1 = options expensive.','IV ÷ 20 દિવસની ખરેખર વોલેટિલિટી. 1 થી વધુ = ઓપ્શન મોંઘા.')],['spot',L('Price','ભાવ'),f],
   ['dte','DTE',null,'',L('Days to expiry','એક્સપાયરી સુધીના દિવસ')],['em','EM ±',f,'',L('1-SD expected move till expiry','એક્સપાયરી સુધીનો 1-SD અંદાજિત મૂવ')],['sta','Straddle ≈',f,'',L('Approx ATM straddle premium (CE+PE)','અંદાજિત ATM સ્ટ્રેડલ પ્રીમિયમ (CE+PE)')],['stl','Live',f,'',L('Real straddle premium from Angel','Angel થી સાચું સ્ટ્રેડલ પ્રીમિયમ')],['res',L('Result','રિઝલ્ટ'),dmy],['rbe',L('Before exp?','એક્સપાયરી પહેલા?'),v=>v?'<b>'+L('Yes','હા')+'</b>':'','',L('Is the result before this expiry?','શું રિઝલ્ટ આ એક્સપાયરી પહેલા છે?')],
   ['simn','Similar',null,'',L('Number of similar past cases','ભૂતકાળના સમાન કેસની સંખ્યા')],['pdn','P(IV↓)%',f,'',L('% of similar cases where IV fell in 5 days','સમાન કેસમાં 5 દિવસમાં IV ઘટી હોય તે %')],['div','Avg ΔIV',sgn,'',L('Average IV change in 5 days in similar cases','સમાન કેસમાં 5 દિવસમાં સરેરાશ IV ફેરફાર')],['pcalm','Calm %',f,'',L('% of similar cases where price moved less than IV implied','સમાન કેસમાં ભાવ IV ના અંદાજ કરતાં ઓછો હાલ્યો તે %')],['intr','9:30→3:25',sgn,'',L('Average IV change from 9:30 to 3:25','9:30 થી 3:25 સુધી સરેરાશ IV ફેરફાર')]];
-getJSON('data/scanner.json').then(d=>{all=d.rows.map(r=>({...r,ns:r.sig.length}));
+// load() runs on open and again when new data lands (window.onNewData): numbers change in place, sort, filter and scroll stay
+function load(first){return getJSON('data/scanner.json').then(d=>{all=d.rows.map(r=>({...r,ns:r.sig.length}));
   $('upd').textContent=L('Today: ','આજ: ')+dmy(d.today)+' · '+all.filter(r=>r.ns).length+L(' scripts with signals',' સ્ક્રિપ્ટમાં સિગ્નલ');
-  tb=table($('t'),cols,all,{sort:'ns',dir:-1,click:open});filt();
-  const h=decodeURIComponent(location.hash.slice(1));if(h)open(h)});
+  if(!tb)tb=table($('t'),cols,all,{sort:'ns',dir:-1,click:open});filt();
+  const h=decodeURIComponent(location.hash.slice(1));if(first&&h)open(h);else if(!first&&h&&$('panel').style.display==='block')open(h,1)})}
+load(1);window.onNewData=()=>load();
 function filt(){const q=$('q').value.toUpperCase(),fs=$('fs').value;
   tb.set(all.filter(r=>r.s.includes(q)&&(!fs||(fs==='SIG'?r.ns:r.sig.some(x=>x.startsWith(fs))))))}
 $('q').oninput=filt;$('fs').onchange=filt;
 $('dl').onclick=()=>saveCSV('scanner.csv',[cols.map(c=>c[1]).concat(['Reasons'])].concat(all.map(r=>cols.map(c=>c[0]==='sig'?r.sig.join(' | '):r[c[0]]).concat([r.why.map(W).join(' | ')]))));
 const MON=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-function open(s){const r=all.find(x=>x.s===s);if(!r)return;location.hash=s;$('panel').style.display='block';
+function open(s,quiet){const r=all.find(x=>x.s===s);if(!r)return;location.hash=s;$('panel').style.display='block';
   $('pt').innerHTML=s+' · IV '+f(r.iv)+' · IVP '+f(r.ivr)+'% '+r.sig.map(pill).join('');
   $('pi').textContent=L('Price ','ભાવ ')+f(r.spot)+' · Expiry '+dmy(r.exp)+' ('+r.dte+L(' days',' દિવસ')+') · EM ±'+f(r.em)+' · Straddle ≈'+f(r.sta)+(r.stl?' · live '+f(r.stl):'')+(r.res?' · Result '+dmy(r.res):'');
   $('pw').innerHTML=r.why.length?'<ul style="margin:0;padding-left:18px">'+r.why.map(w=>'<li>'+W(w)+'</li>').join('')+'</ul>':'<span class="mute">'+L('No special signal today.','આજે કોઈ ખાસ સિગ્નલ નથી.')+'</span>';
@@ -53,5 +55,5 @@ function open(s){const r=all.find(x=>x.s===s);if(!r)return;location.hash=s;$('pa
   $('sim').innerHTML='<b>'+L('Same scenario in the past','ભૂતકાળમાં આવો જ સિનારિયો')+'</b> ('+L('same IV rank group','એ જ IV રેન્ક ગ્રુપ')+(r.res?L(', result near',', રિઝલ્ટ નજીક'):'')+'): '+r.simn+L(' times',' વાર')+' · '+L('IV fell in 5 days ','5 દિવસમાં IV ઘટી ')+f(r.pdn)+'% · '+L('avg IV change ','સરેરાશ IV ફરક ')+sgn(r.div)+
     ' · '+L('price moved less than implied ','ભાવ અંદાજ કરતાં ઓછો હાલ્યો ')+f(r.pcalm)+'% · '+L('price rose ','ભાવ વધ્યો ')+f(r.pup)+'%'+
     (rs.ne?'<br><b>'+L('Result history','રિઝલ્ટ ઇતિહાસ')+'</b>: '+rs.ne+' results · avg move '+f(rs.mv)+'% · up '+rs.up+'/'+rs.cnt+' · IV ramp '+sgn(rs.ramp)+' · IV crush '+sgn(rs.crush)+' · <a href="results.html#'+s+'">'+L('details','વિગત')+'</a>':'');
-  $('panel').scrollIntoView({behavior:'smooth'})}
+  if(!quiet)$('panel').scrollIntoView({behavior:'smooth'})}
 </script></body></html>

@@ -75,7 +75,8 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           PYTHONUNBUFFERED: '1'
         run: python collector/fetch_iv.py
-      - run: python collector/build_summary.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_sheets.py iv || echo "IV sheet failed")
+      # build_analytics: Scanner (and the strategy builder's scanner data) with the new IV after every slot
+      - run: python collector/build_summary.py && (python collector/build_analytics.py || echo "analytics failed") && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_sheets.py iv || echo "IV sheet failed")
         if: ${{ !inputs.dry_run }}
       - name: Upload data to private storage
         if: ${{ !inputs.dry_run }}
