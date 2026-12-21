@@ -1,0 +1,69 @@
+name: Gap scanner (result filing times)
+
+# Fills the filing time of every past result (NSE + BSE) and rebuilds the gap scanner data only.
+# Own concurrency group, so it never holds up the IV slot runs (collect-iv).
+# Starts by itself once when this file lands on main; later: Actions -> Run workflow.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/gap-times.yml']
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: 'Download all result times again (also when already there)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gap-times
+  cancel-in-progress: false
+
+jobs:
+  times:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: collector/requirements.txt
+      - run: pip install -r collector/requirements.txt
+      - name: Restore data cache (read only)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            docs/data
+            .store_mark.json
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Download data from private storage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/store.py pull
+      - name: Result filing times from NSE + BSE
+        env:
+          BACKFILL: ${{ inputs.backfill && '1' || '' }}
+        run: python collector/fetch_result_times.py
+      - name: Build the gap scanner data
+        run: python collector/build_analytics.py
+      - name: Upload only the gap scanner file
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          if [ -n "$SUPABASE_URL" ]; then python collector/store.py put gaps.json; fi
+      - name: Save result times
+        run: |
+          git config user.name "iv-bot"
+          git config user.email "iv-bot@users.noreply.github.com"
+          git add data/result_times.csv
+          if [ -z "${{ secrets.SUPABASE_URL }}" ]; then git add -f docs/data/gaps.json; fi
+          git diff --cached --quiet && exit 0
+          git commit -m "Result filing times $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
