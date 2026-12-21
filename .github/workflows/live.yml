@@ -45,7 +45,10 @@ jobs:
       - name: Restore data cache
         uses: actions/cache/restore@v4
         with:
-          path: docs/data
+          # same path list as the other workflows: the cache is only found when the paths match exactly
+          path: |
+            docs/data
+            .store_mark.json
           key: data-${{ github.run_id }}
           restore-keys: data-
       - name: Watch prices and announcements
