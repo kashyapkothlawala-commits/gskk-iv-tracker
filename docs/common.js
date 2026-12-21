@@ -3,6 +3,9 @@ if(localStorage.navMini==='1')document.documentElement.classList.add('navmini');
 // ---- language: English (default) / Gujarati. Static HTML: Gujarati text inside, English in data-en / data-en-ph / data-en-title
 const LANG=localStorage.lang||'en';
 const L=(en,gu)=>LANG==='en'?en:gu;
+// outside text (NSE / BSE / news) is escaped before it goes into the page; links only http(s)
+const escH=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const safeU=u=>/^https?:\/\//i.test(u||'')?escH(u):'#';
 function applyLang(root=document){
   document.documentElement.lang=LANG;
   if(LANG!=='en')return;
@@ -336,9 +339,9 @@ function bars(svg,obj,opts={}){
 // ---- live results (NSE + BSE, checked every 10 minutes in result season): pop-up on every page for new results / result dates
 const RL_SEEN='rlSeen';
 function rlText(it){const src=it.src.join(' + ');
-  if(it.k==='date')return `📅 <b>${it.s}</b> ${L('result date','રિઝલ્ટ તારીખ')}: <b>${dmy(it.rd)}</b> <span class="mute">(${src})</span>`;
-  const links=Object.entries(it.url||{}).filter(([,u])=>u).map(([s,u])=>`<a href="${u}" target="_blank" rel="noopener">${s} PDF</a>`).join(' · ');
-  return `🔔 <b>${it.s}</b> ${L('result announced','રિઝલ્ટ આવ્યું')} <span class="mute">${src} · ${dmy(it.t.slice(0,10))} ${it.t.slice(11)}</span><br><span class="mute">${(it.head||'').slice(0,110)}</span>${links?'<br>'+links:''}`}
+  if(it.k==='date')return `📅 <b>${escH(it.s)}</b> ${L('result date','રિઝલ્ટ તારીખ')}: <b>${dmy(it.rd)}</b> <span class="mute">(${src})</span>`;
+  const links=Object.entries(it.url||{}).filter(([,u])=>u).map(([s,u])=>`<a href="${safeU(u)}" target="_blank" rel="noopener">${escH(s)} PDF</a>`).join(' · ');
+  return `🔔 <b>${escH(it.s)}</b> ${L('result announced','રિઝલ્ટ આવ્યું')} <span class="mute">${src} · ${dmy(it.t.slice(0,10))} ${it.t.slice(11)}</span><br><span class="mute">${escH((it.head||'').slice(0,110))}</span>${links?'<br>'+links:''}`}
 function rlShow(d){if(!d||!d.items)return;
   const now=Date.now(),seen=new Set(JSON.parse(localStorage[RL_SEEN]||'[]'));
   const recent=d.items.filter(it=>now-new Date(it.t.replace(' ','T')+':00+05:30')<36*36e5);
