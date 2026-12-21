@@ -367,11 +367,12 @@ def current_slot(now):
     return None
 
 
-def wait_until(slot):
+def wait_until(slot, before=0):
+    """sleep until `before` seconds ahead of the slot time"""
     now = dt.datetime.now(IST)
     h, m = map(int, slot.split(':'))
     target = now.replace(hour=h, minute=m, second=0, microsecond=0)
-    secs = (target - now).total_seconds()
+    secs = (target - now).total_seconds() - before
     if 0 < secs <= EARLY_MAX * 60 + 60:
         print('waiting %.0f s for %s' % (secs, slot))
         time.sleep(secs)
@@ -542,6 +543,12 @@ def main():
     if not slot:
         print('no slot due now (done today: %s)' % (', '.join(sorted(slots_done(now.date()))) or '-')); return
     print('slot', slot)
+    if '--wait' in sys.argv:
+        # the workflow's own "Wait for the slot time" step: a run started early waits here, so the
+        # fetch step shows only the real fetch (and its time limit catches a fetch that hangs)
+        if not DRY_RUN:
+            wait_until(slot, before=90)
+        return
     # login and the scrip master are ready before the slot time, so fetching starts right at the slot
     api = Angel()
     api.login()

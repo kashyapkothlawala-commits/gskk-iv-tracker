@@ -59,7 +59,19 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py pull
+      # a run starts up to 70 min early and waits for its slot here (shown as its own step, so a
+      # waiting run does not look stuck); the fetch itself has a 30 min limit, so a fetch that hangs
+      # fails, the admin gets an alert and the next slot's run still starts
+      - name: Wait for the slot time
+        timeout-minutes: 80
+        env:
+          SLOT: ${{ inputs.slot }}
+          FORCE: ${{ inputs.force && '1' || '' }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          PYTHONUNBUFFERED: '1'
+        run: python collector/fetch_iv.py --wait
       - name: Fetch IV from Angel One
+        timeout-minutes: 30
         env:
           ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
           ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
