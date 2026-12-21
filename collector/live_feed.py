@@ -3,8 +3,8 @@
 Runs in a loop during market hours (.github/workflows/live.yml), and once per news run after hours
 (--news-only, from .github/workflows/news.yml) so evening results and filings also show up.
 
-  Market Eye: every EYE_GAP seconds (default 20) the price of every F&O stock (NSE "Securities in F&O"
-  list, one call; Angel One FULL quotes when NSE does not answer). Each time a stock makes a new day high /
+  Market Eye: every EYE_GAP seconds (default 20) the price of every F&O stock (Angel One FULL quotes,
+  5 calls; NSE's "Securities in F&O" list when Angel does not answer). Each time a stock makes a new day high /
   low, or crosses its last-week / last-month / 52-week high or low, or its R1-R3 / S1-S3 pivot,
   an event is saved with the time. Open = High / Open = Low is noted once a day after 09:20.
   -> docs/data/live_eye.json
@@ -15,7 +15,7 @@ Runs in a loop during market hours (.github/workflows/live.yml), and once per ne
   -> docs/data/live_news.json
 
 Both files go to the private Supabase storage after every update (or stay in docs/data without Supabase).
-Env: SUPABASE_URL, SUPABASE_SECRET_KEY; Angel One secrets only for the fallback.
+Env: SUPABASE_URL, SUPABASE_SECRET_KEY and the Angel One secrets.
   END=HH:MM     stop at this IST time (the workflow picks the window); LIVE_TEST=N: run N rounds and stop.
   DRY_RUN=1     print only, save and upload nothing.
 """
@@ -122,7 +122,7 @@ def nse_quotes(nse):
 
 
 class AngelQuotes:
-    """fallback when NSE does not answer: Angel One FULL quotes (needs the Angel secrets)"""
+    """Angel One FULL quotes of every F&O stock (one login per run)"""
     def __init__(self):
         self.api = None
         self.tok = None
@@ -211,7 +211,7 @@ class Eye:
                 if e[4] not in ('DH', 'DL'):
                     self.done.add((e[1], e[4]))
 
-    def add(self, t, s, q, code):
+    def add(self, t, s, q, code, early=0):
         k = (s, code)
         if code in ('DH', 'DL'):
             if time.time() - self.last.get(k, 0) < SAME_EVENT_GAP:
@@ -221,7 +221,8 @@ class Eye:
         self.done.add(k)
         self.last[k] = time.time()
         ltp, pc = q[0], q[4]
-        self.ev.append([t, s, round(ltp, 2), round((ltp / pc - 1) * 100, 2) if pc else None, code])
+        # early = 1: crossed before this run first saw the stock today (the time is when it was seen)
+        self.ev.append([t, s, round(ltp, 2), round((ltp / pc - 1) * 100, 2) if pc else None, code] + ([1] if early else []))
 
     def update(self, quotes, now):
         t = now.strftime('%H:%M:%S')
@@ -246,11 +247,11 @@ class Eye:
             for a, b in (('WH', 'WH'), ('MH', 'MH'), ('YH', 'YH'), ('R1', 'R1'), ('R2', 'R2'), ('R3', 'R3')):
                 x = lv.get(a)
                 if x and h0 <= x < hi:
-                    self.add(t, s, q, b)
+                    self.add(t, s, q, b, not prev)
             for a, b in (('WL', 'WL'), ('ML', 'ML'), ('YL', 'YL'), ('S1', 'S1'), ('S2', 'S2'), ('S3', 'S3')):
                 x = lv.get(a)
                 if x and lo < x <= l0:
-                    self.add(t, s, q, b)
+                    self.add(t, s, q, b, not prev)
             if mins >= OPEN_CHECK and op > 0:
                 if abs(op - hi) < 1e-6 and ltp < op:
                     self.add(t, s, q, 'OH')
@@ -382,7 +383,7 @@ def deals(nse, fo):
             h = '%s deal: %s %s %s shares @ ₹%s%s' % (
                 kind, (x.get('clientName') or '').strip().title(), 'bought' if side.startswith('B') else 'sold' if side.startswith('S') else side.lower(),
                 '{:,.0f}'.format(qty) if qty else '?', ('%.2f' % px) if px else '?', ' (₹%.1f Cr)' % val if val else '')
-            out.append({'id': 'D%s%s%s%s%s' % (kind[0], sym, d.strftime('%Y%m%d'), side[:1], int(qty or 0)), 't': d.strftime('%Y-%m-%d') + ' 17:00:00',
+            out.append({'id': 'D%s%s%s%s%s' % (kind[0], sym, d.strftime('%Y%m%d'), side[:1], int(qty or 0)), 't': '', 'day': d.strftime('%Y-%m-%d'),
                         's': sym, 'n': (x.get('name') or '').strip(), 'sub': kind + ' deal', 'h': h, 'c': 'blk', 'z': 0,
                         'src': 'NSE', 'u': '', 'fo': 1 if sym in fo else 0, 'cr': round(val, 1) if val else None})
     return out
@@ -441,7 +442,11 @@ class News:
             d = deals(nse, self.fo)
             if d is not None:
                 self.ok['deals'] = now.strftime('%Y-%m-%d %H:%M')
-                for x in d:
+                for x in d:     # NSE gives only the date: the time is when the deal was first seen here
+                    if x['day'] < today.isoformat():
+                        x['t'] = x['day'] + ' 16:00:00'
+                    else:
+                        x['t'] = self.items[x['id']]['t'] if x['id'] in self.items else now.strftime('%Y-%m-%d %H:%M:%S')
                     self.items[x['id']] = x
         cut = (today - dt.timedelta(days=NEWS_DAYS)).isoformat()
         cut_z = today.isoformat()      # routine filings only for today
@@ -518,7 +523,6 @@ def main():
     log('levels for %d of %d F&O stocks' % (len(eye.lv), len(fo)))
     news = News()
     angel = AngelQuotes()
-    nse_fail = 0
     next_eye = next_news = 0
     rounds = 0
     while True:
@@ -531,14 +535,10 @@ def main():
         if time.time() >= next_eye:
             next_eye = time.time() + EYE_GAP
             if 9 * 60 + 15 <= mins <= 15 * 60 + 31 or test:
-                q = nse_quotes(nse)
-                src = 'NSE'
+                # Angel One first (NSE's price list answers 404 to GitHub's servers); NSE when Angel fails
+                q, src = angel.quotes(), 'Angel'
                 if len(q) < 50:
-                    nse_fail += 1
-                    if nse_fail >= 2:
-                        q, src = angel.quotes(), 'Angel'
-                else:
-                    nse_fail = 0
+                    q, src = nse_quotes(nse), 'NSE'
                 if q:
                     eye.src = src
                     added = eye.update(q, now)

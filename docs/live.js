@@ -63,7 +63,6 @@ table.lv-eye .num{text-align:right}
 table.lv-eye tr.b td{color:var(--up)} table.lv-eye tr.s td{color:var(--down)}
 table.lv-eye tr.b td.e{background:color-mix(in srgb,var(--up) 9%,transparent)!important}
 table.lv-eye tr.s td.e{background:color-mix(in srgb,var(--down) 9%,transparent)!important}
-table.lv-eye tr.big td.e{text-decoration:underline}
 .lv-br{display:flex;gap:10px;font-size:12px;font-weight:700;align-items:center}
 .lv-br .up,.lv-br .down{white-space:nowrap}
 .lv-evp{position:absolute;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:12.5px}
@@ -128,7 +127,7 @@ function drawEye(){document.querySelectorAll('[data-live=eye]').forEach(el=>{con
   const list=[];for(let i=EYE.ev.length-1;i>=0&&list.length<600;i--){const e=EYE.ev[i],c=e[4],b=BULL.includes(c);
     if(!on.has(c)||(sd==='b'&&!b)||(sd==='s'&&b))continue;if(q&&!e[1].includes(q))continue;if(st.grp&&SEG[e[1]]!==st.grp)continue;list.push([e,i])}
   const fresh=EYE._new||0;
-  tb.innerHTML=list.length?list.map(([e,i])=>{const b=BULL.includes(e[4]);return `<tr class="${b?'b':'s'}${['DH','DL'].includes(e[4])?'':' big'}${i>=EYE.ev.length-fresh?' lv-new':''}"><td>${esc(e[1])}</td><td class="num">${f(e[2])}</td><td class="num">${e[3]==null?'':(e[3]>0?'+':'')+e[3].toFixed(2)}</td><td class="e" title="${esc(L(...EVTIP[e[4]]))}">${L(...EV[e[4]]).toUpperCase()}</td><td>${dmy(EYE.day)} ${e[0]}</td></tr>`}).join('')
+  tb.innerHTML=list.length?list.map(([e,i])=>{const b=BULL.includes(e[4]);return `<tr class="${b?'b':'s'}${['DH','DL'].includes(e[4])?'':' big'}${i>=EYE.ev.length-fresh?' lv-new':''}"><td>${esc(e[1])}</td><td class="num">${f(e[2])}</td><td class="num">${e[3]==null?'':(e[3]>0?'+':'')+e[3].toFixed(2)}</td><td class="e" title="${esc(L(...EVTIP[e[4]]))}">${L(...EV[e[4]]).toUpperCase()}</td><td${e[5]?` class="mute" title="${esc(L('Happened earlier today, before the live watch started; time shown is when it was first seen','લાઇવ વોચ શરૂ થયું એ પહેલાં આજે બન્યું; સમય એ પહેલી વાર જોયાનો'))}"`:''}>${dmy(EYE.day)} ${e[5]?'≤ ':''}${e[0]}</td></tr>`}).join('')
     :`<tr><td colspan="5" class="lv-empty">${L('No events yet for this choice.','આ પસંદગી માટે હજુ કોઈ ઇવેન્ટ નથી.')}</td></tr>`;
   // breadth: stocks now at their day high / low, from the latest prices
   let up=0,dn=0,hi=0,lo=0;for(const [s,v] of Object.entries(EYE.q||{})){if(st.grp&&SEG[s]!==st.grp)continue;if(v[1]>0)up++;else if(v[1]<0)dn++;if(v[0]>=v[3])hi++;if(v[0]<=v[4])lo++}
@@ -193,7 +192,7 @@ function openWin(){let w=document.getElementById('lvWin');if(w){w.remove();st.op
     <a href="live.html" title="${L('Open full page','આખું પેજ ખોલો')}">⤢</a><button type="button" data-x title="${L('Close','બંધ')}">✕</button></div><div class="lv-body" data-live="${pane}"></div>`;
   document.body.appendChild(w);const body=w.querySelector('.lv-body');(pane==='eye'?eyePane:newsPane)(body);
   w.querySelector('[data-x]').onclick=()=>{w.remove();st.open=0;save()};
-  w.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{st.wp=b.dataset.p;save();w.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));body.dataset.live=st.wp;(st.wp==='eye'?eyePane:newsPane)(body)});
+  w.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{st.wp=b.dataset.p;save();w.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));body.dataset.live=st.wp;(st.wp==='eye'?eyePane:newsPane)(body);poll()});
   const h=w.querySelector('.lv-h');let dx=0,dy=0,drag=false;
   h.addEventListener('pointerdown',e=>{if(e.target.closest('button,a'))return;drag=true;dx=e.clientX-w.offsetLeft;dy=e.clientY-w.offsetTop;h.setPointerCapture(e.pointerId)});
   h.addEventListener('pointermove',e=>{if(!drag)return;w.style.left=Math.max(0,Math.min(innerWidth-80,e.clientX-dx))+'px';w.style.top=Math.max(0,Math.min(innerHeight-40,e.clientY-dy))+'px'});
