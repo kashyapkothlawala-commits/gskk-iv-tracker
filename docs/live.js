@@ -1,12 +1,12 @@
 // Live News + Market Eye. Loaded on every page by common.js.
 // live.html shows both panes full size; every other page gets a "LIVE" button (bottom left) that opens them
 // in a floating window that can be moved, resized and kept open while you work (like a trading terminal).
-// Data: data/live_eye.json (prices every 20 s) and data/live_news.json (NSE + BSE filings every minute),
+// Data: data/live_eye*.json + live_q.json (prices checked every 20 s) and data/live_news*.json (NSE + BSE filings every minute),
 // written by collector/live_feed.py in market hours; the news also after hours from the news run.
 (function(){
 if(window.LIVE_LOADED)return;window.LIVE_LOADED=1;
 const PAGE=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
-const POLL=20e3;
+const POLL=30e3;
 const EV={DH:['Day High','દિવસનો હાઈ'],WH:['Week High','વીક હાઈ'],MH:['Month High','મંથ હાઈ'],YH:['52 Week High','52 વીક હાઈ'],OL:['Open = Low','ઓપન = લો'],
   R1:['R1 Breakout','R1 બ્રેકઆઉટ'],R2:['R2 Breakout','R2 બ્રેકઆઉટ'],R3:['R3 Breakout','R3 બ્રેકઆઉટ'],
   DL:['Day Low','દિવસનો લો'],WL:['Week Low','વીક લો'],ML:['Month Low','મંથ લો'],YL:['52 Week Low','52 વીક લો'],OH:['Open = High','ઓપન = હાઈ'],
@@ -24,7 +24,7 @@ const TABS=['all','res','ord','deal','blk','ca','mgmt','reg','brd','mkt'];
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const st=JSON.parse(localStorage.liveSt||'{}');const save=()=>localStorage.liveSt=JSON.stringify(st);
 st.evOn=st.evOn||[...BULL,...BEAR];st.tab=st.tab||'all';st.hide=st.hide??true;st.fo=st.fo??false;st.grp=st.grp||'';
-let EYE=null,NEWS=null,MKT=null,SEG={},seenEv=0,seenNews=null,timer=0;
+let EYE=null,Q=null,NEWS=null,MKT=null,SEG={},seenNews=null,timer=0;
 function istNow(){return new Date(Date.now()+(330+new Date().getTimezoneOffset())*6e4)}
 function ago(t){const d=new Date(t.replace(' ','T')+'+05:30'),m=Math.round((Date.now()-d)/6e4);
   if(m<1)return L('just now','હમણાં');if(m<60)return m+L(' min ago',' મિનિટ પહેલાં');const h=Math.floor(m/60);if(h<24)return h+L(' hr ago',' કલાક પહેલાં');
@@ -74,7 +74,6 @@ table.lv-eye tr.s td.e{background:color-mix(in srgb,var(--down) 9%,transparent)!
 .lv-empty{padding:16px;color:var(--mute);font-size:13px}
 #lvBtn{position:fixed;left:16px;bottom:16px;z-index:38;border-radius:20px;padding:7px 14px;font-weight:800;font-size:13px;background:var(--card);border:2px solid var(--acc);color:var(--acc);box-shadow:0 4px 14px rgba(0,0,0,.2);display:flex;gap:6px;align-items:center}
 #lvBtn .dot{width:8px;height:8px;border-radius:50%;background:var(--down);animation:lvp 1.4s infinite}
-#lvBtn b{background:var(--down);color:#fff;border-radius:9px;padding:0 6px;font-size:11px}
 body.app #lvBtn{left:228px}
 @media (max-width:860px){body.app #lvBtn{left:12px;bottom:12px}}
 .lv-win{position:fixed;z-index:39;background:var(--card);border:1px solid color-mix(in srgb,var(--acc) 40%,var(--line));border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;resize:both;min-width:300px;min-height:220px;max-width:100vw;max-height:100vh}
@@ -130,9 +129,9 @@ function drawEye(){document.querySelectorAll('[data-live=eye]').forEach(el=>{con
   tb.innerHTML=list.length?list.map(([e,i])=>{const b=BULL.includes(e[4]);return `<tr class="${b?'b':'s'}${['DH','DL'].includes(e[4])?'':' big'}${i>=EYE.ev.length-fresh?' lv-new':''}"><td>${esc(e[1])}</td><td class="num">${f(e[2])}</td><td class="num">${e[3]==null?'':(e[3]>0?'+':'')+e[3].toFixed(2)}</td><td class="e" title="${esc(L(...EVTIP[e[4]]))}">${L(...EV[e[4]]).toUpperCase()}</td><td${e[5]?` class="mute" title="${esc(L('Happened earlier today, before the live watch started; time shown is when it was first seen','લાઇવ વોચ શરૂ થયું એ પહેલાં આજે બન્યું; સમય એ પહેલી વાર જોયાનો'))}"`:''}>${dmy(EYE.day)} ${e[5]?'≤ ':''}${e[0]}</td></tr>`}).join('')
     :`<tr><td colspan="5" class="lv-empty">${L('No events yet for this choice.','આ પસંદગી માટે હજુ કોઈ ઇવેન્ટ નથી.')}</td></tr>`;
   // breadth: stocks now at their day high / low, from the latest prices
-  let up=0,dn=0,hi=0,lo=0;for(const [s,v] of Object.entries(EYE.q||{})){if(st.grp&&SEG[s]!==st.grp)continue;if(v[1]>0)up++;else if(v[1]<0)dn++;if(v[0]>=v[3])hi++;if(v[0]<=v[4])lo++}
+  let up=0,dn=0,hi=0,lo=0;for(const [s,v] of Object.entries(Q&&Q.q||{})){if(st.grp&&SEG[s]!==st.grp)continue;if(v[1]>0)up++;else if(v[1]<0)dn++;if(v[2]===1)hi++;if(v[2]===-1)lo++}
   br.innerHTML=`<span class="up" title="${L('Stocks up today','આજે વધેલા')}">▲ ${up}</span><span class="down" title="${L('Stocks down today','આજે ઘટેલા')}">▼ ${dn}</span><span class="up" title="${L('At the day high right now','અત્યારે દિવસના હાઈ પર')}">${L('At high','હાઈ પર')} ${hi}</span><span class="down" title="${L('At the day low right now','અત્યારે દિવસના લો પર')}">${L('At low','લો પર')} ${lo}</span>`;
-  stl.innerHTML=status(EYE.t,25)+`<span>${list.length} ${L('events','ઇવેન્ટ')} · ${L('prices every 20 sec','દર 20 સેકન્ડે ભાવ')}${EYE.src?' · '+EYE.src:''}</span>`})}
+  stl.innerHTML=status(EYE.t,25)+`<span>${list.length} ${L('events','ઇવેન્ટ')} · ${L('updates every 30 sec','દર 30 સેકન્ડે અપડેટ')}${EYE.src?' · '+EYE.src:''}</span>`})}
 function status(t,staleMin){if(!t)return '<span><span class="dot off"></span>'+L('No data yet','હજુ ડેટા નથી')+'</span>';
   const d=new Date(t.replace(' ','T')+'+05:30'),age=(Date.now()-d)/6e4,now=istNow(),m=now.getHours()*60+now.getMinutes(),open=now.getDay()>0&&now.getDay()<6&&m>=555&&m<=930;
   const live=age<staleMin/10+1.5;
@@ -161,7 +160,7 @@ function drawNews(){document.querySelectorAll('[data-live=news]').forEach(el=>{c
   const cnt={all:base.filter(x=>!x.mk).length};base.forEach(x=>cnt[x.c]=(cnt[x.c]||0)+1);
   tabs.innerHTML=TABS.map(t=>`<button type="button" data-t="${t}" class="${st.tab===t?'on':''}">${t==='all'?L('All filings','બધી ફાઇલિંગ'):L(...CAT[t])}<b>${cnt[t]||0}</b></button>`).join('');
   const list=base.filter(x=>st.tab==='all'?!x.mk:x.c===st.tab).slice(0,400);
-  const q2=EYE&&EYE.q||{};
+  const q2=Q&&Q.q||{};
   box.innerHTML=list.length?list.map(x=>{const p=x.s&&q2[x.s],pc=p&&p[1]!=null?`<span class="pc ${p[1]>0?'up':p[1]<0?'down':'mute'}">(${p[1]>0?'+':''}${p[1].toFixed(2)}%)</span>`:'';
     const nm=x.mk?(x.s?`<a class="co">${esc(x.s)}</a>`:''):`<a class="co" ${x.u?`href="${esc(x.u)}" target="_blank" rel="noopener"`:''} title="${esc(x.n)}">${esc(x.s||x.n)}</a>`;
     const head=x.mk?`<a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:var(--ink);text-decoration:none">${esc(x.h)}</a>`:esc(x.h);
@@ -171,17 +170,33 @@ function drawNews(){document.querySelectorAll('[data-live=news]').forEach(el=>{c
   const ok=NEWS&&NEWS.ok||{};
   stl.innerHTML=status(NEWS&&NEWS.t,60)+`<span>NSE ${ok.nse?ok.nse.slice(11):'-'} · BSE ${ok.bse?ok.bse.slice(11):'-'} · ${L('Deals','ડીલ')} ${ok.deals?ok.deals.slice(11):'-'}</span>`})}
 // ---------------- polling
+// Data use: the full files come once (and are kept in this browser), after that only the small update
+// files: events of the last 90 s every 30 s, news of the last 5 min every 90 s, prices every 3 min.
+// Nothing is downloaded while the window is closed or the browser tab is hidden.
+const LS={get(k){try{return JSON.parse(localStorage[k]||'null')}catch(e){return null}},set(k,v){try{localStorage[k]=JSON.stringify(v)}catch(e){try{localStorage.removeItem(k)}catch(x){}}}};
+async function loadEye(){const d=await fetchLive('live_eye_d.json');let e=EYE||LS.get('lvEye');
+  const first=d.n-d.ev.length;  // the update file covers 90 s: a copy older than that needs the full file
+  if(!e||e.day!==d.day||e.n<first||e.n>d.n){e=await fetchLive('live_eye.json');if(e.day!==d.day||e.n<first)e={day:d.day,n:first,ev:[]}}
+  const add=d.ev.slice(Math.max(0,e.n-first));e.ev=e.ev.concat(add);e.n=d.n;e.t=d.t;e.src=d.src;
+  if(e.ev.length>2500)e.ev=e.ev.slice(-2500);
+  e._new=EYE&&EYE.day===e.day?add.length:0;EYE=e;LS.set('lvEye',{day:e.day,n:e.n,t:e.t,src:e.src,ev:e.ev})}
+async function loadNews(){const d=await fetchLive('live_news_d.json');let n=NEWS||LS.get('lvNews');
+  // the update file has the last 5 minutes: an older copy needs the full file first
+  if(!n||!n.t||(new Date(d.t.replace(' ','T'))-new Date(n.t.replace(' ','T')))>4*6e4)n=await fetchLive('live_news.json');
+  const m=new Map(n.items.map(x=>[x.id,x]));d.items.forEach(x=>m.set(x.id,x));
+  const cut=new Date(Date.now()-4*864e5).toISOString().slice(0,10);
+  n={t:d.t>n.t?d.t:n.t,ok:d.ok||n.ok,items:[...m.values()].filter(x=>x.t>=cut).sort((a,b)=>a.t<b.t?1:-1).slice(0,1500)};
+  if(NEWS)seenNews=new Set(NEWS.items.map(x=>x.id));NEWS=n;LS.set('lvNews',n);if(!seenNews)seenNews=new Set(n.items.map(x=>x.id))}
+let lastQ=0,lastN=0;
 async function poll(){if(document.hidden)return;
-  try{const e=await fetchLive('live_eye.json');if(EYE&&e.day===EYE.day)e._new=Math.max(0,e.ev.length-EYE.ev.length);EYE=e}catch(x){}
-  if(document.querySelector('[data-live=news]')){
-    try{const n=await fetchLive('live_news.json');if(NEWS)seenNews=new Set(NEWS.items.map(x=>x.id));NEWS=n}catch(x){}
-    try{MKT=await getJSON('data/news.json')}catch(x){}}
-  drawEye();drawNews();btnBadge();
-  if(NEWS&&!seenNews)seenNews=new Set(NEWS.items.map(x=>x.id))}
+  const eye=!!document.querySelector('[data-live=eye]'),news=!!document.querySelector('[data-live=news]');if(!eye&&!news)return;
+  try{await loadEye()}catch(x){}
+  if(Date.now()-lastQ>175e3){try{Q=await fetchLive('live_q.json');lastQ=Date.now()}catch(x){}}
+  if(news&&Date.now()-lastN>85e3){lastN=Date.now();try{await loadNews()}catch(x){}
+    if(!MKT)try{MKT=await getJSON('data/news.json')}catch(x){}}
+  drawEye();drawNews()}
 function start(){if(timer)return;poll();timer=setInterval(poll,POLL);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})}
 // ---------------- floating window (every page) + button
-function btnBadge(){const b=document.getElementById('lvBtn');if(!b||!EYE)return;const today=EYE.ev.filter(e=>!['DH','DL'].includes(e[4])).length;
-  b.querySelector('b').textContent=today||'';b.querySelector('b').style.display=today?'':'none'}
 function openWin(){let w=document.getElementById('lvWin');if(w){w.remove();st.open=0;save();return}
   st.open=1;save();w=document.createElement('div');w.id='lvWin';w.className='lv-win';
   const W=Math.min(st.w||620,innerWidth-20),H=Math.min(st.h||520,innerHeight-20);
@@ -192,7 +207,7 @@ function openWin(){let w=document.getElementById('lvWin');if(w){w.remove();st.op
     <a href="live.html" title="${L('Open full page','આખું પેજ ખોલો')}">⤢</a><button type="button" data-x title="${L('Close','બંધ')}">✕</button></div><div class="lv-body" data-live="${pane}"></div>`;
   document.body.appendChild(w);const body=w.querySelector('.lv-body');(pane==='eye'?eyePane:newsPane)(body);
   w.querySelector('[data-x]').onclick=()=>{w.remove();st.open=0;save()};
-  w.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{st.wp=b.dataset.p;save();w.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));body.dataset.live=st.wp;(st.wp==='eye'?eyePane:newsPane)(body);poll()});
+  w.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{st.wp=b.dataset.p;save();w.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));body.dataset.live=st.wp;(st.wp==='eye'?eyePane:newsPane)(body);lastN=0;poll()});
   const h=w.querySelector('.lv-h');let dx=0,dy=0,drag=false;
   h.addEventListener('pointerdown',e=>{if(e.target.closest('button,a'))return;drag=true;dx=e.clientX-w.offsetLeft;dy=e.clientY-w.offsetTop;h.setPointerCapture(e.pointerId)});
   h.addEventListener('pointermove',e=>{if(!drag)return;w.style.left=Math.max(0,Math.min(innerWidth-80,e.clientX-dx))+'px';w.style.top=Math.max(0,Math.min(innerHeight-40,e.clientY-dy))+'px'});
@@ -204,6 +219,6 @@ ready.then(()=>{
   if(PAGE==='live'){document.querySelectorAll('[data-live=eye]').forEach(eyePane);document.querySelectorAll('[data-live=news]').forEach(newsPane);start();return}
   if(['learn','admin','profile'].includes(PAGE))return;
   const b=document.createElement('button');b.id='lvBtn';b.type='button';b.title=L('Live Market Eye (new highs / lows) and company news','લાઇવ માર્કેટ આઈ (નવા હાઈ / લો) અને કંપની ન્યૂઝ');
-  b.innerHTML='<span class="dot"></span>LIVE <b style="display:none"></b>';b.onclick=openWin;document.body.appendChild(b);
-  if(st.open)openWin();else{poll();setInterval(()=>{if(!document.getElementById('lvWin'))poll()},60e3)}});
+  b.innerHTML='<span class="dot"></span>LIVE';b.onclick=openWin;document.body.appendChild(b);
+  if(st.open)openWin()});
 })();

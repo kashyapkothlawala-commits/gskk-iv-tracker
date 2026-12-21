@@ -35,8 +35,16 @@ import store  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
-EYE = os.path.join(DATA, 'live_eye.json')
-NEWS = os.path.join(DATA, 'live_news.json')
+# The website downloads the full files once, then only the small update files (_d) every 20-60 s and the
+# price list every 3 minutes, so 30 members watching all day stay inside Supabase's free download limit.
+EYE = os.path.join(DATA, 'live_eye.json')          # today's events (written every 2 min)
+EYE_D = os.path.join(DATA, 'live_eye_d.json')      # events of the last 90 seconds (every check)
+EYE_Q = os.path.join(DATA, 'live_q.json')          # price + % change of every F&O stock (every 2 min)
+EYE_ST = os.path.join(DATA, 'live_eye_st.json')    # day high / low seen so far, for a restarted run (not read by the site)
+NEWS = os.path.join(DATA, 'live_news.json')        # news of the last days (written every 5 min)
+NEWS_D = os.path.join(DATA, 'live_news_d.json')    # news first seen in the last 5 minutes (every minute)
+FULL_GAP = 120                 # full event file + price list
+NEWS_FULL_GAP = 300
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 DRY_RUN = bool(os.environ.get('DRY_RUN'))
 EYE_GAP = float(os.environ.get('EYE_GAP', '20'))
@@ -155,25 +163,39 @@ class AngelQuotes:
             return {}
 
 
-def load_px(symbols):
-    """daily candles of the last ~260 trading days -> {symbol: [[date,o,h,l,c,v], ...]}"""
+def load_px(symbols, today):
+    """daily candles of the last ~260 trading days -> {symbol: [[date,o,h,l,c,v], ...]}.
+    The workflow restores the daily run's GitHub cache first; a file is downloaded from Supabase only when it
+    is missing there or does not have the last trading day yet (saves Supabase download allowance)."""
     b = store.client()
     os.makedirs(os.path.join(DATA, 'px'), exist_ok=True)
+    prev = today - dt.timedelta(days=1)
+    while prev.weekday() >= 5:
+        prev -= dt.timedelta(days=1)
+    stats = {'cache': 0, 'download': 0}
 
     def one(s):
         rel = 'px/%s.json' % re.sub(r'[^A-Z0-9_-]', '_', s)
         path = os.path.join(DATA, rel)
         try:
-            if b is not None:
-                raw = store.retry(b.download, rel, tries=2)
-            else:
-                with open(path, 'rb') as f:
-                    raw = f.read()
+            with open(path) as f:
+                d = json.load(f)['d']
+            if d and (d[-1][0] >= prev.isoformat() or b is None):
+                stats['cache'] += 1
+                return s, d[-270:]
+        except (OSError, ValueError, KeyError):
+            pass
+        if b is None:
+            return s, None
+        try:
+            raw = store.retry(b.download, rel, tries=2)
+            stats['download'] += 1
             return s, json.loads(raw)['d'][-270:]
         except Exception:  # noqa: BLE001
             return s, None
     with ThreadPoolExecutor(8) as ex:
         got = dict(ex.map(one, symbols))
+    log('price history: %(cache)d from the GitHub cache, %(download)d downloaded' % stats)
     return {s: d for s, d in got.items() if d}
 
 
@@ -203,10 +225,13 @@ class Eye:
         self.lv = {}
         self.q = {}
         self.src = ''
+        self.n = 0              # events logged today (index of the next event); the site asks for events after its own count
         old = read_json(EYE)
         if old and old.get('day') == self.day:     # a restarted run continues the same day
             self.ev = old.get('ev') or []
-            self.st = old.get('st') or {}
+            self.n = old.get('n') or len(self.ev)
+            st = read_json(EYE_ST) or {}
+            self.st = st.get('st') or {} if st.get('day') == self.day else {}
             for e in self.ev:
                 if e[4] not in ('DH', 'DL'):
                     self.done.add((e[1], e[4]))
@@ -223,6 +248,7 @@ class Eye:
         ltp, pc = q[0], q[4]
         # early = 1: crossed before this run first saw the stock today (the time is when it was seen)
         self.ev.append([t, s, round(ltp, 2), round((ltp / pc - 1) * 100, 2) if pc else None, code] + ([1] if early else []))
+        self.n += 1
 
     def update(self, quotes, now):
         t = now.strftime('%H:%M:%S')
@@ -258,16 +284,29 @@ class Eye:
                 if abs(op - lo) < 1e-6 and ltp > op:
                     self.add(t, s, q, 'OL')
             self.st[s] = [hi, lo]
-            self.q[s] = [round(ltp, 2), round((ltp / pc - 1) * 100, 2) if pc else None, op, hi, lo, pc]
+            # price, % change, 1 = at the day high now / -1 = at the day low now
+            self.q[s] = [round(ltp, 2), round((ltp / pc - 1) * 100, 2) if pc else None, 1 if ltp >= hi else -1 if ltp <= lo else 0]
         # newest first on the page; keep the newest MAX_EVENTS
         if len(self.ev) > MAX_EVENTS:
             self.ev = self.ev[-MAX_EVENTS:]
         return len(self.ev) - n0
 
+    def head(self, now):
+        return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'day': self.day, 'src': self.src, 'n': self.n}
+
     def dump(self, now):
-        return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'day': self.day, 'src': self.src,
-                'ev': self.ev, 'q': self.q, 'st': self.st,
-                'lv': {s: [v.get(k) for k in ('WH', 'WL', 'MH', 'ML', 'YH', 'YL', 'R1', 'S1')] for s, v in self.lv.items()}}
+        return dict(self.head(now), ev=self.ev)
+
+    def delta(self, now):
+        """events of the last 90 seconds; the first one has index n - len(ev)"""
+        since = (now - dt.timedelta(seconds=90)).strftime('%H:%M:%S')
+        k = len(self.ev)
+        while k > 0 and self.ev[k - 1][0] >= since:
+            k -= 1
+        return dict(self.head(now), ev=self.ev[k:])
+
+    def prices(self, now):
+        return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'q': self.q}
 
 
 # ---------------------------------------------------------------- news
@@ -416,7 +455,7 @@ class News:
         if got is not None:
             self.ok['nse'] = now.strftime('%Y-%m-%d %H:%M')
             for x in got:
-                self.items[x['id']] = x
+                self.put(x, now)
                 self.name2sym[bse.norm(x['n'])] = x['s']
         try:
             b = bse_news(self.s_bse, today if now.hour >= 10 else frm, today, self.c2s, pages)
@@ -436,7 +475,7 @@ class News:
             if x['s'] and any(same_story(x, y) for y in nse_by_sym.get(x['s'], [])):
                 self.items.pop(x['id'], None)
                 continue
-            self.items[x['id']] = x
+            self.put(x, now)
         if time.time() - self.deals_at > DEALS_GAP:
             self.deals_at = time.time()
             d = deals(nse, self.fo)
@@ -447,14 +486,25 @@ class News:
                         x['t'] = x['day'] + ' 16:00:00'
                     else:
                         x['t'] = self.items[x['id']]['t'] if x['id'] in self.items else now.strftime('%Y-%m-%d %H:%M:%S')
-                    self.items[x['id']] = x
+                    self.put(x, now)
         cut = (today - dt.timedelta(days=NEWS_DAYS)).isoformat()
         cut_z = today.isoformat()      # routine filings only for today
         self.items = {k: v for k, v in self.items.items() if v['t'] >= (cut_z if v.get('z') else cut)}
         return len(self.items) - n0
 
+    def put(self, x, now):
+        """add or refresh an item; 'a' = when it was first seen here (the update file sends the new ones)"""
+        old = self.items.get(x['id'])
+        x['a'] = old['a'] if old and old.get('a') else now.strftime('%Y-%m-%d %H:%M:%S')
+        self.items[x['id']] = x
+
     def dump(self, now):
-        items = sorted(self.items.values(), key=lambda x: x['t'], reverse=True)[:2500]
+        items = sorted(self.items.values(), key=lambda x: x['t'], reverse=True)[:900]
+        return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'ok': self.ok, 'items': items}
+
+    def delta(self, now):
+        since = (now - dt.timedelta(minutes=5)).strftime('%Y-%m-%d %H:%M:%S')
+        items = sorted((x for x in self.items.values() if x.get('a', '') >= since), key=lambda x: x['t'], reverse=True)[:300]
         return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'ok': self.ok, 'items': items}
 
 
@@ -510,6 +560,7 @@ def main():
         added = n.update(nse, now, pages=6)
         log('news: +%d, %d kept' % (added, len(n.items)), n.ok)
         save(NEWS, n.dump(now_ist()))
+        save(NEWS_D, n.delta(now_ist()))
         return
     test = int(os.environ.get('LIVE_TEST') or 0)
     end = end_time(now)
@@ -518,12 +569,13 @@ def main():
         return
     eye = Eye(now.date())
     fo = sorted(bse.fo_names())
-    px = load_px(fo)
+    px = load_px(fo, now.date())
     eye.lv = {s: v for s, v in ((s, levels(rows, eye.day)) for s, rows in px.items()) if v}
     log('levels for %d of %d F&O stocks' % (len(eye.lv), len(fo)))
     news = News()
     angel = AngelQuotes()
     next_eye = next_news = 0
+    full_at = news_full_at = 0
     rounds = 0
     while True:
         now = now_ist()
@@ -542,11 +594,18 @@ def main():
                 if q:
                     eye.src = src
                     added = eye.update(q, now)
-                    save(EYE, eye.dump(now))
+                    save(EYE_D, eye.delta(now))
+                    if time.time() - full_at >= FULL_GAP:
+                        full_at = time.time()
+                        save(EYE, eye.dump(now))
+                        save(EYE_Q, eye.prices(now))
+                        save(EYE_ST, {'day': eye.day, 'st': eye.st})
                     log('eye %s: %d stocks, +%d events (%d today)' % (src, len(q), added, len(eye.ev)))
                     if test:
                         for e in eye.ev[-8:]:
                             print('   ', e)
+                        log('sizes (bytes): full %d, update %d, prices %d' % tuple(
+                            len(json.dumps(x, separators=(',', ':'), ensure_ascii=False).encode()) for x in (eye.dump(now), eye.delta(now), eye.prices(now))))
                 else:
                     log('eye: no prices this round')
             rounds += 1
@@ -554,14 +613,25 @@ def main():
             next_news = time.time() + NEWS_GAP
             try:
                 added = news.update(nse, now)
-                save(NEWS, news.dump(now))
+                save(NEWS_D, news.delta(now))
+                if time.time() - news_full_at >= NEWS_FULL_GAP:
+                    news_full_at = time.time()
+                    save(NEWS, news.dump(now))
                 log('news: +%d (%d kept)' % (added, len(news.items)), news.ok)
                 if test:
                     for x in sorted(news.items.values(), key=lambda x: x['t'], reverse=True)[:6]:
                         print('   ', x['t'], x['src'], x['s'] or x['n'][:20], x['c'], x['z'], x['h'][:110])
+                    log('news sizes (bytes): full %d, update %d' % tuple(
+                        len(json.dumps(x, separators=(',', ':'), ensure_ascii=False).encode()) for x in (news.dump(now), news.delta(now))))
             except Exception as ex:  # noqa: BLE001
                 log('news failed:', repr(ex)[:200])
         time.sleep(max(1, min(next_eye, next_news) - time.time()))
+    now = now_ist()
+    if eye.q:
+        save(EYE, eye.dump(now))
+        save(EYE_Q, eye.prices(now))
+        save(EYE_ST, {'day': eye.day, 'st': eye.st})
+    save(NEWS, news.dump(now))
     log('live window over')
 
 
