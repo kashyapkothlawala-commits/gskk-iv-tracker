@@ -33,10 +33,12 @@ function applyLang(root=document){
     ['chain',L('Option Chain','ઓપ્શન ચેઇન'),'<path d="M4 6h16M4 12h16M4 18h16M12 3v18"/>'],
     ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>']];
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',TOOLS.map(([p,n,ic])=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ic}</svg>${n}</a>`).join(''));
+  // My Profile: account, subscription and login details of the logged-in user (just above Admin)
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl${page==='profile'?' on':''}" href="profile.html"><svg viewBox="0 0 24 24">${ICON.admin}</svg>${L('My Profile','મારી પ્રોફાઇલ')}</a>`);
   // Learn / how-to-use guide: menu link, plus a "? How to use" button on every page that opens its part of the guide
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl${page==='learn'?' on':''}" href="learn.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/></svg>${L('Learn / How to use','શીખો / કેવી રીતે વાપરવું')}</a>`);
   const h=document.querySelector('header');
-  if(h&&page!=='learn'){const t=h.querySelector('.tools')||h;t.insertAdjacentHTML('beforeend',`<a class="helpbtn" href="learn.html#${page.replace(/^(jodi|move)-sheet$/,'vol-sheet')}" title="${L('What this page shows and how to use it','આ પેજ શું બતાવે છે અને કેવી રીતે વાપરવું')}">? ${L('How to use','કેવી રીતે વાપરવું')}</a>`)}
+  if(h&&page!=='learn'&&page!=='profile'){const t=h.querySelector('.tools')||h;t.insertAdjacentHTML('beforeend',`<a class="helpbtn" href="learn.html#${page.replace(/^(jodi|move)-sheet$/,'vol-sheet')}" title="${L('What this page shows and how to use it','આ પેજ શું બતાવે છે અને કેવી રીતે વાપરવું')}">? ${L('How to use','કેવી રીતે વાપરવું')}</a>`)}
   if(h){const b=document.createElement('button');b.className='menu';b.textContent='☰';b.onclick=()=>document.body.classList.toggle('navopen');h.prepend(b)}
   document.addEventListener('click',e=>{if(document.body.classList.contains('navopen')&&!e.target.closest('.side,.menu'))document.body.classList.remove('navopen')});
   // theme picker: classic light/dark plus four eye-comfort themes (colours live in common.css)
@@ -234,7 +236,7 @@ async function gate(){
   }}
 function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   const left=a.expires_on?Math.round((new Date(a.expires_on)-new Date())/864e5):null;
-  w.innerHTML='<div style="color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis">'+a.email+'</div>'+a.plan.toUpperCase()+
+  w.innerHTML='<a href="profile.html" title="'+L('My Profile','મારી પ્રોફાઇલ')+'" style="display:block;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;text-decoration:none">👤 '+a.email+'</a>'+a.plan.toUpperCase()+
     (a.expires_on?' · '+L('till ','')+dmy(a.expires_on)+L('',' સુધી')+(left!=null&&left<=5?' <b class="down">('+left+L(' days left',' દિવસ બાકી')+')</b>':''):'')+' · <a href="#" id="logout">'+L('Logout','લૉગઆઉટ')+'</a>';
   if(a.plan==='admin')document.querySelector('.side .adm').style.display='flex';
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
