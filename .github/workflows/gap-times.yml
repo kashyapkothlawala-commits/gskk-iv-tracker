@@ -24,7 +24,7 @@ concurrency:
 jobs:
   times:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -48,7 +48,7 @@ jobs:
         run: python collector/store.py pull
       - name: Result filing times from NSE + BSE
         env:
-          BACKFILL: ${{ inputs.backfill && '1' || '' }}
+          BACKFILL: ${{ (github.event_name == 'push' || inputs.backfill) && '1' || '' }}
         run: python -u collector/fetch_result_times.py
       - name: Build the gap scanner data
         run: python collector/build_analytics.py
