@@ -97,7 +97,8 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
-const SLOTS=['09:30','10:30','11:30','12:00','12:30','13:30','14:30','15:25'];
+// 12:00 is saved only for the 12 PM column of the IV History Excel sheet: not shown here
+const SLOTS=['09:30','10:30','11:30','12:30','13:30','14:30','15:25'];
 // [key, label, group]; a new group starts a thick divider line
 // order asked for: Script · IV · IV now · Last 90 / 30 days · Average daily move · Today every hour · Result
 let WIN=[30,60,90,120,360].includes(+localStorage.ivwin)?+localStorage.ivwin:90;   // Min / Avg / Max of the last 30 / 60 / 90 / 120 / 360 trading days
@@ -236,7 +237,7 @@ $('body').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;
 
 $('dl').onclick=()=>{ 
   const head=['Script','IV','Price','Price%','IVP','IVRank','NextMonth','Change',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
-  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.lp,r.pc,r.ivp,r.ivrk,r.nx,r.chg,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map((v,i)=>v==null?'':i===20||typeof v!=='number'?v:t2(v)).join(',')));
+  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.lp,r.pc,r.ivp,r.ivrk,r.nx,r.chg,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map((v,i)=>v==null?'':i===head.indexOf('DOR')||typeof v!=='number'?v:t2(v)).join(',')));
   save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
 function save(name,text){if(!CANDL)return;const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
