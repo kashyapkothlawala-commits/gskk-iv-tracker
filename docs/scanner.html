@@ -10,7 +10,7 @@
 <button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
 <main>
 <section class="card" id="panel" style="display:none">
-  <div class="box"><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div><div id="pw" style="margin-top:8px"></div></div>
+  <div class="box"><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div><div id="pw" style="margin-top:8px"></div><div id="psl" style="margin-top:8px"></div></div>
   <div class="note" style="padding:4px 14px 0"><span data-en="In all charts <b class=&quot;up&quot;>green = IV rises</b>, <b class=&quot;down&quot;>red = IV falls</b>.">બધા ચાર્ટમાં <b class="up">લીલો = IV વધે</b>, <b class="down">લાલ = IV ઘટે</b>.</span></div>
   <div class="grid box">
     <div><b data-en="IV by hour">કલાક પ્રમાણે IV</b><div class="sub" data-en="Average IV change at each hour vs 9:30 (from live data since 21-12-2026; gets more reliable as days add up)">9:30 ની સરખામણીમાં દરેક કલાકે સરેરાશ IV ફરક (21-12-2026 થી ના લાઇવ ડેટા પરથી; જેમ દિવસો વધશે તેમ વધુ સાચું થશે)</div><svg id="c1" style="width:100%"></svg><div class="sub" id="c1n"></div></div>
@@ -44,10 +44,20 @@ function filt(){const q=$('q').value.toUpperCase(),fs=$('fs').value;
 $('q').oninput=filt;$('fs').onchange=filt;
 $('dl').onclick=()=>saveCSV('scanner.csv',[cols.map(c=>c[1]).concat(['Reasons'])].concat(all.map(r=>cols.map(c=>c[0]==='sig'?r.sig.join(' | '):r[c[0]]).concat([r.why.map(W).join(' | ')]))));
 const MON=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+// exit plan for a sell signal: a short straddle / strangle can lose fast when the price runs one way, so the
+// panel shows where to cut the loss (a common rule of thumb, not part of the backtest)
+function exitRule(r){if(!r.sig.some(x=>x.startsWith('SHORT ST'))||!r.spot)return '';
+  const st=r.stl||r.sta,lo=st?Math.round(r.spot-st):null,hi=st?Math.round(r.spot+st):null,sl=st?Math.round(st*1.5*100)/100:null;
+  const sg=r.sig.find(x=>x.startsWith('SHORT STRANGLE')),k=sg?sg.split(' ').slice(2).join(' '):'';
+  return '<div style="padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--down) 10%,var(--card))"><b>'+L('Exit plan (stop-loss)','બહાર નીકળવાનો નિયમ (સ્ટોપ-લોસ)')+'</b><ul style="margin:4px 0 0;padding-left:18px">'+
+    (st?'<li>'+L('Short straddle: exit if the straddle value goes above '+f(sl)+' (1.5 × '+f(st)+'), or the price closes outside '+f(lo)+' – '+f(hi)+'.','શોર્ટ સ્ટ્રેડલ: સ્ટ્રેડલ ની કિંમત '+f(sl)+' (1.5 × '+f(st)+') થી ઉપર જાય, અથવા ભાવ '+f(lo)+' – '+f(hi)+' ની બહાર બંધ થાય, તો બહાર નીકળો.')+'</li>':'')+
+    (k?'<li>'+L('Short strangle '+k+': exit if the price touches either strike.','શોર્ટ સ્ટ્રેંગલ '+k+': ભાવ કોઈ પણ સ્ટ્રાઇક ને અડે તો બહાર નીકળો.')+'</li>':'')+
+    '<li>'+L('High IV often means the market expects news. A sell signal is a probability, not a sure win: always keep a stop-loss.','ઊંચી IV નો અર્થ ઘણી વાર એ હોય કે બજાર કોઈ સમાચારની રાહ જુએ છે. સેલ સિગ્નલ એક સંભાવના છે, પાકી જીત નથી: હંમેશા સ્ટોપ-લોસ રાખો.')+'</li></ul></div>'}
 function open(s,quiet){const r=all.find(x=>x.s===s);if(!r)return;location.hash=s;$('panel').style.display='block';
   $('pt').innerHTML=s+' · IV '+f(r.iv)+' · IVP '+f(r.ivr)+'% '+r.sig.map(pill).join('');
   $('pi').textContent=L('Price ','ભાવ ')+f(r.spot)+' · Expiry '+dmy(r.exp)+' ('+r.dte+L(' days',' દિવસ')+') · EM ±'+f(r.em)+' · Straddle ≈'+f(r.sta)+(r.stl?' · live '+f(r.stl):'')+(r.res?' · Result '+dmy(r.res):'');
   $('pw').innerHTML=r.why.length?'<ul style="margin:0;padding-left:18px">'+r.why.map(w=>'<li>'+W(w)+'</li>').join('')+'</ul>':'<span class="mute">'+L('No special signal today.','આજે કોઈ ખાસ સિગ્નલ નથી.')+'</span>';
+  $('psl').innerHTML=exitRule(r);
   bars($('c1'),r.prof);$('c1n').textContent=r.intr!=null?L('In past data the average IV change from 9:30 to 3:25 is '+f(r.intr)+', and IV fell by the close on '+f(r.intrdn)+'% of days','જૂના ડેટામાં 9:30 થી 3:25 સુધી સરેરાશ IV ફરક '+f(r.intr)+', અને '+f(r.intrdn)+'% દિવસોમાં IV સાંજે ઘટી'):'';
   const dp={};Object.keys(r.dtep).sort((a,b)=>b-a).forEach(k=>dp[k]=r.dtep[k]);bars($('c2'),dp);
   bars($('c3'),r.dom);const mo={};Object.keys(r.mon).forEach(k=>mo[MON[k]]=r.mon[k]);bars($('c4'),mo);
