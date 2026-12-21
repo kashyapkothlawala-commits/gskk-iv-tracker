@@ -190,7 +190,7 @@ def main(which):
     # Excel-style VOL / JODI / MOVEMENT sheets (script x date), see build_grids.py
     from build_grids import build
     grids = info.get('grid') or {}
-    grids.update({k: v for k, v in build(('vol', 'jodi') if which == 'iv' else ('vol', 'jodi', 'move'), sec).items() if v})
+    grids.update({k: v for k, v in build(('vol', 'jodi', 'jodif') if which == 'iv' else ('vol', 'jodi', 'jodif', 'move'), sec).items() if v})
     info['grid'] = grids
     info['upd'] = dt.datetime.now(IST).strftime('%Y-%m-%d %H:%M')
     with open(path, 'w') as f:

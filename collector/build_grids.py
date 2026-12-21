@@ -27,6 +27,7 @@ MOVE_FROM = '2019-01-01'
 KINDS = {
     'vol': {'title': 'VOL', 'sum': [('Last', 'last'), ('Avg 60', ('avg', 60)), ('Min 60', ('min', 60)), ('Max 60', ('max', 60))]},
     'jodi': {'title': 'JODI', 'sum': [('Last', 'last'), ('Avg 20', ('avg', 20)), ('Min 60', ('min', 60)), ('Max 60', ('max', 60))]},
+    'jodif': {'title': 'JODI_FAR', 'sum': [('Last', 'last'), ('Avg 20', ('avg', 20)), ('Min 60', ('min', 60)), ('Max 60', ('max', 60))]},
     'move': {'title': 'MOVEMENT', 'sum': [('Last', 'last'), ('Avg 2', ('avg', 2)), ('Avg 5', ('avg', 5)), ('Avg 10', ('avg', 10)), ('Avg 20', ('avg', 20))]},
 }
 
@@ -59,11 +60,13 @@ def series_vol(old, syms):
     return out
 
 
-def series_jodi(old, syms):
+def series_jodi(old, syms, key='st'):
+    """straddle % of the price per day: key 'st' = current month, 'stx' = far month (saved in the
+    last 15 days before the current-month expiry, from the most traded strike near ATM)"""
     out = {s: dict(v) for s, v in old.items()}
     for d in syms:
         st, px = {}, {}
-        for ts, v in d.get('st', []):
+        for ts, v in d.get(key, []):
             st[ts] = v
         for ts, v in d.get('px', []):
             px[ts] = v
@@ -197,6 +200,10 @@ NOTES = {
              'From 21-12-2026: ATM straddle and price saved by the live collector at 3:25 PM.',
              'Blank = not saved for that day (07-11-2026 to 18-12-2026 has no straddle data).',
              'Yellow columns: Last value, Avg of the last 20, Min / Max of the last 60. Rebuilt after every IV run.'],
+    'jodif': ['GSKK VolEdge - FAR MONTH JODI sheet: next-month straddle (CE + PE) as % of the price, date-wise.',
+              'Saved by the live collector from 21-12-2026, only in the last 15 days before the current-month expiry.',
+              'The strike is the most traded one near ATM (round figure strikes usually), so the IV / straddle is a real traded price.',
+              'Yellow columns: Last value, Avg of the last 20, Min / Max of the last 60. Rebuilt after every IV run.'],
     'move': ['GSKK VolEdge - MOVEMENT sheet: daily movement % of every script, date-wise, from 2019.',
              'Up to 06-11-2026: your AIO Excel Sheet2.',
              'Other days: true range = max(High - Low, High - prev Close, prev Close - Low) / Close x 100 from the daily candles',
@@ -205,7 +212,7 @@ NOTES = {
 }
 
 
-def build(kinds=('vol', 'jodi', 'move'), sec=None):
+def build(kinds=('vol', 'jodi', 'jodif', 'move'), sec=None):
     sec = sec or {}
     old = {k: load_json(os.path.join(DATA, 'old', k + '.json'), {}) for k in KINDS}
     syms = [load_json(p) for p in sorted(glob.glob(os.path.join(DATA, 'sym', '*.json')))]
@@ -214,6 +221,8 @@ def build(kinds=('vol', 'jodi', 'move'), sec=None):
         out['vol'] = build_kind('vol', series_vol(old['vol'], syms), sec)
     if 'jodi' in kinds:
         out['jodi'] = build_kind('jodi', series_jodi(old['jodi'], syms), sec)
+    if 'jodif' in kinds:
+        out['jodif'] = build_kind('jodif', series_jodi({}, syms, 'stx'), sec)
     if 'move' in kinds:
         pxs = [load_json(p) for p in sorted(glob.glob(os.path.join(DATA, 'px', '*.json')))]
         out['move'] = build_kind('move', series_move(old['move'], pxs), sec)

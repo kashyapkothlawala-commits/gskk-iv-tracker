@@ -12,7 +12,7 @@
 </style><style id="frz"></style>
 <body>
 <header><div><h1 data-en="JODI sheet (monthly ATM straddle %)">જોડી શીટ (મહિનાની ATM જોડી %)</h1><div class="sub" id="upd"></div></div>
-<div class="tools"><select id="yr" title="વર્ષ" data-en-title="Year"></select><select id="sec"></select>
+<div class="tools"><span class="seg" id="jm" style="display:inline-flex"><button data-m="cur" onclick="location.href='jodi-sheet.html'" data-en="Current month">ચાલુ મહિનો</button><button data-m="far" onclick="location.href='jodi-sheet.html?far=1'" data-en="Far month">ફાર મંથ</button></span><select id="yr" title="વર્ષ" data-en-title="Year"></select><select id="sec"></select>
 <input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" style="width:140px">
 <label class="sub" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="live" checked><span data-en="Current F&amp;O only">હાલની F&amp;O જ</span></label>
 <button id="dl" data-en="Year CSV">વર્ષ CSV</button><button id="xl" class="on" data-en="⬇ Full Excel">⬇ આખી Excel</button></div></header>
@@ -23,6 +23,13 @@
 <script src="supabase.js"></script>
 <script src="config.js"></script>
 <script src="common.js"></script>
-<script>window.GRID={k:'jodi',xl:'JODI_Sheet.xlsx'}</script>
+<script>
+// ?far=1: far-month JODI (next-month straddle, saved in the last 15 days before the current-month expiry)
+const FAR=new URLSearchParams(location.search).get('far')==='1';
+window.GRID=FAR?{k:'jodif',xl:'JODI_FAR_Sheet.xlsx'}:{k:'jodi',xl:'JODI_Sheet.xlsx'};
+document.querySelectorAll('#jm button').forEach(a=>a.classList.toggle('on',(a.dataset.m==='far')===FAR));
+if(FAR){document.querySelector('h1').textContent=L('FAR MONTH JODI sheet (next-month ATM straddle %)','ફાર મંથ જોડી શીટ (આવતા મહિનાની ATM જોડી %)');
+  document.querySelector('.note').textContent=L('FAR MONTH: next-month straddle (CE + PE) as % of the price, date by date, saved at 3:25 PM by the live collector from 21-12-2026, only in the last 15 days before the current-month expiry. The strike is the most traded one near ATM (round figure strikes usually), so the price is a real traded price. Yellow = Last, Avg 20, Min / Max 60.','ફાર મંથ: આવતા મહિનાની જોડી (CE + PE) ભાવના % માં, તારીખ પ્રમાણે. 21-12-2026 થી લાઇવ collector 3:25 વાગ્યે સેવ કરે છે, ફક્ત ચાલુ મહિનાની એક્સપાયરીના છેલ્લા 15 દિવસમાં. સ્ટ્રાઇક = ATM ની નજીક જેમાં સૌથી વધુ વોલ્યુમ હોય (મોટા ભાગે રાઉન્ડ ફિગર), એટલે ભાવ સાચો ટ્રેડ થયેલો છે. પીળા = Last, Avg 20, Min / Max 60.')}
+</script>
 <script src="grid.js"></script>
 </body></html>
