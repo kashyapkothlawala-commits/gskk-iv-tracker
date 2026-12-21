@@ -10,15 +10,15 @@
 
 Inputs : docs/data/old/{vol,jodi,move}.json (tools/import_old_aio.py), docs/data/sym/*.json, docs/data/px/*.json
 Outputs: docs/data/grid/<k>.json          years, update time, summary columns per script
-         docs/data/grid/<k>_<year>.json   {dates, rows: [[script, sector, [value per date]]]}
+         docs/data/grid/<k>_<year>.json   {dates, rows: [[script, sector, [value per date], [result column numbers]]]}
          docs/data/sheets/<K>_Sheet.xlsx  the whole sheet laid out like the Excel (scripts x dates)
 A file is rewritten only when its content changed.
 """
-import datetime as dt, glob, json, os
+import bisect, datetime as dt, glob, json, os
 
 import xlsxwriter
 
-from build_analytics import true_range
+from build_analytics import load_results, true_range
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
@@ -112,7 +112,19 @@ def summary(vals, spec):
     return out
 
 
-def build_kind(k, ser, sec):
+def result_days(days, res):
+    """script -> set of sheet dates that were a result day. A result on a holiday / weekend
+    marks the next date of the sheet (same as D0 on the Results page)."""
+    out = {}
+    for s, evs in (res or {}).items():
+        for d, _ in evs:
+            i = bisect.bisect_left(days, d.isoformat())
+            if i < len(days) and (dt.date.fromisoformat(days[i]) - d).days <= 4:
+                out.setdefault(s, set()).add(days[i])
+    return out
+
+
+def build_kind(k, ser, sec, res=None):
     spec = KINDS[k]
     ser = {s: v for s, v in ser.items() if v}
     days = sorted({d for v in ser.values() for d in v})
@@ -126,10 +138,12 @@ def build_kind(k, ser, sec):
         return (not live, sec.get(s) != 'INDX', s)
     syms = sorted(ser, key=order)
     years = sorted({d[:4] for d in days})
+    rday = result_days(days, res)
     changed = 0
     for y in years:
         yd = [d for d in days if d[:4] == y]
-        rows = [[s, sec.get(s, ''), [ser[s].get(d) for d in yd]] for s in syms if any(d[:4] == y for d in ser[s])]
+        rows = [[s, sec.get(s, ''), [ser[s].get(d) for d in yd], [j for j, d in enumerate(yd) if d in rday.get(s, ())]]
+                for s in syms if any(d[:4] == y for d in ser[s])]
         txt = json.dumps({'k': k, 'y': y, 'dates': yd, 'rows': rows}, separators=(',', ':'))
         changed += write_if_changed(os.path.join(DATA, 'grid', '%s_%s.json' % (k, y)), txt)
     sums = {s: summary([ser[s][d] for d in sorted(ser[s])], spec['sum']) for s in syms}
@@ -139,15 +153,15 @@ def build_kind(k, ser, sec):
     if changed or {x: y for x, y in old_idx.items() if x != 'upd'} != idx:
         idx['upd'] = dt.datetime.now(IST).strftime('%Y-%m-%d %H:%M')
         write_if_changed(os.path.join(DATA, 'grid', k + '.json'), json.dumps(idx, separators=(',', ':')))
-        excel(k, ser, syms, days, sec, sums)
+        excel(k, ser, syms, days, sec, sums, rday)
     elif not os.path.exists(os.path.join(DATA, 'sheets', '%s_Sheet.xlsx' % spec['title'])):
-        excel(k, ser, syms, days, sec, sums)
+        excel(k, ser, syms, days, sec, sums, rday)
     print('grid %s: %d scripts, %d dates (%s to %s), %d year files changed' % (k, len(syms), len(days), days[0], last_day, changed))
     return {'file': '%s_Sheet.xlsx' % spec['title'], 'rows': len(syms), 'scripts': len(syms), 'from': days[0], 'to': last_day,
             'dates': len(days)}
 
 
-def excel(k, ser, syms, days, sec, sums):
+def excel(k, ser, syms, days, sec, sums, rday=None):
     spec = KINDS[k]
     name = '%s_Sheet.xlsx' % spec['title']
     out = os.path.join(DATA, 'sheets')
@@ -158,6 +172,9 @@ def excel(k, ser, syms, days, sec, sums):
     hdd = wb.add_format({'bold': True, 'bg_color': '#1F4E78', 'font_color': '#FFFFFF', 'border': 1, 'align': 'center', 'num_format': 'dd-mm-yy'})
     num = wb.add_format({'num_format': '0.00'})
     sm = wb.add_format({'num_format': '0.00', 'bg_color': '#FFF2CC'})
+    # result day of that script: purple box, so the downloaded sheet shows on which date the result came
+    rs = wb.add_format({'num_format': '0.00', 'bg_color': '#D9C3F0', 'bold': True, 'border': 2, 'border_color': '#7030A0'})
+    rday = rday or {}
     ws = wb.add_worksheet(spec['title'])
     nsum = len(spec['sum'])
     c0 = 2 + nsum
@@ -176,11 +193,13 @@ def excel(k, ser, syms, days, sec, sums):
         for j, v in enumerate(sums[s]):
             if v is not None:
                 ws.write_number(i, 2 + j, v, sm)
-        row = ser[s]
+        row, rd = ser[s], rday.get(s, ())
         for j, d in enumerate(days):
             v = row.get(d)
             if v is not None:
-                ws.write_number(i, c0 + j, v, num)
+                ws.write_number(i, c0 + j, v, rs if d in rd else num)
+            elif d in rd:
+                ws.write_blank(i, c0 + j, None, rs)
     ws.autofilter(0, 0, len(syms), c0 - 1)
     info = wb.add_worksheet('Info')
     info.set_column(0, 0, 120)
@@ -190,25 +209,32 @@ def excel(k, ser, syms, days, sec, sums):
     os.replace(tmp, os.path.join(out, name))
 
 
+RES_NOTE = ('Purple box with a thick border = result day of that script (NSE / BSE / your Excel result dates; '
+            'a result on a holiday marks the next trading day).')
+
 NOTES = {
     'vol': ['GSKK VolEdge - VOL sheet: closing ATM IV of every script, date-wise (same layout as your Excel).',
             'Up to 06-11-2026: your AIO Excel VOLL sheet (bhavcopy closing IV).',
             'Other days: closing IV saved by the site (your Excel 3:30 PM entry; from 21-12-2026 the live 3:25 PM reading).',
-            'Yellow columns: Last value and the Avg / Min / Max of the last 60 values. Rebuilt after every IV run.'],
+            'Yellow columns: Last value and the Avg / Min / Max of the last 60 values. Rebuilt after every IV run.',
+            RES_NOTE],
     'jodi': ['GSKK VolEdge - JODI sheet: current-month ATM straddle (CE + PE) as % of the price, date-wise.',
              'Up to 06-11-2026: your AIO Excel JODI sheet (x 100, so 2.10 = 2.10 % of the price).',
              'From 21-12-2026: ATM straddle and price saved by the live collector at 3:25 PM.',
              'Blank = not saved for that day (07-11-2026 to 18-12-2026 has no straddle data).',
-             'Yellow columns: Last value, Avg of the last 20, Min / Max of the last 60. Rebuilt after every IV run.'],
+             'Yellow columns: Last value, Avg of the last 20, Min / Max of the last 60. Rebuilt after every IV run.',
+             RES_NOTE],
     'jodif': ['GSKK VolEdge - FAR MONTH JODI sheet: next-month straddle (CE + PE) as % of the price, date-wise.',
               'Saved by the live collector from 21-12-2026, only in the last 15 days before the current-month expiry.',
               'The strike is the most traded one near ATM (round figure strikes usually), so the IV / straddle is a real traded price.',
-              'Yellow columns: Last value, Avg of the last 20, Min / Max of the last 60. Rebuilt after every IV run.'],
+              'Yellow columns: Last value, Avg of the last 20, Min / Max of the last 60. Rebuilt after every IV run.',
+              RES_NOTE],
     'move': ['GSKK VolEdge - MOVEMENT sheet: daily movement % of every script, date-wise, from 2019.',
              'Up to 06-11-2026: your AIO Excel Sheet2.',
              'Other days: true range = max(High - Low, High - prev Close, prev Close - Low) / Close x 100 from the daily candles',
              '(same formula as your Excel VOL sheet; your Excel used futures prices, the site uses the cash price).',
-             'Yellow columns: Last value and the average of the last 2 / 5 / 10 / 20 days. Rebuilt after the 4 PM daily run.'],
+             'Yellow columns: Last value and the average of the last 2 / 5 / 10 / 20 days. Rebuilt after the 4 PM daily run.',
+             RES_NOTE],
 }
 
 
@@ -217,15 +243,20 @@ def build(kinds=('vol', 'jodi', 'jodif', 'move'), sec=None):
     old = {k: load_json(os.path.join(DATA, 'old', k + '.json'), {}) for k in KINDS}
     syms = [load_json(p) for p in sorted(glob.glob(os.path.join(DATA, 'sym', '*.json')))]
     out = {}
+    try:
+        res = load_results(dt.datetime.now(IST).date())
+    except Exception as e:      # the sheets still build without the result marks
+        print('result dates not loaded', e)
+        res = {}
     if 'vol' in kinds:
-        out['vol'] = build_kind('vol', series_vol(old['vol'], syms), sec)
+        out['vol'] = build_kind('vol', series_vol(old['vol'], syms), sec, res)
     if 'jodi' in kinds:
-        out['jodi'] = build_kind('jodi', series_jodi(old['jodi'], syms), sec)
+        out['jodi'] = build_kind('jodi', series_jodi(old['jodi'], syms), sec, res)
     if 'jodif' in kinds:
-        out['jodif'] = build_kind('jodif', series_jodi({}, syms, 'stx'), sec)
+        out['jodif'] = build_kind('jodif', series_jodi({}, syms, 'stx'), sec, res)
     if 'move' in kinds:
         pxs = [load_json(p) for p in sorted(glob.glob(os.path.join(DATA, 'px', '*.json')))]
-        out['move'] = build_kind('move', series_move(old['move'], pxs), sec)
+        out['move'] = build_kind('move', series_move(old['move'], pxs), sec, res)
     for k in list(out):
         if out[k]:
             p = os.path.join(DATA, 'sheets', out[k]['file'])
