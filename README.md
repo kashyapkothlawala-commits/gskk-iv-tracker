@@ -64,6 +64,12 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Company na biji naam thi news match karva: `data/news_aliases.csv`.
 - Aa alerts chetavni chhe, kharid-vechan ni salah nathi. Paisa lai ne signal/salah aapvi hoy to SEBI registration (RA/IA) jaruri chhe.
 
+## Live News ane Market Eye (`live.html`)
+- `collector/live_feed.py`, workflow *Live news and Market Eye*: market na divase 9:00 thi 3:40 (be run: 9:00-12:20 ane 12:20-3:40, karan ke GitHub ek job 6 kalak thi vadhu nathi chalavtu).
+- **Market Eye**: dar 20 second e badha F&O stock na bhav (Angel One; na male to NSE). Navo Day High / Low, Week (chhella 5 divas), Month (21 divas), 52 Week High / Low, Open = High / Low, R1-R3 / S1-S3 pivot todyo te samay sathe `live_eye.json` ma.
+- **Company News**: dar minute NSE + BSE ni badhi corporate announcements (results, order, M&A, dividend, management, SEBI...) ane NSE bulk / block deals, `live_news.json` ma (3 divas). Market pachhi *News* run dar kalake update kare chhe.
+- Darek page par niche dabi baju **LIVE** button: Market Eye ane News nani window ma khule, khasedi ane moti-nani kari shakay.
+
 ## Sector Movement (`sector.html`)
 - Darek sector (BANK, IT, PHARMA... ane ALL = badha F&O sher, INDX = index) ni roj ni **average True Range %** (max(H−L, H−prev C, prev C−L)/C, gap sathe), average Chg %, |Chg| %, ketla vadhya / ghatya, 5D / 20D / 6M average.
 - Tarikh pasand karo to e divas nu sector table; sector par click karo to chart, e divas na sher ane roj no itihas.

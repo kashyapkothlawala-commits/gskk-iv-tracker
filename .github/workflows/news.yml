@@ -38,6 +38,22 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: python collector/fetch_news.py
+      # live corporate news (NSE + BSE announcements, bulk / block deals) outside market hours too;
+      # in market hours the Live workflow updates it every minute
+      - name: Live company news
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          LIVE_TEST: ${{ inputs.dry_run && '2' || '' }}
+          EYE_GAP: '15'
+          # Market Eye falls back to Angel One when NSE does not answer (test run only here)
+          ANGEL_API_KEY: ${{ inputs.dry_run && secrets.ANGEL_API_KEY || '' }}
+          ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
+          ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
+          ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
+        run: python collector/live_feed.py ${{ !inputs.dry_run && '--news-only' || '' }}
       - name: Upload to private storage
         if: ${{ !inputs.dry_run }}
         env:
