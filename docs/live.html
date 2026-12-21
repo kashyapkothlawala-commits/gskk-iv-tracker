@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live News &amp; Market Eye · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .lvgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;height:calc(100vh - 120px);min-height:480px}
+  .lvgrid>.card{display:flex;flex-direction:column;min-height:0}
+  .lvgrid h2{margin:0;font-size:15px;font-weight:800;padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+  .lvgrid h2 i{font-style:normal;font-size:10px;color:#fff;background:var(--down);border-radius:4px;padding:1px 5px;letter-spacing:.06em}
+  .lvgrid [data-live]{flex:1;min-height:0}
+  .note{font-size:12.5px;color:var(--mute);margin:10px 2px 0}
+  @media (max-width:1000px){.lvgrid{grid-template-columns:1fr;height:auto}.lvgrid>.card{height:75vh}}
+</style></head>
+<body>
+<header><div><h1 data-en="Live News &amp; Market Eye">લાઇવ ન્યૂઝ અને માર્કેટ આઈ</h1><div class="sub" data-en="New day / week / month / 52-week highs and lows of F&amp;O stocks as they happen, and every company filing on NSE and BSE">F&amp;O સ્ટોકના નવા દિવસ / વીક / મંથ / 52 વીક હાઈ-લો જે સમયે બને તે સમયે, અને NSE-BSE પર આવતી દરેક કંપની ફાઇલિંગ</div></div>
+<nav><a href="index.html">IV</a><a href="live.html" class="on">Live</a></nav></header>
+<main>
+<div class="lvgrid">
+  <section class="card"><h2><i>LIVE</i><span data-en="Market Eye">માર્કેટ આઈ</span></h2><div data-live="eye"></div></section>
+  <section class="card"><h2><i>LIVE</i><span data-en="Company News (NSE + BSE)">કંપની ન્યૂઝ (NSE + BSE)</span></h2><div data-live="news"></div></section>
+</div>
+<p class="note" data-en="Prices are checked every 20 seconds and filings every minute from 9:00 AM to 3:40 PM; after that the news is checked every hour. The LIVE button at the bottom left of every page opens this in a small window that you can move and resize. This is information, not a buy or sell advice.">ભાવ દર 20 સેકન્ડે અને ફાઇલિંગ દર મિનિટે, સવારે 9:00 થી 3:40 સુધી ચેક થાય છે; પછી ન્યૂઝ દર કલાકે. દરેક પેજ પર નીચે ડાબી બાજુ LIVE બટનથી આ નાની વિન્ડોમાં ખુલે, જે ખસેડી અને મોટી-નાની કરી શકાય. આ માહિતી છે, ખરીદ-વેચાણની સલાહ નથી.</p>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+</body></html>

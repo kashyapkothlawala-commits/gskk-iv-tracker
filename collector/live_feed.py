@@ -50,9 +50,9 @@ NSE_H = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
          'Accept': 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9',
          'Referer': 'https://www.nseindia.com/market-data/live-equity-market'}
 
-# event codes: bullish then bearish (the website has the names in English and Gujarati)
-BULL = ('DH', 'WH', 'MH', 'YH', 'OH', 'R1', 'R2', 'R3')
-BEAR = ('DL', 'WL', 'ML', 'YL', 'OL', 'S1', 'S2', 'S3')
+# event codes (the website has the names in English and Gujarati). OL = Open = Low (bullish), OH = Open = High (bearish)
+BULL = ('DH', 'WH', 'MH', 'YH', 'OL', 'R1', 'R2', 'R3')
+BEAR = ('DL', 'WL', 'ML', 'YL', 'OH', 'S1', 'S2', 'S3')
 
 
 def now_ist():
@@ -69,6 +69,7 @@ class Nse:
     def __init__(self):
         self.s = None
         self.ok_at = 0
+        self.last = None
 
     def fresh(self):
         self.s = requests.Session()
@@ -86,6 +87,7 @@ class Nse:
         for i in range(tries):
             try:
                 r = self.s.get(url, timeout=25)
+                self.last = r.status_code
                 if r.status_code == 200 and r.text.strip()[:1] in '[{':
                     return r.json()
             except (requests.RequestException, ValueError):
@@ -108,11 +110,14 @@ def nse_quotes(nse):
     """{symbol: (ltp, open, high, low, prev close)} of every F&O stock"""
     j = nse.json('https://www.nseindia.com/api/equity-stockIndices?index=SECURITIES%20IN%20F%26O')
     out = {}
-    for x in (j or {}).get('data') or []:
+    rows = (j or {}).get('data') or [] if isinstance(j, dict) else []
+    for x in rows:
         s = (x.get('symbol') or '').strip().upper()
         q = [num(x.get(k)) for k in ('lastPrice', 'open', 'dayHigh', 'dayLow', 'previousClose')]
-        if s and None not in q and q[0] > 0 and x.get('priority', 0) == 0:
+        if s and None not in q and q[0] > 0 and not x.get('priority'):
             out[s] = tuple(q)
+    if not out:
+        log('nse quotes empty:', type(j).__name__, nse.last, str(rows[:1])[:300] if rows else str(j)[:200])
     return out
 
 
@@ -439,11 +444,12 @@ class News:
                 for x in d:
                     self.items[x['id']] = x
         cut = (today - dt.timedelta(days=NEWS_DAYS)).isoformat()
-        self.items = {k: v for k, v in self.items.items() if v['t'] >= cut}
+        cut_z = today.isoformat()      # routine filings only for today
+        self.items = {k: v for k, v in self.items.items() if v['t'] >= (cut_z if v.get('z') else cut)}
         return len(self.items) - n0
 
     def dump(self, now):
-        items = sorted(self.items.values(), key=lambda x: x['t'], reverse=True)[:3000]
+        items = sorted(self.items.values(), key=lambda x: x['t'], reverse=True)[:2500]
         return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'ok': self.ok, 'items': items}
 
 

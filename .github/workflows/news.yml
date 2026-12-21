@@ -48,6 +48,11 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           LIVE_TEST: ${{ inputs.dry_run && '2' || '' }}
           EYE_GAP: '15'
+          # Market Eye falls back to Angel One when NSE does not answer (test run only here)
+          ANGEL_API_KEY: ${{ inputs.dry_run && secrets.ANGEL_API_KEY || '' }}
+          ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
+          ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
+          ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
         run: python collector/live_feed.py ${{ !inputs.dry_run && '--news-only' || '' }}
       - name: Upload to private storage
         if: ${{ !inputs.dry_run }}
