@@ -132,9 +132,11 @@ $('dl').onclick=()=>{const c=cols();saveCSV('zigzag_'+(mode==='L'?'long':'short'
 
 drawWin();drawMode();
 tb=table($('t'),cols(),[],{sort:'sc',dir:-1,click:s=>open(s)});
-getJSON('data/zigzag.json').then(d=>{raw=d.rows;
+function load(first){return getJSON('data/zigzag.json').then(d=>{raw=d.rows;
   $('upd').textContent=raw.length?L('Last day: ','છેલ્લો દિવસ: ')+dmy(d.last)+' · '+raw.length+L(' scripts',' સ્ક્રિપ્ટ')+' · '+L('updated ','અપડેટ ')+dmy(d.built.slice(0,10))+' '+d.built.slice(11):L('No price data yet','ભાવનો ડેટા હજુ આવ્યો નથી');
-  calc();const h=decodeURIComponent(location.hash.slice(1));if(h)open(h)}).catch(()=>{$('upd').textContent=L('Zigzag data not built yet: it is made after the next daily run.','ઝિગઝેગ ડેટા હજુ બન્યો નથી: આગલા ડેઇલી રન પછી બનશે.')});
+  calc();const h=decodeURIComponent(location.hash.slice(1));if(first&&h)open(h)}).catch(()=>{if(first)$('upd').textContent=L('Zigzag data not built yet: it is made after the next daily run.','ઝિગઝેગ ડેટા હજુ બન્યો નથી: આગલા ડેઇલી રન પછી બનશે.')})}
+// new data while the page is open: scores update in place (calc keeps the open popup), filters and sort stay
+load(1);window.onNewData=()=>load();
 
 function open(s,quiet){const r=all.find(x=>x.s===s);if(!r)return;cur=s;history.replaceState(null,'','#'+encodeURIComponent(s));const was=$('pop').classList.contains('open');$('pop').classList.add('open');document.body.style.overflow='hidden';
   const stp=+$('stp').value||1.5;

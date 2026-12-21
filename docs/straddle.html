@@ -37,7 +37,7 @@ const cols=[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['p',L('Pri
   ['c',L('Change','ફેરફાર'),sgn],['cp',L('Change %','ફેરફાર %'),v=>v==null?'':sgn(v)+'%'],['pp',L('vs Prev %','ગઈકાલ સામે %'),v=>v==null?'':sgn(v)+'%'],
   ['sp',L('% of price','ભાવના %'),f,'',L('Straddle as % of price = move priced in till expiry','સ્ટ્રેડલ ભાવના કેટલા % = એક્સપાયરી સુધીનો અંદાજિત મૂવ')],
   ['lo',L('Range low','રેન્જ નીચે'),f],['hi',L('Range high','રેન્જ ઉપર'),f],['iv','IV',f]];
-getJSON('data/latest.json').then(d=>{
+function load(first){return getJSON('data/latest.json').then(d=>{
   all=d.rows.filter(r=>r.st&&Object.keys(r.st).length).map(r=>{
     const ks=SLOTS.filter(s=>r.st[s]!=null),o=r.st[ks[0]],n=r.st[ks.at(-1)];
     const pk=SLOTS.filter(s=>r.px&&r.px[s]!=null),p=pk.length?r.px[pk.at(-1)]:null;
@@ -45,14 +45,17 @@ getJSON('data/latest.json').then(d=>{
       sp:p?Math.round(n/p*1000)/10:null,lo:p?Math.round((p-n)*100)/100:null,hi:p?Math.round((p+n)*100)/100:null,iv:r.iv}});
   $('upd').textContent=L('Updated: ','અપડેટ: ')+dmy(d.updated)+' '+(d.updated||'').slice(11)+' · '+all.length+L(' scripts',' સ્ક્રિપ્ટ');
   if(!all.length)$('t').innerHTML='<tr><td class="l mute">'+L('No straddle data yet. It fills in from the next market slot.','હજુ સ્ટ્રેડલ ડેટા નથી. આગલા માર્કેટ સ્લોટથી ભરાશે.')+'</td></tr>';
-  else{tb=table($('t'),cols,all,{sort:'s',dir:1,click:open});filt()}
-  const h=decodeURIComponent(location.hash.slice(1));open(h&&all.some(r=>r.s===h)?h:(all.find(r=>r.s==='NIFTY')||all[0]||{}).s)});
+  else if(!tb){tb=table($('t'),cols,all,{sort:'s',dir:1,click:open});filt()}else filt();
+  if(!first&&cur&&all.some(r=>r.s===cur.symbol)){open(cur.symbol,1);return}
+  const h=decodeURIComponent(location.hash.slice(1));open(h&&all.some(r=>r.s===h)?h:(all.find(r=>r.s==='NIFTY')||all[0]||{}).s)})}
+// new data while the page is open: table and chart update in place, the chosen script and range stay
+load(1);window.onNewData=()=>load();
 function filt(){if(!tb)return;const q=$('q').value.toUpperCase(),fs=$('fs').value;
   tb.set(all.filter(r=>r.s.includes(q)&&(!fs||(fs==='dn'?r.c<0:r.c>0))))}
 $('q').oninput=filt;$('fs').onchange=filt;
 $('dl').onclick=()=>saveCSV('straddle.csv',[cols.map(c=>c[1])].concat(all.map(r=>cols.map(c=>r[c[0]]))));
-function open(s){if(!s)return;
-  getJSON('data/sym/'+safe(s)+'.json').then(d=>{cur=d;location.hash=s;$('panel').style.display='block';
+function open(s,quiet){if(!s)return;
+  getJSON('data/sym/'+safe(s)+'.json').then(d=>{cur=d;if(!quiet)location.hash=s;$('panel').style.display='block';
     const r=all.find(x=>x.s===s)||{};
     $('pt').textContent=s+L(' · ATM straddle',' · ATM સ્ટ્રેડલ');
     $('pi').textContent=(d.st||[]).length+L(' readings',' રીડિંગ્સ');
