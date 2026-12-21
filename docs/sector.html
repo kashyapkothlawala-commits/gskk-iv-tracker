@@ -51,7 +51,8 @@
 <script src="common.js"></script>
 <script>
 // v[sector][i] = [count, rng, |chg|, chg, up, down] for days[i]
-let D,di,sel=null,secData=null,period='6M',gN=20,met=1;
+let D,di,sel=null,secData=null,period='6M',gN=20,met=1,expOnly=localStorage.secExp==='1';
+const PD=p=>PER[p==='TODAY'?'1M':p];   // Today: chart and history of the last month, IV high / low of today
 const NAME={ALL:L('ALL F&O stocks','બધા F&O શેર'),INDX:L('Indices','ઇન્ડેક્સ'),OTHER:L('Other','અન્ય')};
 const nm=k=>NAME[k]||k;
 const sf=s=>s.replace(/[^A-Z0-9_-]/g,'_');
@@ -130,22 +131,28 @@ function openScript(s){const x=LR[s],t=LT[s]||{},live=x&&LVD&&x.s;
   $('xn').innerHTML=L('ATM IV = average of the call and put IV of the ATM strike (the strike that really trades). Call / Put IV fill from the next hourly reading. ','ATM IV = ATM સ્ટ્રાઇકની કોલ અને પુટ IV ની સરેરાશ (જે સ્ટ્રાઇક ખરેખર ટ્રેડ થાય છે). કોલ / પુટ IV આવતી કલાકની રીડિંગથી આવશે. ')+
     `<a href="index.html#${encodeURIComponent(s)}">${L('IV chart','IV ચાર્ટ')}</a> · <a href="movement.html#${encodeURIComponent(s)}">${L('Movement','મૂવમેન્ટ')}</a>`;
   openPop('xpop')}
-$('per').onclick=e=>{const p=e.target.dataset.p;if(p&&secData){period=p;showSec()}};
+$('per').onclick=e=>{const p=e.target.dataset.p;if(p&&secData){period=p;showSec()}if(e.target.id==='expo'){expOnly=e.target.checked;localStorage.secExp=expOnly?'1':'0';drawMembers()}};
 function showSec(){const d=secData,k=d.k;
-  const from=new Date(Date.now()-PER[period]*864e5).toISOString().slice(0,10);
-  $('per').innerHTML=Object.keys(PER).map(p=>`<button data-p="${p}" class="${p===period?'on':''}">${p}</button>`).join('');
+  const from=new Date(Date.now()-PD(period)*864e5).toISOString().slice(0,10);
+  $('per').innerHTML=['TODAY',...Object.keys(PER)].map(p=>`<button data-p="${p}" class="${p===period?'on':''}">${p==='TODAY'?L('Today','આજ'):p}</button>`).join('')+
+    `<label class="sub" style="display:inline-flex;gap:5px;align-items:center;margin-left:6px" title="${L('IV High / Low only from days within 15 days before a monthly expiry, in the selected period','પસંદ કરેલા સમયમાં ફક્ત મહિનાની એક્સપાયરીના 15 દિવસ પહેલાના દિવસોની IV હાઇ / લો')}"><input type="checkbox" id="expo" ${expOnly?'checked':''}> ${L('Expiry 15D','એક્સપાયરી 15 દિવસ')}</label>`;
   const rows=d.d.filter(r=>r[0]>=from).map(r=>({dd:r[0],n:r[1],rng:r[2],ac:r[3],chg:r[4],ud:r[5]+' / '+r[6]}));
   $('pt').textContent=nm(k)+' · '+d.members.length+L(' scripts',' શેર');
   $('pi').textContent=d.members.join(', ');
   $('pspan').textContent=L('Data from ','ડેટા: ')+dmy(d.d[0][0])+L(' to ',' થી ')+dmy(d.d.at(-1)[0])+L('',' સુધી')+' · '+d.d.length+L(' trading days',' ટ્રેડિંગ દિવસ')+' · '+L('Avg range in this period: ','આ સમયની સરેરાશ રેન્જ: ')+f(avg(rows.map(r=>r.rng)))+'%';
   const obj={};rows.forEach(r=>obj[r.dd]=r.chg<0?-r.rng:r.rng);
-  bars($('rbar'),obj,{h:170,greenUp:true,unit:'%',lab:x=>PER[period]>400?x.slice(5,7)+'/'+x.slice(2,4):x.slice(8)+'/'+x.slice(5,7)});
+  bars($('rbar'),obj,{h:170,greenUp:true,unit:'%',lab:x=>PD(period)>400?x.slice(5,7)+'/'+x.slice(2,4):x.slice(8)+'/'+x.slice(5,7)});
   table($('hist'),[['dd',L('Date','તારીખ'),dmy,'l'],['n',L('Scripts','શેર'),null],['rng',L('Avg Range %','સરેરાશ રેન્જ %'),f],['chg',L('Avg Chg %','સરેરાશ Chg %'),sgn],['ac','|Chg| %',f],['ud',L('Up / Down','વધ્યા / ઘટ્યા'),null]],rows,{sort:'dd',dir:-1});
   drawMembers()}
+// monthly expiry: last Thursday, last Tuesday from September 2025 (same rule as build_summary.py)
+function mExp(y,m){const wd=(y<2025||(y===2025&&m<9))?4:2;const d=new Date(Date.UTC(y,m,0));while(d.getUTCDay()!==wd)d.setUTCDate(d.getUTCDate()-1);return d}
+function inExp(s){const d=new Date(s+'T00:00:00Z');let e=mExp(d.getUTCFullYear(),d.getUTCMonth()+1);if(e<d)e=mExp(d.getUTCFullYear()+(d.getUTCMonth()===11),(d.getUTCMonth()+1)%12+1);return (e-d)/864e5<=15}
 function drawMembers(){const d=secData,day=D.days[di],m=(d.m||{})[day]||[];
   // live price and today's IV next to each script when the day shown is the live / latest day
   const lv=LV&&LV.t.slice(0,10)===day,n2=v=>v==null?'–':(+v).toFixed(2);
-  const rows=m.map(x=>{const r=lv?LR[x[0]]||{}:{};return {s:x[0],rng:x[1],chg:x[2],c:r.c,ch:r.c!=null&&r.pc?r.c-r.pc:null,ce:r.ce,pe:r.pe,ivh:r.ivh,ivl:r.ivl,iv:r.iv}});
+  const pr=r=>{if(period==='TODAY')return expOnly&&!inExp(day)?[null,null]:[r.ivh,r.ivl];const a=(r.ivr||{})[period];return a?(expOnly?[a[2],a[3]]:[a[0],a[1]]):[null,null]};
+  const rows=m.map(x=>{const r=lv?LR[x[0]]||{}:{},[ivh,ivl]=pr(r);return {s:x[0],rng:x[1],chg:x[2],c:r.c,ch:r.c!=null&&r.pc?r.c-r.pc:null,ce:r.ce,pe:r.pe,ivh,ivl,iv:r.iv}});
+  const pl=(period==='TODAY'?L('today','આજ'):period)+(expOnly?' · '+L('exp 15D','એક્સ. 15D'):'');
   const up=m.filter(x=>x[2]>0).length,dn=m.filter(x=>x[2]<0).length;
   $('mt').innerHTML=L('Scripts on ','શેર, તારીખ ')+dmy(day)+(lv&&day===LVD?' · <b class="up">LIVE '+LV.t.slice(11)+'</b>':'')+(m.length?` · <b class="up">▲ ${up}</b> <b class="down">▼ ${dn}</b>`:'')+(d.k==='ALL'?L(' (see the Movement page for every stock)',' (બધા શેર માટે Movement પેજ જુઓ)'):'');
   const cg=v=>v==null?'–':`<span class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${(+v).toFixed(2)}</span>`;
@@ -153,7 +160,7 @@ function drawMembers(){const d=secData,day=D.days[di],m=(d.m||{})[day]||[];
   if(lv)cols.push(['c','LTP',n2,'',L('Live price at the latest hourly reading','છેલ્લી કલાકની રીડિંગ વખતનો લાઇવ ભાવ')],['ch','Chg',cg,'',L('Price change in ₹ from the previous close','આગલા ક્લોઝથી ભાવનો ફેરફાર ₹ માં')]);
   cols.push(['chg','Chg %',sgn,'',L('Price change % from the previous close','આગલા ક્લોઝથી ભાવનો ફેરફાર %')],['rng','Range %',f,'',L('True Range % of the day (with the gap)','દિવસની True Range % (ગેપ સાથે)')]);
   if(lv)cols.push(['iv','ATM IV',n2],['ce','CE IV',v=>`<span style="color:#3b82f6;font-weight:700">${n2(v)}</span>`,'',L('Call IV of the ATM strike','ATM સ્ટ્રાઇકની કોલ IV')],['pe','PE IV',v=>`<span style="color:#c026d3;font-weight:700">${n2(v)}</span>`,'',L('Put IV of the ATM strike','ATM સ્ટ્રાઇકની પુટ IV')],
-    ['ivh',L('IV High','IV હાઇ'),n2,'',L('Today\'s highest ATM IV (hourly readings)','આજની સૌથી વધુ ATM IV (કલાકની રીડિંગ)')],['ivl',L('IV Low','IV લો'),n2,'',L('Today\'s lowest ATM IV (hourly readings)','આજની સૌથી ઓછી ATM IV (કલાકની રીડિંગ)')]);
+    ['ivh',L('IV High','IV હાઇ')+` <small>${pl}</small>`,n2,'',L('Highest ATM IV in the period chosen above (Today = hourly readings of today). With Expiry 15D: only days within 15 days before a monthly expiry. Typing slips and not-liquid readings are left out.','ઉપર પસંદ કરેલા સમયની સૌથી વધુ ATM IV (આજ = આજની કલાકની રીડિંગ). એક્સપાયરી 15D સાથે: ફક્ત મહિનાની એક્સપાયરીના 15 દિવસ પહેલાના દિવસો. ખોટી / ઇલિક્વિડ રીડિંગ ગણાતી નથી.')],['ivl',L('IV Low','IV લો')+` <small>${pl}</small>`,n2,'',L('Lowest ATM IV in the period chosen above (same rules as IV High).','ઉપર પસંદ કરેલા સમયની સૌથી ઓછી ATM IV (IV હાઇ જેવા જ નિયમ).')]);
   table($('mem'),cols,rows,{sort:'chg',dir:-1,click:openScript})}
 const csvDay=()=>[[ 'Date','Sector','Scripts traded','Scripts in sector','Avg Range %','Avg Chg %','Avg |Chg| %','Up / Down','Avg 5D','Avg 20D','Avg 6M','Day / 20D']]
   .concat(rowsFor(di).map(r=>[D.days[di],r.s,r.cnt,r.n,r.rng,r.chg,r.ac,r.ud,r.r5&&r.r5.toFixed(2),r.r20&&r.r20.toFixed(2),r.r6m&&r.r6m.toFixed(2),r.ratio&&r.ratio.toFixed(2)]));
