@@ -34,7 +34,7 @@ async function fetchLive(f){await ready;const t=await netText('data/'+f);return 
 const css=`
 .lv-wrap{display:flex;flex-direction:column;min-height:0;height:100%}
 .lv-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--soft)}
-.lv-bar input,.lv-bar select{padding:4px 8px;font-size:13px}.lv-bar input[type=search]{flex:1;min-width:120px}
+.lv-bar input,.lv-bar select{padding:4px 8px;font-size:13px}.lv-bar input[type=search]{flex:1;min-width:170px}
 .lv-bar label{font-size:12.5px;display:flex;gap:4px;align-items:center;white-space:nowrap;color:var(--mute);font-weight:600}
 .lv-tabs{display:flex;gap:4px;overflow-x:auto;padding:6px 10px;border-bottom:1px solid var(--line);scrollbar-width:thin}
 .lv-tabs button{padding:3px 10px;font-size:12.5px;border-radius:14px;white-space:nowrap;font-weight:600}
@@ -50,6 +50,19 @@ const css=`
 .lv-n .h a.co{font-weight:800;color:var(--acc);text-decoration:underline;margin-right:5px}
 .lv-n .h .pc{font-weight:800;margin-right:6px;font-size:12.5px}
 .lv-n .fo{font-size:10px;font-weight:800;border:1px solid var(--line);border-radius:5px;padding:0 4px;color:var(--ink)}
+.lv-n.pos{box-shadow:inset 4px 0 0 var(--up)}.lv-n.neg{box-shadow:inset 4px 0 0 var(--down)}
+.lv-n .im{display:inline-block;font-size:11.5px;font-weight:800;border-radius:6px;padding:0 6px;margin-right:6px;vertical-align:1px}
+.lv-n .im.pos,.lvf .im.pos{color:var(--up);background:color-mix(in srgb,var(--up) 13%,var(--card))}.lv-n .im.neg,.lvf .im.neg{color:var(--down);background:color-mix(in srgb,var(--down) 13%,var(--card))}
+.lv-n .sx{font-size:11.5px;color:var(--mute);margin-top:3px;font-weight:600}.lv-n .sx b{color:var(--ink)}
+#lvFlash{position:fixed;left:16px;bottom:62px;z-index:41;display:flex;flex-direction:column;gap:8px;width:min(400px,calc(100vw - 32px))}
+body.app #lvFlash{left:228px}
+@media (max-width:860px){body.app #lvFlash{left:12px}}
+.lvf{background:var(--card);border:2px solid var(--warn);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:9px 12px;font-size:13px;cursor:pointer;animation:lvin .3s ease-out}
+.lvf.pos{border-color:var(--up)}.lvf.neg{border-color:var(--down)}
+.lvf .t{display:flex;gap:6px;align-items:center;font-weight:800;font-size:12px;color:var(--mute)}.lvf .t b{color:var(--ink);font-size:14px}.lvf .t .x{margin-left:auto;border:0;background:none;padding:0 4px;font-size:14px}
+.lvf .im{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:0 6px}
+.lvf .h{margin-top:3px;font-weight:600;line-height:1.4}.lvf .sx{font-size:11.5px;color:var(--mute);margin-top:2px}
+@keyframes lvin{from{transform:translateY(12px);opacity:0}}
 .lv-new{animation:lvflash 2.5s ease-out}
 @keyframes lvflash{from{background:color-mix(in srgb,var(--warn) 30%,var(--card))}to{background:transparent}}
 .lv-st{font-size:11.5px;color:var(--mute);padding:5px 10px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
@@ -87,7 +100,7 @@ body.app #lvBtn{left:228px}
 @media (max-width:700px){.lv-win{left:0!important;right:0;top:auto!important;bottom:0;width:100vw!important;height:70vh!important;border-radius:12px 12px 0 0;resize:none}}
 `;
 const sty=document.createElement('style');sty.textContent=css;document.head.appendChild(sty);
-fetch('segments.csv').then(r=>r.ok?r.text():'').then(t=>{t.trim().split('\n').slice(1).forEach(l=>{const [s,g]=l.trim().split(',');if(s&&g)SEG[s]=g});
+fetch('segments.csv').then(r=>r.ok?r.text():'').then(t=>{t.trim().split('\n').slice(1).forEach(l=>{const [s,g]=l.trim().split(',');if(s&&g)SEG[s]=g});IMC=new WeakMap();drawNews();
   document.querySelectorAll('.lv-grp').forEach(fillGroups)}).catch(()=>{});
 function fillGroups(sel){const gs=[...new Set(Object.values(SEG))].filter(g=>g!=='INDICES').sort();
   sel.innerHTML=`<option value="">${L('All F&O stocks','બધા F&O સ્ટોક')}</option>`+gs.map(g=>`<option${g===st.grp?' selected':''}>${esc(g)}</option>`).join('')}
@@ -140,27 +153,59 @@ function status(t,staleMin){if(!t)return '<span><span class="dot off"></span>'+L
   const d=new Date(t.replace(' ','T')+'+05:30'),age=(Date.now()-d)/6e4,now=istNow(),m=now.getHours()*60+now.getMinutes(),open=now.getDay()>0&&now.getDay()<6&&m>=555&&m<=930;
   const live=age<staleMin/10+1.5;
   return `<span><span class="dot${live?'':' off'}"></span>${live?L('LIVE','લાઇવ'):open&&age>3?L('Waiting for the next update','આગલા અપડેટની રાહ'):L('Market closed','માર્કેટ બંધ')} · ${L('updated','અપડેટ')} ${dmy(t.slice(0,10))} ${t.slice(11,19)}</span>`}
+// ---------------- news impact: positive / negative, and which stocks and sector it touches
+// Word rules on the headline and filing type (no AI, no guess about results numbers: a result filing alone is neutral).
+const POS=[[/\b(bag|bags|bagged|wins?|won|secures?|secured|receives?|received|gets?)\b.{0,40}\b(order|contract|project|award|loa)s?\b|\b(order|contract)s? (worth|win|inflow|book)|letter of award|work order|purchase order/i,['Order win','ઓર્ડર મળ્યો']],
+  [/\b(net )?profit\b.{0,25}\b(rise|rises|rose|up|jump|jumps|surge|surges|grow|grows|soar|soars|doubles?|higher)|\b(revenue|sales|income|ebitda)\b.{0,25}\b(rise|rises|rose|up|jump|surge|grow|higher|record)|record (high|profit|revenue|sales)|beats? estimates/i,['Profit / sales up','નફો / વેચાણ વધ્યું']],
+  [/\bdividend\b|\bbonus\b|buy.?back|stock split|sub-division/i,['Dividend / bonus / buyback','ડિવિડન્ડ / બોનસ / બાયબેક']],
+  [/usfda (approval|nod)|\b(approval|nod) (from|by) (usfda|dcgi|cdsco|sebi|rbi|nhai)|establishment inspection report|\beir\b|zero observation|clean chit|favourable (order|ruling)|wins? (case|arbitration)/i,['Approval / relief','મંજૂરી / રાહત']],
+  [/upgrade[sd]?\b|raises? (target|guidance|stake)|increases? stake|acquires? stake|promoter.{0,20}(buy|bought|acquire|increase)|(bulk|block) deal: .{0,80} bought/i,['Upgrade / stake buying','અપગ્રેડ / હિસ્સો ખરીદી']],
+  [/capacity (addition|expansion)|commission(s|ed|ing)\b|expansion|new plant|launch(es|ed)?\b|partnership|tie.?up|\bmou\b|joint venture|signs? .{0,30}(agreement|deal|ppa)|power purchase/i,['Expansion / new business','વિસ્તરણ / નવો ધંધો']]];
+const NEG=[[/\b(net )?loss\b|profit\b.{0,25}\b(fall|falls|fell|drop|drops|decline|declines|down|slump|plunge|lower)|\b(revenue|sales|income|ebitda)\b.{0,25}\b(fall|fell|drop|decline|down|lower)|misses? estimates|weak (quarter|results|guidance)|lowers? guidance/i,['Profit / sales down','નફો / વેચાણ ઘટ્યું']],
+  [/penalt(y|ies)|\bfined?\b|show.?cause|\braid|search (and|&) seizure|income tax search|\bfraud|\bprobe|investigation|sebi (order|bans?)|\bban(s|ned)?\b|suspension|tax demand|gst demand|demand notice|\barrest/i,['Penalty / probe / demand','દંડ / તપાસ / માંગણી']],
+  [/warning letter|form 483|\b483\b|import alert|observations?\b.{0,20}(usfda|fda)|official action indicated|\boai\b|recall/i,['USFDA warning / observations','USFDA ચેતવણી / ઓબ્ઝર્વેશન']],
+  [/\bdefault|insolvency|\bnclt\b|winding up|downgrade[sd]?\b|rating (cut|lowered)|outlook (negative|revised to negative)/i,['Default / downgrade','ડિફોલ્ટ / ડાઉનગ્રેડ']],
+  [/(resign|resignation|cessation|steps? down|quits?).{0,60}\b(ceo|cfo|md|managing director|auditor|chairman|whole.?time director)|\b(ceo|cfo|md|auditor|chairman)\b.{0,40}(resign|resignation|cessation|steps? down|quits?)/i,['Top management / auditor exit','ટોપ મેનેજમેન્ટ / ઓડિટર રાજીનામું']],
+  [/pledge(d)? (shares|of shares)|invocation of pledge|promoter.{0,20}(sell|sold|offload|stake sale)|stake sale|(bulk|block) deal: .{0,80} sold/i,['Pledge / stake selling','ગીરવે / હિસ્સો વેચાણ']],
+  [/\bfire\b|explosion|accident|\bstrike\b|lock.?out|shut.?down|plant closure|cyber.?attack|ransomware/i,['Fire / strike / shutdown','આગ / હડતાળ / બંધ']]];
+let IMC=new WeakMap();
+function impact(x){if(IMC.has(x))return IMC.get(x);const t=(x.h||'')+' '+(x.sub||'');let p=null,n=null;
+  for(const [rx,w] of POS)if(rx.test(t)){p=w;break}
+  for(const [rx,w] of NEG)if(rx.test(t)){n=w;break}
+  const v=p&&!n?1:n&&!p?-1:0;
+  // stocks the news names, and other F&O stocks of the same sector that can move with it
+  const syms=(x.ss&&x.ss.length?x.ss:x.s?[x.s]:[]).filter(Boolean),sec=[...new Set(syms.map(s=>SEG[s]).filter(g=>g&&g!=='INDICES'))];
+  const peers=sec.length?Object.keys(SEG).filter(s=>SEG[s]===sec[0]&&!syms.includes(s)).slice(0,6):[];
+  const r={v,why:v>0?p:v<0?n:null,syms,sec,peers};IMC.set(x,r);return r}
+const imTag=m=>m.v?`<span class="im ${m.v>0?'pos':'neg'}" title="${esc(L(...m.why))}">${m.v>0?'▲ '+L('Positive','પોઝિટિવ'):'▼ '+L('Negative','નેગેટિવ')}: ${esc(L(...m.why))}</span>`:'';
+const imLine=m=>m.sec.length?`<div class="sx">${L('Sector','સેક્ટર')}: <b>${esc(m.sec.join(', '))}</b>${m.syms.length>1?' · '+L('Stocks','સ્ટોક')+': '+m.syms.map(esc).join(', '):''}${m.peers.length?' · '+L('May also move','આ પણ હાલી શકે')+': '+m.peers.map(esc).join(', '):''}</div>`:'';
 // ---------------- Live News
 function newsPane(el){
   el.innerHTML=`<div class="lv-wrap"><div class="lv-bar"><input type="search" class="lv-q" placeholder="${L('Search company or news…','કંપની કે ન્યૂઝ શોધો…')}">
     <label title="${L('Only F&O stocks','ફક્ત F&O સ્ટોક')}"><input type="checkbox" class="lv-fo"${st.fo?' checked':''}>F&amp;O</label>
-    <label title="${L('Hide routine filings: trading window, newspaper ads, share certificates, ESOP …','રૂટિન ફાઇલિંગ છુપાવો: ટ્રેડિંગ વિન્ડો, છાપાની જાહેરાત, શેર સર્ટિફિકેટ, ESOP …')}"><input type="checkbox" class="lv-hide"${st.hide?' checked':''}>${L('Hide routine','રૂટિન છુપાવો')}</label></div>
+    <label title="${L('Hide routine filings: trading window, newspaper ads, share certificates, ESOP …','રૂટિન ફાઇલિંગ છુપાવો: ટ્રેડિંગ વિન્ડો, છાપાની જાહેરાત, શેર સર્ટિફિકેટ, ESOP …')}"><input type="checkbox" class="lv-hide"${st.hide?' checked':''}>${L('Hide routine','રૂટિન છુપાવો')}</label>
+    <select class="lv-im" title="${L('Positive / negative news','પોઝિટિવ / નેગેટિવ ન્યૂઝ')}"><option value="">${L('All news','બધા ન્યૂઝ')}</option><option value="1">▲ ${L('Positive','પોઝિટિવ')}</option><option value="-1">▼ ${L('Negative','નેગેટિવ')}</option><option value="x">▲▼ ${L('Positive or negative','પોઝિટિવ કે નેગેટિવ')}</option></select>
+    <label title="${L('Pop-up on every page when important F&O news comes (positive / negative, result, order, deal)','મહત્વના F&O ન્યૂઝ આવે ત્યારે દરેક પેજ પર પોપ-અપ (પોઝિટિવ / નેગેટિવ, રિઝલ્ટ, ઓર્ડર, ડીલ)')}"><input type="checkbox" class="lv-fl"${st.flash!==false?' checked':''}>⚡ ${L('Flash','ફ્લેશ')}</label></div>
     <div class="lv-tabs"></div><div class="lv-list"></div><div class="lv-st"></div></div>`;
   el.querySelector('.lv-q').oninput=drawNews;
   el.querySelector('.lv-fo').onchange=e=>{st.fo=e.target.checked;save();drawNews()};
   el.querySelector('.lv-hide').onchange=e=>{st.hide=e.target.checked;save();drawNews()};
+  const im=el.querySelector('.lv-im');im.value=st.im||'';im.onchange=()=>{st.im=im.value;save();drawNews()};
+  el.querySelector('.lv-fl').onchange=e=>{st.flash=e.target.checked;save()};
   el.querySelector('.lv-tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.tab=b.dataset.t;save();drawNews()};
   drawNews();
 }
 function allNews(){const out=(NEWS&&NEWS.items||[]).map(x=>x);
   // general market headlines from the news run (RSS: ET, Moneycontrol, Mint …)
-  (MKT&&MKT.news||[]).forEach((n,i)=>out.push({id:'M'+i+n.ts,t:(n.ts||'')+':00',s:(n.syms||[])[0]||'',n:'',h:n.t,c:'mkt',src:n.src,u:n.link,z:0,fo:(n.syms||[]).length?1:0,mk:1,lvl:n.lvl}));
+  (MKT&&MKT.news||[]).forEach((n,i)=>out.push({id:'M'+i+n.ts,t:(n.ts||'')+':00',s:(n.syms||[])[0]||'',n:'',h:n.t,c:'mkt',src:n.src,u:n.link,z:0,fo:(n.syms||[]).length?1:0,mk:1,lvl:n.lvl,ss:n.syms||[]}));
   return out.filter(x=>x.t).sort((a,b)=>a.t<b.t?1:-1)}
 function drawNews(){document.querySelectorAll('[data-live=news]').forEach(el=>{const box=el.querySelector('.lv-list');if(!box)return;
   const stl=el.querySelector('.lv-st'),tabs=el.querySelector('.lv-tabs');
   if(!NEWS&&!MKT){box.innerHTML=`<div class="lv-empty">${L('Loading…','લોડ થાય છે…')}</div>`;return}
   const q=(el.querySelector('.lv-q').value||'').trim().toLowerCase(),items=allNews();
-  const base=items.filter(x=>(!st.hide||!x.z)&&(!st.fo||x.fo)&&(!q||(x.s+' '+x.n+' '+x.h+' '+(x.sub||'')).toLowerCase().includes(q)));
+  const imf=st.im||'';
+  const base=items.filter(x=>(!st.hide||!x.z)&&(!st.fo||x.fo)&&(!q||(x.s+' '+x.n+' '+x.h+' '+(x.sub||'')).toLowerCase().includes(q))&&
+    (!imf||(imf==='x'?impact(x).v!==0:impact(x).v===+imf)));
   const cnt={all:base.filter(x=>!x.mk).length};base.forEach(x=>cnt[x.c]=(cnt[x.c]||0)+1);
   tabs.innerHTML=TABS.map(t=>`<button type="button" data-t="${t}" class="${st.tab===t?'on':''}">${t==='all'?L('All filings','બધી ફાઇલિંગ'):L(...CAT[t])}<b>${cnt[t]||0}</b></button>`).join('');
   const list=base.filter(x=>st.tab==='all'?!x.mk:x.c===st.tab).slice(0,400);
@@ -168,8 +213,9 @@ function drawNews(){document.querySelectorAll('[data-live=news]').forEach(el=>{c
   box.innerHTML=list.length?list.map(x=>{const p=x.s&&q2[x.s],pc=p&&p[1]!=null?`<span class="pc ${p[1]>0?'up':p[1]<0?'down':'mute'}">(${p[1]>0?'+':''}${p[1].toFixed(2)}%)</span>`:'';
     const nm=x.mk?(x.s?`<a class="co">${esc(x.s)}</a>`:''):`<a class="co" ${x.u?`href="${esc(x.u)}" target="_blank" rel="noopener"`:''} title="${esc(x.n)}">${esc(x.s||x.n)}</a>`;
     const head=x.mk?`<a href="${esc(x.u)}" target="_blank" rel="noopener" style="color:var(--ink);text-decoration:none">${esc(x.h)}</a>`:esc(x.h);
-    return `<div class="lv-n${seenNews&&!seenNews.has(x.id)?' lv-new':''}"><div class="m"><span>${ago(x.t)}</span>|<span class="c ${x.c}">${L(...(CAT[x.c]||CAT.oth))}</span>${x.sub&&!x.mk?`<span title="${esc(x.sub)}">${esc(x.sub.slice(0,60))}</span>`:''}<span>· ${esc(x.src)}</span>${x.fo&&!x.mk?'<span class="fo">F&amp;O</span>':''}${x.u&&!x.mk?`<a href="${esc(x.u)}" target="_blank" rel="noopener">PDF</a>`:''}</div>
-      <div class="h">${nm}${pc}${head}</div></div>`}).join('')
+    const m=impact(x);
+    return `<div class="lv-n${m.v>0?' pos':m.v<0?' neg':''}${seenNews&&!seenNews.has(x.id)?' lv-new':''}"><div class="m"><span>${ago(x.t)}</span>|<span class="c ${x.c}">${L(...(CAT[x.c]||CAT.oth))}</span>${x.sub&&!x.mk?`<span title="${esc(x.sub)}">${esc(x.sub.slice(0,60))}</span>`:''}<span>· ${esc(x.src)}</span>${x.fo&&!x.mk?'<span class="fo">F&amp;O</span>':''}${x.u&&!x.mk?`<a href="${esc(x.u)}" target="_blank" rel="noopener">PDF</a>`:''}</div>
+      <div class="h">${nm}${pc}${imTag(m)}${head}</div>${imLine(m)}</div>`}).join('')
     :`<div class="lv-empty">${L('Nothing here for this choice.','આ પસંદગીમાં કંઈ નથી.')}</div>`;
   const ok=NEWS&&NEWS.ok||{};
   stl.innerHTML=status(NEWS&&NEWS.t,60)+`<span>NSE ${ok.nse?ok.nse.slice(11):'-'} · BSE ${ok.bse?ok.bse.slice(11):'-'} · ${L('Deals','ડીલ')} ${ok.deals?ok.deals.slice(11):'-'}</span>`})}
@@ -241,6 +287,27 @@ function openWin(){let w=document.getElementById('lvWin');if(w){w.remove();st.op
   h.addEventListener('pointerup',()=>{if(!drag)return;drag=false;st.x=w.offsetLeft;st.y=w.offsetTop;save()});
   new ResizeObserver(()=>{if(w.offsetWidth>100){st.w=w.offsetWidth;st.h=w.offsetHeight;save()}}).observe(w);
   start()}
+// ---------------- flash: important F&O news pops up on every page (only the small 5-minute news file is
+// read, every 90 s while the tab is visible in market hours, every 10 min after)
+const FLASH_KEY='lvFlashSeen';
+function flashWorthy(x){if(!x.fo||x.z||!x.s)return false;const m=impact(x);return m.v!==0||['res','ord','deal','blk'].includes(x.c)}
+function showFlash(x){if(st.flash===false)return;let box=document.getElementById('lvFlash');
+  if(!box){box=document.createElement('div');box.id='lvFlash';document.body.appendChild(box)}
+  const m=impact(x),el=document.createElement('div');el.className='lvf'+(m.v>0?' pos':m.v<0?' neg':'');
+  el.innerHTML=`<div class="t">⚡ <b>${esc(x.s)}</b>${imTag(m)}<span>${L(...(CAT[x.c]||CAT.oth))}</span><button class="x" type="button" title="${L('Close','બંધ')}">✕</button></div>
+    <div class="h">${esc(x.h.slice(0,180))}</div>${m.sec.length?`<div class="sx">${L('Sector','સેક્ટર')}: ${esc(m.sec.join(', '))}${m.peers.length?' · '+L('may also move','આ પણ હાલી શકે')+': '+m.peers.slice(0,4).map(esc).join(', '):''}</div>`:''}`;
+  el.querySelector('.x').onclick=e=>{e.stopPropagation();el.remove()};
+  el.onclick=()=>{el.remove();st.wp='news';save();if(!document.getElementById('lvWin')&&PAGE!=='live')openWin()};
+  box.prepend(el);while(box.children.length>3)box.lastChild.remove();setTimeout(()=>el.remove(),20e3)}
+let flashAt=0;
+async function flashPoll(){if(document.hidden||st.flash===false)return;
+  const t=istNow(),m=t.getHours()*60+t.getMinutes(),mkt=t.getDay()>0&&t.getDay()<6&&m>=540&&m<=960;
+  if(Date.now()-flashAt<(mkt?85e3:6e5))return;flashAt=Date.now();
+  let d;try{d=await fetchLive('live_news_d.json')}catch(e){return}
+  const seen=LS.get(FLASH_KEY),first=!seen,s=new Set(seen||[]);
+  const fresh=d.items.filter(x=>!s.has(x.id)).reverse();
+  fresh.forEach(x=>{s.add(x.id);if(!first&&flashWorthy(x))showFlash(x)});
+  LS.set(FLASH_KEY,[...s].slice(-400))}
 window.LIVE={eyePane,newsPane,start,openWin};
 ready.then(()=>{
   if(PAGE==='live'){document.querySelectorAll('[data-live=eye]').forEach(eyePane);document.querySelectorAll('[data-live=news]').forEach(newsPane);start();return}
@@ -248,4 +315,6 @@ ready.then(()=>{
   const b=document.createElement('button');b.id='lvBtn';b.type='button';b.title=L('Live Market Eye (new highs / lows) and company news','લાઇવ માર્કેટ આઈ (નવા હાઈ / લો) અને કંપની ન્યૂઝ');
   b.innerHTML='<span class="dot"></span>LIVE';b.onclick=openWin;document.body.appendChild(b);
   if(st.open)openWin()});
+ready.then(()=>{if(['learn','admin','profile'].includes(PAGE))return;setTimeout(flashPoll,4e3);setInterval(flashPoll,15e3);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)flashPoll()})});
 })();
