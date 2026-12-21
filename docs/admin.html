@@ -8,6 +8,11 @@
 <nav><a href="index.html" data-p="index">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
 <div class="tools"><input id="q" placeholder="ઈમેલ શોધો…" data-en-ph="Search email…"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
 <main>
+<section class="card box" id="hBox">
+  <b data-en="System health (early alerts)">સિસ્ટમ હેલ્થ (પહેલેથી એલર્ટ)</b> <span class="sub" id="hT"></span>
+  <div class="note" style="padding:6px 0 0" data-en="Checked every weekday at 08:00 and every day at 18:30 (GitHub → Actions → Health check). Problems also come on Telegram. 🔴 = act now, 🟡 = watch.">દરેક વર્કિંગ ડે સવારે 08:00 અને રોજ સાંજે 18:30 એ ચેક થાય છે (GitHub → Actions → Health check). પ્રોબ્લેમ Telegram પર પણ આવે છે. 🔴 = હમણાં કરો, 🟡 = ધ્યાન રાખો.</div>
+  <div id="hL" style="margin-top:8px"></div>
+</section>
 <section class="card box">
   <b data-en="New member / change access">નવો મેમ્બર / ઍક્સેસ બદલો</b>
   <div class="f" style="margin-top:8px">
@@ -48,7 +53,14 @@ async function load(){await ready;
   rows=data.map(r=>({...r,s:r.email,st:r.plan==='blocked'?'B':(r.expires_on&&r.expires_on<today?'E':'A')}));
   const act=rows.filter(r=>r.st==='A');
   $('upd').textContent=rows.length+L(' members · active ',' મેમ્બર્સ · ચાલુ ')+act.length+' (paid '+act.filter(r=>r.plan==='paid').length+', free '+act.filter(r=>r.plan==='free').length+')';
-  draw();loadSignups()}
+  draw();loadSignups();loadHealth()}
+async function loadHealth(){let j;
+  try{j=await getJSON('data/health.json')}catch(e){$('hT').textContent=L('· not run yet: GitHub → Actions → Health check → Run workflow','· હજુ ચાલ્યો નથી: GitHub → Actions → Health check → Run workflow');return}
+  const t=new Date(j.t.replace(' ','T')+':00+05:30'),age=(Date.now()-t)/36e5,stale=age>30;
+  $('hT').innerHTML='· '+gEsc(j.t.slice(8,10)+'-'+j.t.slice(5,7)+' '+j.t.slice(11))+' · '+(j.bad?'<span class="down">🔴 '+j.bad+'</span> ':'')+(j.warn?'🟡 '+j.warn+' ':'')+(!j.bad&&!j.warn?'<span class="up">✅ '+L('all OK','બધું બરાબર')+'</span>':'')
+    +(stale?' <span class="down">'+L('⚠ last check is '+Math.round(age)+' h old: the Health check is not running (GitHub Actions)','⚠ છેલ્લો ચેક '+Math.round(age)+' કલાક જૂનો: Health check ચાલતો નથી (GitHub Actions)')+'</span>':'');
+  const ic=['✅','🟡','🔴'],its=(j.items||[]).slice().sort((a,b)=>b.lvl-a.lvl);
+  $('hL').innerHTML=its.map(i=>'<div style="padding:3px 0">'+ic[i.lvl]+' '+gEsc(L(i.en,i.gu))+(i.lvl&&(i.fix_en||i.fix_gu)?'<div class="sub" style="padding-left:22px">👉 '+gEsc(L(i.fix_en,i.fix_gu))+'</div>':'')+'</div>').join('')}
 let sups=[];
 async function loadSignups(){const {data,error}=await SB.rpc('admin_signups');
   if(error){$('suN').textContent=/admin_signups/.test(error.message)?L('(run part 6 of supabase/setup.sql in Supabase → SQL Editor)','(supabase/setup.sql નો ભાગ 6 Supabase → SQL Editor માં Run કરો)'):error.message;return}

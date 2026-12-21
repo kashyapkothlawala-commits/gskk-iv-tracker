@@ -72,6 +72,18 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Supabase free limit (5 GB download / mahino)**: website aakhi file ek j vaar le chhe (browser ma rakhe chhe), pachhi fakt nani update file: chhella 90 second na event dar 30 second e, chhella 5 minute ni news dar 90 second e, bhav dar 3 minute e. Window bandh hoy ke tab chhupayeli hoy to kai download nathi thatu. Andaj: ek member aakho divas window khuli rakhe to ~3-4 MB/divas, etle 30 member = ~2-2.5 GB/mahino. Supabase → Usage ma Egress jota rehjo.
 - **GitHub Actions**: repo public chhe etle minutes free. Repo private karo to aa live job ekla j ~8,400 minute/mahino vapre, je free 2,000 minute karta vadhu chhe.
 
+## Health check: takleef aave te pehla alert (`collector/health.py`)
+Workflow *Health check (early alerts)*: dar working day **savare 08:00** (pehla IV slot 9:30 pehla) ane roj **sanje 18:30**.
+- **Angel One**: API key, client code, PIN, TOTP thi login karine NIFTY no bhav le chhe. Login na thay to 9:30 pehla Telegram par 🔴 alert, sathe shu badalvu (kayo secret) e lakhelu.
+- **NSE / BSE**: ban list, F&O lot file, event calendar ane BSE results API haju juna format ma jawab aape chhe ke nahi.
+- **Data taazo chhe?** IV (chhella trading day na 8 slot), daily bhav, news (3 kalak), Market Eye, ban list. NSE ni holiday list thi raja na divas chhodi de chhe.
+- **Supabase**: chalu chhe (pause nathi), storage 1 GB mathi ketlu vaparyu (70% = 🟡, 90% = 🔴), ane chalu member pramane download no andaj (5 GB / mahino). Health check roj Supabase vapre chhe etle 7 divas vagar use thi pause nahi thay. Saacho egress aankdo fakt Supabase → Usage ma dekhay chhe.
+- **GitHub**: koi workflow bandh to nathi, IV / daily / news / keep-alive samay sar safal chalya ke nahi.
+- **Navi expiry / navi F&O script**: badhi script ma aavta mahina ni expiry chhe ke nahi, ane F&O list ma navi script aavi ke nikli gai (navi script no sector `data/sectors.csv` ma na hoy to e pan kahe).
+- **Telegram**: savare roj ek message aave (✅ badhu barabar, ke 🔴/🟡 problem nu list). **Savare message na aave to j samajvu ke GitHub ma j takleef chhe.** Sanje fakt navo problem hoy to j message.
+- **Admin page** par upar *System health* box ma pan aa j list dekhay. Chhello check 30 kalak thi juno hoy to tya laal chetavni.
+- Hathe chalavvu: *Actions → Health check (early alerts) → Run workflow* (dry_run = fakt log ma juo, kai mokle nahi).
+
 ## Sector Movement (`sector.html`)
 - Darek sector (BANK, IT, PHARMA... ane ALL = badha F&O sher, INDX = index) ni roj ni **average True Range %** (max(H−L, H−prev C, prev C−L)/C, gap sathe), average Chg %, |Chg| %, ketla vadhya / ghatya, 5D / 20D / 6M average.
 - Tarikh pasand karo to e divas nu sector table; sector par click karo to chart, e divas na sher ane roj no itihas.
