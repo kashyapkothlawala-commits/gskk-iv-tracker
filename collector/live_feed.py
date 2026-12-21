@@ -15,6 +15,8 @@ Runs in a loop during market hours (.github/workflows/live.yml), and once per ne
   -> docs/data/live_news.json
 
 Both files go to the private Supabase storage after every update (or stay in docs/data without Supabase).
+When the always-on live server (live_stream.py) is running, it writes the Market Eye files (prices every second)
+and this run only does the news; if that server goes quiet for over a minute, this run takes the prices again.
 Env: SUPABASE_URL, SUPABASE_SECRET_KEY and the Angel One secrets.
   END=HH:MM     stop at this IST time (the workflow picks the window); LIVE_TEST=N: run N rounds and stop.
   DRY_RUN=1     print only, save and upload nothing.
@@ -539,6 +541,26 @@ def save(path, obj):
             log('upload failed', rel, type(ex).__name__)
 
 
+_live = {'at': 0, 'ok': False}
+
+
+def server_live():
+    """True while the always-on live server (collector/live_stream.py) is writing live_eye_d.json (checked every 20 s)"""
+    if time.time() - _live['at'] < 15:
+        return _live['ok']
+    _live['at'] = time.time()
+    d = read_json(EYE_D) if store.client() is not None else None
+    ok = False
+    if d and d.get('ws') and d.get('t'):
+        try:
+            age = (now_ist().replace(tzinfo=None) - dt.datetime.fromisoformat(d['t'])).total_seconds()
+            ok = age < 75
+        except ValueError:
+            pass
+    _live['ok'] = ok
+    return ok
+
+
 def market_day(d):
     return d.weekday() < 5
 
@@ -577,6 +599,7 @@ def main():
     next_eye = next_news = 0
     full_at = news_full_at = 0
     rounds = 0
+    writer = True       # False while the live server writes the Market Eye files
     while True:
         now = now_ist()
         if test and rounds >= test:
@@ -586,7 +609,19 @@ def main():
         mins = now.hour * 60 + now.minute
         if time.time() >= next_eye:
             next_eye = time.time() + EYE_GAP
-            if 9 * 60 + 15 <= mins <= 15 * 60 + 31 or test:
+            if (9 * 60 + 15 <= mins <= 15 * 60 + 31 or test) and server_live():
+                # the always-on live server (live_stream.py) is sending the prices: it writes the same files
+                if writer:
+                    log('eye: the live server has the prices, this run only watches the news')
+                writer = False
+            elif 9 * 60 + 15 <= mins <= 15 * 60 + 31 or test:
+                if not writer and rounds:
+                    # the live server stopped: carry on from the events it saved
+                    log('eye: the live server is quiet, this run takes the prices again')
+                    lv = eye.lv
+                    eye = Eye(now.date())
+                    eye.lv = lv
+                writer = True
                 # Angel One first (NSE's price list answers 404 to GitHub's servers); NSE when Angel fails
                 q, src = angel.quotes(), 'Angel'
                 if len(q) < 50:
@@ -627,7 +662,7 @@ def main():
                 log('news failed:', repr(ex)[:200])
         time.sleep(max(1, min(next_eye, next_news) - time.time()))
     now = now_ist()
-    if eye.q:
+    if eye.q and writer:
         save(EYE, eye.dump(now))
         save(EYE_Q, eye.prices(now))
         save(EYE_ST, {'day': eye.day, 'st': eye.st})

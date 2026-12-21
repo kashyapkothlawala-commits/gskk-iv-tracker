@@ -1,0 +1,50 @@
+name: Live server setup (Oracle)
+
+# Sets up (or updates) the always-on Market Eye server on the Oracle Cloud Always Free VM: see server/README.md.
+# Needs two secrets: VM_HOST (the VM's public IP) and VM_SSH_KEY (the private key file Oracle gave when the VM was made).
+# The Angel One and Supabase secrets already here are copied to the VM. After this, the VM updates its own code
+# from GitHub every morning at 08:50, so this only has to run again when a secret changes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up the VM
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_USER: ${{ secrets.VM_USER }}
+          ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
+          ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
+          ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
+          ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if [ -z "$VM_HOST" ] || [ -z "$VM_SSH_KEY" ]; then
+            echo "::error::Add the VM_HOST and VM_SSH_KEY secrets first (see server/README.md)"; exit 1
+          fi
+          VM_HOST=$(echo "$VM_HOST" | tr -d ' \r\n')
+          U=${VM_USER:-ubuntu}
+          mkdir -p ~/.ssh && umask 077
+          printf '%s\n' "$VM_SSH_KEY" | tr -d '\r' > ~/.ssh/vm
+          for k in ANGEL_API_KEY ANGEL_CLIENT_CODE ANGEL_PIN ANGEL_TOTP_SECRET SUPABASE_URL SUPABASE_SECRET_KEY; do
+            printf '%s=%s\n' "$k" "$(printenv $k | tr -d '\r\n')"
+          done > /tmp/gskk-live.env
+          O="-i $HOME/.ssh/vm -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=20"
+          scp $O /tmp/gskk-live.env server/setup.sh "$U@$VM_HOST:/tmp/"
+          rm -f /tmp/gskk-live.env
+          ssh $O "$U@$VM_HOST" "sudo bash /tmp/setup.sh '$BRANCH'" | tee /tmp/out.txt
+          H=$(grep -o 'TUNNEL=https://[^ ]*' /tmp/out.txt | tail -1 | cut -d= -f2)
+          if [ -n "$H" ] && [ "$H" != "https://" ]; then
+            sleep 10
+            echo "Public check: $H/health"; curl -fsS --max-time 20 "$H/health" && echo || echo "(the tunnel can take a minute to answer)"
+          fi

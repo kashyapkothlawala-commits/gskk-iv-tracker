@@ -1,7 +1,8 @@
 // Live News + Market Eye. Loaded on every page by common.js.
 // live.html shows both panes full size; every other page gets a "LIVE" button (bottom left) that opens them
 // in a floating window that can be moved, resized and kept open while you work (like a trading terminal).
-// Data: data/live_eye*.json + live_q.json (prices checked every 20 s) and data/live_news*.json (NSE + BSE filings every minute),
+// Data: data/live_eye*.json + live_q.json (prices checked every 20 s), or every second straight from the live server
+// (collector/live_stream.py) when it is running and data/live_news*.json (NSE + BSE filings every minute),
 // written by collector/live_feed.py in market hours; the news also after hours from the news run.
 (function(){
 if(window.LIVE_LOADED)return;window.LIVE_LOADED=1;
@@ -128,10 +129,13 @@ function drawEye(){document.querySelectorAll('[data-live=eye]').forEach(el=>{con
   const fresh=EYE._new||0;
   tb.innerHTML=list.length?list.map(([e,i])=>{const b=BULL.includes(e[4]);return `<tr class="${b?'b':'s'}${['DH','DL'].includes(e[4])?'':' big'}${i>=EYE.ev.length-fresh?' lv-new':''}"><td>${esc(e[1])}</td><td class="num">${f(e[2])}</td><td class="num">${e[3]==null?'':(e[3]>0?'+':'')+e[3].toFixed(2)}</td><td class="e" title="${esc(L(...EVTIP[e[4]]))}">${L(...EV[e[4]]).toUpperCase()}</td><td${e[5]?` class="mute" title="${esc(L('Happened earlier today, before the live watch started; time shown is when it was first seen','લાઇવ વોચ શરૂ થયું એ પહેલાં આજે બન્યું; સમય એ પહેલી વાર જોયાનો'))}"`:''}>${dmy(EYE.day)} ${e[5]?'≤ ':''}${e[0]}</td></tr>`}).join('')
     :`<tr><td colspan="5" class="lv-empty">${L('No events yet for this choice.','આ પસંદગી માટે હજુ કોઈ ઇવેન્ટ નથી.')}</td></tr>`;
-  // breadth: stocks now at their day high / low, from the latest prices
+  drawBreadth(el,list.length)})}
+// breadth: stocks now at their day high / low, from the latest prices (redrawn every second when live)
+function drawBreadth(only,count){(only?[only]:document.querySelectorAll('[data-live=eye]')).forEach(el=>{const br=el.querySelector('.lv-br'),stl=el.querySelector('.lv-st');if(!br||!EYE)return;
+  if(count==null)count=+(el.dataset.cnt||0);else el.dataset.cnt=count;
   let up=0,dn=0,hi=0,lo=0;for(const [s,v] of Object.entries(Q&&Q.q||{})){if(st.grp&&SEG[s]!==st.grp)continue;if(v[1]>0)up++;else if(v[1]<0)dn++;if(v[2]===1)hi++;if(v[2]===-1)lo++}
   br.innerHTML=`<span class="up" title="${L('Stocks up today','આજે વધેલા')}">▲ ${up}</span><span class="down" title="${L('Stocks down today','આજે ઘટેલા')}">▼ ${dn}</span><span class="up" title="${L('At the day high right now','અત્યારે દિવસના હાઈ પર')}">${L('At high','હાઈ પર')} ${hi}</span><span class="down" title="${L('At the day low right now','અત્યારે દિવસના લો પર')}">${L('At low','લો પર')} ${lo}</span>`;
-  stl.innerHTML=status(EYE.t,25)+`<span>${list.length} ${L('events','ઇવેન્ટ')} · ${L('updates every 30 sec','દર 30 સેકન્ડે અપડેટ')}${EYE.src?' · '+EYE.src:''}</span>`})}
+  stl.innerHTML=status(EYE.t,25)+`<span>${count} ${L('events','ઇવેન્ટ')} · ${EYE.live&&streaming()?L('live, every second','લાઇવ, દર સેકન્ડે'):L('updates every 30 sec','દર 30 સેકન્ડે અપડેટ')}${EYE.src?' · '+EYE.src:''}</span>`})}
 function status(t,staleMin){if(!t)return '<span><span class="dot off"></span>'+L('No data yet','હજુ ડેટા નથી')+'</span>';
   const d=new Date(t.replace(' ','T')+'+05:30'),age=(Date.now()-d)/6e4,now=istNow(),m=now.getHours()*60+now.getMinutes(),open=now.getDay()>0&&now.getDay()<6&&m>=555&&m<=930;
   const live=age<staleMin/10+1.5;
@@ -174,7 +178,7 @@ function drawNews(){document.querySelectorAll('[data-live=news]').forEach(el=>{c
 // files: events of the last 90 s every 30 s, news of the last 5 min every 90 s, prices every 3 min.
 // Nothing is downloaded while the window is closed or the browser tab is hidden.
 const LS={get(k){try{return JSON.parse(localStorage[k]||'null')}catch(e){return null}},set(k,v){try{localStorage[k]=JSON.stringify(v)}catch(e){try{localStorage.removeItem(k)}catch(x){}}}};
-async function loadEye(){const d=await fetchLive('live_eye_d.json');let e=EYE||LS.get('lvEye');
+async function loadEye(){const d=await fetchLive('live_eye_d.json');SRV=d.ws&&ageMin(d.t)<1.5?d.ws:'';let e=EYE||LS.get('lvEye');
   const first=d.n-d.ev.length;  // the update file covers 90 s: a copy older than that needs the full file
   if(!e||e.day!==d.day||e.n<first||e.n>d.n){e=await fetchLive('live_eye.json');if(e.day!==d.day||e.n<first)e={day:d.day,n:first,ev:[]}}
   const add=d.ev.slice(Math.max(0,e.n-first));e.ev=e.ev.concat(add);e.n=d.n;e.t=d.t;e.src=d.src;
@@ -187,15 +191,38 @@ async function loadNews(){const d=await fetchLive('live_news_d.json');let n=NEWS
   const cut=new Date(Date.now()-4*864e5).toISOString().slice(0,10);
   n={t:d.t>n.t?d.t:n.t,ok:d.ok||n.ok,items:[...m.values()].filter(x=>x.t>=cut).sort((a,b)=>a.t<b.t?1:-1).slice(0,1500)};
   if(NEWS)seenNews=new Set(NEWS.items.map(x=>x.id));NEWS=n;LS.set('lvNews',n);if(!seenNews)seenNews=new Set(n.items.map(x=>x.id))}
+// ---------------- real-time prices from the live server (collector/live_stream.py, every second)
+// The server's address comes in live_eye_d.json. When it cannot be reached, the files above are used as before.
+let SRV='',WS=null,wsLast=0,wsFail=0,wsDraw=0;
+const ageMin=t=>t?(Date.now()-new Date(t.replace(' ','T')+'+05:30'))/6e4:1e9;
+function streaming(){return !!WS&&WS.readyState===1&&Date.now()-wsLast<15e3}
+function stopStream(){if(WS){const w=WS;WS=null;try{w.close()}catch(e){}}}
+async function startStream(){if(WS||!SRV||Date.now()-wsFail<60e3||!window.WebSocket)return;
+  let tok='';try{if(typeof SB!=='undefined'&&SB){const {data}=await SB.auth.getSession();tok=data&&data.session?data.session.access_token:''}}catch(e){}
+  if(WS)return;let w;try{w=new WebSocket(SRV+'?t='+encodeURIComponent(tok))}catch(e){wsFail=Date.now();return}
+  WS=w;wsLast=Date.now();
+  w.onmessage=m=>{let j;try{j=JSON.parse(m.data)}catch(e){return}wsLast=Date.now();
+    if(j.k==='snap'){EYE={day:j.day,n:j.n,t:j.t,src:j.src,ev:j.ev||[],live:1,_new:0};Q={t:j.t,q:j.q||{}};lastQ=Date.now();drawEye();return}
+    if(j.k!=='u'||!EYE)return;
+    if(j.day!==EYE.day){stopStream();return}
+    EYE.t=j.t;EYE.live=1;Object.assign(Q.q,j.q||{});Q.t=j.t;
+    if(j.ev&&j.ev.length){EYE.ev=EYE.ev.concat(j.ev);if(EYE.ev.length>2500)EYE.ev=EYE.ev.slice(-2500);EYE.n=j.n;EYE._new=j.ev.length;drawEye();wsDraw=Date.now()}
+    else drawBreadth()};
+  w.onclose=()=>{if(WS===w){WS=null;wsFail=Date.now()}if(EYE)EYE.live=0;
+    if(EYE)LS.set('lvEye',{day:EYE.day,n:EYE.n,t:EYE.t,src:EYE.src,ev:EYE.ev});lastQ=0;drawBreadth()};
+  w.onerror=()=>{try{w.close()}catch(e){}}}
 let lastQ=0,lastN=0;
-async function poll(){if(document.hidden)return;
-  const eye=!!document.querySelector('[data-live=eye]'),news=!!document.querySelector('[data-live=news]');if(!eye&&!news)return;
-  try{await loadEye()}catch(x){}
-  if(Date.now()-lastQ>175e3){try{Q=await fetchLive('live_q.json');lastQ=Date.now()}catch(x){}}
+async function poll(){
+  const eye=!!document.querySelector('[data-live=eye]'),news=!!document.querySelector('[data-live=news]');
+  if(document.hidden||!eye||(WS&&!streaming()&&Date.now()-wsLast>15e3)){if(WS&&eye&&!document.hidden)wsFail=Date.now();stopStream();if(document.hidden)return}
+  if(!eye&&!news)return;
+  if(!streaming()){try{await loadEye()}catch(x){}
+    if(Date.now()-lastQ>175e3){try{Q=await fetchLive('live_q.json');lastQ=Date.now()}catch(x){}}
+    if(eye&&SRV)startStream()}
   if(news&&Date.now()-lastN>85e3){lastN=Date.now();try{await loadNews()}catch(x){}
     if(!MKT)try{MKT=await getJSON('data/news.json')}catch(x){}}
   drawEye();drawNews()}
-function start(){if(timer)return;poll();timer=setInterval(poll,POLL);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})}
+function start(){if(timer)return;poll();timer=setInterval(poll,POLL);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();else stopStream()})}
 // ---------------- floating window (every page) + button
 function openWin(){let w=document.getElementById('lvWin');if(w){w.remove();st.open=0;save();return}
   st.open=1;save();w=document.createElement('div');w.id='lvWin';w.className='lv-win';

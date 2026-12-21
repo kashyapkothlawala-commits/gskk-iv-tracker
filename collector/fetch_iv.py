@@ -75,6 +75,8 @@ class Angel:
             tok = (r.get('data') or {}).get('jwtToken')
             if tok:
                 self.headers['Authorization'] = 'Bearer ' + tok
+                self.jwt = tok
+                self.feed_token = (r.get('data') or {}).get('feedToken')   # for the live price WebSocket (live_stream.py)
                 return
             print('Angel login failed (try %d): %s' % (i + 1, str(r.get('message') or r)[:200]))
             time.sleep(35)
