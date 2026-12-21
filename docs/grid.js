@@ -8,10 +8,13 @@ let view=['sec','grp','list'].includes(localStorage.ivview)?localStorage.ivview:
 const segOf=r=>SEG[r[0]]?.g||r[1]||L('OTHER','અન્ય'),ordOf=r=>SEG[r[0]]?.o??9999,grpOf=r=>SEG[r[0]]?.b||'';
 document.head.insertAdjacentHTML('beforeend',`<style>
 #t tr.secrow td{position:static!important;background:color-mix(in srgb,var(--acc) 13%,var(--card))!important;color:var(--acc);font-weight:800;font-size:13px;letter-spacing:.04em;padding:6px 12px;text-align:left;box-shadow:none!important}
-#t tr.secrow td span{position:sticky;left:12px;display:inline-block}#t tr.secrow td small{color:var(--mute);font-weight:600;letter-spacing:0;margin-left:8px}</style>`);
+#t tr.secrow td span{position:sticky;left:12px;display:inline-block}
+#t td.rs{outline:2.5px solid #9333ea;outline-offset:-3px;font-weight:800;background-image:linear-gradient(color-mix(in srgb,#9333ea 22%,transparent),color-mix(in srgb,#9333ea 22%,transparent))}
+#t td.rs:empty::after{content:'R';color:#9333ea;font-size:10px}#t tr.secrow td small{color:var(--mute);font-weight:600;letter-spacing:0;margin-left:8px}</style>`);
+const RS=new WeakMap(),rset=r=>{let x=RS.get(r);if(!x)RS.set(r,x=new Set(r[3]||[]));return x};   // result-day columns of a script
 async function year_(y){if(!cache[y])cache[y]=await getJSON('data/grid/'+G.k+'_'+y+'.json');return cache[y]}
-function heat(v,avg){if(v==null||!avg)return '';const r=v/avg;
-  return r>=1.3?' class="q4"':r>=1.12?' class="q3"':r<=0.75?' class="q1"':r<=0.88?' class="q2"':''}
+function heat(v,avg,rs){const r=v==null||!avg?1:v/avg,q=r>=1.3?'q4':r>=1.12?'q3':r<=0.75?'q1':r<=0.88?'q2':'';
+  if(rs)return ' class="rs '+q+'" title="'+L('Result day','રિઝલ્ટનો દિવસ')+'"';return q?' class="'+q+'"':''}
 async function draw(){
   const d=await year_(year),q=$('q').value.trim().toUpperCase(),sec=$('sec').value,live=$('live').checked;
   const lv=new Set(idx.live);
@@ -31,7 +34,7 @@ async function draw(){
     const k=key(r);if(view!=='list'&&k!==last)p+='<tr class="secrow"><td colspan="'+ncol+'"><span>'+k+'<small>'+cnt[k]+L(' scripts',' સ્ક્રિપ્ટ')+'</small></span></td></tr>';last=k;
     return {r,s,avg,p}});
   const piece=({r,s,avg,p})=>p+'<tr><td class="l"><b>'+r[0]+'</b></td><td class="l mute">'+segOf(r)+'</td>'+s.map(v=>'<td class="sm">'+f(v)+'</td>').join('')+
-      r[2].map(v=>'<td'+heat(v,avg)+'>'+f(v)+'</td>').join('')+'</tr>';
+      r[2].map((v,i)=>'<td'+heat(v,avg,rset(r).has(i))+'>'+f(v)+'</td>').join('')+'</tr>';
   const FIRST=40;
   $('t').innerHTML=h+pieces.slice(0,FIRST).map(piece).join('')+'</tbody>';
   $('cnt').textContent=rows.length+L(' scripts · ',' સ્ક્રિપ્ટ · ')+dd.length+L(' days',' દિવસ');
@@ -57,7 +60,7 @@ $('yr').onchange=()=>{year=$('yr').value;draw()};
 let qT=0;$('q').oninput=()=>{clearTimeout(qT);qT=setTimeout(draw,150)};   // wait for a short pause in typing, so each key press stays instant
 $('sec').onchange=$('live').onchange=draw;
 $('dl').onclick=async()=>{const d=await year_(year);
-  saveCSV(G.k+'_'+year+'.csv',[['Script','Segment',...idx.sumh,...d.dates]].concat(d.rows.map(r=>[r[0],segOf(r),...(idx.sum[r[0]]||[]),...r[2]])))};
+  saveCSV(G.k+'_'+year+'.csv',[['Script','Segment',...idx.sumh,...d.dates,'Result days']].concat(d.rows.map(r=>[r[0],segOf(r),...(idx.sum[r[0]]||[]),...r[2],(r[3]||[]).map(i=>d.dates[i]).join(' ')])))};
 $('xl').onclick=async()=>{if(!CANDL)return;const b=$('xl'),t=b.textContent;b.disabled=true;b.textContent=L('Downloading…','ડાઉનલોડ થાય છે…');
   try{await ready;let blob;
     if(!SB){const r=await fetch('data/sheets/'+G.xl+'?v='+Date.now());if(!r.ok)throw 0;blob=await r.blob()}
