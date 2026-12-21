@@ -30,6 +30,10 @@ h2.sec{font-size:16px;margin:0;padding:12px 14px 0}
 <section class="card"><h2 class="sec" data-en="Watch list for buying (below 70%, not a signal)">ખરીદી માટે વૉચ લિસ્ટ (70% થી નીચે, સિગ્નલ નથી)</h2>
 <div class="wrap"><table id="tw"></table></div></section>
 
+<section class="card" id="banc" style="display:none"><h2 class="sec" data-en="F&amp;O ban scripts: signal off">F&amp;O બેન સ્ક્રિપ્ટ: સિગ્નલ બંધ</h2>
+<div class="note" style="padding-bottom:0" data-en="In the ban period no new F&amp;O positions are allowed, so option volume and buyer/seller premiums are not normal and the IV shown is not reliable. These scripts get no signal until they leave the ban.">બેન પિરિયડમાં નવી F&amp;O પોઝિશન ન લઈ શકાય, એટલે ઓપ્શનનું વોલ્યુમ અને બાયર/સેલરનું પ્રીમિયમ સામાન્ય નથી હોતું અને IV સાચી નથી. બેનમાંથી બહાર ન આવે ત્યાં સુધી આ સ્ક્રિપ્ટને સિગ્નલ નથી મળતો.</div>
+<div class="wrap"><table id="tb"></table></div></section>
+
 <section class="card"><details><summary class="sec" style="cursor:pointer;font-weight:700;font-size:15px;padding:12px 14px" data-en="How these signals were tested (click to open)">આ સિગ્નલ કેવી રીતે ટેસ્ટ કર્યા (ખોલવા ક્લિક કરો)</summary>
 <div class="note" style="font-size:13px" data-en="<b>Data-based signals, not advice.</b> Each rule was backtested on the Excel history (IV 2022-2026, daily moves 2019-2026, results 2009+). Only rules that won <b>70%+</b> of 300+ trades, held 70%+ in 2025-26 alone, and still held 70%+ when moves were counted 40% bigger (for overnight gaps) are shown as signals. <b>No buy rule reached 70%</b>, so buy setups are only a watch list. Sell trades win often but a loss can be large: always hedge and keep a stop-loss. P&amp;L is modelled on the ATM straddle, without brokerage or slippage. No guarantee of returns.">
 <b>આ ડેટા પર આધારિત સિગ્નલ છે, સલાહ નથી.</b> દરેક નિયમ Excel ના ઇતિહાસ (IV 2022-2026, રોજના મૂવ 2019-2026, રિઝલ્ટ 2009+) પર બેકટેસ્ટ કર્યો છે. ફક્ત એ જ નિયમ સિગ્નલ તરીકે દેખાય છે જે 300+ ટ્રેડમાં <b>70%+</b> જીત્યા, ફક્ત 2025-26 માં પણ 70%+ રહ્યા, અને મૂવ 40% વધારે ગણતા (રાતના ગેપ માટે) પણ 70%+ રહ્યા. <b>કોઈ બાય નિયમ 70% સુધી નથી પહોંચ્યો</b>, એટલે બાય સેટઅપ ફક્ત વૉચ લિસ્ટ છે. સેલ ટ્રેડ વધારે વાર જીતે પણ નુકસાન મોટું હોઈ શકે: હંમેશા હેજ અને સ્ટોપલોસ રાખો. P&amp;L ATM સ્ટ્રેડલ પરથી ગણ્યો છે, બ્રોકરેજ કે સ્લિપેજ વગર. રિટર્નની કોઈ ગેરંટી નથી.</div>
@@ -43,7 +47,7 @@ h2.sec{font-size:16px;margin:0;padding:12px 14px 0}
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
-let D,rows=[],tS,tW;
+let D,rows=[],tS,tW,tB;
 const T=a=>Array.isArray(a)?L(a[0],a[1]):a;
 const NAME={TRAP_SELL:L('Trap: IV jump, no move','ટ્રેપ: IV ઉછળી, મૂવ નહીં'),IV_TOP5_SELL:L('IV top 5% of year','IV વર્ષના ટોપ 5% માં'),IV_2X_MOVE_SELL:L('IV 2x actual move','IV ખરેખર મૂવ કરતાં 2 ગણી'),
   IV_DROP_BUY:L('IV sudden drop','IV અચાનક ઘટી'),SECTOR_LAG_BUY:L('Sector laggard','સેક્ટરમાં પાછળ'),PRE_RESULT_BUY:L('Before result','રિઝલ્ટ પહેલા')};
@@ -57,32 +61,37 @@ function ruleCard(k,st){const w=st.side==='buy';
   ${st.ivup?`<div class="why" style="margin-top:6px">${L('IV rose till the day before the result in ','રિઝલ્ટના આગલા દિવસ સુધી IV વધી: ')}${st.ivup}%${L(' of cases',' કેસમાં')}</div>`:''}
   ${st.small?`<div class="why" style="margin-top:6px;color:var(--down)">${L('Small sample: treat with care.','નાનો સેમ્પલ: સાવચેતી રાખો.')}</div>`:''}</div>`}
 const ACT={sell:L('SELL options with a hedge (straddle / strangle)','હેજ સાથે ઓપ્શન વેચો (સ્ટ્રેડલ / સ્ટ્રેંગલ)'),buy:L('Watch for buying (not a signal)','ખરીદી માટે નજર રાખો (સિગ્નલ નથી)')};
-const cols=[['s',L('Script','સ્ક્રિપ્ટ'),v=>'<b style="font-size:15px">'+v+'</b>','l'],['act',L('What to do','શું કરવું'),v=>'<b>'+v+'</b>','l'],
+const BANP='<span class="pill sell" style="margin-left:6px" title="'+L('In F&O ban period: IV not reliable','F&O બેન પિરિયડમાં: IV સાચી નથી')+'">BAN</span>';
+const cols=[['s',L('Script','સ્ક્રિપ્ટ'),(v,r)=>'<b style="font-size:15px">'+v+'</b>'+(r.ban?BANP:'')+(r.nl?' <span class="pill" title="'+L('Latest IV reading had no liquid strike near ATM; the last good reading is used','છેલ્લા IV રીડિંગમાં ATM પાસે લિક્વિડ સ્ટ્રાઇક ન હતી; છેલ્લું સાચું રીડિંગ વાપર્યું')+'">'+L('not liquid','લિક્વિડ નથી')+'</span>':''),'l'],['act',L('What to do','શું કરવું'),v=>'<b>'+v+'</b>','l'],
   ['sig',L('Signal','સિગ્નલ'),v=>v.map(([k])=>pill(k,D.stats[k])).join('<br>'),'l'],['hold',L('Hold (days)','હોલ્ડ (દિવસ)'),null,'',L('How many trading days the backtest kept the trade','બેકટેસ્ટમાં ટ્રેડ કેટલા ટ્રેડિંગ દિવસ રાખ્યો')],
   ['win',L('Past win %','જૂની જીત %'),v=>'<b>'+v+'%</b>','',L('Backtest win rate of this rule','આ નિયમની બેકટેસ્ટ જીત %')],
   ['iv','IV',f],['div',L('IV chg %','IV ફેરફાર %'),sgn,'',L('Change vs previous day close IV','આગલા દિવસની IV સામે ફેરફાર')],
   ['ivp','IVP %',f,'',L('IV Percentile (1 year)','IV પર્સેન્ટાઇલ (1 વર્ષ)')],['why',L('Why','કારણ'),v=>'<span class="why">'+v+'</span>','l'],
   ['res',L('Result','રિઝલ્ટ'),dmy]];
-const mk=(r,side)=>{const sg=r.sig.filter(([k])=>D.stats[k].side===side);return sg.length?{...r,sig:sg,act:ACT[side],hold:sg.map(([k])=>D.stats[k].hold).join(' / '),win:Math.max(...sg.map(([k])=>D.stats[k].win)),why:sg.map(x=>T(x[1])).join('<br>')+(r.prov?' <span class="mute">('+L('live, day not closed','લાઇવ, દિવસ બંધ નથી')+')</span>':'')}:null};
-Promise.all([fetch('signals-rules.json?v='+Date.now()).then(r=>r.json()),getJSON('data/signals.json').catch(()=>null)]).then(([rules,d])=>{
+const mk=(r,side)=>{if(r.ban)return null;const sg=r.sig.filter(([k])=>D.stats[k]&&D.stats[k].side===side);return sg.length?{...r,sig:sg,act:ACT[side],hold:sg.map(([k])=>D.stats[k].hold).join(' / '),win:Math.max(...sg.map(([k])=>D.stats[k].win)),why:sg.map(x=>T(x[1])).join('<br>')+(r.prov?' <span class="mute">('+L('live, day not closed','લાઇવ, દિવસ બંધ નથી')+')</span>':'')}:null};
+function load(first){Promise.all([fetch('signals-rules.json?v='+Date.now()).then(r=>r.json()),getJSON('data/signals.json').catch(()=>null)]).then(([rules,d])=>{
   const nodata=!d;d=d||{rows:[]};D={...rules,...d,stats:d.stats||rules.stats,not_useful:d.not_useful||rules.not_useful,base:d.base||rules.base};d=D;
   if(nodata)$('upd').textContent=L('Today\'s list is not built yet. It appears after the next market-day data run (from 9:30 AM).','આજનું લિસ્ટ હજુ બન્યું નથી. આગલા માર્કેટ દિવસના ડેટા રન પછી (સવારે 9:30 થી) દેખાશે.');
   else $('upd').textContent=L('As of ','તારીખ ')+dmy(d.asof)+' · '+L('updated ','અપડેટ ')+d.updated.slice(11)+' · Expiry '+dmy(d.expiry)+' ('+d.dte+L(' trading days',' ટ્રેડિંગ દિવસ')+')';
   $('dd').innerHTML=(nodata?'':'<b>'+L('Data date: ','ડેટા તારીખ: ')+dmy(d.asof)+'</b>'+(d.asof<new Date(Date.now()+330*60000).toISOString().slice(0,10)?L(' (last trading day; today\'s list comes after the 9:30 AM run)',' (છેલ્લો ટ્રેડિંગ દિવસ; આજનું લિસ્ટ સવારે 9:30 ના રન પછી આવશે)'):''))+'';
-  if(d.expiry_week)$('ew').innerHTML='<div class="banner">'+L('Expiry week: signals are off. The backtest has no current-month data for the last days before expiry.','એક્સપાયરી વીક: સિગ્નલ બંધ છે. બેકટેસ્ટમાં એક્સપાયરી પહેલાના છેલ્લા દિવસોનો કરંટ મંથ ડેટા નથી.')+'</div>';
+  $('ew').innerHTML='';if(d.expiry_week)$('ew').innerHTML='<div class="banner">'+L('Expiry week: signals are off. The backtest has no current-month data for the last days before expiry.','એક્સપાયરી વીક: સિગ્નલ બંધ છે. બેકટેસ્ટમાં એક્સપાયરી પહેલાના છેલ્લા દિવસોનો કરંટ મંથ ડેટા નથી.')+'</div>';
   const S=Object.entries(d.stats);
   $('rs').innerHTML=S.filter(([,s])=>s.side==='sell').map(([k,s])=>ruleCard(k,s)).join('');
   $('rw').innerHTML=S.filter(([,s])=>s.side==='buy').map(([k,s])=>ruleCard(k,s)).join('');
   $('nu').innerHTML='<ul style="margin:0;padding-left:18px">'+d.not_useful.map(x=>'<li>'+T(x)+'</li>').join('')+'</ul>';
   $('bs').innerHTML=L('For comparison, on any normal day an option sell won ','સરખામણી માટે, કોઈ પણ સામાન્ય દિવસે ઓપ્શન સેલ ')+d.base.sell1+'% (1 '+L('day','દિવસ')+') / '+d.base.sell3+'% (3 '+L('days','દિવસ')+L(') and a buy won ',') જીત્યો અને બાય ')+d.base.buy1+'%'+L('. A signal is useful only by how much it beats this.','. સિગ્નલ નો ફાયદો એટલો જ છે જેટલો તે આનાથી વધારે છે.');
   rows=d.rows;
-  tS=table($('ts'),cols,[],{sort:'win',dir:-1,click:s=>location.href='index.html#'+s});
-  tW=table($('tw'),cols,[],{sort:'s',dir:1,click:s=>location.href='index.html#'+s});filt();
-}).catch(e=>{$('upd').textContent=L('Could not load: ','લોડ ન થયું: ')+e.message});
+  if(!tS){tS=table($('ts'),cols,[],{sort:'win',dir:-1,click:s=>location.href='index.html#'+s});
+  tW=table($('tw'),cols,[],{sort:'s',dir:1,click:s=>location.href='index.html#'+s});
+  tB=table($('tb'),[cols[0],['why',L('Why','કારણ'),v=>'<span class="why">'+v+'</span>','l'],cols[5],cols[6],cols[7]],[],{sort:'s',dir:1,click:s=>location.href='index.html#'+s})}
+  filt();
+}).catch(e=>{if(first)$('upd').textContent=L('Could not load: ','લોડ ન થયું: ')+e.message})}
+load(1);window.onNewData=()=>load();
 function filt(){const q=$('q').value.toUpperCase(),r=rows.filter(x=>x.s.includes(q));
+  const b=r.filter(x=>x.ban).map(x=>({...x,why:x.sig.map(y=>T(y[1])).join('<br>')}));$('banc').style.display=rows.some(x=>x.ban)?'':'none';tB.set(b);
   const s=r.map(x=>mk(x,'sell')).filter(Boolean),w=r.map(x=>mk(x,'buy')).filter(Boolean);tS.set(s);tW.set(w);
   if(!s.length)$('ts').innerHTML='<tbody><tr><td class="mute" style="padding:12px 14px">'+L('No sell signal today.','આજે કોઈ સેલ સિગ્નલ નથી.')+'</td></tr></tbody>';
   if(!w.length)$('tw').innerHTML='<tbody><tr><td class="mute" style="padding:12px 14px">'+L('Nothing on the watch list today.','આજે વૉચ લિસ્ટમાં કંઈ નથી.')+'</td></tr></tbody>'}
 $('q').oninput=filt;
-$('dl').onclick=()=>saveCSV('iv-signals.csv',[['Script','Side','Signal','Why','IV','IV chg %','IVP','RV20','Range %','Sector','Result','Buyback']].concat(rows.flatMap(r=>r.sig.map(([k,w])=>[r.s,D.stats[k].side==='sell'?'SELL':'WATCH',k,T(w),r.iv,r.div,r.ivp,r.rv,r.rng,r.sec,r.res,r.bb]))));
+$('dl').onclick=()=>saveCSV('iv-signals.csv',[['Script','Side','Signal','Why','IV','IV chg %','IVP','RV20','Range %','Sector','Result','Buyback']].concat(rows.flatMap(r=>r.sig.map(([k,w])=>[r.s,r.ban?'BAN':D.stats[k].side==='sell'?'SELL':'WATCH',k,T(w),r.iv,r.div,r.ivp,r.rv,r.rng,r.sec,r.res,r.bb]))));
 </script></body></html>

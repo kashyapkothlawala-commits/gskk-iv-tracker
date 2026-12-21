@@ -12,6 +12,7 @@ Inputs : docs/data/sym/*.json (IV), docs/data/px/*.json (daily OHLC), result dat
 Runs after build_traps.py (hourly and daily), and from build-signals.yml when the rules change.
 """
 import csv
+import json
 import datetime as dt
 import math
 import os
@@ -85,6 +86,28 @@ def load_buybacks():
     return out
 
 
+def clean_daily(raw):
+    """day -> last IV of the day, skipping readings marked 'L' (no liquid strike near ATM: the IV is
+    not real). Also returns True when the latest reading itself was not liquid."""
+    bad = {t for t, _k, fl in raw.get('q', []) if fl == 'L'}
+    daily = {}
+    for ts, v in raw.get('iv', []):
+        if ts not in bad and v:
+            daily[ts[:10]] = v
+    pts = raw.get('iv') or []
+    return daily, bool(pts and pts[-1][0] in bad)
+
+
+def load_ban():
+    """today's NSE F&O ban list (written by fetch_news.py)"""
+    try:
+        with open(os.path.join(ROOT, 'docs', 'data', 'news.json')) as f:
+            b = json.load(f).get('ban') or {}
+        return set(b.get('syms') or []), b.get('date') or ''
+    except (OSError, ValueError):
+        return set(), ''
+
+
 def rng_pct(rows, i):
     """high-low range of day i as % of the previous close (the Excel 'mv' column)"""
     prev = rows[i - 1][4] if i > 0 else rows[i][4]
@@ -102,6 +125,7 @@ def main():
     tdays = trading_days(px, iv, today)
     results = load_results(today)
     sectors, buybacks = load_sectors(), load_buybacks()
+    ban, ban_day = load_ban()
     exp = next_expiry(today, tdays)
     dte = sum(1 for d in tdays if today < d <= exp)
     prev_exp = next_expiry(today - dt.timedelta(days=35), tdays)
@@ -111,7 +135,7 @@ def main():
         if sym in ('INDIAVIX',):
             continue
         data = iv[sym]
-        daily = data.get('daily') or {}
+        daily, nl_today = clean_daily(data.get('raw') or {})
         days = sorted(daily)
         if len(days) < 30:
             continue
@@ -136,7 +160,7 @@ def main():
         nxt = [d for d, _ in res if d >= today]
         last = [d for d, _ in res if d < today]
         bb = [d for d in buybacks.get(sym, []) if 0 <= (today - d).days <= 30]
-        base[sym] = {'s': sym, 'd': day, 'sec': sectors.get(sym, ''), 'iv': cur, 'prv': prv, 'div': None if roll else pct(cur, prv),
+        base[sym] = {'ban': sym in ban, 'nl': nl_today, 's': sym, 'd': day, 'sec': sectors.get(sym, ''), 'iv': cur, 'prv': prv, 'div': None if roll else pct(cur, prv),
                      'ivp': ivp, 'rv': rv, 'rng': rng, 'prov': prov, 'px': rows[-1][4],
                      'res': nxt[0].isoformat() if nxt else None,
                      'nores': (not nxt or (nxt[0] - today).days > 10) and (not last or (today - last[-1]).days >= 3),
@@ -146,7 +170,7 @@ def main():
     # sector median IV change of the other scripts
     by_sec = {}
     for r in base.values():
-        if r['sec'] and r['div'] is not None:
+        if r['sec'] and r['div'] is not None and not r['ban']:
             by_sec.setdefault(r['sec'], []).append((r['s'], r['div']))
 
     def sec_med(r):
@@ -181,19 +205,21 @@ def main():
         if not expiry_week and r['resd'] in (5, 6, 7):
             sig.append(['PRE_RESULT_BUY', ['Result %s (%d trading days)' % (r['res'], r['resd']),
                                            'રિઝલ્ટ %s (%d ટ્રેડિંગ દિવસ)' % (r['res'], r['resd'])]])
-        if not sig:
+        if not sig and not r['ban']:
             continue
-        out.append({'s': r['s'], 'd': r['d'], 'sec': r['sec'], 'px': r['px'], 'iv': r['iv'], 'prv': r['prv'],
+        if r['ban']:   # F&O ban: premiums and IV are distorted, so no signal is given
+            sig = [['BAN', ['In F&O ban period: IV is distorted, signal off', 'F&O બેન પિરિયડમાં: IV સાચી નથી, સિગ્નલ બંધ']]]
+        out.append({'ban': 1 if r['ban'] else 0, 'nl': 1 if r['nl'] else 0,'s': r['s'], 'd': r['d'], 'sec': r['sec'], 'px': r['px'], 'iv': r['iv'], 'prv': r['prv'],
                     'div': round(r['div'], 1) if r['div'] is not None else None,
                     'ivp': round(r['ivp']) if r['ivp'] is not None else None, 'rv': round(r['rv'], 1) if r['rv'] else None,
                     'rng': round(r['rng'], 2) if r['rng'] is not None else None, 'smed': round(smed, 1) if smed is not None else None,
                     'res': r['res'], 'bb': r['bb'], 'prov': 1 if r['prov'] else 0, 'sig': sig})
-    out.sort(key=lambda x: (-sum(STATS[k]['pass'] for k, _ in x['sig']), x['s']))
+    out.sort(key=lambda x: (x['ban'], -sum(STATS.get(k, {}).get('pass', 0) for k, _ in x['sig']), x['s']))
     dump('signals.json', {'updated': now.strftime('%Y-%m-%d %H:%M'), 'asof': max((r['d'] for r in base.values()), default=''),
                           'expiry': exp.isoformat(), 'dte': dte, 'expiry_week': expiry_week,
-                          'stats': STATS, 'base': BASE, 'not_useful': NOT_USEFUL, 'rows': out})
+                          'stats': STATS, 'base': BASE, 'ban': sorted(ban), 'ban_day': ban_day, 'not_useful': NOT_USEFUL, 'rows': out})
     print('signals: %d scripts (%d with a 70%%+ sell signal), expiry week %s' %
-          (len(out), sum(1 for x in out if any(STATS[k]['pass'] for k, _ in x['sig'])), expiry_week))
+          (len(out), sum(1 for x in out if any(STATS.get(k, {}).get('pass') for k, _ in x['sig'])), expiry_week))
 
 
 if __name__ == '__main__':
