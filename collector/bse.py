@@ -132,12 +132,13 @@ def forthcoming(s):
     return out
 
 
-def announcements(s, day_from, day_to, cat='Result', max_pages=60):
-    """BSE corporate announcements of one category between two dates (inclusive), newest first"""
+def announcements(s, day_from, day_to, cat='Result', max_pages=60, scrip=''):
+    """BSE corporate announcements of one category between two dates (inclusive), newest first.
+    scrip = one BSE scrip code (all companies when empty)"""
     out = []
     for page in range(1, max_pages + 1):
         d = get(s, 'AnnSubCategoryGetData/w', pageno=page, strCat=cat, strPrevDate=day_from.strftime('%Y%m%d'),
-                strScrip='', strSearch='P', strToDate=day_to.strftime('%Y%m%d'), strType='C', subcategory=-1)
+                strScrip=scrip, strSearch='P', strToDate=day_to.strftime('%Y%m%d'), strType='C', subcategory=-1)
         rows = (d or {}).get('Table') or []
         for x in rows:
             t = pdate(x.get('NEWS_DT') or x.get('DT_TM') or '')

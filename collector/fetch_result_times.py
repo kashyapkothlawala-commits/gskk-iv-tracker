@@ -1,0 +1,152 @@
+"""Result announcement TIME (not only the date) for every F&O script, for the gap scanner.
+
+The gap scanner (Results page) needs to know if a result came after market close (or before the
+next open), so the next-day gap can be measured from the last close before the result.
+
+Writes data/result_times.csv (symbol,time,source), time = 'YYYY-MM-DD HH:MM' IST of the first
+filing of that result on NSE or BSE. Filings of one result within 4 days are kept as one row (the earliest).
+  - daily run: fetch_results_bse.py adds the BSE filings of the last 15 days (add_times below)
+  - live watch: results_live.py keeps the time in data/results_live.csv
+  - this script: one-time history from NSE (financial results, per script) and BSE (result
+    announcements, per scrip). Runs by itself while the file is small, or with BACKFILL=1.
+"""
+import csv, datetime as dt, os, sys, time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bse  # noqa: E402
+
+OUT = os.path.join(bse.ROOT, 'data', 'result_times.csv')
+START = dt.date(2015, 1, 1)
+CLUSTER_DAYS = 4
+NOISE = ('intimation', 'clarification', 'sought', 'newspaper', 'trading window', 'analyst', 'investor meet',
+         'earnings call', 'con. call', 'conference call', 'record date', 'dividend', 'postal ballot')
+
+
+def load():
+    out = {}
+    if os.path.exists(OUT):
+        with open(OUT) as f:
+            for r in csv.DictReader(f):
+                try:
+                    t = dt.datetime.strptime(r['time'][:16], '%Y-%m-%d %H:%M')
+                except (ValueError, TypeError):
+                    continue
+                out.setdefault(r['symbol'], []).append((t, r.get('source') or ''))
+    return out
+
+
+def merge(have, sym, t, src):
+    """add one filing time; a filing within CLUSTER_DAYS of a known one is the same result (keep the earliest)"""
+    lst = have.setdefault(sym, [])
+    for i, (u, s) in enumerate(lst):
+        if abs((t - u).total_seconds()) < CLUSTER_DAYS * 86400:
+            srcs = sorted(set(filter(None, s.split('+'))) | {src})
+            lst[i] = (min(t, u), '+'.join(srcs))
+            return
+    lst.append((t, src))
+
+
+def save(have):
+    with open(OUT, 'w', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(['symbol', 'time', 'source'])
+        for sym in sorted(have):
+            for t, src in sorted(have[sym]):
+                w.writerow([sym, t.strftime('%Y-%m-%d %H:%M'), src])
+
+
+def add_times(rows):
+    """rows = [(symbol, datetime, 'NSE'|'BSE')] -> merged into data/result_times.csv"""
+    have = load()
+    for sym, t, src in rows:
+        if t and t.hour + t.minute:        # a date without a time is no use here
+            merge(have, sym, t.replace(second=0, microsecond=0), src)
+    save(have)
+
+
+def ptime(v):
+    v = (v or '').strip()
+    for fmt, n in (('%d-%b-%Y %H:%M:%S', 20), ('%d-%b-%Y %H:%M', 17), ('%Y-%m-%d %H:%M:%S', 19), ('%Y-%m-%dT%H:%M:%S', 19),
+                   ('%d-%m-%Y %H:%M:%S', 19), ('%d %b %Y %H:%M:%S', 20)):
+        try:
+            return dt.datetime.strptime(v[:n], fmt)
+        except ValueError:
+            pass
+    return None
+
+
+def nse_history(fo):
+    """NSE financial results filed per script, with the time they were disseminated"""
+    from fetch_results import nse_session
+    out = []
+    s = nse_session()
+    for i, sym in enumerate(sorted(fo)):
+        if i and i % 40 == 0:
+            s = nse_session()          # fresh cookies now and then
+        rows = []
+        for period in ('Quarterly', 'Annual'):
+            url = 'https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=%s&period=%s' % (sym.replace('&', '%26'), period)
+            try:
+                r = s.get(url, timeout=40)
+                if r.status_code == 200 and r.text.strip()[:1] in '[{':
+                    j = r.json()
+                    rows += j if isinstance(j, list) else (j.get('data') or [])
+            except Exception as e:  # noqa: BLE001
+                print('nse', sym, type(e).__name__)
+            time.sleep(0.8)
+        n = 0
+        for x in rows:
+            t = ptime(x.get('broadCastDate') or x.get('exchdisstime') or x.get('filingDate') or '')
+            if t and t.date() >= START:
+                out.append((sym, t, 'NSE'))
+                n += 1
+        if i < 3 or not n:
+            print('nse %s: %d filings' % (sym, n))
+    return out
+
+
+def bse_history(fo):
+    """BSE 'Result' announcements per scrip (time of dissemination)"""
+    s = bse.session()
+    m = bse.load_map() or bse.refresh_map(s)
+    out = []
+    today = dt.date.today()
+    for i, sym in enumerate(sorted(fo)):
+        code = (m.get(sym) or {}).get('code')
+        if not code:
+            continue
+        n, a = 0, START
+        while a <= today:
+            b = min(dt.date(a.year + 2, a.month, a.day) - dt.timedelta(days=1), today)
+            for x in bse.announcements(s, a, b, max_pages=20, scrip=code):
+                if x['time'] and not any(w in x['head'].lower() for w in NOISE):
+                    out.append((sym, x['time'], 'BSE'))
+                    n += 1
+            a = b + dt.timedelta(days=1)
+        if i < 3 or not n:
+            print('bse %s (%s): %d filings' % (sym, code, n))
+    return out
+
+
+def main():
+    have = load()
+    total = sum(len(v) for v in have.values())
+    if total >= 1500 and not os.environ.get('BACKFILL'):
+        print('result times: %d rows, history already there (BACKFILL=1 to fetch again)' % total)
+        return
+    fo = set(bse.fo_names())
+    rows = []
+    for name, fn in (('NSE', nse_history), ('BSE', bse_history)):
+        try:
+            got = fn(fo)
+            print('%s: %d result filings with time' % (name, len(got)))
+            rows += got
+        except Exception as e:  # noqa: BLE001  one exchange down: keep the other
+            print('%s history failed: %s' % (name, e))
+    add_times(rows)
+    have = load()
+    print('result times: %d results of %d scripts' % (sum(len(v) for v in have.values()), len(have)))
+
+
+if __name__ == '__main__':
+    main()
