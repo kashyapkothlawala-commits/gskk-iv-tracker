@@ -8,7 +8,7 @@ ATM IV = average of CE and PE implied volatility at the strike nearest to the
 spot price, but only when that strike really trades (see pick_liquid): if the ATM
 CE / PE has no volume, a wide bid-ask gap or a last trade older than 10 minutes,
 the most traded liquid strike next to it is used instead, and the reading is
-marked ('q' series: A = ATM, F = nearby strike used, L = nothing liquid nearby). Current-month expiry; in the last 5 days before expiry the
+marked ('q' series: A = ATM, F = nearby strike used, L = nothing liquid nearby). Current-month expiry; in the last 15 days before expiry the
 next month is saved too, and on expiry day only the next month is used.
 """
 import datetime as dt
@@ -30,7 +30,7 @@ IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 BASE = 'https://apiconnect.angelone.in'
 SCRIP_MASTER = 'https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json'
 DRY_RUN = bool(os.environ.get('DRY_RUN'))  # test: print only, save nothing
-NEXT_DAYS = int(os.environ.get('NEXT_DAYS', '5'))
+NEXT_DAYS = int(os.environ.get('NEXT_DAYS', '15'))   # calendar days before the current-month expiry
 SLOTS = ['09:30', '10:30', '11:30', '12:00', '12:30', '13:30', '14:30', '15:25']
 INDEX_TOKENS = {'NIFTY': '99926000', 'BANKNIFTY': '99926009'}
 # other NSE index options: spot token looked up in the scrip master by the index name
@@ -232,7 +232,7 @@ def weekdays_between(a, b):
 def pick_expiries(monthly, today):
     """Rule (as in the Excel):
     - normally: current month only
-    - last NEXT_DAYS days before expiry: current month (main) + next month (extra)
+    - last NEXT_DAYS calendar days (15) before expiry: current month (main) + next month (extra)
     - on expiry day: next month only
     returns (main_expiry, extra_next_expiry_or_None)"""
     ms = sorted(e for e in monthly if e >= today)
@@ -242,7 +242,7 @@ def pick_expiries(monthly, today):
     nxt = ms[1] if len(ms) > 1 else None
     if cur == today:
         return nxt, None
-    if nxt and weekdays_between(today, cur) <= NEXT_DAYS:
+    if nxt and (cur - today).days <= NEXT_DAYS:
         return cur, nxt
     return cur, None
 

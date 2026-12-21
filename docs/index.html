@@ -139,7 +139,7 @@ Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
 
 const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when IV was lower than today. 80+ = IV expensive (consider selling options), below 20 = IV cheap (consider buying options).','IV પર્સેન્ટાઇલ (1 વર્ષ): છેલ્લા 252 ટ્રેડિંગ દિવસમાં કેટલા % દિવસે IV આજ કરતાં ઓછી હતી. 80+ = IV મોંઘી (ઓપ્શન વેચવાનો વિચાર), 20 થી ઓછી = IV સસ્તી (ઓપ્શન ખરીદવાનો વિચાર).'),
   ivrk:L('IV Rank (1 year): where today\'s IV sits between the 1-year Low (0) and High (100). (IV − Low) ÷ (High − Low) × 100.','IV રેન્ક (1 વર્ષ): આજની IV, 1 વર્ષના Low (0) અને High (100) ની વચ્ચે ક્યાં છે. (IV − Low) ÷ (High − Low) × 100.'),
-  nx:L('Next-month IV, saved only in the last 5 days before expiry.','નેક્સ્ટ મહિનાની IV, ફક્ત એક્સપાયરીના છેલ્લા 5 દિવસમાં સેવ થાય છે.'),
+  nx:L('Next-month IV, saved in the last 15 days before the current-month expiry.','નેક્સ્ટ મહિનાની IV, ચાલુ મહિનાની એક્સપાયરીના છેલ્લા 15 દિવસમાં સેવ થાય છે.'),
   min:L('Lowest IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસ (9:30 અને 3:25 રીડિંગ) ની સૌથી ઓછી IV.'),avg:L('Average IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસની સરેરાશ IV (9:30 અને 3:25 રીડિંગ).'),max:L('Highest IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસની સૌથી વધુ IV (9:30 અને 3:25 રીડિંગ).'),
   pos:L('Where today\'s IV is between Min (left) and Max (right).','આજની IV, Min (ડાબે) અને Max (જમણે) ની વચ્ચે ક્યાં છે.'),dor:L('Days to result (negative = days since the last result).','રિઝલ્ટ સુધીના દિવસ (માઇનસ = છેલ્લા રિઝલ્ટને કેટલા દિવસ થયા).'),
   lp:L('Price (spot) at the time of the latest IV reading, so you can see what the price did when IV moved.','છેલ્લી IV રીડિંગ વખતનો ભાવ (સ્પોટ), જેથી IV વધી-ઘટી ત્યારે ભાવમાં શું થયું તે દેખાય.'),
@@ -249,7 +249,7 @@ function open(sym){
     $('ptitle').textContent=sym+'  ·  IV '+t2(r.iv);
     $('pinfo').textContent=`IVP ${t2(r.ivp)}% · IV Rank ${t2(r.ivrk)} · 1Y Low ${t2(r.lo1y)} / High ${t2(r.hi1y)} · ${L('Last '+WIN,'છેલ્લા '+WIN)}: Min ${t2(r.min)} · Avg ${t2(r.avg)} · Max ${t2(r.max)}`+(r.res?` · Result ${r.res.split('-').reverse().join('-')}`:'')+` · ${d.iv.length} readings`;
     $('ranges').innerHTML=['1M','3M','6M','1Y','All'].map(x=>`<button class="${x===curRange?'on':''}" data-r="${x}">${x}</button>`).join('');
-    $('legend').innerHTML=`<span class="sw" style="background:var(--acc)"></span>ATM IV · <span class="sw" style="background:#e8833a"></span>${L('next-month IV in expiry week','એક્સપાયરી વીકમાં નેક્સ્ટ મહિનાની IV')} · ${L('Dotted lines: Min / Avg / Max of the last '+WIN+' days · Typing slips are left out of the line and of Min / Avg / Max, and shown struck through in the table below','ટપકાંવાળી લાઇન: છેલ્લા '+WIN+' દિવસનું Min / Avg / Max · ટાઇપ ભૂલ લાઇનમાં અને Min / Avg / Max માં નથી, નીચેના ટેબલમાં છેકેલી દેખાય છે')}`;
+    $('legend').innerHTML=`<span class="sw" style="background:var(--acc)"></span>ATM IV · <span class="sw" style="background:#e8833a"></span>${L('next-month IV (last 15 days before expiry)','નેક્સ્ટ મહિનાની IV (એક્સપાયરીના છેલ્લા 15 દિવસ)')} · ${L('Dotted lines: Min / Avg / Max of the last '+WIN+' days · Typing slips are left out of the line and of Min / Avg / Max, and shown struck through in the table below','ટપકાંવાળી લાઇન: છેલ્લા '+WIN+' દિવસનું Min / Avg / Max · ટાઇપ ભૂલ લાઇનમાં અને Min / Avg / Max માં નથી, નીચેના ટેબલમાં છેકેલી દેખાય છે')}`;
     draw(r); hours(d);
     $('pop').scrollTop=0; $('pclose').focus({preventScroll:true});
   })}
