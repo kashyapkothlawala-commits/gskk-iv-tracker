@@ -684,7 +684,7 @@ def main():
                         if show in (x['s'] + ' ' + x['n'] + ' ' + x['h']).upper():
                             print('  SHOW news', x['t'], 'seen', x.get('a'), x['src'], x['s'] or '-', x['n'][:30], x['c'], 'routine' if x['z'] else '', x['h'][:160])
                     for e in eye.ev:
-                        if e[1] == show:
+                        if show in e[1]:
                             print('  SHOW eye', e)
                 if test:
                     for x in sorted(news.items.values(), key=lambda x: x['t'], reverse=True)[:6]:
