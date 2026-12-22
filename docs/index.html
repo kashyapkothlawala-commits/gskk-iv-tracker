@@ -113,10 +113,10 @@ const SLOTS=['09:30','10:30','11:30','12:30','13:30','14:30','15:25'];
 // [key, label, group]; a new group starts a thick divider line
 // order asked for: Script · IV · IV now · Last 90 / 30 days · Average daily move · Today every hour · Result
 let WIN=[30,60,90,120,360].includes(+localStorage.ivwin)?+localStorage.ivwin:90;   // Min / Avg / Max of the last 30 / 60 / 90 / 120 / 360 trading days
-const GROUPS={a:'',i:'',p:L('Price','ભાવ'),b:L('IV now','અત્યારની IV'),d:()=>L('Last '+WIN+' days','છેલ્લા '+WIN+' દિવસ')+[30,60,90,120,360].map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${w}</button>`).join(''),
+const GROUPS={a:'',i:'',v:L('IV vs previous day','IV: આગલા દિવસ સામે'),p:L('Price','ભાવ'),b:L('IV now','અત્યારની IV'),d:()=>L('Last '+WIN+' days','છેલ્લા '+WIN+' દિવસ')+[30,60,90,120,360].map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${w}</button>`).join(''),
   n:L('Next month IV','નેક્સ્ટ મહિનાની IV'),f:L('Average daily move % (days)','રોજનો સરેરાશ મૂવ % (દિવસ)'),c:L('Today, every hour','આજે, દરેક કલાક'),e:L('Result','રિઝલ્ટ')};
 const COLS=[
-  ['s',L('Script','સ્ક્રિપ્ટ'),'a'],['iv','IV','i'],['lp',L('Price','ભાવ'),'p'],['pc','%','p'],['ivp','IVP','b'],['ivrk','IV Rank','b'],['chg',L('Change','ફેરફાર'),'b'],
+  ['s',L('Script','સ્ક્રિપ્ટ'),'a'],['iv','IV','i'],['prev',L('Prev day','આગલો દિવસ'),'v'],['chg',L('Change','ફેરફાર'),'v'],['lp',L('Price','ભાવ'),'p'],['pc','%','p'],['ivp','IVP','b'],['ivrk','IV Rank','b'],
   ['min','Min','d'],['avg','Avg','d'],['max','Max','d'],['pos',L('Range','રેન્જ'),'d'],
   ['nxp',L('Prev day','આગલો દિવસ'),'n'],['nx',L('Today','આજે'),'n'],['nxd',L('Diff','ફરક'),'n'],
   ['mv0','2','f'],['mv1','5','f'],['mv2','10','f'],['mv3','120','f'],
@@ -132,7 +132,7 @@ function useLatest(d,SEG){LUPD=d.updated||'';
   $('upd').textContent=L('Last update: ','છેલ્લું અપડેટ: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
   rows=d.rows.map(r=>{
     const pk=Object.keys(r.px||{}).sort(),lp=pk.length?r.px[pk.at(-1)]:null;
-    const o={...r,lp,pc:lp!=null&&r.pxp?+((lp/r.pxp-1)*100).toFixed(2):null,chg:(v=>r.prev!=null&&v!=null?+(v-r.prev).toFixed(2):null)('ivg' in r?r.ivg:r.iv),min90:r.min,avg90:r.avg,max90:r.max,sec:SEG[r.s]?.g||r.seg||r.sec||L('OTHER','અન્ય'),ord:SEG[r.s]?.o??r.ord??9999,grp:SEG[r.s]?.b||''};
+    const o={...r,lp,pc:lp!=null&&r.pxp?+((lp/r.pxp-1)*100).toFixed(2):null,chg:(v=>r.prev!=null&&v!=null?+(v-r.prev).toFixed(2):null)('ivg' in r?r.ivg:r.iv),chgpc:(v=>r.prev&&v!=null?+((v/r.prev-1)*100).toFixed(2):null)('ivg' in r?r.ivg:r.iv),min90:r.min,avg90:r.avg,max90:r.max,sec:SEG[r.s]?.g||r.seg||r.sec||L('OTHER','અન્ય'),ord:SEG[r.s]?.o??r.ord??9999,grp:SEG[r.s]?.b||''};
     o.nxd=r.nx!=null&&r.nxp!=null?+(r.nx-r.nxp).toFixed(2):null;o.nxpc=o.nxd!=null&&r.nxp?+(o.nxd/r.nxp*100).toFixed(2):null;
     SLOTS.forEach(s=>o['h'+s]=r.day[s]);
     r.mv.forEach((m,i)=>o['mv'+i]=m===''?null:+m);
@@ -173,6 +173,7 @@ const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when I
   pos:L('Where today\'s IV is between Min (left) and Max (right).','આજની IV, Min (ડાબે) અને Max (જમણે) ની વચ્ચે ક્યાં છે.'),dor:L('Days to result (negative = days since the last result).','રિઝલ્ટ સુધીના દિવસ (માઇનસ = છેલ્લા રિઝલ્ટને કેટલા દિવસ થયા).'),
   lp:L('Price (spot) at the time of the latest IV reading, so you can see what the price did when IV moved.','છેલ્લી IV રીડિંગ વખતનો ભાવ (સ્પોટ), જેથી IV વધી-ઘટી ત્યારે ભાવમાં શું થયું તે દેખાય.'),
   pc:L('Price change % from the previous trading day\'s close (green = up, red = down).','ગયા ટ્રેડિંગ દિવસના ક્લોઝથી ભાવનો ફેરફાર % (લીલું = ઉપર, લાલ = નીચે).'),
+  prev:L('IV at the end of the previous trading day (its last real reading).','ગયા ટ્રેડિંગ દિવસના અંતની IV (છેલ્લી સાચી રીડિંગ).'),
   chg:L('Today\'s IV minus the last IV of the previous trading day. Readings with no liquid strike (L) and typing slips are left out. ⚠ = IV moved 50%+ with no result near: check the option chain.','આજની IV માઇનસ ગયા ટ્રેડિંગ દિવસની છેલ્લી IV. ઇલિક્વિડ (L) અને ખોટી રીડિંગ ગણાતી નથી. ⚠ = રિઝલ્ટ વગર IV 50%+ બદલાઈ: ઓપ્શન ચેઇન તપાસો.'),
   res:L('Next result date (NSE, BSE and your result list).','આગળની રિઝલ્ટ તારીખ (NSE, BSE અને તમારી રિઝલ્ટ લિસ્ટ).'),
   mv0:L('Average daily movement % (True Range) of the last 2 trading days.','છેલ્લા 2 ટ્રેડિંગ દિવસનો રોજનો સરેરાશ મૂવ % (True Range).'),
@@ -241,14 +242,14 @@ function render(){
   const td=(k,html,c='')=>`<td class="${GS.has(k)?'gs ':''}${c}">${html}</td>`;
   $('body').innerHTML=list.map(r=>{
     const cls=r.pos==null?'':r.pos>=.9?'nearhi':r.pos<=.1?'nearlo':'';
-    const chg=(r.chg==null?n2(null):`<b class="${r.chg>0?'up':r.chg<0?'down':'mute'}">${r.chg>0?'+':''}${n2(r.chg)}</b>`)+(r.dbt?` <span title="${L('IV moved 50%+ in one day with no result near: most likely a bad reading. Check the option chain.','રિઝલ્ટ વગર એક દિવસમાં IV 50%+ બદલાઈ: મોટે ભાગે ખોટી રીડિંગ. ઓપ્શન ચેઇન તપાસો.')}" style="cursor:help">⚠</span>`:'');
+    const chg=(r.chg==null?n2(null):`<b class="${r.chg>0?'up':r.chg<0?'down':'mute'}">${r.chg>0?'+':''}${n2(r.chg)}</b> <small class="mute">${r.chgpc>0?'+':''}${n2(r.chgpc)}%</small>`)+(r.dbt?` <span title="${L('IV moved 50%+ in one day with no result near: most likely a bad reading. Check the option chain.','રિઝલ્ટ વગર એક દિવસમાં IV 50%+ બદલાઈ: મોટે ભાગે ખોટી રીડિંગ. ઓપ્શન ચેઇન તપાસો.')}" style="cursor:help">⚠</span>`:'');
     const p=r.pos==null?null:Math.max(0,Math.min(1,r.pos));
     const bar=p==null?n2(null):`<span class="rng"><span class="bar"><i style="left:calc(${(p*100).toFixed(1)}% - 2px)"></i></span><b>${(p*100).toFixed(2)}%</b></span>`;
     const dor=r.dor==null?n2(null):r.dor<0?`<span class="mute">${r.dor}</span>`:r.dor<=7?`<span class="soon">${r.dor}</span>`:r.dor;
     // the day's highest / lowest hourly IV in red / green (only when there are 3+ readings)
     const hv=SLOTS.map(s=>r['h'+s]).filter(v=>v!=null),dh=hv.length>2?Math.max(...hv):null,dl=hv.length>2?Math.min(...hv):null;
     const kk=key(r),sh=view!=='list'&&kk!==lastSec?`<tr class="secrow" data-sec="${esc(kk)}"><td colspan="${COLS.length}"><span>${kk}<small>${cnt[kk]} ${L('scripts','સ્ક્રિપ્ટ')}</small></span></td></tr>`:'';lastSec=kk;
-    return sh+`<tr data-s="${r.s}"><td>${r.s}</td>`+td('iv',n2(r.iv)+qMark(r.q,r.qk),'iv '+cls)+td('lp',r.lp==null?n2(null):(+r.lp).toFixed(2))+td('pc',r.pc==null?n2(null):`<b class="${r.pc>0?'up':r.pc<0?'down':'mute'}">${r.pc>0?'+':''}${n2(r.pc)}%</b>`)+td('ivp',ivpCell(r.ivp))+td('ivrk',n2(r.ivrk))+td('chg',chg)+
+    return sh+`<tr data-s="${r.s}"><td>${r.s}</td>`+td('iv',n2(r.iv)+qMark(r.q,r.qk),'iv '+cls)+td('prev',n2(r.prev))+td('chg',chg)+td('lp',r.lp==null?n2(null):(+r.lp).toFixed(2))+td('pc',r.pc==null?n2(null):`<b class="${r.pc>0?'up':r.pc<0?'down':'mute'}">${r.pc>0?'+':''}${n2(r.pc)}%</b>`)+td('ivp',ivpCell(r.ivp))+td('ivrk',n2(r.ivrk))+
       td('min',n2(r.min))+td('avg',n2(r.avg))+td('max',n2(r.max))+td('pos',bar)+
       td('nxp',n2(r.nxp))+td('nx',n2(r.nx))+td('nxd',nxCell(r))+
       [0,1,2,3].map(i=>td('mv'+i,n2(r['mv'+i]))).join('')+
@@ -270,8 +271,8 @@ $('body').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;
   open(tr.dataset.s)};
 
 $('dl').onclick=()=>{ 
-  const head=['Script','IV','Price','Price%','IVP','IVRank','Change','NextMonthPrev','NextMonth','NextMonthDiff',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
-  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.lp,r.pc,r.ivp,r.ivrk,r.chg,r.nxp,r.nx,r.nxd,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map((v,i)=>v==null?'':i===head.indexOf('DOR')||typeof v!=='number'?v:t2(v)).join(',')));
+  const head=['Script','IV','PrevDayIV','Change','Price','Price%','IVP','IVRank','NextMonthPrev','NextMonth','NextMonthDiff',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
+  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.prev,r.chg,r.lp,r.pc,r.ivp,r.ivrk,r.nxp,r.nx,r.nxd,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map((v,i)=>v==null?'':i===head.indexOf('DOR')||typeof v!=='number'?v:t2(v)).join(',')));
   save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
 function save(name,text){if(!CANDL)return;const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
