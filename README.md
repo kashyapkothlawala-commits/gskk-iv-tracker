@@ -70,6 +70,13 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
    - *Secret key* → GitHub Secrets ma `SUPABASE_SECRET_KEY`, ane Project URL → `SUPABASE_URL`. Secret key kyarey bije na mukvi.
 5. Website par tamara email thi "Navu account" banavo. Admin page: `admin.html`.
 
+## Paper calls (fakt admin, `signals.html#paper`)
+- `collector/paper_calls.py` (darek IV run ma, `build_signals.py` pachhi): "IV top 5%" signal parthi hedge sathe no paper trade (iron condor) banave chhe ane darek run ma teno P&L, target, stop loss ane chhello divas jue chhe. **Koi order mukato nathi.**
+- Entry fakt 14:30 ane 15:25 na run ma. Target = premium na 50 %, stop loss = premium na 1.5 gana, 10 trading divas ke expiry no aaglo divas. Roj 5 nava, 10 chalu; 40 thi vadhu signal ek sathe aave (panic) to navo call nahi.
+- Data judi private bucket `owner` ma rahe chhe, je member khudni login thi pan vanchi shakta nathi. **Ek vaar**: Supabase → SQL Editor ma `supabase/setup.sql` no bhag 8 Run karo. Actions na log public chhe, etle tema fakt ganatri lakhay chhe.
+- Turant chalavva: *Actions → Paper calls → Run workflow* (IV run chalto na hoy tyare).
+- Juna data no test: `python collector/store.py pull && python collector/backtest_paper.py`. Juna option na bhav nathi, etle premium IV parthi andaj chhe.
+
 ## Download no adhikar (CSV / Excel)
 - Download fakt admin ane Admin page par "ડાઉનલોડ છૂટ" tick karela members j kari shake. Biji badha members website par data joi shake, pan download na kari shake.
 - Pehli vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 5 Run karo. Aa Excel files (`sheets/`) ne storage ma pan lock kare chhe, etle fakt button chhupavvanu nathi.
