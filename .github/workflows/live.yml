@@ -73,7 +73,7 @@ jobs:
         run: python collector/live_feed.py
       - name: Start the next run
         # in market hours only, and only after a real run (not one that stopped at once), so it never loops fast
-        if: !cancelled() && (inputs.test_rounds == '' || inputs.test_rounds == '0')
+        if: ${{ !cancelled() && (inputs.test_rounds == '' || inputs.test_rounds == '0') }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
