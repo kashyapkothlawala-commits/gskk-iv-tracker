@@ -57,6 +57,10 @@ DRY_RUN = bool(os.environ.get('DRY_RUN'))
 EYE_GAP = float(os.environ.get('EYE_GAP', '20'))
 NEWS_GAP = float(os.environ.get('NEWS_GAP', '60'))
 DEALS_GAP = 300
+RSS_GAP = float(os.environ.get('RSS_GAP', '120'))   # newspaper / web headlines (ET, Moneycontrol, Mint, BS, Google News)
+SPIKE_PCT = 2.0          # a move this big within SPIKE_MIN minutes makes the run search the news for that stock at once
+SPIKE_MIN = 5
+SPIKE_AGAIN = 30 * 60    # the same stock is searched again after 30 minutes at most
 BAN_GAP = float(os.environ.get('BAN_GAP', '180'))
 NEWS_DAYS = 3
 MAX_EVENTS = 2500
@@ -507,7 +511,7 @@ class News:
         self.items[x['id']] = x
 
     def dump(self, now):
-        items = sorted(self.items.values(), key=lambda x: x['t'], reverse=True)[:900]
+        items = sorted(self.items.values(), key=lambda x: x['t'], reverse=True)[:1300]
         return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'ok': self.ok, 'items': items}
 
     def delta(self, now):
@@ -594,12 +598,99 @@ def end_time(now):
     return now.replace(hour=h, minute=m, second=0, microsecond=0)
 
 
+_ALIAS = None
+
+
+def alias_map():
+    """F&O symbol -> names it goes by in headlines (same as the news run)"""
+    global _ALIAS
+    if _ALIAS is None:
+        import csv
+        import fetch_news
+        extra = {}
+        with open(os.path.join(ROOT, 'data', 'news_aliases.csv')) as f:
+            for r in csv.DictReader(f):
+                extra[r['symbol']] = r['aliases'].split('|')
+        _ALIAS = {s: fetch_news.name_aliases(s, n, extra.get(s, ())) for s, n in bse.fo_names().items()}
+        for s in fetch_news.INDEXES:
+            _ALIAS[s] = fetch_news.name_aliases(s, '', extra.get(s, ()))
+    return _ALIAS
+
+
+def rss_item(n, fo):
+    """one headline of fetch_news.news() -> a Live News item (category 'mkt')"""
+    import hashlib
+    import fetch_news
+    syms = n.get('syms') or []
+    return {'id': 'M' + hashlib.md5(fetch_news.norm_key(n['t']).encode()).hexdigest()[:12], 't': n['ts'] + ':00',
+            's': syms[0] if syms else '', 'ss': syms, 'n': '', 'sub': '', 'h': n['t'], 'c': 'mkt', 'z': 0,
+            'src': n['src'], 'u': n['link'], 'fo': 1 if any(x in fo for x in syms) else 0, 'lvl': n.get('lvl', 1)}
+
+
+def rss_update(fo):
+    """newspaper and web headlines that name an F&O stock or can move the market (runs in its own thread)"""
+    import fetch_news
+    try:
+        got = fetch_news.news(alias_map(), now_ist())
+        return [rss_item(n, fo) for n in got if n.get('ts')]
+    except Exception as ex:  # noqa: BLE001
+        log('headlines failed:', repr(ex)[:200])
+        return None
+
+
+def spike_search(sym, fo):
+    """a stock just jumped or fell: look for its news on Google News and BSE right away"""
+    import fetch_news
+    from urllib.parse import quote
+    names = [a for a in alias_map().get(sym, []) if len(a) > 3][:2] or [sym]
+    q = ' OR '.join('"%s"' % a for a in names) + ' when:1d'
+    out = []
+    try:
+        now = now_ist()
+        for it in fetch_news.read_feed('Google News', fetch_news.GN % quote(q)):
+            if it['when'] and (now - it['when']).total_seconds() > 24 * 3600:
+                continue
+            syms = fetch_news.match_symbols(it['t'], alias_map())
+            if sym not in syms:
+                continue
+            tags, _ = fetch_news.classify(it['t'])
+            out.append(rss_item({'t': it['t'], 'link': it['link'], 'src': it['src'], 'syms': syms, 'lvl': 2,
+                                 'ts': it['when'].strftime('%Y-%m-%d %H:%M') if it['when'] else now.strftime('%Y-%m-%d %H:%M')}, fo))
+        log('spike %s: %d headlines' % (sym, len(out)))
+    except Exception as ex:  # noqa: BLE001
+        log('spike search failed', sym, repr(ex)[:160])
+    return out
+
+
+class Spikes:
+    """stocks that moved SPIKE_PCT % or more within SPIKE_MIN minutes"""
+    def __init__(self):
+        self.hist = {}     # symbol -> [(unix time, price)]
+        self.done = {}
+
+    def check(self, q):
+        t = time.time()
+        out = []
+        for s, v in q.items():
+            h = self.hist.setdefault(s, [])
+            h.append((t, v[0]))
+            while h and t - h[0][0] > SPIKE_MIN * 60:
+                h.pop(0)
+            lo, hi = min(p for _, p in h), max(p for _, p in h)
+            if lo > 0 and (hi / lo - 1) * 100 >= SPIKE_PCT and t - self.done.get(s, 0) > SPIKE_AGAIN:
+                self.done[s] = t
+                out.append(s)
+        return out
+
+
 def main():
     now = now_ist()
     nse = Nse()
     if '--news-only' in sys.argv:
         n = News()
         added = n.update(nse, now, pages=6)
+        for x in rss_update(n.fo) or []:
+            n.put(x, now)
         log('news: +%d, %d kept' % (added, len(n.items)), n.ok)
         save(NEWS, n.dump(now_ist()))
         save(NEWS_D, n.delta(now_ist()))
@@ -621,6 +712,9 @@ def main():
     rounds = 0
     ban_at, ban_job = 0, None
     ban_pool = ThreadPoolExecutor(1)
+    rss_at, rss_job = 0, None
+    rss_pool = ThreadPoolExecutor(2)
+    spikes, spike_jobs = Spikes(), []
     writer = True       # False while the live server writes the Market Eye files
     while True:
         now = now_ist()
@@ -651,6 +745,8 @@ def main():
                 if q:
                     eye.src = src
                     added = eye.update(q, now)
+                    for sym in spikes.check(q):
+                        spike_jobs.append(rss_pool.submit(spike_search, sym, news.fo))
                     save(EYE_D, eye.delta(now))
                     if time.time() - full_at >= FULL_GAP:
                         full_at = time.time()
@@ -669,6 +765,26 @@ def main():
         if (9 * 60 + 15 <= mins or test) and time.time() - ban_at >= BAN_GAP and (ban_job is None or ban_job.done()):
             ban_at = time.time()
             ban_job = ban_pool.submit(ban_update)
+        # headlines: every RSS_GAP seconds in their own thread; results join the news at the next news round
+        if time.time() - rss_at >= RSS_GAP and (rss_job is None or rss_job.done()):
+            rss_at = time.time()
+            rss_job = rss_pool.submit(rss_update, news.fo)
+        ready_items = []
+        if rss_job is not None and rss_job.done() and not getattr(rss_job, 'taken', False):
+            rss_job.taken = True
+            got = rss_job.result()
+            if got is not None:
+                news.ok['web'] = now.strftime('%Y-%m-%d %H:%M')
+                ready_items += got
+        for j in [j for j in spike_jobs if j.done()]:
+            spike_jobs.remove(j)
+            ready_items += j.result()
+        if ready_items:
+            n0 = len(news.items)
+            for x in ready_items:
+                news.put(x, now)
+            if len(news.items) > n0:
+                next_news = 0          # show new headlines at once
         if time.time() >= next_news:
             next_news = time.time() + NEWS_GAP
             try:
@@ -678,6 +794,17 @@ def main():
                     news_full_at = time.time()
                     save(NEWS, news.dump(now))
                 log('news: +%d (%d kept)' % (added, len(news.items)), news.ok)
+                if test:
+                    web = [x for x in news.items.values() if x['c'] == 'mkt']
+                    log('web headlines kept: %d, newest %s' % (len(web), max((x['t'] for x in web), default='-')))
+                show = os.environ.get('SHOW', '').strip().upper()
+                if test and show:     # find one script's news and Market Eye events (testing)
+                    for x in sorted(news.items.values(), key=lambda x: x['t']):
+                        if show in (x['s'] + ' ' + x['n'] + ' ' + x['h']).upper():
+                            print('  SHOW news', x['t'], 'seen', x.get('a'), x['src'], x['s'] or '-', x['n'][:30], x['c'], 'routine' if x['z'] else '', x['h'][:160])
+                    for e in eye.ev:
+                        if show in e[1]:
+                            print('  SHOW eye', e)
                 if test:
                     for x in sorted(news.items.values(), key=lambda x: x['t'], reverse=True)[:6]:
                         print('   ', x['t'], x['src'], x['s'] or x['n'][:20], x['c'], x['z'], x['h'][:110])
