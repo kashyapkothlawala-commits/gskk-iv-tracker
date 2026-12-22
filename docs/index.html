@@ -111,12 +111,12 @@
 // 12:00 is saved only for the 12 PM column of the IV History Excel sheet: not shown here
 const SLOTS=['09:30','10:30','11:30','12:30','13:30','14:30','15:25'];
 // [key, label, group]; a new group starts a thick divider line
-// order asked for: Script · IV · IV now · Last 90 / 30 days · Average daily move · Today every hour · Result
+// order asked for: Script · IV · IV Rank · GEX / VEX · Last 90 / 30 days · Average daily move · Today every hour · Result
 let WIN=[30,60,90,120,360].includes(+localStorage.ivwin)?+localStorage.ivwin:90;   // Min / Avg / Max of the last 30 / 60 / 90 / 120 / 360 trading days
-const GROUPS={a:'',i:'',v:L('IV vs previous day','IV: આગલા દિવસ સામે'),p:L('Price','ભાવ'),b:L('IV now','અત્યારની IV'),d:()=>L('Last '+WIN+' days','છેલ્લા '+WIN+' દિવસ')+[30,60,90,120,360].map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${w}</button>`).join(''),
+const GROUPS={a:'',i:'',v:L('IV vs previous day','IV: આગલા દિવસ સામે'),p:L('Price','ભાવ'),b:L('IV Rank · GEX / VEX','IV રેન્ક · GEX / VEX'),d:()=>L('Last '+WIN+' days','છેલ્લા '+WIN+' દિવસ')+[30,60,90,120,360].map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${w}</button>`).join(''),
   n:L('Next month IV','નેક્સ્ટ મહિનાની IV'),f:L('Average daily move % (days)','રોજનો સરેરાશ મૂવ % (દિવસ)'),c:L('Today, every hour','આજે, દરેક કલાક'),e:L('Result','રિઝલ્ટ')};
 const COLS=[
-  ['s',L('Script','સ્ક્રિપ્ટ'),'a'],['iv','IV','i'],['prev',L('Prev day','આગલો દિવસ'),'v'],['chg',L('Change','ફેરફાર'),'v'],['lp',L('Price','ભાવ'),'p'],['pc','%','p'],['ivp','IVP','b'],['ivrk','IV Rank','b'],
+  ['s',L('Script','સ્ક્રિપ્ટ'),'a'],['iv','IV','i'],['prev',L('Prev day','આગલો દિવસ'),'v'],['chg',L('Change','ફેરફાર'),'v'],['lp',L('Price','ભાવ'),'p'],['pc','%','p'],['ivp','IVP','b'],['ivrk','IV Rank','b'],['gex','GEX','b'],['vex','VEX','b'],
   ['min','Min','d'],['avg','Avg','d'],['max','Max','d'],['pos',L('Range','રેન્જ'),'d'],
   ['nxp',L('Prev day','આગલો દિવસ'),'n'],['nx',L('Today','આજે'),'n'],['nxd',L('Diff','ફરક'),'n'],
   ['mv0','2','f'],['mv1','5','f'],['mv2','10','f'],['mv3','120','f'],
@@ -141,7 +141,7 @@ function useLatest(d,SEG){LUPD=d.updated||'';UPDTXT=L('IV: ','IV: ')+d.updated+'
     o.nxd=o.nx!=null&&o.nxp!=null?+(o.nx-o.nxp).toFixed(2):null;o.nxpc=o.nxd!=null&&o.nxp?+(o.nxd/o.nxp*100).toFixed(2):null;
     SLOTS.forEach(s=>o['h'+s]=o.old?null:r.day[s]);   // yesterday's hours are not shown as today's
     r.mv.forEach((m,i)=>o['mv'+i]=m===''?null:+m);
-    return o});applyLQ()}
+    return o});applyLQ();applyGX()}
 // live price + % from the Market Eye feed (live_q.json, every 1-2 minutes in market hours), so Price / % move
 // between the hourly IV runs. Used only when the feed is from today; otherwise the price of the last IV reading stays.
 let LQ=null,UPDTXT='';
@@ -153,6 +153,12 @@ function applyLQ(){const today=istNow().toISOString().slice(0,10);
 function pollLQ(){if(document.hidden)return;const t=istNow(),m=t.getUTCHours()*60+t.getUTCMinutes(),wd=t.getUTCDay();
   if(LQ&&(wd===0||wd===6||m<9*60+10||m>15*60+40))return;
   netText('data/live_q.json').then(x=>{LQ=JSON.parse(x);if(rows.length){applyLQ();render()}}).catch(()=>{})}
+// GEX / VEX (data/gex.json, made by build_gex.py for the GEX / VEX page): blank until that file exists
+let GX=null;
+const gxCell=v=>v==null?n2(null):`<b class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${n2(v)}</b>`;
+function applyGX(){const m=GX&&GX.rows?Object.fromEntries(GX.rows.map(r=>[r.s,r])):{};rows.forEach(o=>{const g=m[o.s];o.gex=g?g.gex:null;o.vex=g?g.vex:null})}
+function loadGX(){getJSON('data/gex.json').then(d=>{GX=d;if(rows.length){applyGX();render()}}).catch(()=>{})}
+loadGX();
 pollLQ();setInterval(pollLQ,60e3);document.addEventListener('visibilitychange',pollLQ);
 // a new data run while the page is open: numbers update in place, filters / sort / scroll stay as they are
 // pop-up when a script's next-month IV is more than 3% above the previous day: once for each new data run
@@ -171,7 +177,7 @@ $('nxpop').onclick=e=>{const tr=e.target.closest('tr[data-s]');if(tr){nxClose();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('nxpop').classList.contains('open')){e.preventDefault();e.stopImmediatePropagation();nxClose()}},true);
 window.onNewData=()=>Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
   const w=$('body').closest('.wrap'),sy=scrollY,st=w?w.scrollTop:0,sl=w?w.scrollLeft:0;
-  useLatest(d,SEG);nxAlert();setWin(WIN);if(w){w.scrollTop=st;w.scrollLeft=sl}scrollTo(0,sy)}).catch(()=>{});
+  useLatest(d,SEG);loadGX();nxAlert();setWin(WIN);if(w){w.scrollTop=st;w.scrollLeft=sl}scrollTo(0,sy)}).catch(()=>{});
 Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
   useLatest(d,SEG);
   // segments in their set order (indices first), not A-Z
@@ -182,6 +188,8 @@ Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
 });
 
 const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when IV was lower than today. 80+ = IV expensive (consider selling options), below 20 = IV cheap (consider buying options).','IV પર્સેન્ટાઇલ (1 વર્ષ): છેલ્લા 252 ટ્રેડિંગ દિવસમાં કેટલા % દિવસે IV આજ કરતાં ઓછી હતી. 80+ = IV મોંઘી (ઓપ્શન વેચવાનો વિચાર), 20 થી ઓછી = IV સસ્તી (ઓપ્શન ખરીદવાનો વિચાર).'),
+  gex:L('Net GEX (gamma exposure), ₹ Cr per 1 % price move, current-month options, from the GEX / VEX page. The sign is an estimate (dealers assumed long calls, short puts): plus = price tends to stay calm, minus = moves can get faster.','નેટ GEX (ગામા એક્સપોઝર), ભાવ 1 % ચાલે ત્યારે ₹ કરોડ, ચાલુ મહિનાના ઓપ્શન, GEX / VEX પેજ પરથી. પ્લસ / માઇનસ અંદાજ છે (ડીલર કોલ લોંગ, પુટ શોર્ટ ધાર્યા છે): પ્લસ = ભાવ શાંત રહેવાનું વલણ, માઇનસ = મૂવ ઝડપી થઈ શકે.'),
+  vex:L('Net VEX (vega exposure), ₹ Cr gained or lost when IV moves 1 point, from the GEX / VEX page. The sign is an estimate (calls plus, puts minus).','નેટ VEX (વેગા એક્સપોઝર), IV 1 પોઇન્ટ બદલાય ત્યારે ₹ કરોડનો ફરક, GEX / VEX પેજ પરથી. પ્લસ / માઇનસ અંદાજ છે (કોલ પ્લસ, પુટ માઇનસ).'),
   ivrk:L('IV Rank (1 year): where today\'s IV sits between the 1-year Low (0) and High (100). (IV − Low) ÷ (High − Low) × 100.','IV રેન્ક (1 વર્ષ): આજની IV, 1 વર્ષના Low (0) અને High (100) ની વચ્ચે ક્યાં છે. (IV − Low) ÷ (High − Low) × 100.'),
   nx:L('Next-month IV now (latest reading today). Saved in the last 15 days before the current-month expiry.','અત્યારની નેક્સ્ટ મહિનાની IV (આજની છેલ્લી રીડિંગ). ચાલુ મહિનાની એક્સપાયરીના છેલ્લા 15 દિવસમાં સેવ થાય છે.'),
   nxp:L('Next-month IV at the end of the previous trading day.','ગયા ટ્રેડિંગ દિવસના અંતે નેક્સ્ટ મહિનાની IV.'),
@@ -266,7 +274,7 @@ function render(){
     // the day's highest / lowest hourly IV in red / green (only when there are 3+ readings)
     const hv=SLOTS.map(s=>r['h'+s]).filter(v=>v!=null),dh=hv.length>2?Math.max(...hv):null,dl=hv.length>2?Math.min(...hv):null;
     const kk=key(r),sh=view!=='list'&&kk!==lastSec?`<tr class="secrow" data-sec="${esc(kk)}"><td colspan="${COLS.length}"><span>${kk}<small>${cnt[kk]} ${L('scripts','સ્ક્રિપ્ટ')}</small></span></td></tr>`:'';lastSec=kk;
-    return sh+`<tr data-s="${r.s}"><td>${r.s}</td>`+td('iv',n2(r.iv)+qMark(r.q,r.qk),'iv '+cls)+td('prev',n2(r.prev))+td('chg',chg)+td('lp',r.lp==null?n2(null):(+r.lp).toFixed(2))+td('pc',r.pc==null?n2(null):`<b class="${r.pc>0?'up':r.pc<0?'down':'mute'}">${r.pc>0?'+':''}${n2(r.pc)}%</b>`)+td('ivp',ivpCell(r.ivp))+td('ivrk',n2(r.ivrk))+
+    return sh+`<tr data-s="${r.s}"><td>${r.s}</td>`+td('iv',n2(r.iv)+qMark(r.q,r.qk),'iv '+cls)+td('prev',n2(r.prev))+td('chg',chg)+td('lp',r.lp==null?n2(null):(+r.lp).toFixed(2))+td('pc',r.pc==null?n2(null):`<b class="${r.pc>0?'up':r.pc<0?'down':'mute'}">${r.pc>0?'+':''}${n2(r.pc)}%</b>`)+td('ivp',ivpCell(r.ivp))+td('ivrk',n2(r.ivrk))+td('gex',gxCell(r.gex))+td('vex',gxCell(r.vex))+
       td('min',n2(r.min))+td('avg',n2(r.avg))+td('max',n2(r.max))+td('pos',bar)+
       td('nxp',n2(r.nxp))+td('nx',n2(r.nx))+td('nxd',nxCell(r))+
       [0,1,2,3].map(i=>td('mv'+i,n2(r['mv'+i]))).join('')+
@@ -288,8 +296,8 @@ $('body').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;
   open(tr.dataset.s)};
 
 $('dl').onclick=()=>{ 
-  const head=['Script','IV','PrevDayIV','Change','Price','Price%','IVP','IVRank','NextMonthPrev','NextMonth','NextMonthDiff',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
-  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.prev,r.chg,r.lp,r.pc,r.ivp,r.ivrk,r.nxp,r.nx,r.nxd,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map((v,i)=>v==null?'':i===head.indexOf('DOR')||typeof v!=='number'?v:t2(v)).join(',')));
+  const head=['Script','IV','PrevDayIV','Change','Price','Price%','IVP','IVRank','GEX','VEX','NextMonthPrev','NextMonth','NextMonthDiff',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
+  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.prev,r.chg,r.lp,r.pc,r.ivp,r.ivrk,r.gex,r.vex,r.nxp,r.nx,r.nxd,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map((v,i)=>v==null?'':i===head.indexOf('DOR')||typeof v!=='number'?v:t2(v)).join(',')));
   save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
 function save(name,text){if(!CANDL)return;const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
