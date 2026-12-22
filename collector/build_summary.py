@@ -5,7 +5,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 WINDOW = 90          # Min / Avg / Max over the 9:30 / 3:25 readings of the last 90 trading days (also 30)
 EXCEL_SLOTS = ('09:30', '15:25')
-WINDOWS = (30, 60, 90, 120, 360)
+WINDOWS = (30, 60, 90, 120, 252)   # 252 trading days = 1 year (same year as IVP / IV Rank)
 # Sector page: IV high / low over these periods (days back), all days and only days within 15 days of expiry
 IV_PERIODS = (('1M', 31), ('3M', 92), ('6M', 183), ('1Y', 366), ('3Y', 1096), ('5Y', 1827), ('10Y', 3653), ('ALL', 100000))
 EXP_DAYS = 15
@@ -136,7 +136,7 @@ def main():
         days = sorted({t[:10] for t, _ in slot_rd})
         base = [v for t, v in slot_rd if t[:10] >= days[-min(WINDOW, len(days))]] if days else []
         b30 = [v for t, v in slot_rd if t[:10] >= days[-min(30, len(days))]] if days else []
-        # the page can switch 30 / 60 / 90 / 120 / 360 days: [min, avg, max] for each
+        # the page can switch 30 / 60 / 90 / 120 days and 1 year (252 trading days): [min, avg, max] for each
         wins = {}
         for w in WINDOWS:
             bw = [v for t, v in slot_rd if t[:10] >= days[-min(w, len(days))]] if days else []
