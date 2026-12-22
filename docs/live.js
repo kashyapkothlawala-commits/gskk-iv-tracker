@@ -197,7 +197,8 @@ function newsPane(el){
 }
 function allNews(){const out=(NEWS&&NEWS.items||[]).map(x=>x);
   // general market headlines from the news run (RSS: ET, Moneycontrol, Mint …)
-  (MKT&&MKT.news||[]).forEach((n,i)=>out.push({id:'M'+i+n.ts,t:(n.ts||'')+':00',s:(n.syms||[])[0]||'',n:'',h:n.t,c:'mkt',src:n.src,u:n.link,z:0,fo:(n.syms||[]).length?1:0,mk:1,lvl:n.lvl,ss:n.syms||[]}));
+  // (old file, only until the live run sends the headlines itself as 'mkt' items)
+  if(!out.some(x=>x.c==='mkt'))(MKT&&MKT.news||[]).forEach((n,i)=>out.push({id:'M'+i+n.ts,t:(n.ts||'')+':00',s:(n.syms||[])[0]||'',n:'',h:n.t,c:'mkt',src:n.src,u:n.link,z:0,fo:(n.syms||[]).length?1:0,mk:1,lvl:n.lvl,ss:n.syms||[]}));
   return out.filter(x=>x.t).sort((a,b)=>a.t<b.t?1:-1)}
 function drawNews(){document.querySelectorAll('[data-live=news]').forEach(el=>{const box=el.querySelector('.lv-list');if(!box)return;
   const stl=el.querySelector('.lv-st'),tabs=el.querySelector('.lv-tabs');
@@ -218,7 +219,7 @@ function drawNews(){document.querySelectorAll('[data-live=news]').forEach(el=>{c
       <div class="h">${nm}${pc}${imTag(m)}${head}</div>${imLine(m)}</div>`}).join('')
     :`<div class="lv-empty">${L('Nothing here for this choice.','આ પસંદગીમાં કંઈ નથી.')}</div>`;
   const ok=NEWS&&NEWS.ok||{};
-  stl.innerHTML=status(NEWS&&NEWS.t,60)+`<span>NSE ${ok.nse?ok.nse.slice(11):'-'} · BSE ${ok.bse?ok.bse.slice(11):'-'} · ${L('Deals','ડીલ')} ${ok.deals?ok.deals.slice(11):'-'}</span>`})}
+  stl.innerHTML=status(NEWS&&NEWS.t,60)+`<span>NSE ${ok.nse?ok.nse.slice(11):'-'} · BSE ${ok.bse?ok.bse.slice(11):'-'} · ${L('Deals','ડીલ')} ${ok.deals?ok.deals.slice(11):'-'} · ${L('Web','વેબ')} ${ok.web?ok.web.slice(11):'-'}</span>`})}
 // ---------------- polling
 // Data use: the full files come once (and are kept in this browser), after that only the small update
 // files: events of the last 90 s every 30 s, news of the last 5 min every 90 s, prices every 3 min.

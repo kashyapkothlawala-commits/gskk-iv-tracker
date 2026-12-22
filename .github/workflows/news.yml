@@ -74,7 +74,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           SHOW: ${{ inputs.show }}
-          LIVE_TEST: ${{ inputs.dry_run && '2' || '' }}
+          LIVE_TEST: ${{ inputs.dry_run && '5' || '' }}
           EYE_GAP: '15'
           # Market Eye falls back to Angel One when NSE does not answer (test run only here)
           ANGEL_API_KEY: ${{ inputs.dry_run && secrets.ANGEL_API_KEY || '' }}
