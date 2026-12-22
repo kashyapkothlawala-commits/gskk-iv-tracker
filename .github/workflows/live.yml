@@ -7,11 +7,11 @@ name: Live news and Market Eye
 # 15:40 stops at once. After hours, the news run (news.yml) keeps the news fresh.
 on:
   schedule:
-    # Times are UTC (IST = UTC + 5:30)
-    - cron: '30,45 3 * * 1-5'     # 09:00 / 09:15 IST
-    - cron: '5 4 * * 1-5'         # 09:35 IST backup
-    - cron: '50 6 * * 1-5'        # 12:20 IST
-    - cron: '5,25 7 * * 1-5'      # 12:35 / 12:55 IST backups
+    # Times are UTC (IST = UTC + 5:30). Every 10 minutes from 09:00 to 15:20 IST: GitHub skipped all of the
+    # 09:00 / 09:15 / 09:35 triggers on 22-12-2026, so many tries are needed. While a run is going, one more
+    # waits in the queue (the rest are dropped) and takes over the next window when the run ends.
+    - cron: '30-59/10 3 * * 1-5'
+    - cron: '*/10 4-9 * * 1-5'
   workflow_dispatch:
     inputs:
       test_rounds:
