@@ -113,7 +113,7 @@ const SLOTS=['09:30','10:30','11:30','12:30','13:30','14:30','15:25'];
 // [key, label, group]; a new group starts a thick divider line
 // order asked for: Script · IV · IV Rank · GEX / VEX · Last 90 / 30 days · Average daily move · Today every hour · Result
 let WIN=[30,60,90,120,360].includes(+localStorage.ivwin)?+localStorage.ivwin:90;   // Min / Avg / Max of the last 30 / 60 / 90 / 120 / 360 trading days
-const GROUPS={a:'',i:'',v:L('IV vs previous day','IV: આગલા દિવસ સામે'),p:L('Price','ભાવ'),b:L('IV Rank · GEX / VEX','IV રેન્ક · GEX / VEX'),d:()=>L('Last '+WIN+' days','છેલ્લા '+WIN+' દિવસ')+[30,60,90,120,360].map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${w}</button>`).join(''),
+const GROUPS={a:'',i:'',v:L('IV vs previous day','IV: આગલા દિવસ સામે'),p:L('Price','ભાવ'),b:L('IV Rank · GEX / VEX','IV રેન્ક · GEX / VEX'),d:()=>L('IV Last '+WIN+' days','IV છેલ્લા '+WIN+' દિવસ')+[30,60,90,120,360].map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${w}</button>`).join(''),
   n:L('Next month IV','નેક્સ્ટ મહિનાની IV'),f:L('Average daily move % (days)','રોજનો સરેરાશ મૂવ % (દિવસ)'),c:L('Today, every hour','આજે, દરેક કલાક'),e:L('Result','રિઝલ્ટ')};
 const COLS=[
   ['s',L('Script','સ્ક્રિપ્ટ'),'a'],['iv','IV','i'],['prev',L('Prev day','આગલો દિવસ'),'v'],['chg',L('Change','ફેરફાર'),'v'],['lp',L('Price','ભાવ'),'p'],['pc','%','p'],['ivp','IVP','b'],['ivrk','IV Rank','b'],['gex','GEX','b'],['vex','VEX','b'],
@@ -307,7 +307,7 @@ function open(sym){
     cur=d; history.replaceState(null,'','#'+encodeURIComponent(sym)); $('pop').classList.add('open'); document.body.style.overflow='hidden';
     const r={...(rows.find(x=>x.s===sym)||{}),...stats(d)};
     $('ptitle').textContent=sym+'  ·  IV '+t2(r.iv);
-    $('pinfo').textContent=`IVP ${t2(r.ivp)}% · IV Rank ${t2(r.ivrk)} · 1Y Low ${t2(r.lo1y)} / High ${t2(r.hi1y)} · ${L('Last '+WIN,'છેલ્લા '+WIN)}: Min ${t2(r.min)} · Avg ${t2(r.avg)} · Max ${t2(r.max)}`+(r.res?` · Result ${r.res.split('-').reverse().join('-')}`:'')+` · ${d.iv.length} readings`;
+    $('pinfo').textContent=`IVP ${t2(r.ivp)}% · IV Rank ${t2(r.ivrk)} · 1Y Low ${t2(r.lo1y)} / High ${t2(r.hi1y)} · ${L('IV Last '+WIN,'IV છેલ્લા '+WIN)}: Min ${t2(r.min)} · Avg ${t2(r.avg)} · Max ${t2(r.max)}`+(r.res?` · Result ${r.res.split('-').reverse().join('-')}`:'')+` · ${d.iv.length} readings`;
     $('ranges').innerHTML=['1M','3M','6M','1Y','All'].map(x=>`<button class="${x===curRange?'on':''}" data-r="${x}">${x}</button>`).join('');
     $('legend').innerHTML=`<span class="sw" style="background:var(--acc)"></span>ATM IV · <span class="sw" style="background:#e8833a"></span>${L('next-month IV (last 15 days before expiry)','નેક્સ્ટ મહિનાની IV (એક્સપાયરીના છેલ્લા 15 દિવસ)')} · ${L('Dotted lines: Min / Avg / Max of the last '+WIN+' days · Typing slips are left out of the line and of Min / Avg / Max, and shown struck through in the table below','ટપકાંવાળી લાઇન: છેલ્લા '+WIN+' દિવસનું Min / Avg / Max · ટાઇપ ભૂલ લાઇનમાં અને Min / Avg / Max માં નથી, નીચેના ટેબલમાં છેકેલી દેખાય છે')}`;
     draw(r); hours(d);
