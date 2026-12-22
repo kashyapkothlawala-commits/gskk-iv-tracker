@@ -93,4 +93,5 @@ function filt(){const q=$('q').value.toUpperCase(),r=rows.filter(x=>x.s.includes
   if(!w.length)$('tw').innerHTML='<tbody><tr><td class="mute" style="padding:12px 14px">'+L('Nothing on the watch list today.','આજે વૉચ લિસ્ટમાં કંઈ નથી.')+'</td></tr></tbody>'}
 $('q').oninput=filt;
 $('dl').onclick=()=>saveCSV('iv-signals.csv',[['Script','Side','Signal','Why','IV','IV chg %','IVP','RV20','Range %','Sector','Result','Buyback']].concat(rows.flatMap(r=>r.sig.map(([k,w])=>[r.s,r.ban?'BAN':r.doubt?'CHECK DATA':D.stats[k].side==='sell'?'SELL':'WATCH',k,T(w),r.iv,r.div,r.ivp,r.rv,r.rng,r.sec,r.res,r.bb]))));
-</script></body></html>
+</script>
+<script src="paper.js"></script></body></html>

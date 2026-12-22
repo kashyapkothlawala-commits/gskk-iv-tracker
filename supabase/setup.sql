@@ -141,3 +141,11 @@ begin
 end $$;
 revoke execute on function public.admin_remove_signup(text) from public, anon;
 grant execute on function public.admin_remove_signup(text) to authenticated;
+
+-- 8) Paper calls (IV Signals page → "Paper calls" tab): a separate private bucket that only admins can read.
+--    Members cannot open this data even with a direct link. Run this part once, any time.
+insert into storage.buckets (id, name, public) values ('owner', 'owner', false)
+  on conflict (id) do update set public = false;
+drop policy if exists "owner: admin reads" on storage.objects;
+create policy "owner: admin reads" on storage.objects
+  for select to authenticated using (bucket_id = 'owner' and public.is_admin());

@@ -90,6 +90,15 @@ jobs:
       # build_analytics: Scanner (and the strategy builder's scanner data) with the new IV after every slot
       - run: python collector/build_summary.py && (python collector/build_analytics.py || echo "analytics failed") && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_gex.py || echo "GEX failed") && (python collector/build_sheets.py iv || echo "IV sheet failed")
         if: ${{ !inputs.dry_run }}
+      # admin-only paper trades: read and written straight from the private 'owner' bucket
+      - name: Paper calls
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/paper_calls.py
       - name: Upload data to private storage
         if: ${{ !inputs.dry_run }}
         env:
