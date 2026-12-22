@@ -14,7 +14,11 @@ Runs in a loop during market hours (.github/workflows/live.yml), and once per ne
   minutes NSE bulk / block deals. The last 3 days are kept.
   -> docs/data/live_news.json
 
-Both files go to the private Supabase storage after every update (or stay in docs/data without Supabase).
+  F&O ban: every BAN_GAP seconds (default 180) the ban list and the live ban % of the stocks near the limit
+  (the 15-minute news run also makes them, but GitHub often starts that run only once an hour).
+  -> docs/data/ban_live.json
+
+All files go to the private Supabase storage after every update (or stay in docs/data without Supabase).
 When the always-on live server (live_stream.py) is running, it writes the Market Eye files (prices every second)
 and this run only does the news; if that server goes quiet for over a minute, this run takes the prices again.
 Env: SUPABASE_URL, SUPABASE_SECRET_KEY and the Angel One secrets.
@@ -45,6 +49,7 @@ EYE_Q = os.path.join(DATA, 'live_q.json')          # price + % change of every F
 EYE_ST = os.path.join(DATA, 'live_eye_st.json')    # day high / low seen so far, for a restarted run (not read by the site)
 NEWS = os.path.join(DATA, 'live_news.json')        # news of the last days (written every 5 min)
 NEWS_D = os.path.join(DATA, 'live_news_d.json')    # news first seen in the last 5 minutes (every minute)
+BAN = os.path.join(DATA, 'ban_live.json')          # F&O ban list + live ban % (every 3 min)
 FULL_GAP = 120                 # full event file + price list
 NEWS_FULL_GAP = 300
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -52,6 +57,7 @@ DRY_RUN = bool(os.environ.get('DRY_RUN'))
 EYE_GAP = float(os.environ.get('EYE_GAP', '20'))
 NEWS_GAP = float(os.environ.get('NEWS_GAP', '60'))
 DEALS_GAP = 300
+BAN_GAP = float(os.environ.get('BAN_GAP', '180'))
 NEWS_DAYS = 3
 MAX_EVENTS = 2500
 SAME_EVENT_GAP = 15           # a new day high / low of a stock is logged at every check where it goes further
@@ -561,6 +567,20 @@ def server_live():
     return ok
 
 
+def ban_update():
+    """F&O ban list and live ban % -> ban_live.json. Runs in its own thread, so a slow NSE never holds up the prices."""
+    try:
+        import fetch_news
+        d = fetch_news.ban_now(now_ist())
+        if not d:
+            log('ban: no list or no live OI from NSE this time')
+            return
+        save(BAN, d)
+        log('ban: %d in ban, %d watched, NSE OI of %s' % (len(d['ban']['syms']), len(d['mwpl']['rows']), d['mwpl']['live_t']))
+    except Exception as ex:  # noqa: BLE001
+        log('ban failed:', repr(ex)[:200])
+
+
 def market_day(d):
     return d.weekday() < 5
 
@@ -599,6 +619,8 @@ def main():
     next_eye = next_news = 0
     full_at = news_full_at = 0
     rounds = 0
+    ban_at, ban_job = 0, None
+    ban_pool = ThreadPoolExecutor(1)
     writer = True       # False while the live server writes the Market Eye files
     while True:
         now = now_ist()
@@ -644,6 +666,9 @@ def main():
                 else:
                     log('eye: no prices this round')
             rounds += 1
+        if (9 * 60 + 15 <= mins or test) and time.time() - ban_at >= BAN_GAP and (ban_job is None or ban_job.done()):
+            ban_at = time.time()
+            ban_job = ban_pool.submit(ban_update)
         if time.time() >= next_news:
             next_news = time.time() + NEWS_GAP
             try:

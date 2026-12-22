@@ -344,13 +344,25 @@ def mwpl_file(day):
     return out or None
 
 
+MWPL_RETRY = 30 * 60      # a day file that is not there yet is asked again after 30 minutes
+_mwpl_days = {}           # day -> (time asked, file or None): the live run needs the same files every 3 minutes
+
+
+def mwpl_day(day):
+    at, x = _mwpl_days.get(day, (0, None))
+    if x is None and time.time() - at >= MWPL_RETRY:
+        x = mwpl_file(day)
+        _mwpl_days[day] = (time.time(), x)
+    return x
+
+
 def mwpl(today, ban_syms):
     """latest two MWPL files -> watch lists for entering / leaving the F&O ban"""
     got = []
     d = today
     for _ in range(10):
         if d.weekday() < 5:
-            x = mwpl_file(d)
+            x = mwpl_day(d)
             if x:
                 got.append((d, x))
                 if len(got) == 2:
@@ -375,6 +387,18 @@ def mwpl(today, ban_syms):
     print('MWPL', day, 'rows', len(cur), 'watch', len(rows), 'live', len(live), live_t)
     return {'date': day.isoformat(), 'prev': got[1][0].isoformat() if len(got) > 1 else None,
             'in': BAN_IN, 'out': BAN_OUT, 'rows': rows, 'live_t': live_t}
+
+
+def ban_now(now):
+    """ban list + live ban % for the Market Eye run (live_feed.py -> ban_live.json).
+    None when NSE did not give the list or the live OI: the last good file then stays on the website."""
+    b = ban_list()
+    if not b or not b['date']:
+        return None
+    m = mwpl(now.date(), set(b['syms']))
+    if not m or not m['live_t']:
+        return None
+    return {'updated': now.strftime('%Y-%m-%d %H:%M'), 'ban': b, 'mwpl': m}
 
 
 def live_oi(file_day):
