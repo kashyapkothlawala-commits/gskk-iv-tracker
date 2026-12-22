@@ -42,6 +42,12 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **GEX** = gamma × OI × bhav² × 1 % (₹ Cr, bhav 1 % chale tyare). **VEX** = vega × OI (₹ Cr, IV 1 point badlay tyare). Net ma call plus ane put minus: dealer call long ane put short chhe evi dharana, etle sign **andaj** chhe. Motu gamma strike call + put bhega kari ne chhe.
 - Fakt chalu mahina ni expiry, ATM ni banne baju 10 strike. NIFTY weekly gana ma nathi.
 
+## IV vs Movement (`ivmove.html`)
+- IV roj ni ketli movement dhare chhe (IV × 1.596 ÷ √252, lagbhag IV ÷ 10) ane share kharekhar ketlo halyo (True Range %, 20D / 60D, result no divas ane pachhi no divas chhodi ne) e sarkhave chhe.
+- Tag: **Expensive** 1.30× ke vadhu; **Cheap** 20D par 0.90× ke ochhu ane 60D par 1.00× ke ochhu; **Sudden move** fakt 20D par ochhu; **Result near** 10 trading divas ma result; **Check first** ban, liquid strike nathi, IV 1 divas ma 50 %+ vadhi, ke taazi IV nathi.
+- `collector/build_ivmove.py` darek IV run ane daily run ma `docs/data/ivmove.json` banave chhe, ane darek vakhte badha saved data par check kare chhe ke tag pachhi na 10 divas ma movement IV thi ochhi rahi ke nahi (trade ni jeet % nathi).
+- Turant fari banavva: *Actions → Build IV signals → Run workflow*.
+
 ## Result IV dashboard (`results.html#riv`)
 - Results page par **📊 Result IV dashboard** tab: darek script na darek result mate, result ni tarikh **jaher thai e divas thi** result pachhi na **5 trading days** sudhi roj ni IV (3:25 ni ke 9:30 ni). Result no divas (D0) ghatta rang nu khanu, pachhi na 5 divas aachha rang, jaher thayano divas dash vali border.
 - "Tarikh prmane" ke "D-divas prmane" (D-15 … D0 … D+5) joi shakay. Line par click karo to darek divas ni kalake kalak ni IV (9:30 … 3:25), bhav ane chart.

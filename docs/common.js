@@ -37,8 +37,9 @@ function applyLang(root=document){
   side.querySelector('.brand').append(tog);setMini(localStorage.navMini==='1');
   document.addEventListener('keydown',e=>{if(e.key==='['&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))){e.preventDefault();tog.click()}});
   if(page==='admin')side.querySelector('.adm').style.display='flex',side.querySelector('.adm').classList.add('on');
-  // option tools: straddle chart, strategy builder, option chain, OI buildup (listed just above Admin)
-  const TOOLS=[['zigzag',L('Zigzag Scanner','ઝિગઝેગ સ્કેનર'),'<path d="M3 16l4-8 4 8 4-8 4 8"/>'],
+  // option tools: IV vs movement, zigzag, straddle chart, strategy builder, option chain, OI buildup (listed just above Admin)
+  const TOOLS=[['ivmove',L('IV vs Movement','IV સામે મૂવમેન્ટ'),'<path d="M5 20V8M10 20v-6M15 20V6M20 20v-9"/><path d="M3 10h18"/>'],
+    ['zigzag',L('Zigzag Scanner','ઝિગઝેગ સ્કેનર'),'<path d="M3 16l4-8 4 8 4-8 4 8"/>'],
     ['straddle',L('Straddle Chart','સ્ટ્રેડલ ચાર્ટ'),'<path d="M3 12c2.5-7 5.5-7 9 0s6.5 7 9 0"/>'],
     ['strategy',L('Strategy Builder','સ્ટ્રેટેજી બિલ્ડર'),'<path d="M3 15h7l11-10"/><path d="M3 20h18"/>'],
     ['chain',L('Option Chain','ઓપ્શન ચેઇન'),'<path d="M4 6h16M4 12h16M4 18h16M12 3v18"/>'],
@@ -166,7 +167,7 @@ function busy(n){_busy+=n;let b=document.getElementById('ldbar');
   document.documentElement.classList.toggle('busy',_busy>0)}
 // warm the cache for a page when its menu link is pointed at, so the page opens with its data already here
 const PREF={index:['latest'],live:['news'],alerts:['news','traps'],movement:['movement'],sector:['sectors'],results:['results'],scanner:['scanner'],signals:['signals'],
-  zigzag:['zigzag'],straddle:['latest'],strategy:['contracts','latest','scanner'],chain:['oi'],gex:['gex'],oi:['oi'],
+  ivmove:['ivmove'],zigzag:['zigzag'],straddle:['latest'],strategy:['contracts','latest','scanner'],chain:['oi'],gex:['gex'],oi:['oi'],
   'vol-sheet':['grid/vol'],'jodi-sheet':['grid/jodi'],'move-sheet':['grid/move']};
 (function(){const side=document.querySelector('.side');if(!side)return;let tm=0;
   const warm=a=>{const pg=(a.getAttribute('href')||'').replace('.html','');(PREF[pg]||[]).forEach(f=>ready.then(()=>getText('data/'+f+'.json')).catch(()=>{}))};
