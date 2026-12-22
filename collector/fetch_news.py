@@ -28,6 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'docs', 'data', 'news.json')
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 DRY_RUN = bool(os.environ.get('DRY_RUN'))
+SHOW = os.environ.get('SHOW', '').strip().upper()   # testing: print what happens to headlines with this word
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
       'Accept': '*/*', 'Accept-Language': 'en-IN,en;q=0.9'}
 S = requests.Session()
@@ -221,6 +222,8 @@ def news(alias_map, now):
                 continue
             tags, score = classify(it['t'])
             syms = match_symbols(it['t'], alias_map)
+            if SHOW and SHOW in it['t'].upper():
+                print('SHOW rss', it['when'], it['src'], 'kept' if (tags or syms) else 'DROPPED (no tag, no script matched)', tags, syms, it['t'][:140])
             if not tags and not syms:
                 continue
             lvl = news_level(tags, syms, it['t'])

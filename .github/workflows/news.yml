@@ -14,6 +14,9 @@ on:
         description: 'Test only: print, save nothing'
         type: boolean
         default: false
+      show:
+        description: 'Test only: print what happened to the news of this script / word (e.g. ANGEL)'
+        default: ''
 
 permissions:
   contents: write
@@ -60,6 +63,7 @@ jobs:
       - name: Fetch news, global markets, ban list
         env:
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          SHOW: ${{ inputs.show }}
         run: python collector/fetch_news.py
       # live corporate news (NSE + BSE announcements, bulk / block deals) outside market hours too;
       # in market hours the Live workflow updates it every minute
@@ -69,6 +73,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          SHOW: ${{ inputs.show }}
           LIVE_TEST: ${{ inputs.dry_run && '2' || '' }}
           EYE_GAP: '15'
           # Market Eye falls back to Angel One when NSE does not answer (test run only here)
