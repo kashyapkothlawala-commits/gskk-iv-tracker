@@ -128,15 +128,27 @@ let rows=[],sortKey='ord',sortDir=1,cur=null,curRange='1Y',qf='all',view=localSt
 
 // segment + peer order straight from segments.csv (public file on the site), so a change shows without waiting for a data run
 const SEGS=segMap();
-function useLatest(d,SEG){LUPD=d.updated||'';
-  $('upd').textContent=L('Last update: ','છેલ્લું અપડેટ: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
+function useLatest(d,SEG){LUPD=d.updated||'';UPDTXT=L('IV: ','IV: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
+  $('upd').textContent=UPDTXT;
   rows=d.rows.map(r=>{
     const pk=Object.keys(r.px||{}).sort(),lp=pk.length?r.px[pk.at(-1)]:null;
     const o={...r,lp,pc:lp!=null&&r.pxp?+((lp/r.pxp-1)*100).toFixed(2):null,chg:(v=>r.prev!=null&&v!=null?+(v-r.prev).toFixed(2):null)('ivg' in r?r.ivg:r.iv),chgpc:(v=>r.prev&&v!=null?+((v/r.prev-1)*100).toFixed(2):null)('ivg' in r?r.ivg:r.iv),min90:r.min,avg90:r.avg,max90:r.max,sec:SEG[r.s]?.g||r.seg||r.sec||L('OTHER','અન્ય'),ord:SEG[r.s]?.o??r.ord??9999,grp:SEG[r.s]?.b||''};
     o.nxd=r.nx!=null&&r.nxp!=null?+(r.nx-r.nxp).toFixed(2):null;o.nxpc=o.nxd!=null&&r.nxp?+(o.nxd/r.nxp*100).toFixed(2):null;
     SLOTS.forEach(s=>o['h'+s]=r.day[s]);
     r.mv.forEach((m,i)=>o['mv'+i]=m===''?null:+m);
-    return o})}
+    return o});applyLQ()}
+// live price + % from the Market Eye feed (live_q.json, every 1-2 minutes in market hours), so Price / % move
+// between the hourly IV runs. Used only when the feed is from today; otherwise the price of the last IV reading stays.
+let LQ=null,UPDTXT='';
+const istNow=()=>new Date(Date.now()+(330+new Date().getTimezoneOffset())*6e4);
+function applyLQ(){const today=istNow().toISOString().slice(0,10);
+  const ok=LQ&&LQ.t&&LQ.t.slice(0,10)===today&&LQ.q;
+  rows.forEach(o=>{const x=ok&&LQ.q[o.s];if(x&&x[0]!=null){o.lp=x[0];o.pc=x[1];o.lpl=1}});
+  if($('upd'))$('upd').textContent=UPDTXT+(ok?L(' · Price live ',' · ભાવ લાઇવ ')+LQ.t.slice(11,16):'')}
+function pollLQ(){if(document.hidden)return;const t=istNow(),m=t.getUTCHours()*60+t.getUTCMinutes(),wd=t.getUTCDay();
+  if(LQ&&(wd===0||wd===6||m<9*60+10||m>15*60+40))return;
+  netText('data/live_q.json').then(x=>{LQ=JSON.parse(x);if(rows.length){applyLQ();render()}}).catch(()=>{})}
+pollLQ();setInterval(pollLQ,60e3);document.addEventListener('visibilitychange',pollLQ);
 // a new data run while the page is open: numbers update in place, filters / sort / scroll stay as they are
 // pop-up when a script's next-month IV is more than 3% above the previous day: once for each new data run
 // (closing it keeps it closed until the next run brings new readings)
@@ -171,7 +183,7 @@ const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when I
   nxd:L('Today\'s next-month IV minus the previous day\'s, with the % change. Red = up more than 3% (these come in the pop-up alert).','આજની નેક્સ્ટ મહિનાની IV માઇનસ આગલા દિવસની, % ફેરફાર સાથે. લાલ = 3% થી વધુ વધી (આ પોપ-અપ એલર્ટમાં આવે છે).'),
   min:L('Lowest IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસ (9:30 અને 3:25 રીડિંગ) ની સૌથી ઓછી IV.'),avg:L('Average IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસની સરેરાશ IV (9:30 અને 3:25 રીડિંગ).'),max:L('Highest IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસની સૌથી વધુ IV (9:30 અને 3:25 રીડિંગ).'),
   pos:L('Where today\'s IV is between Min (left) and Max (right).','આજની IV, Min (ડાબે) અને Max (જમણે) ની વચ્ચે ક્યાં છે.'),dor:L('Days to result (negative = days since the last result).','રિઝલ્ટ સુધીના દિવસ (માઇનસ = છેલ્લા રિઝલ્ટને કેટલા દિવસ થયા).'),
-  lp:L('Price (spot) at the time of the latest IV reading, so you can see what the price did when IV moved.','છેલ્લી IV રીડિંગ વખતનો ભાવ (સ્પોટ), જેથી IV વધી-ઘટી ત્યારે ભાવમાં શું થયું તે દેખાય.'),
+  lp:L('Live price (spot), updated every 1-2 minutes in market hours. Outside market hours: the price at the latest IV reading.','લાઇવ ભાવ (સ્પોટ), માર્કેટ ચાલુ હોય ત્યારે દર 1-2 મિનિટે અપડેટ. માર્કેટ બંધ હોય ત્યારે: છેલ્લી IV રીડિંગ વખતનો ભાવ.'),
   pc:L('Price change % from the previous trading day\'s close (green = up, red = down).','ગયા ટ્રેડિંગ દિવસના ક્લોઝથી ભાવનો ફેરફાર % (લીલું = ઉપર, લાલ = નીચે).'),
   prev:L('IV at the end of the previous trading day (its last real reading).','ગયા ટ્રેડિંગ દિવસના અંતની IV (છેલ્લી સાચી રીડિંગ).'),
   chg:L('Today\'s IV minus the last IV of the previous trading day. Readings with no liquid strike (L) and typing slips are left out. ⚠ = IV moved 50%+ with no result near: check the option chain.','આજની IV માઇનસ ગયા ટ્રેડિંગ દિવસની છેલ્લી IV. ઇલિક્વિડ (L) અને ખોટી રીડિંગ ગણાતી નથી. ⚠ = રિઝલ્ટ વગર IV 50%+ બદલાઈ: ઓપ્શન ચેઇન તપાસો.'),
