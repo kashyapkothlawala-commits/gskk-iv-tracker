@@ -81,6 +81,12 @@ document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class
 // ---- opening splash: logo shows briefly, then the site
 if(document.documentElement.classList.contains('splash')){sessionStorage.sp=1;setTimeout(()=>{document.documentElement.classList.add('out');setTimeout(()=>document.documentElement.classList.remove('splash','out'),400)},900)}
 const $=id=>document.getElementById(id);
+// hover help for GEX and VEX: how to use them (same words on the IV dashboard and the GEX / VEX page)
+const GXTIP={
+  gex:L('How to use GEX:\n• Plus (+): price may stay in a range. Look here for option selling (straddle, strangle).\n• Minus (−): moves can be fast and big. Look here for option buying; sellers be careful.\n• Do not trust it around results, news or an F&O ban.\nEstimate only: check IVP and the chart too.',
+    'GEX કેવી રીતે વાપરવું:\n• પ્લસ (+): ભાવ રેન્જમાં રહી શકે. ઓપ્શન વેચવા (સ્ટ્રેડલ, સ્ટ્રેંગલ) માટે સ્ક્રિપ્ટ અહીં શોધો.\n• માઇનસ (−): મૂવ ઝડપી અને મોટો થઈ શકે. ઓપ્શન ખરીદવા માટે જુઓ; વેચનાર સાવચેત રહે.\n• રિઝલ્ટ, ન્યૂઝ કે F&O બેન વખતે આના પર ભરોસો ન કરો.\nઆ ફક્ત અંદાજ છે: IVP અને ચાર્ટ પણ જુઓ.'),
+  vex:L('How to use VEX:\n• Big number (+ or −): a change in IV matters more in this script.\n• Before a result: if IV rises, option buyers gain.\n• After a result: IV usually falls, so sellers gain and buyers lose.\nEstimate only: check IVP too, to see if IV is high or low.',
+    'VEX કેવી રીતે વાપરવું:\n• મોટો આંકડો (+ કે −): આ સ્ક્રિપ્ટમાં IV બદલાય તેની અસર વધુ.\n• રિઝલ્ટ પહેલા: IV વધે તો ઓપ્શન ખરીદનારને ફાયદો.\n• રિઝલ્ટ પછી: IV સામાન્ય રીતે ઘટે, એટલે વેચનારને ફાયદો અને ખરીદનારને નુકસાન.\nઆ ફક્ત અંદાજ છે: IV ઊંચી છે કે નીચી તે IVP માં જુઓ.')};
 const f=v=>v==null||v===''?'':(+v).toFixed(2).replace(/\.?0+$/,'');
 const dmy=d=>d?d.slice(0,10).split('-').reverse().join('-'):'';
 const sgn=v=>v==null?'':`<span class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${f(v)}</span>`;

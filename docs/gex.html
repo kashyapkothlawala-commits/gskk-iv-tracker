@@ -53,13 +53,13 @@ const pct=v=>v==null?'':(v>0?'+':'')+f(v)+'%';
 const kind=v=>`<span class="pill ${v>0?'buy':'sell'}">${v>0?L('Positive','પોઝિટિવ'):L('Negative','નેગેટિવ')}</span>`;
 const cols=[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['spot',L('Price','ભાવ'),f],['chg',L('Price %','ભાવ %'),v=>v==null?'':sgn(v)+'%'],
   ['sign','GEX',(v,r)=>kind(r.gex),'l'],
-  ['gex',L('Net GEX ₹Cr / 1%','નેટ GEX ₹Cr / 1%'),sg,'',L('₹ Cr dealers must hedge when price moves 1 % (estimate). Calls plus, puts minus.','ભાવ 1 % ચાલે ત્યારે ડીલરે કેટલા ₹ કરોડનું હેજ કરવું પડે (અંદાજ). કોલ પ્લસ, પુટ માઇનસ.')],
-  ['gp',L('GEX balance','GEX બેલેન્સ'),sg,'',L('Net ÷ total, from -100 to +100. Use it to compare big and small scripts. Near 0 = the sign says little.','નેટ ÷ કુલ, -100 થી +100. મોટી-નાની સ્ક્રિપ્ટ સરખાવવા વાપરો. 0 ની નજીક = પ્લસ / માઇનસનો ખાસ અર્થ નથી.')],
-  ['top',L('Big gamma strike','મોટું ગામા સ્ટ્રાઇક'),v=>'<b>'+f(v)+'</b>','',L('Strike with the most gamma, calls and puts together.','કોલ અને પુટ મળીને સૌથી વધુ ગામા વાળી સ્ટ્રાઇક.')],
-  ['td',L('From price','ભાવથી દૂર'),pct,'',L('How far this strike is above (+) or below (-) the price.','આ સ્ટ્રાઇક ભાવથી કેટલી ઉપર (+) કે નીચે (-) છે.')],
-  ['ts',L('Its share','તેનો હિસ્સો'),v=>f(v)+'%','',L('How much of the total gamma sits on this one strike.','કુલ ગામામાંથી કેટલું આ એક સ્ટ્રાઇક પર છે.')],
-  ['vex',L('Net VEX ₹Cr / IV pt','નેટ VEX ₹Cr / IV પોઇન્ટ'),sg,'',L('₹ Cr gained or lost when IV moves 1 point (estimate). Calls plus, puts minus.','IV 1 પોઇન્ટ બદલાય ત્યારે ₹ કરોડનો ફરક (અંદાજ). કોલ પ્લસ, પુટ માઇનસ.')],
-  ['vt',L('Total VEX','કુલ VEX'),n2,'',L('Calls and puts added together: does not depend on the dealer assumption.','કોલ અને પુટનો સરવાળો: ડીલરની ધારણા પર આધાર રાખતો નથી.')],
+  ['gex',L('Net GEX ₹Cr / 1%','નેટ GEX ₹Cr / 1%'),sg,'',GXTIP.gex],
+  ['gp',L('GEX balance','GEX બેલેન્સ'),sg,'',L('How to use: compare big and small scripts with this.\n• Far from 0 (like +30 or −30): the plus / minus is clearer.\n• Near 0: skip it, the sign says little.','કેવી રીતે વાપરવું: નાની-મોટી સ્ક્રિપ્ટ આનાથી સરખાવો.\n• 0 થી દૂર (જેમ કે +30 કે −30): પ્લસ / માઇનસ વધુ સ્પષ્ટ.\n• 0 ની નજીક: છોડી દો, પ્લસ / માઇનસનો ખાસ અર્થ નથી.')],
+  ['top',L('Big gamma strike','મોટું ગામા સ્ટ્રાઇક'),v=>'<b>'+f(v)+'</b>','',L('How to use: price often gets pulled to this strike near expiry.\n• Treat it like support / resistance.\n• Sellers can keep it near the middle of a straddle or strangle.','કેવી રીતે વાપરવું: એક્સપાયરી નજીક ભાવ ઘણી વાર આ સ્ટ્રાઇક તરફ ખેંચાય.\n• સપોર્ટ / રેઝિસ્ટન્સ જેવું ગણો.\n• વેચનાર સ્ટ્રેડલ કે સ્ટ્રેંગલની વચ્ચે આ સ્ટ્રાઇક રાખી શકે.')],
+  ['td',L('From price','ભાવથી દૂર'),pct,'',L('How to use: near 0 % = price is already at the big gamma strike and may stick there near expiry. + = the strike is above the price, − = below.','કેવી રીતે વાપરવું: 0 % ની નજીક = ભાવ મોટા ગામા સ્ટ્રાઇક પાસે જ છે, એક્સપાયરી નજીક ત્યાં અટકી શકે. + = સ્ટ્રાઇક ભાવની ઉપર, − = નીચે.')],
+  ['ts',L('Its share','તેનો હિસ્સો'),v=>f(v)+'%','',L('How to use: the bigger this is, the stronger the pull of that one strike. Small = gamma is spread out, so give the strike less weight.','કેવી રીતે વાપરવું: જેટલો વધુ, તેટલી તે સ્ટ્રાઇકની અસર વધુ. ઓછો = ગામા બધે વહેંચાયેલું છે, તે સ્ટ્રાઇકને ઓછું મહત્વ આપો.')],
+  ['vex',L('Net VEX ₹Cr / IV pt','નેટ VEX ₹Cr / IV પોઇન્ટ'),sg,'',GXTIP.vex],
+  ['vt',L('Total VEX','કુલ VEX'),n2,'',L('How to use: sort by this to find the scripts where a change in IV matters most, for example before results.','કેવી રીતે વાપરવું: IV બદલાય તેની અસર કઈ સ્ક્રિપ્ટમાં સૌથી વધુ તે શોધવા આના પર સૉર્ટ કરો, જેમ કે રિઝલ્ટ પહેલા.')],
   ['exp',L('Expiry','એક્સપાયરી'),dmy]];
 const TABS=[['ALL',L('All','બધા'),()=>true],['P',L('Positive GEX','પોઝિટિવ GEX'),r=>r.gex>0],['N',L('Negative GEX','નેગેટિવ GEX'),r=>r.gex<0]];
 let all=[],tb,tab='ALL',cur=null;
@@ -80,10 +80,10 @@ function open(s){const r=all.find(x=>x.s===s);if(!r)return;const was=$('pop').cl
   $('pop').classList.add('open');document.body.style.overflow='hidden';
   $('pt').innerHTML=escH(s)+' '+kind(r.gex);
   $('pi').textContent=L('Price ','ભાવ ')+f(r.spot)+' · '+L('Expiry ','એક્સપાયરી ')+dmy(r.exp);
-  const k=(a,b,c)=>`<div class="kpi"><div class="sub">${a}</div><div class="stat">${b}</div><div class="sub">${c}</div></div>`;
-  $('pk').innerHTML=k(L('Net GEX (estimate)','નેટ GEX (અંદાજ)'),sg(r.gex),L('₹ Cr per 1 % move','₹ કરોડ, 1 % મૂવ પર'))+k(L('GEX balance','GEX બેલેન્સ'),sg(r.gp),L('from −100 to +100','−100 થી +100'))+
+  const k=(a,b,c,t)=>`<div class="kpi"${t?` title="${t}" style="cursor:help"`:''}><div class="sub">${a}</div><div class="stat">${b}</div><div class="sub">${c}</div></div>`;
+  $('pk').innerHTML=k(L('Net GEX (estimate)','નેટ GEX (અંદાજ)'),sg(r.gex),L('₹ Cr per 1 % move','₹ કરોડ, 1 % મૂવ પર'),GXTIP.gex)+k(L('GEX balance','GEX બેલેન્સ'),sg(r.gp),L('from −100 to +100','−100 થી +100'))+
     k(L('Big gamma strike','મોટું ગામા સ્ટ્રાઇક'),f(r.top),pct(r.td)+L(' from price · ',' ભાવથી · ')+f(r.ts)+L('% of gamma','% ગામા'))+
-    k(L('Net VEX (estimate)','નેટ VEX (અંદાજ)'),sg(r.vex),L('₹ Cr per IV point · total ','₹ કરોડ, IV 1 પોઇન્ટ પર · કુલ ')+n2(r.vt));
+    k(L('Net VEX (estimate)','નેટ VEX (અંદાજ)'),sg(r.vex),L('₹ Cr per IV point · total ','₹ કરોડ, IV 1 પોઇન્ટ પર · કુલ ')+n2(r.vt),GXTIP.vex);
   chart($('c1'),r,1);chart($('c2'),r,3);
   $('dt').innerHTML='<thead><tr>'+[L('Strike','સ્ટ્રાઇક'),'CE GEX','PE GEX',L('Net GEX','નેટ GEX'),'CE VEX','PE VEX',L('Net VEX','નેટ VEX')].map(h=>`<th style="cursor:default">${h}</th>`).join('')+'</tr></thead><tbody>'+
     r.k.map(x=>`<tr class="${x[0]===r.top?'top':''}"><td>${f(x[0])}</td><td>${n2(x[1])}</td><td>${n2(-x[2])}</td><td>${sg(x[1]-x[2])}</td><td>${n2(x[3])}</td><td>${n2(-x[4])}</td><td>${sg(x[3]-x[4])}</td></tr>`).join('')+'</tbody>';

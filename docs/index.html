@@ -188,8 +188,8 @@ Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
 });
 
 const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when IV was lower than today. 80+ = IV expensive (consider selling options), below 20 = IV cheap (consider buying options).','IV પર્સેન્ટાઇલ (1 વર્ષ): છેલ્લા 252 ટ્રેડિંગ દિવસમાં કેટલા % દિવસે IV આજ કરતાં ઓછી હતી. 80+ = IV મોંઘી (ઓપ્શન વેચવાનો વિચાર), 20 થી ઓછી = IV સસ્તી (ઓપ્શન ખરીદવાનો વિચાર).'),
-  gex:L('Net GEX (gamma exposure), ₹ Cr per 1 % price move, current-month options, from the GEX / VEX page. The sign is an estimate (dealers assumed long calls, short puts): plus = price tends to stay calm, minus = moves can get faster.','નેટ GEX (ગામા એક્સપોઝર), ભાવ 1 % ચાલે ત્યારે ₹ કરોડ, ચાલુ મહિનાના ઓપ્શન, GEX / VEX પેજ પરથી. પ્લસ / માઇનસ અંદાજ છે (ડીલર કોલ લોંગ, પુટ શોર્ટ ધાર્યા છે): પ્લસ = ભાવ શાંત રહેવાનું વલણ, માઇનસ = મૂવ ઝડપી થઈ શકે.'),
-  vex:L('Net VEX (vega exposure), ₹ Cr gained or lost when IV moves 1 point, from the GEX / VEX page. The sign is an estimate (calls plus, puts minus).','નેટ VEX (વેગા એક્સપોઝર), IV 1 પોઇન્ટ બદલાય ત્યારે ₹ કરોડનો ફરક, GEX / VEX પેજ પરથી. પ્લસ / માઇનસ અંદાજ છે (કોલ પ્લસ, પુટ માઇનસ).'),
+  gex:GXTIP.gex,
+  vex:GXTIP.vex,
   ivrk:L('IV Rank (1 year): where today\'s IV sits between the 1-year Low (0) and High (100). (IV − Low) ÷ (High − Low) × 100.','IV રેન્ક (1 વર્ષ): આજની IV, 1 વર્ષના Low (0) અને High (100) ની વચ્ચે ક્યાં છે. (IV − Low) ÷ (High − Low) × 100.'),
   nx:L('Next-month IV now (latest reading today). Saved in the last 15 days before the current-month expiry.','અત્યારની નેક્સ્ટ મહિનાની IV (આજની છેલ્લી રીડિંગ). ચાલુ મહિનાની એક્સપાયરીના છેલ્લા 15 દિવસમાં સેવ થાય છે.'),
   nxp:L('Next-month IV at the end of the previous trading day.','ગયા ટ્રેડિંગ દિવસના અંતે નેક્સ્ટ મહિનાની IV.'),
