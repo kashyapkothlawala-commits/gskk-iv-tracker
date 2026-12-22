@@ -511,7 +511,7 @@ class News:
         self.items[x['id']] = x
 
     def dump(self, now):
-        items = sorted(self.items.values(), key=lambda x: x['t'], reverse=True)[:900]
+        items = sorted(self.items.values(), key=lambda x: x['t'], reverse=True)[:1300]
         return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'ok': self.ok, 'items': items}
 
     def delta(self, now):
