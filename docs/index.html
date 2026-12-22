@@ -64,6 +64,14 @@
   #nxpop .card{width:min(620px,100%);padding:14px 16px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
   #nxpop .px{font-size:18px;line-height:1;padding:6px 11px}
   #nxt tr[data-s]{cursor:pointer}
+  /* live index box next to the title: NIFTY / BANKNIFTY / SENSEX / BANKEX, on / off and which ones (saved on this device) */
+  #ixw{display:flex;align-items:center;gap:6px;position:relative;margin-right:auto;margin-left:8px;flex-wrap:wrap}
+  .ixc{border:1px solid var(--line);border-radius:8px;padding:3px 9px;background:var(--soft);font-size:12px;white-space:nowrap;line-height:1.35}
+  .ixc b{font-size:13px} .ixc .nm{color:var(--mute);font-weight:700;margin-right:5px;font-size:11px;letter-spacing:.02em}
+  #ixset{padding:2px 7px;font-size:12px;line-height:1.4}
+  #ixbox{flex:1 1 auto} @media (max-width:600px){#ixw{margin-left:0;width:100%} .ixc{padding:2px 6px;font-size:11px} .ixc b{font-size:12px}}
+  #ixmenu{position:absolute;top:100%;left:0;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.12);z-index:20;font-size:12.5px;white-space:nowrap}
+  #ixmenu label{display:flex;gap:6px;align-items:center;padding:3px 0;cursor:pointer} #ixmenu hr{border:0;border-top:1px solid var(--line);margin:5px 0}
 </style>
 </head>
 <body>
@@ -72,6 +80,7 @@
     <h1 data-en="IV Dashboard <span class=&quot;mute&quot; style=&quot;font-weight:500&quot;>· NSE F&amp;O ATM IV</span>">IV ડેશબોર્ડ <span class="mute" style="font-weight:500">· NSE F&amp;O ATM IV</span></h1>
     <div class="sub" id="upd"></div>
   </div>
+  <div id="ixw"><div id="ixbox" style="display:flex;gap:6px;flex-wrap:wrap"></div><button id="ixset" title="Index box: on / off and which indices" aria-expanded="false">⚙</button><div id="ixmenu" hidden></div></div>
   <nav><a href="index.html" class="on">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
   <div class="tools">
     <input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off">
@@ -152,10 +161,30 @@ const istNow=()=>new Date(Date.now()+(330+new Date().getTimezoneOffset())*6e4);
 function applyLQ(){const today=istNow().toISOString().slice(0,10);
   const ok=LQ&&LQ.t&&LQ.t.slice(0,10)===today&&LQ.q;
   rows.forEach(o=>{const x=ok&&LQ.q[o.s];if(x&&x[0]!=null){o.lp=x[0];o.pc=x[1];o.lpl=1}});
+  drawIX();
   if($('upd'))$('upd').textContent=UPDTXT+(ok?L(' · Price live ',' · ભાવ લાઇવ ')+LQ.t.slice(11,16):'')}
+// live index box (live_q.json 'ix': {NIFTY:[ltp, %], ...} from the Market Eye feed, the index itself, not futures)
+const IXN=['NIFTY','BANKNIFTY','SENSEX','BANKEX'];
+const ixOn=()=>localStorage.ixOn!=='0',ixSel=()=>{const v=localStorage.ixSel;return v==null?IXN:v.split(',').filter(x=>IXN.includes(x))};
+function drawIX(){const box=$('ixbox');if(!box)return;const ix=(LQ&&LQ.ix)||{},sel=ixSel();
+  box.style.display=ixOn()?'flex':'none';
+  box.innerHTML=IXN.filter(n=>sel.includes(n)).map(n=>{const x=ix[n],p=x&&x[1];
+    return `<span class="ixc"><span class="nm">${n}</span><b>${x?(+x[0]).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}):'–'}</b> ${p==null?'':`<b class="${p>0?'up':p<0?'down':'mute'}">${p>0?'+':''}${(+p).toFixed(2)}%</b>`}</span>`}).join('');
+  box.title=LQ&&LQ.t&&LQ.ix?L('Live · ','લાઇવ · ')+LQ.t.slice(11,16):''}
+function ixMenu(){const m=$('ixmenu'),sel=ixSel();
+  m.innerHTML=`<label><input type="checkbox" data-ix="on" ${ixOn()?'checked':''}> <b>${L('Show index box','ઇન્ડેક્સ બોક્સ બતાવો')}</b></label><hr>`+
+    IXN.map(n=>`<label><input type="checkbox" data-ix="${n}" ${sel.includes(n)?'checked':''}> ${n}</label>`).join('')}
+$('ixset').onclick=e=>{e.stopPropagation();const m=$('ixmenu');m.hidden=!m.hidden;$('ixset').setAttribute('aria-expanded',!m.hidden);if(!m.hidden)ixMenu()};
+$('ixmenu').onchange=e=>{const k=e.target.dataset.ix;if(!k)return;
+  if(k==='on')localStorage.ixOn=e.target.checked?'1':'0';
+  else localStorage.ixSel=[...$('ixmenu').querySelectorAll('input[data-ix]:not([data-ix="on"])')].filter(i=>i.checked).map(i=>i.dataset.ix).join(',');
+  drawIX()};
+$('ixmenu').onclick=e=>e.stopPropagation();
+document.addEventListener('click',()=>{if(!$('ixmenu').hidden){$('ixmenu').hidden=true;$('ixset').setAttribute('aria-expanded','false')}});
+drawIX();
 function pollLQ(){if(document.hidden)return;const t=istNow(),m=t.getUTCHours()*60+t.getUTCMinutes(),wd=t.getUTCDay();
   if(LQ&&(wd===0||wd===6||m<9*60+10||m>15*60+40))return;
-  netText('data/live_q.json').then(x=>{LQ=JSON.parse(x);if(rows.length){applyLQ();render()}}).catch(()=>{})}
+  netText('data/live_q.json').then(x=>{LQ=JSON.parse(x);drawIX();if(rows.length){applyLQ();render()}}).catch(()=>{})}
 // GEX / VEX (data/gex.json, made by build_gex.py for the GEX / VEX page): blank until that file exists
 let GX=null;
 const gxCell=v=>v==null?n2(null):`<b class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${n2(v)}</b>`;

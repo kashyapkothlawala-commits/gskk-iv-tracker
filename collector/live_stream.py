@@ -306,6 +306,7 @@ async def market_day(app):
                 pairs = [(lf.EYE_D, d)]
                 if time.time() - full_at >= lf.FULL_GAP and eye.q:
                     full_at = time.time()
+                    eye.ix = await loop.run_in_executor(None, lf.index_quotes, api) or eye.ix
                     pairs += [(lf.EYE, eye.dump(now)), (lf.EYE_Q, eye.prices(now)), (lf.EYE_ST, {'day': eye.day, 'st': eye.st})]
                 save_bg(*pairs)
                 log('eye: %d ticks, %d stocks, %d events today, %d websites' % (feed.ticks, len(feed.q), eye.n, len(hub.clients)))

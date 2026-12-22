@@ -141,6 +141,33 @@ def nse_quotes(nse):
     return out
 
 
+IX_NAMES = ('NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX')
+
+
+def index_quotes(api):
+    """index level and % change of NIFTY / BANKNIFTY (NSE) and SENSEX / BANKEX (BSE) -> {name: [ltp, pct]}.
+    Uses the spot index, not the futures. Never raises: an empty dict when Angel does not answer."""
+    try:
+        from fetch_iv import INDEX_TOKENS, load_master
+        bse = (getattr(load_master, 'bfo', None) or {}).get('spot') or {}
+        toks = {('NSE', INDEX_TOKENS[n]): n for n in ('NIFTY', 'BANKNIFTY')}
+        toks.update({('BSE', bse[n]): n for n in ('SENSEX', 'BANKEX') if bse.get(n)})
+        req = {}
+        for ex, t in toks:
+            req.setdefault(ex, []).append(t)
+        fq = api.full(req)
+        out = {}
+        for (ex, t), n in toks.items():
+            r = fq.get(t) or {}
+            ltp, close = num(r.get('ltp')), num(r.get('close'))
+            if ltp and ltp > 0:
+                out[n] = [round(ltp, 2), round((ltp / close - 1) * 100, 2) if close else None]
+        return out
+    except Exception as ex:  # noqa: BLE001
+        log('index quotes failed:', repr(ex)[:200])
+        return {}
+
+
 class AngelQuotes:
     """Angel One FULL quotes of every F&O stock (one login per run)"""
     def __init__(self):
@@ -236,6 +263,7 @@ class Eye:
         self.done = set()       # (symbol, code) once-a-day events already logged
         self.lv = {}
         self.q = {}
+        self.ix = {}            # NIFTY / BANKNIFTY / SENSEX / BANKEX -> [ltp, pct] (index box on the IV dashboard)
         self.src = ''
         self.n = 0              # events logged today (index of the next event); the site asks for events after its own count
         old = read_json(EYE)
@@ -318,7 +346,10 @@ class Eye:
         return dict(self.head(now), ev=self.ev[k:])
 
     def prices(self, now):
-        return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'q': self.q}
+        out = {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'q': self.q}
+        if self.ix:
+            out['ix'] = self.ix
+        return out
 
 
 # ---------------------------------------------------------------- news
@@ -751,6 +782,8 @@ def main():
                     if time.time() - full_at >= FULL_GAP:
                         full_at = time.time()
                         save(EYE, eye.dump(now))
+                        if angel.api is not None:
+                            eye.ix = index_quotes(angel.api) or eye.ix
                         save(EYE_Q, eye.prices(now))
                         save(EYE_ST, {'day': eye.day, 'st': eye.st})
                     log('eye %s: %d stocks, +%d events (%d today)' % (src, len(q), added, len(eye.ev)))
