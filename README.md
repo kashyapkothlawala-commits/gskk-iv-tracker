@@ -37,6 +37,11 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Strategy builder** (`strategy.html`): legs (Buy/Sell, CE/PE/FUT, strike, lot, premium) nakho ke taiyar strategy pasand karo. Expiry ane koi pan divas no payoff graph, max profit/loss, breakeven, nafa ni sambhavna ane greeks. Premium aapni IV parthi Black-Scholes thi; sacho bhav type kari shakay. Lot size ane strike gap `docs/data/contracts.json` mathi (IV run banave chhe).
 - **Option chain** (`chain.html`) ane **OI buildup** (`oi.html`): `collector/oi_snapshot.py` darek IV slot e ATM ni banne baju 10 strike na OI, volume, LTP ane current month future no bhav/OI Angel thi le chhe. PCR, max pain, support/resistance, long/short buildup, short covering, long unwinding, top gainers/losers ane unusual option volume. OI ferfar gaikal na chhella snapshot sathe (pehla divase khali). Aa bhag fail thay to pan IV save thay j chhe. `OI_STRIKES` ane `OI_GAP_SEC` env thi badlay.
 
+## GEX / VEX scanner (`gex.html`)
+- `collector/build_gex.py` (darek IV run pachhi) option chain snapshot na OI ane IV parthi darek strike nu gamma ane vega gani `docs/data/gex.json` banave chhe.
+- **GEX** = gamma × OI × bhav² × 1 % (₹ Cr, bhav 1 % chale tyare). **VEX** = vega × OI (₹ Cr, IV 1 point badlay tyare). Net ma call plus ane put minus: dealer call long ane put short chhe evi dharana, etle sign **andaj** chhe. Motu gamma strike call + put bhega kari ne chhe.
+- Fakt chalu mahina ni expiry, ATM ni banne baju 10 strike. NIFTY weekly gana ma nathi.
+
 ## Result IV dashboard (`results.html#riv`)
 - Results page par **📊 Result IV dashboard** tab: darek script na darek result mate, result ni tarikh **jaher thai e divas thi** result pachhi na **5 trading days** sudhi roj ni IV (3:25 ni ke 9:30 ni). Result no divas (D0) ghatta rang nu khanu, pachhi na 5 divas aachha rang, jaher thayano divas dash vali border.
 - "Tarikh prmane" ke "D-divas prmane" (D-15 … D0 … D+5) joi shakay. Line par click karo to darek divas ni kalake kalak ni IV (9:30 … 3:25), bhav ane chart.
