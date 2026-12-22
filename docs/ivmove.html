@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IV vs Movement · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .how summary{cursor:pointer;padding:12px 14px;font-weight:800;font-size:15px}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;padding:0 14px 14px}
+  .steps>div{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .steps b.n{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;text-align:center;background:var(--acc);color:var(--card);font-size:12px;margin-right:6px}
+  .steps p{margin:6px 0 0;font-size:13px}
+  .cnt{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .cnt button{text-align:left;padding:10px 12px;border-radius:10px;background:var(--card)}
+  .cnt button b{display:block;font-size:20px}
+  .cnt button span{display:block;font-size:13px;font-weight:700}
+  .cnt button small{display:block;font-size:11.5px;font-weight:600;color:var(--mute)}
+  .cnt button.on,.cnt button.on:hover{background:var(--soft);border-color:var(--acc);color:var(--ink);box-shadow:inset 0 0 0 1px var(--acc)}
+  .pill.warn{background:color-mix(in srgb,var(--warn) 16%,var(--card));color:var(--warn)}
+  .pill.off{background:var(--line);color:var(--mute)}
+  .cmp{display:inline-block;width:120px;vertical-align:middle}.cmp i{display:block;height:6px;border-radius:3px;margin:2px 0}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+  .kpi{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.kpi .stat{font-size:19px}
+  .say{margin-top:10px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-size:14px}.say ul{margin:6px 0 0;padding-left:18px}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin:0 4px 0 10px}
+  .ch{margin-top:14px}.ch svg{height:240px}.ch rect.h{fill:transparent}.ch g.b:hover rect.h{fill:color-mix(in srgb,var(--ink) 8%,transparent)}
+  #tip{position:fixed;z-index:80;pointer-events:none;display:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  /* script popup: same as the Zigzag Scanner (Esc / ✕ / click outside closes) */
+  #pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
+  #pop.open{display:flex}
+  #pop #panel{display:block;width:min(1000px,100%);margin:0;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  #pop .px{float:right;font-size:18px;line-height:1;padding:6px 11px;margin-left:10px}
+  @media(max-width:600px){#pop{padding:10px 6px}#pop .kpis,.cnt{grid-template-columns:repeat(2,1fr)}}
+</style></head>
+<body>
+<header><div><h1 data-en="IV vs Movement">IV સામે મૂવમેન્ટ</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<div id="pop"><section class="card" id="panel">
+  <button class="px" id="pclose" title="Close (Esc)" aria-label="Close">✕</button><h2 id="pt"></h2><div class="sub" id="pi"></div>
+  <div class="say" id="ps"></div>
+  <div class="kpis" id="pk"></div>
+  <div class="ch"><b data-en="Movement of each day against the IV's estimate (last 60 days)">રોજની મૂવમેન્ટ સામે IV નો અંદાજ (છેલ્લા 60 દિવસ)</b><svg id="c1"></svg></div>
+  <div class="legend"><span class="sw" style="background:var(--warn);margin-left:0"></span><span data-en="Moved more than IV said">IV કરતાં વધુ હાલ્યો</span><span class="sw" style="background:var(--acc)"></span><span data-en="Moved less">ઓછો હાલ્યો</span><span class="sw" style="background:var(--mute);opacity:.45"></span><span data-en="Result day / next day (not counted)">રિઝલ્ટનો દિવસ / પછીનો દિવસ (ગણ્યો નથી)</span><span class="sw" style="background:var(--ink);height:3px;width:16px"></span><span data-en="IV's estimate">IV નો અંદાજ</span></div>
+  <div class="note" style="padding-left:0" id="pl"></div>
+</section></div>
+<details class="card how" id="how"><summary data-en="How to use this tool: 4 steps">આ ટૂલ કેવી રીતે વાપરવું: 4 સ્ટેપ</summary><div class="steps" id="steps"></div></details>
+<section class="cnt" id="cnt"></section>
+<section class="card"><div class="wrap"><table id="t"></table></div>
+<div class="note" id="foot"></div></section>
+</main>
+<div id="tip"></div>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// data/ivmove.json (collector/build_ivmove.py): est = day range the IV assumes %, a5 / a20 / a60 = real average day range %,
+// r = est ÷ a20, r60 = est ÷ a60, us = the script's own usual ratio, ok = % of the past year the movement stayed below the IV's estimate
+const TAGS={EXP:['sell',L('Expensive','મોંઘા')],CHEAP:['buy',L('Cheap','સસ્તા')],BURST:['warn',L('Sudden move','અચાનક મૂવ')],OK:['',L('Normal','સામાન્ય')],
+  RES:['warn',L('Result near','રિઝલ્ટ નજીક')],CHECK:['off',L('Check first','પહેલા ચેક કરો')]};
+const WHY={ban:L('F&O ban: the IV is not normal','F&O બેન: IV સામાન્ય નથી'),nl:L('No liquid option near the price, so the IV may be wrong','ભાવ નજીક લિક્વિડ ઓપ્શન નથી, એટલે IV ખોટી હોઈ શકે'),
+  jump:L('IV jumped 50%+ in one day: news, or a wrong reading','IV એક દિવસમાં 50%+ વધી: ન્યૂઝ, કે ખોટું રીડિંગ'),old:L('No fresh IV today','આજની તાજી IV નથી')};
+const pill=t=>`<span class="pill ${TAGS[t][0]}">${TAGS[t][1]}</span>`;
+const p2=v=>v==null?'':v.toFixed(2)+'%',x2=v=>v==null?'':v.toFixed(2)+'×';
+const HOW=L('How to use: ','કેવી રીતે વાપરવું: ');
+let all=[],tb,tab='ALL',cur=null,D=null,top_=5;
+const cmp=(v,r)=>v==null?'':`<span class="cmp" title="${L('Top: IV says','ઉપર: IV નો અંદાજ')} ${p2(r.est)} · ${L('Bottom: real','નીચે: ખરેખર')} ${p2(r.a20)}"><i style="width:${Math.min(100,r.est/top_*100)}%;background:var(--ink)"></i><i style="width:${Math.min(100,r.a20/top_*100)}%;background:var(--acc)"></i></span>`;
+const cols=[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['ti',L('Options are','ઓપ્શન'),(v,r)=>pill(r.t),'l',HOW+L('start here. Expensive = look for selling ideas. Cheap = sellers stay away, buyers can look. The other tags mean wait or check first.','અહીંથી શરૂ કરો. મોંઘા = વેચવાના આઇડિયા શોધો. સસ્તા = વેચનાર દૂર રહે, ખરીદનાર જોઈ શકે. બાકીના ટેગ = રાહ જુઓ કે પહેલા ચેક કરો.')],
+  ['est',L('IV says / day','IV નો અંદાજ / દિવસ'),p2,'',HOW+L('this is the high-low range per day the option price is charging you for. Compare it with the real movement next to it.','ઓપ્શનનો ભાવ રોજની આટલી હાઇ-લો રેન્જના પૈસા લે છે. બાજુની ખરેખર મૂવમેન્ટ સાથે સરખાવો.')],
+  ['a20',L('Real / day (20D)','ખરેખર / દિવસ (20D)'),p2,'',HOW+L('average real movement per day of the last 20 days, same as the Movement page, without result days. Smaller than IV says = options cost more than the movement.','છેલ્લા 20 દિવસની રોજની સરેરાશ ખરેખર મૂવમેન્ટ, મૂવમેન્ટ પેજ જેવી જ, રિઝલ્ટના દિવસ વગર. IV ના અંદાજથી ઓછી = મૂવમેન્ટના પ્રમાણમાં ઓપ્શન મોંઘા.')],
+  ['cmp',L('IV / Real','IV / ખરેખર'),cmp,'l'],
+  ['r',L('Times','કેટલા ગણું'),v=>v==null?'':'<b>'+x2(v)+'</b>','',HOW+L('sort by this. 1.30× or more = expensive, 0.90× or less = cheap. About 1.15× is normal, so 1.00× is already on the cheap side.','આના પર સૉર્ટ કરો. 1.30× કે વધુ = મોંઘા, 0.90× કે ઓછું = સસ્તા. લગભગ 1.15× સામાન્ય છે, એટલે 1.00× પણ થોડું સસ્તું જ ગણાય.')],
+  ['us',L('Its usual','તેનું સામાન્ય'),x2,'',HOW+L('every script has its own habit. Times far above its usual = expensive even for this script.','દરેક સ્ક્રિપ્ટની પોતાની આદત હોય. કેટલા ગણું તેના સામાન્ય કરતાં ઘણું વધુ = આ સ્ક્રિપ્ટ માટે પણ મોંઘા.')],
+  ['a5',L('Real 5D','ખરેખર 5D'),p2,'',HOW+L('is the stock waking up? 5D bigger than 20D = movement is rising, sellers be careful.','શેર જાગી રહ્યો છે? 5D જો 20D થી મોટું = મૂવમેન્ટ વધી રહી છે, વેચનાર સાવચેત રહે.')],
+  ['a60',L('Real 60D','ખરેખર 60D'),p2,'',HOW+L('the longer habit. If 20D and 60D both agree, the tag is more reliable.','લાંબા સમયની આદત. 20D અને 60D બંને સરખું કહે તો ટેગ વધુ ભરોસાપાત્ર.')],
+  ['ok',L('IV was enough','IV પૂરતી રહી'),v=>v==null?'':v+'%','',HOW+L('in the past year, how often the next 10 days moved less than the IV said. High (75%+) = this script usually pays sellers. Near 50% = it often surprises. It is not the win % of a trade.','છેલ્લા વર્ષમાં કેટલી વાર પછીના 10 દિવસ IV ના અંદાજ કરતાં ઓછા હાલ્યા. વધુ (75%+) = આ સ્ક્રિપ્ટમાં IV મોટા ભાગે વધારે પડતી હોય. 50% નજીક = ઘણી વાર ચોંકાવે. આ ટ્રેડની જીત % નથી.')],
+  ['iv','IV',f],['res',L('Result','રિઝલ્ટ'),(v,r)=>v?(r.resx?'≈ ':'')+dmy(v):'','',HOW+L('do not judge the IV when a result is near. ≈ = expected from last year, not announced yet.','રિઝલ્ટ નજીક હોય ત્યારે IV પરથી નક્કી ન કરો. ≈ = ગયા વર્ષ પરથી અંદાજ, હજુ જાહેર નથી.')]];
+const ORD=['EXP','OK','BURST','CHEAP','RES','CHECK'];
+const rate=t=>{const c=D.chk[t];return c&&c[2]>=100?Math.round(100*c[3]/c[2]):null};
+
+function load(first){return getJSON('data/ivmove.json').then(d=>{D=d;
+  // no verdict = no number to sort on, so a wrong IV never sits on top of the list
+  all=d.rows.map(r=>({...r,ti:-ORD.indexOf(r.t),r0:r.r,r:r.t==='CHECK'||r.t==='RES'?null:r.r,cmp:r.t==='CHECK'?null:r.r}));
+  const e=all.filter(r=>r.t!=='CHECK').map(r=>Math.max(r.est,r.a20)).sort((a,b)=>a-b);top_=e[Math.floor(e.length*.97)]||5;
+  $('upd').textContent=L('IV: ','IV: ')+dmy(d.asof)+L(' · movement till ',' · મૂવમેન્ટ ')+dmy(d.days.at(-1))+L('',' સુધી')+' · '+all.length+L(' scripts',' સ્ક્રિપ્ટ');
+  steps();if(!tb)tb=table($('t'),cols,all,{sort:'r',dir:-1,click:s=>open(s)});counts();filt();
+  const h=decodeURIComponent(location.hash.slice(1));if(cur)open(cur);else if(first&&h)open(h)})
+  .catch(e=>{if(first&&!D)$('t').innerHTML='<tr><td class="l mute">'+L('No data yet. It fills in after the next market slot.','હજુ ડેટા નથી. આગલા માર્કેટ સ્લોટ પછી ભરાશે.')+'</td></tr>'})}
+load(1);window.onNewData=()=>load();
+
+// the method, always on the page; it stays closed once the user closes it
+$('how').open=localStorage.ivmHow!=='0';$('how').ontoggle=()=>{localStorage.ivmHow=$('how').open?'1':'0'};
+function steps(){const S=[
+  [L('Read the tag','ટેગ વાંચો'),L(`${pill('EXP')} IV assumes 30%+ more movement than the stock shows.<br>${pill('CHEAP')} the stock moves more than the IV assumes.`,`${pill('EXP')} શેર હાલે છે તેના કરતાં IV 30%+ વધુ મૂવમેન્ટ ધારે છે.<br>${pill('CHEAP')} IV ધારે છે તેના કરતાં શેર વધુ હાલે છે.`)],
+  [L('Decide the side','બાજુ નક્કી કરો'),L('Expensive: look for selling ideas (strangle, iron condor, with a hedge). Cheap: do not sell; buyers can look for a chart setup.','મોંઘા: વેચવાના આઇડિયા શોધો (સ્ટ્રેંગલ, આયર્ન કોન્ડોર, હેજ સાથે). સસ્તા: વેચશો નહીં; ખરીદનાર ચાર્ટમાં સેટઅપ શોધી શકે.')],
+  [L('Click the script and check the chart','સ્ક્રિપ્ટ પર ક્લિક કરી ચાર્ટ જુઓ'),L('Many bars above the line in the last few days = the stock is waking up, so do not sell yet even if it says expensive.','છેલ્લા થોડા દિવસમાં ઘણા બાર લાઇનની ઉપર = શેર જાગી રહ્યો છે, એટલે મોંઘા લખ્યું હોય તો પણ હમણાં ન વેચો.')],
+  [L('Know when to stay out','ક્યારે દૂર રહેવું'),L(`${pill('RES')} IV is high for a reason. ${pill('BURST')} looks cheap only because of a few big days. ${pill('CHECK')} ban or doubtful IV. Always keep a stop-loss.`,`${pill('RES')} IV ઊંચી હોવાનું કારણ છે. ${pill('BURST')} થોડા મોટા દિવસને લીધે જ સસ્તું લાગે છે. ${pill('CHECK')} બેન કે શંકાવાળી IV. હંમેશા સ્ટોપ-લોસ રાખો.`)]];
+  $('steps').innerHTML=S.map(([a,b],i)=>`<div><b class="n">${i+1}</b><b>${a}</b><p>${b}</p></div>`).join('');
+  const c=D.chk.ALL;
+  $('foot').innerHTML=L('<b>IV says</b> ≈ IV ÷ 10: the high-low range per day the option price assumes. <b>Real</b> = average movement per day, the same number as the Movement page, without the result day and the day after. <b>"Moved less than IV"</b> on the buttons = we took every past day with that tag in the last 2 years and checked the next 10 trading days'+(c?' ('+c[2].toLocaleString('en-IN')+' cases in total, days with a result left out)':'')+'. Many of these cases overlap, and it is <b>not the win % of a trade</b>: one big gap can take away many small gains. Past data, not advice.',
+    '<b>IV નો અંદાજ</b> ≈ IV ÷ 10: ઓપ્શનનો ભાવ રોજની કેટલી હાઇ-લો રેન્જ ધારે છે. <b>ખરેખર</b> = રોજની સરેરાશ મૂવમેન્ટ, મૂવમેન્ટ પેજ જેવો જ આંકડો, રિઝલ્ટનો દિવસ અને પછીનો દિવસ ગણ્યા વગર. બટન પર <b>"IV થી ઓછું હાલ્યો"</b> = છેલ્લા 2 વર્ષમાં તે ટેગ વાળા દરેક દિવસ પછીના 10 ટ્રેડિંગ દિવસ ચેક કર્યા'+(c?' (કુલ '+c[2].toLocaleString('en-IN')+' કેસ, રિઝલ્ટ વાળા છોડીને)':'')+'. આમાં ઘણા કેસ એકબીજાને ઓવરલેપ થાય છે, અને આ <b>ટ્રેડની જીત % નથી</b>: એક મોટો ગેપ ઘણા નાના નફા ખાઈ શકે. ભૂતકાળનો ડેટા છે, સલાહ નથી.')}
+function counts(){const T=[['ALL',L('All','બધી')]].concat(['EXP','CHEAP','OK','BURST','RES','CHECK'].map(k=>[k,TAGS[k][1]]));
+  $('cnt').innerHTML=T.map(([k,l])=>{const p=rate(k);
+    return `<button data-k="${k}" class="${k===tab?'on':''}"><b>${k==='ALL'?all.length:all.filter(r=>r.t===k).length}</b><span>${l}</span><small>${p==null?L('no verdict','નિર્ણય નહીં'):L('Moved less than IV: '+p+'%','IV થી ઓછું હાલ્યો: '+p+'%')}</small></button>`}).join('')}
+$('cnt').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.k;counts();filt()};
+function filt(){if(!tb)return;const q=$('q').value.toUpperCase();tb.set(all.filter(r=>r.s.includes(q)&&(tab==='ALL'||r.t===tab)))}
+$('q').oninput=filt;
+$('dl').onclick=()=>{const c=cols.filter(c=>c[0]!=='cmp');saveCSV('iv_vs_movement.csv',[c.map(c=>c[1])].concat(all.map(r=>c.map(c=>c[0]==='ti'?TAGS[r.t][1]:r[c[0]]))))};
+
+// what the numbers mean for this script, in words
+function say(r){const d=Math.round((r.r0-1)*100),p=rate(r.t),out=[],rs=v=>'₹'+f(+(r.px*v/100).toPrecision(3));
+  let h=L(`IV says about <b>${p2(r.est)}</b> (${rs(r.est)}) of movement per day. The stock really moved <b>${p2(r.a20)}</b> (${rs(r.a20)}). `,`IV રોજની લગભગ <b>${p2(r.est)}</b> (${rs(r.est)}) મૂવમેન્ટ ધારે છે. શેર ખરેખર <b>${p2(r.a20)}</b> (${rs(r.a20)}) હાલ્યો. `);
+  h+=Math.abs(d)<3?L('Both are almost the same.','બંને લગભગ સરખા છે.'):d>0?L(`The options assume <b>${d}% more</b> than the real movement.`,`ઓપ્શન ખરેખર મૂવમેન્ટ કરતાં <b>${d}% વધુ</b> ધારે છે.`):L(`The options assume <b>${-d}% less</b> than the real movement.`,`ઓપ્શન ખરેખર મૂવમેન્ટ કરતાં <b>${-d}% ઓછું</b> ધારે છે.`);
+  if(r.t==='CHECK')out.push(WHY[r.why]+L('. Do not use the numbers above until this is clear.','. આ સ્પષ્ટ ન થાય ત્યાં સુધી ઉપરના આંકડા ન વાપરો.'));
+  if(r.t==='RES')out.push(L(`Result on ${r.resx?'about ':''}${dmy(r.res)}. The IV includes the result move, so it cannot be called expensive or cheap. See the past results of this script first.`,`${r.resx?'અંદાજે ':''}${dmy(r.res)} એ રિઝલ્ટ છે. IV માં રિઝલ્ટનો મૂવ ગણાયેલો છે, એટલે મોંઘા કે સસ્તા ન કહી શકાય. પહેલા આ સ્ક્રિપ્ટના જૂના રિઝલ્ટ જુઓ.`));
+  if(r.t==='EXP')out.push(L('Selling side: look for a strangle or iron condor with a hedge.','વેચવાની બાજુ: હેજ સાથે સ્ટ્રેંગલ કે આયર્ન કોન્ડોર જુઓ.'),L('Before that check the news: IV can be high because something is expected.','તે પહેલા ન્યૂઝ ચેક કરો: કંઈક થવાની ધારણાથી પણ IV ઊંચી હોઈ શકે.'));
+  if(r.t==='CHEAP')out.push(L('Sellers: stay away, the premium does not cover the movement.','વેચનાર: દૂર રહો, પ્રીમિયમ મૂવમેન્ટ જેટલું નથી.'),L('Buyers: cheap alone is not a reason to buy. Wait for a chart setup, time decay still works against you.','ખરીદનાર: ફક્ત સસ્તું હોવું ખરીદવાનું કારણ નથી. ચાર્ટમાં સેટઅપની રાહ જુઓ, ટાઇમ ડિકે તમારી સામે જ છે.'));
+  if(r.t==='BURST')out.push(L(`Looks cheap only because of the last few weeks. Over 60 days the stock moves ${p2(r.a60)} a day. Such bursts often cool down, so do not buy only for this.`,`ફક્ત છેલ્લા થોડા અઠવાડિયાને લીધે સસ્તું લાગે છે. 60 દિવસમાં શેર રોજ ${p2(r.a60)} હાલે છે. આવો ઉછાળો ઘણી વાર શાંત પડી જાય, એટલે ફક્ત આ કારણે ન ખરીદો.`));
+  if(r.t==='OK')out.push(L('No clear edge from IV. Decide from the chart, OI and news.','IV પરથી કોઈ ખાસ ફાયદો નથી. ચાર્ટ, OI અને ન્યૂઝ પરથી નક્કી કરો.'));
+  if(r.a5&&r.a5>=1.25*r.a20)out.push('<span class="down">'+L(`⚠ Waking up: the last 5 days moved ${p2(r.a5)} a day, much more than the 20-day average. Sellers be careful.`,`⚠ શેર જાગી રહ્યો છે: છેલ્લા 5 દિવસ રોજ ${p2(r.a5)} હાલ્યો, 20 દિવસની સરેરાશ કરતાં ઘણું વધુ. વેચનાર સાવચેત રહે.`)+'</span>');
+  if(p!=null&&r.t!=='OK')out.push(L(`In the last 2 years, after this tag the next 10 days moved less than the IV said ${p}% of the time (all scripts: ${rate('ALL')}%).`,`છેલ્લા 2 વર્ષમાં આ ટેગ પછીના 10 દિવસ ${p}% વાર IV ના અંદાજ કરતાં ઓછું હાલ્યા (બધી સ્ક્રિપ્ટ: ${rate('ALL')}%).`));
+  return h+'<ul>'+out.map(x=>'<li>'+x+'</li>').join('')+'</ul>'}
+function open(s){const r=all.find(x=>x.s===s);if(!r)return;const was=$('pop').classList.contains('open');cur=s;history.replaceState(null,'','#'+encodeURIComponent(s));
+  $('pop').classList.add('open');document.body.style.overflow='hidden';
+  $('pt').innerHTML=escH(s)+' '+pill(r.t);
+  $('pi').textContent=L('Price ','ભાવ ')+f(r.px)+' · IV '+f(r.iv)+(r.sec?' · '+r.sec:'')+(r.res?' · '+L('Result ','રિઝલ્ટ ')+(r.resx?'≈ ':'')+dmy(r.res):'');
+  $('ps').innerHTML=say(r);
+  const k=(a,b,c)=>`<div class="kpi"><div class="sub">${a}</div><div class="stat">${b||'–'}</div><div class="sub">${c}</div></div>`;
+  const n=D.days.map((d,i)=>r.h[i]).filter(x=>x&&x[0]!=null&&x[1]!=null&&!x[2]),up=n.filter(x=>x[0]>x[1]).length;
+  $('pk').innerHTML=k(L('Times (20 days)','કેટલા ગણું (20 દિવસ)'),x2(r.r0),L('usual for this script: ','આ સ્ક્રિપ્ટનું સામાન્ય: ')+(x2(r.us)||'–'))+k(L('Times (60 days)','કેટલા ગણું (60 દિવસ)'),x2(r.r60),L('real movement ','ખરેખર મૂવમેન્ટ ')+(p2(r.a60)||'–'))+
+    k(L('Moved more than IV','IV થી વધુ હાલ્યો'),up+' / '+n.length,L('days in this chart','દિવસ, આ ચાર્ટમાં'))+
+    k(L('IV was enough','IV પૂરતી રહી'),r.ok==null?'':r.ok+'%',L('of the past year, next 10 days','છેલ્લા વર્ષમાં, પછીના 10 દિવસ'));
+  chart(r);const e=encodeURIComponent(s);
+  $('pl').innerHTML=[['strategy',L('Plan it in the Strategy Builder','સ્ટ્રેટેજી બિલ્ડરમાં પ્લાન કરો')],['straddle',L('Straddle chart','સ્ટ્રેડલ ચાર્ટ')],['results',L('Past results','જૂના રિઝલ્ટ')]].map(([p,t])=>`<a href="${p}.html#${e}">${t} →</a>`).join(' &nbsp; ');
+  if(!was){$('pop').scrollTop=0;$('pclose').focus({preventScroll:true})}}
+function closePop(){if(!$('pop').classList.contains('open'))return;$('pop').classList.remove('open');$('tip').style.display='none';document.body.style.overflow='';cur=null;history.replaceState(null,'',location.pathname+location.search)}
+$('pclose').onclick=closePop;$('pop').onclick=e=>{if(e.target===$('pop'))closePop()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('pop').classList.contains('open')){e.preventDefault();e.stopImmediatePropagation();closePop()}},true);
+addEventListener('resize',()=>{if(cur)chart(all.find(x=>x.s===cur))});
+
+// one bar per day = real high-low movement; the stepped line = what the IV of the evening before assumed
+function chart(r){const svg=$('c1'),W=svg.clientWidth||800,H=240,PL=40,PR=6,T=12,B=24,h=r.h,n=h.length,bw=(W-PL-PR)/n;
+  const v=h.flatMap(x=>x?[x[0]||0,x[1]||0]:[]),hi=Math.max(...v,.1)*1.05,Y=x=>T+(hi-x)*(H-T-B)/hi,y0=Y(0),st=[.5,1,2,5,10,20].find(s=>hi/s<=5)||50;
+  let g='';for(let y=0;y<=hi;y+=st)g+=`<line x1="${PL}" x2="${W-PR}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${PL-5}" y="${Y(y)+4}" font-size="11" text-anchor="end" fill="var(--mute)">${f(y)}%</text>`;
+  const every=Math.ceil(n/Math.max(3,Math.floor((W-PL)/70)));let path='',on=false;
+  h.forEach((x,i)=>{const X=PL+i*bw;if(i%every===0)g+=`<text x="${X+bw/2}" y="${H-7}" font-size="11" text-anchor="middle" fill="var(--mute)">${dmy(D.days[i]).slice(0,5)}</text>`;
+    if(!x){on=false;return}
+    const c=x[2]?'var(--mute)" opacity=".45':x[1]!=null&&x[0]>x[1]?'var(--warn)':'var(--acc)';
+    g+=`<g class="b" data-i="${i}"><rect class="h" x="${X}" y="${T}" width="${bw}" height="${H-T-B}"/>${x[0]==null?'':`<rect x="${X+bw*.15}" y="${Y(x[0])}" width="${bw*.7}" height="${y0-Y(x[0])}" fill="${c}"/>`}</g>`;
+    if(x[1]!=null){path+=(on?'L':'M')+X+' '+Y(x[1])+'H'+(X+bw);on=true}else on=false});
+  g+=`<path d="${path}" fill="none" stroke="var(--ink)" stroke-width="2" pointer-events="none"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';svg.innerHTML=g;
+  const tip=$('tip');
+  svg.onpointermove=e=>{const b=e.target.closest('g.b');if(!b){tip.style.display='none';return}const i=+b.dataset.i,x=h[i];
+    tip.innerHTML=`<b>${dmy(D.days[i])}</b><br>${L('Real movement','ખરેખર મૂવમેન્ટ')} ${p2(x[0])||'–'}<br>${L('IV said','IV નો અંદાજ')} ${p2(x[1])||'–'}${x[2]?'<br>'+L('Result day / next day','રિઝલ્ટનો દિવસ / પછીનો દિવસ'):''}`;
+    tip.style.display='block';tip.style.left=Math.min(innerWidth-tip.offsetWidth-8,e.clientX+14)+'px';tip.style.top=Math.max(8,e.clientY-tip.offsetHeight-10)+'px'};
+  svg.onpointerleave=()=>tip.style.display='none'}
+</script></body></html>
