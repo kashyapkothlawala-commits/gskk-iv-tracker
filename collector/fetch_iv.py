@@ -452,32 +452,12 @@ def pick_liquid(ivs, atm_k, n, e, opt_tok, quotes, now):
 
 
 PRICE_CHECK = float(os.environ.get('PRICE_CHECK', '0.30'))   # greeks IV this far (30 %) from the price IV is replaced
-RATE = 0.065                    # risk-free rate for the price IV check
-
-
-def bs_price(s, k, t, sig, cp):
-    """Black-Scholes price of a call ('CE') or put ('PE'), no dividend"""
-    d1 = (math.log(s / k) + (RATE + sig * sig / 2) * t) / (sig * math.sqrt(t))
-    d2 = d1 - sig * math.sqrt(t)
-    nd = lambda x: 0.5 * (1 + math.erf(x / math.sqrt(2)))
-    if cp == 'CE':
-        return s * nd(d1) - k * math.exp(-RATE * t) * nd(d2)
-    return k * math.exp(-RATE * t) * nd(-d2) - s * nd(-d1)
 
 
 def price_iv(px, s, k, t, cp):
-    """IV % that gives this option price (bisection), None if the price is below intrinsic value"""
-    lo, hi = 0.01, 4.0
+    """IV % that gives this option price (bs_iv above), None if no IV can give it"""
     try:
-        if not (px > 0 and s > 0 and k > 0 and t > 0) or px <= bs_price(s, k, t, lo, cp) or px >= bs_price(s, k, t, hi, cp):
-            return None
-        for _ in range(60):
-            mid = (lo + hi) / 2
-            if bs_price(s, k, t, mid, cp) < px:
-                lo = mid
-            else:
-                hi = mid
-        return (lo + hi) / 2 * 100
+        return bs_iv(cp, px, s, k, t) if px and px > 0 and s and k and t > 0 else None
     except (ValueError, ZeroDivisionError, OverflowError):
         return None
 

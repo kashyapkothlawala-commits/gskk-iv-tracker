@@ -151,9 +151,15 @@ def main():
             prev_close = pv[-1]
         tv = [v for t, v in clean if t[:10] == last_day]
         ivg = tv[-1] if tv else iv[-1][1]   # every reading today was bad: the last one (the ⚠ below flags a big move)
-        nx = [v for t, v in d.get('nx', []) if t[:10] == last_day]
+        # next-month readings left out: no liquid strike near ATM ('L', the IV is not real), or more than 2x /
+        # less than half the current-month IV at the same time (a stale far-month quote)
+        nxl = {t for t, v in d.get('nxq', []) if isinstance(v, list) and len(v) > 1 and v[1] == 'L'}
+        ivat = dict(iv)
+        nxok = [(t, v) for t, v in d.get('nx', []) if t not in nxl and v and
+                not (ivat.get(t) and (v > 2 * ivat[t] or v < 0.5 * ivat[t]))]
+        nx = [v for t, v in nxok if t[:10] == last_day]
         # previous trading day's last next-month IV (Next Month IV: previous day / today / difference)
-        nxprev = [v for t, v in d.get('nx', []) if prev_days and t[:10] == prev_days[-1]]
+        nxprev = [v for t, v in nxok if prev_days and t[:10] == prev_days[-1]]
         # IVP / IV Rank over the last 1 year (252 trading days, one closing reading per day)
         daily = {}
         for t, v in good:
