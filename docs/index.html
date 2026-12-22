@@ -133,8 +133,13 @@ function useLatest(d,SEG){LUPD=d.updated||'';UPDTXT=L('IV: ','IV: ')+d.updated+'
   rows=d.rows.map(r=>{
     const pk=Object.keys(r.px||{}).sort(),lp=pk.length?r.px[pk.at(-1)]:null;
     const o={...r,lp,pc:lp!=null&&r.pxp?+((lp/r.pxp-1)*100).toFixed(2):null,chg:(v=>r.prev!=null&&v!=null?+(v-r.prev).toFixed(2):null)('ivg' in r?r.ivg:r.iv),chgpc:(v=>r.prev&&v!=null?+((v/r.prev-1)*100).toFixed(2):null)('ivg' in r?r.ivg:r.iv),min90:r.min,avg90:r.avg,max90:r.max,sec:SEG[r.s]?.g||r.seg||r.sec||L('OTHER','અન્ય'),ord:SEG[r.s]?.o??r.ord??9999,grp:SEG[r.s]?.b||''};
-    o.nxd=r.nx!=null&&r.nxp!=null?+(r.nx-r.nxp).toFixed(2):null;o.nxpc=o.nxd!=null&&r.nxp?+(o.nxd/r.nxp*100).toFixed(2):null;
-    SLOTS.forEach(s=>o['h'+s]=r.day[s]);
+    // a new trading day has started (weekday, 9:15 IST or later) but today's first IV run is not in yet:
+    // the last day's closing readings move to Prev day and Today waits for today's first reading
+    const tn=istNow(),td=tn.toISOString().slice(0,10),dd=(r.t||'').slice(0,10),wd=tn.getUTCDay();
+    if(dd&&dd<td&&wd>0&&wd<6&&tn.getUTCHours()*60+tn.getUTCMinutes()>=9*60+15){o.old=1;
+      o.prev=o.ivg??o.iv;o.chg=o.chgpc=null;o.pc=null;o.nxp=r.nx;o.nx=null;o.dbt=0}
+    o.nxd=o.nx!=null&&o.nxp!=null?+(o.nx-o.nxp).toFixed(2):null;o.nxpc=o.nxd!=null&&o.nxp?+(o.nxd/o.nxp*100).toFixed(2):null;
+    SLOTS.forEach(s=>o['h'+s]=o.old?null:r.day[s]);   // yesterday's hours are not shown as today's
     r.mv.forEach((m,i)=>o['mv'+i]=m===''?null:+m);
     return o});applyLQ()}
 // live price + % from the Market Eye feed (live_q.json, every 1-2 minutes in market hours), so Price / % move
