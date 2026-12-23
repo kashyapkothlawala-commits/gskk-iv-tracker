@@ -294,8 +294,9 @@ def fo_names():
     return cached
 
 
-def ban_list():
-    r = nse('https://nsearchives.nseindia.com/content/fo/fo_secban.csv')
+def ban_file(url):
+    """one NSE ban list file -> {date (trade date it is for), syms}"""
+    r = nse(url)
     if not r:
         return None
     lines = [x.strip() for x in r.text.splitlines() if x.strip()]
@@ -312,6 +313,37 @@ def ban_list():
         if len(p) >= 2 and re.fullmatch(r'[A-Z0-9&-]+', p[1]):
             syms.append(p[1])
     return {'date': day, 'syms': syms}
+
+
+_ban_prev = {}     # trade date -> the list of the trading day before it (the live run asks every 3 minutes)
+
+
+def ban_before(date):
+    """the ban list of the trading day before `date` (ISO), from NSE's dated files; None if not found"""
+    if date not in _ban_prev:
+        d = dt.date.fromisoformat(date)
+        for i in range(1, 8):
+            x = d - dt.timedelta(days=i)
+            if x.weekday() > 4:
+                continue
+            b = ban_file('https://nsearchives.nseindia.com/archives/fo/sec_ban/fo_secban_%s.csv' % x.strftime('%d%m%Y'))
+            if b and b['date'] == x.isoformat():
+                _ban_prev[date] = b
+                break
+    return _ban_prev.get(date)
+
+
+def ban_list():
+    """NSE's current ban list. `out` = stocks that were in the list of the trading day before (`prev`) and are not
+    in this one: the website shows them in a pop-up at 9:00 and 9:08. Left out when the older list is not known."""
+    b = ban_file('https://nsearchives.nseindia.com/content/fo/fo_secban.csv')
+    if b and b['date']:
+        p = ban_before(b['date'])
+        if p:
+            b['prev'] = p['date']
+            b['out'] = [s for s in p['syms'] if s not in b['syms']]
+        print('ban list', b['date'], b['syms'], 'before', p, 'out', b.get('out'))
+    return b
 
 
 BAN_IN, BAN_OUT = 95.0, 80.0   # NSE: ban above 95% of MWPL, released below 80%
