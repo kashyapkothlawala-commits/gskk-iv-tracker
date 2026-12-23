@@ -277,7 +277,7 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
 // Private pages: each has its own tick on the Admin page and its own link class here. The storage rule (setup.sql part 11)
 // protects the data; this only shows the links. pageRights gives the keys of the pages this user may open.
-const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his'};
+const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his',longshort:'lst'};
 let RIGHTS=null;
 function pageRights(a){return RIGHTS=RIGHTS||(async()=>{
   if(a.plan==='admin')return [...Object.keys(PAGE_LINK),'history_xl'];
