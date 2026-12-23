@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/project-thread-eseq1o]
-    paths: [collector/backtest_strategy.py]
+    paths: [collector/_dry.py]
 
 permissions:
   contents: read
@@ -33,4 +33,4 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py pull
-      - run: python collector/backtest_strategy.py
+      - run: python collector/_dry.py

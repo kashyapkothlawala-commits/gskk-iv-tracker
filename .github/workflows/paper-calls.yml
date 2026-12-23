@@ -1,6 +1,6 @@
 name: Paper calls
 
-# Updates the admin-only paper calls from the stored data (no Angel login needed). The normal update is a
+# Updates the private paper calls and strategy calls from the stored data (no Angel login needed). The normal update is a
 # step of "Collect ATM IV"; use this by hand, not while an IV run is saving (both write the same file).
 # It has no push trigger and is not in the collect-iv group: a run waiting there could cancel an IV run.
 on:
@@ -41,3 +41,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/paper_calls.py
+      - name: Strategy calls
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/strategy_calls.py

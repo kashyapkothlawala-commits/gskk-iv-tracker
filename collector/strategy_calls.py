@@ -44,7 +44,18 @@ PER_DAY, DAY, OPEN = 2, (5, 2), (12, 6)       # new a day per strategy; new a da
 BAL = 1 / 3                                   # ATM call / put volume: the smaller at least a third of the bigger
 
 # printed by backtest_strategy.py (see the page): [2022-24, 2025-26], profit / loss in % of the maximum loss
-BACKTEST = {}
+BACKTEST = {
+    'FLY': [dict(n=356, win=76.7, avg=8.3, worst=-70), dict(n=120, win=65.8, avg=5.5, worst=-68)],
+    'CON': [dict(n=843, win=74.9, avg=8.0, worst=-96), dict(n=463, win=73.0, avg=6.6, worst=-102)],
+    'BECS': [dict(n=308, win=77.6, avg=8.3, worst=-98), dict(n=236, win=75.0, avg=7.6, worst=-100)],
+    'STR': [dict(n=144, win=47.9, avg=13.0, worst=-51), dict(n=118, win=62.7, avg=32.8, worst=-45)],
+    'BUPS': [dict(n=477, win=68.1, avg=0.7, worst=-105), dict(n=169, win=63.9, avg=0.8, worst=-98)],
+    'PRE': [dict(n=473, win=42.5, avg=-0.7, worst=-70), dict(n=358, win=44.1, avg=1.6, worst=-62)],
+    'BUCS': [dict(n=334, win=43.4, avg=-2.9, worst=-75), dict(n=331, win=32.6, avg=-14.6, worst=-79)],
+    'BEPS': [dict(n=178, win=43.3, avg=-1.4, worst=-85), dict(n=249, win=38.6, avg=-7.0, worst=-91)],
+    'SYNL': [dict(n=965, win=41.5, avg=-8.5, worst=-84), dict(n=667, win=40.6, avg=-8.2, worst=-76)],
+    'SYNS': [dict(n=645, win=43.7, avg=-3.6, worst=-85), dict(n=623, win=47.2, avg=-0.8, worst=-77)],
+}
 
 
 # ---------------------------------------------------------------- rules (shared with the backtest)
