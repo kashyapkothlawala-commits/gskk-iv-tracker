@@ -23,6 +23,7 @@ BREAKS = os.path.join(ROOT, 'data', 'price_breaks.csv')
 META, FILE = 'time_cycle.json', 'time_cycle.bin'
 NONE = -32768
 GAP = 0.08                      # a smaller gap on an ex-date is left as it is
+STOP = 12                       # after a trading stop (or missing days) this long, the first day counts from its open
 WEEK = 7
 ACTION = re.compile(r'split|sub-?division|bonus|de-?merg|spin.?off|hive.?off|rights|arrangement|reduction|consolidation', re.I)
 
@@ -55,18 +56,19 @@ def fetch_breaks(known, today, names):
 
 def moves(rows, ex):
     """[(day, close, high, low)] in % from the previous close; ex = ex-dates of this script"""
-    out, prev = [], None
+    out, prev, last = [], None, None
     for r in split_adjust(rows):
         d, o, h, l, c = r[:5]
         if prev:
             base = prev
-            if d in ex and o and abs(o / prev - 1) > GAP:
+            stop = (dt.date.fromisoformat(d) - dt.date.fromisoformat(last)).days > STOP
+            if o and (stop or d in ex and abs(o / prev - 1) > GAP):
                 base = o
             h, l = max(h or c, c), min(l or c, c)
             if d in ex and abs(c / base - 1) > 0.3:       # still not the market: no opening price in new shares that day
                 base = h = l = c
             out.append((d, 100 * (c / base - 1), 100 * (h / base - 1), 100 * (l / base - 1)))
-        prev = c
+        prev, last = c, d
     return out
 
 
