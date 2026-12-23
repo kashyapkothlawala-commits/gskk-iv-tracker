@@ -110,7 +110,7 @@ function draw(){if(!D)return;const q=$('q').value.toUpperCase(),all=D.calls.filt
   else $('td').innerHTML=`<tbody><tr><td class="mute" style="padding:12px 14px">${L('No closed call yet.','હજુ કોઈ કૉલ પૂરો થયો નથી.')}</td></tr></tbody>`}
 async function load(){await ready;const msg=t=>{$('body').innerHTML=`<section class="card note" style="font-size:14px">${t}</section>`};
   if(!SB){msg(L('Login is needed for this page.','આ પેજ માટે લૉગિન જરૂરી છે.'));return}
-  if(!(ACCESS.plan==='admin'||ACCESS.can_calls===true)){D=null;msg(L('You do not have the right to see Strategy Calls. Please ask the admin.','તમને સ્ટ્રેટેજી કૉલ જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'));return}
+  RIGHTS=null;const may=(await pageRights(ACCESS)).includes('calls');if(!may&&RIGHTS){D=null;msg(L('You do not have the right to see Strategy Calls. Please ask the admin.','તમને સ્ટ્રેટેજી કૉલ જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'));return}
   const {data,error}=await SB.storage.from('owner').download('strategy_calls.json',{cacheNonce:Date.now()});
   if(error){if(!D)msg(L('No calls yet. They appear after the next IV run.','હજુ કૉલ નથી. આગલા IV રન પછી દેખાશે.'));return}
   D=JSON.parse(await data.text());$('upd').textContent=L('Last run: ','છેલ્લો રન: ')+when(D.updated);draw()}

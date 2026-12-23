@@ -25,7 +25,7 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
-// Made by collector/build_trapcheck.py, inside time_cycle.json of the private 'owner' bucket (same right as Time Cycle).
+// Made by collector/build_trapcheck.py, in trapcheck.json of the private 'owner' bucket (its own right on the Admin page).
 // q[script] = {c: close, a: average daily range, r: result date, b: {d: day, n: 1 up / -1 down, l: level, p: trap %, f: day it fell back}}
 let G=null,Q=null,A=[],t1=null,t2=null,sh=localStorage.trapSh||'all';
 const inr=v=>(+v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -78,7 +78,7 @@ const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new E
   const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
 const live=()=>netText('data/live_q.json').then(x=>{Q=JSON.parse(x);draw()}).catch(()=>{});
 (async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
-  try{G=JSON.parse(await (await file('time_cycle.json')).text()).trap||null}
+  try{G=JSON.parse(await (await file('trapcheck.json')).text())}
   catch(e){if(SB&&ACCESS&&ACCESS.plan!=='admin'){say(L('You do not have the right to see Breakout Trap Check. Please ask the admin.','તમને બ્રેકઆઉટ ટ્રેપ ચેક જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'));return}}
   if(!G){say(L('No data yet. Run "Build Trap Check" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build Trap Check" રન કરો.'));return}
   $('all').style.display='grid';draw();live();

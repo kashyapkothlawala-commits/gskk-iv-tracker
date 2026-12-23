@@ -47,7 +47,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           FORCE: '1'
         run: python collector/build_timecycle.py
-      - name: W.D. Gann levels (after Time Cycle, into the same private file)
+      - name: W.D. Gann levels
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
