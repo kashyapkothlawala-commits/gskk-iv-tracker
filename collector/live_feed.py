@@ -39,6 +39,7 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bse  # noqa: E402
 import store  # noqa: E402
+from vol_spike import VolSpike  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
@@ -47,6 +48,7 @@ DATA = os.path.join(ROOT, 'docs', 'data')
 EYE = os.path.join(DATA, 'live_eye.json')          # today's events (written every 2 min)
 EYE_D = os.path.join(DATA, 'live_eye_d.json')      # events of the last 90 seconds (every check)
 EYE_Q = os.path.join(DATA, 'live_q.json')          # price + % change of every F&O stock (every 2 min)
+VOL = os.path.join(DATA, 'live_vol.json')          # Volume Spiker: volume pace of every F&O stock (every 2 min)
 EYE_ST = os.path.join(DATA, 'live_eye_st.json')    # day high / low seen so far, for a restarted run (not read by the site)
 NEWS = os.path.join(DATA, 'live_news.json')        # news of the last days (written every 5 min)
 NEWS_D = os.path.join(DATA, 'live_news_d.json')    # news first seen in the last 5 minutes (every minute)
@@ -178,6 +180,7 @@ class AngelQuotes:
         self.api = None
         self.tok = None
         self.tried = 0
+        self.vol = {}       # symbol -> running volume today (Volume Spiker)
 
     def quotes(self):
         if not os.environ.get('ANGEL_API_KEY'):
@@ -199,6 +202,9 @@ class AngelQuotes:
                 q = [num(r.get(k)) for k in ('ltp', 'open', 'high', 'low', 'close')]
                 if None not in q and q[0] > 0:
                     out[self.tok[t]] = tuple(q)
+                    v = num(r.get('tradeVolume'))
+                    if v:
+                        self.vol[self.tok[t]] = v
             return out
         except Exception as ex:  # noqa: BLE001
             log('angel quotes failed:', repr(ex)[:200])
@@ -842,6 +848,7 @@ def main():
     log('levels for %d of %d F&O stocks' % (len(eye.lv), len(fo)))
     news = News()
     angel = AngelQuotes()
+    vspike = VolSpike(px, now.date())
     next_eye = next_news = 0
     full_at = news_full_at = 0
     rounds = 0
@@ -880,6 +887,11 @@ def main():
                 if q:
                     eye.src = src
                     added = eye.update(q, now)
+                    if src == 'Angel':
+                        try:        # Volume Spiker never holds up the Market Eye
+                            vspike.add(angel.vol, {k: v[0] for k, v in q.items()})
+                        except Exception as ex:  # noqa: BLE001
+                            log('volume spiker:', repr(ex)[:120])
                     for sym in spikes.check(q):
                         spike_jobs.append(rss_pool.submit(spike_search, sym, news.fo))
                     save(EYE_D, eye.delta(now))
@@ -890,6 +902,11 @@ def main():
                             eye.ix = index_quotes(angel.api) or eye.ix
                         save(EYE_Q, eye.prices(now))
                         save(EYE_ST, {'day': eye.day, 'st': eye.st})
+                        try:
+                            if vspike.h:
+                                save(VOL, vspike.dump(now, eye.adj))
+                        except Exception as ex:  # noqa: BLE001
+                            log('volume spiker:', repr(ex)[:120])
                     log('eye %s: %d stocks, +%d events (%d today)' % (src, len(q), added, len(eye.ev)))
                     if test:
                         for e in eye.ev[-8:]:

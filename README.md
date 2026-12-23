@@ -48,6 +48,13 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Position hakikat chhe; "Looks like" fakt andaj chhe, karan ke koi fund strategy jaher kartu nathi. "After" table: NIFTY bija divas na open thi 5 ma trading divas na close sudhi.
 - Hathe chalavvu: *Actions → FII and DII activity → Run workflow* (dry_run = kai save nahi).
 
+## Aajno Plan (`plan.html`)
+- Ek najar ma aaj no jawab: hedge sathe option vechvano divas chhe ke door rehvano, shu talvu, sauthi mongha / sasta option, ane aavta result no option bhav juna move sathe.
+- Mood = badha shant sher ma (IV no dharelo move ÷ 20 divas no kharekhar move) ni vachche ni kimat: 1.15+ lilu, 1.00-1.15 pilu, 1.00 thi niche lal. Expiry najik hoy to aavta mahina ni IV. VIX ane FII test ma kaam na aavya, etle vaprata nathi.
+- `collector/build_plan.py` darek IV run ane daily run ma `docs/data/plan.json` banave chhe. Turant: *Actions → Build IV signals → Run workflow*.
+- "Trade" no bhag Strategy Calls ni khangi file mathi aave chhe, fakt admin ane adhikar vala member ne dekhay.
+- Test: `python collector/backtest_plan.py` (pandas joie) NSE bhavcopy na **sacha option bhav** (2022 thi) par. Navo test chalavo to aankda `STATS` ma nakho.
+
 ## IV vs Movement (`ivmove.html`)
 - IV roj ni ketli movement dhare chhe (IV × 1.596 ÷ √252, lagbhag IV ÷ 10) ane share kharekhar ketlo halyo (True Range %, 20D / 60D, result no divas ane pachhi no divas chhodi ne) e sarkhave chhe.
 - Tag: **Expensive** 1.30× ke vadhu; **Cheap** 20D par 0.90× ke ochhu ane 60D par 1.00× ke ochhu; **Sudden move** fakt 20D par ochhu; **Result near** 10 trading divas ma result; **Check first** ban, liquid strike nathi, IV 1 divas ma 50 %+ vadhi, ke taazi IV nathi.
@@ -72,6 +79,11 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Options Screener** (`screener.html`): `docs/data/opt_screen.json` (badhi scripts na badha strikes) par IV, delta, OI change, volume ÷ OI filter.
 - **Strategy Wizard** (`wizard.html`): view + target + tarikh pramane 3 limited-risk strategy. **Option Calculator** (`calc.html`): target bhav ane tarikh e option ni kimat. Banne `docs/optmath.js` (Black-Scholes) vapre chhe. Strategy builder have link ma legs le chhe: `strategy.html#NIFTY/1:CE:24000:1,-1:CE:24200:1`.
 
+## HexaDelta jeva tools (Spike Scanner, Market Pulse)
+- **Spike Scanner** (`spikes.html`): *Volume Spiker* live: Market Eye (`live_feed.py` ane Oracle par `live_stream.py`) darek stock no aaj no volume le chhe, `collector/vol_spike.py` chhella 5/15 minute no volume 20 divas ni average gati sathe sarkhave chhe -> `docs/data/live_vol.json` (dar ~2 min). *Premium Spiker*: `oi_snapshot.py` aagla kalak na snapshot thi 25 % (`SPIKE_PCT`) ke vadhu badlayela premium -> `opt_spike.json`. *Unusual Options*: volume ≥ 2× OI.
+- **Market Pulse** (`pulse.html`): `live_q.json` (split-adjusted % ferfar) ane sector parthi stock ni sector sathe strength = (stock % − sector %) ÷ (IV ÷ √252).
+- **OI Analysis** upar aaj nu writer summary: call wall, put wall, PCR zone, CE/PE writing.
+
 ## Login ane free/paid access (Supabase)
 1. https://supabase.com par free account ane navo project banavo (Region: Mumbai).
 2. Project → **SQL Editor** ma `supabase/setup.sql` paste karo, chhelli line ma `YOUR_EMAIL@gmail.com` ni jagya e tamaro email lakho, ane **Run** karo.
@@ -95,6 +107,14 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - News, bulk / block deals `live_news.json` mathi; insider = NSE ni jaher PIT disclosure (`insider.py`). NSE ni aa API April-May 2026 pachhi khali aave chhe, etle nava filing fakt news parthi nishani tarike dekhay chhe.
 - Data private bucket `owner` ma `strategy_calls.json`. **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 9 Run karo, pachhi Admin page par "Strategy Calls" tick karo. Tick kadho etle tarat bandh.
 - IV parthi andaj premium vado juno test: *Actions → Strategy backtest*. Turant chalavva: *Actions → Paper calls* (banne call update thay).
+
+## AI assistant (`ask.html`, "Ask AI")
+- Member Gujarati, Hindi ke English ma sawal puchhe; Claude AI website na saved data mathi shodhi ne jawab aape. Data na hoy to "nathi" kahe. Kharid-vechan ni salah aapto nathi.
+- Server code: `supabase/functions/ask/index.ts` (Supabase Edge Function, naam `ask`). AI key fakt tya secret `ANTHROPIC_API_KEY` ma rahe chhe, website ke GitHub ma nahi.
+- Data member na potana login thi, fakt `data` bucket ni nakki files mathi vanchay chhe. **Strategy Calls ane Paper calls (`owner` bucket) aa code kholto j nathi**, etle AI e koi ne kahi shakto nathi.
+- **Setup ek vaar**: Admin page → "AI assistant" → 4 step (SQL part 10, Claude API key, secret, function). Pachhi "On for members" tick karo. Tick vagar badhu bandh rahe chhe.
+- **Kharcho**: darek sawal no kharcho `ai_usage` table ma lakhay chhe (sawal pote save thato nathi). Admin page par model, member dith roj na sawal ane mahina ni limit ($) badlay. Limit puri thay to jawab bandh. Claude Console ma auto-reload bandh rakho, to credit thi vadhare kyarey na kapay.
+- Function no code badlay to Supabase → Edge Functions → `ask` → Code ma navo code paste kari Deploy karvo pade (aapo-aap nathi thatu).
 
 ## Download no adhikar (CSV / Excel)
 - Download fakt admin ane Admin page par "ડાઉનલોડ છૂટ" tick karela members j kari shake. Biji badha members website par data joi shake, pan download na kari shake.

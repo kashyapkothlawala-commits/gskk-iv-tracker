@@ -30,6 +30,23 @@
     <button id="ccCopy" data-en="1. Copy the text">1. લખાણ કૉપી કરો</button> <a id="ccOpen" target="_blank" rel="noopener" data-en="2. Open Supabase SQL Editor, paste, press Run">2. Supabase SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a> · <span data-en="3. Refresh this page">3. આ પેજ રિફ્રેશ કરો</span></div>
   <div class="note" style="padding:8px 0 0" data-en="The member creates a &quot;New account&quot; on the website with this same email. Access starts as soon as you add the email here, and stops automatically at expiry.">મેમ્બર પોતે વેબસાઇટ પર આ જ ઈમેલથી "નવું એકાઉન્ટ" બનાવે. તમે અહીં ઈમેલ ઉમેરો એટલે તરત ઍક્સેસ મળશે. એક્સપાયરી પૂરી થાય એટલે ઍક્સેસ આપોઆપ બંધ.</div>
 </section>
+<section class="card box" id="aiBox">
+  <b data-en="AI assistant (Ask AI)">AI આસિસ્ટન્ટ (AI ને પૂછો)</b> <span class="sub" id="aiT"></span>
+  <div class="f" id="aiF" style="margin-top:8px;display:none">
+    <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="aiOn"><b data-en="On for members">મેમ્બર માટે ચાલુ</b></label>
+    <select id="aiM"></select>
+    <label class="sub"><span data-en="Questions per member per day">મેમ્બર દીઠ રોજના સવાલ</span> <input id="aiN" type="number" min="0" max="1000" style="width:80px"></label>
+    <label class="sub"><span data-en="Stop after this much in a month ($)">મહિનામાં આટલા ખર્ચ પછી બંધ ($)</span> <input id="aiU" type="number" min="0" step="1" style="width:80px"></label>
+    <button id="aiS" class="on" data-en="Save">સેવ</button><span id="aiG" class="sub"></span>
+  </div>
+  <div class="note" style="padding:8px 0 0"><details id="aiD"><summary style="cursor:pointer;font-weight:700" data-en="One-time setup (4 steps)">એક વારનું સેટઅપ (4 સ્ટેપ)</summary>
+    <ol style="margin:6px 0 0;padding-left:20px;display:grid;gap:6px">
+      <li><button id="aiSql" data-en="Copy the SQL">SQL કૉપી કરો</button> <a id="aiL1" target="_blank" rel="noopener" data-en="Open SQL Editor, paste, press Run">SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a></li>
+      <li><a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a>: <span data-en="make an account, add credit in Billing (keep auto-reload OFF), then make a key in API keys.">એકાઉન્ટ બનાવો, Billing માં ક્રેડિટ ઉમેરો (auto-reload બંધ રાખો), પછી API keys માં કી બનાવો.</span></li>
+      <li><a id="aiL2" target="_blank" rel="noopener" data-en="Open Supabase secrets">Supabase સિક્રેટ ખોલો</a>: <span data-en="name ANTHROPIC_API_KEY, value = your key, Save. Never put the key in chat, email or GitHub.">નામ ANTHROPIC_API_KEY, વેલ્યુ = તમારી કી, Save. કી ક્યારેય ચેટ, ઈમેલ કે GitHub માં ન મૂકો.</span></li>
+      <li><button id="aiFn" data-en="Copy the function code">ફંક્શન કોડ કૉપી કરો</button> <a id="aiL3" target="_blank" rel="noopener" data-en="Open Edge Functions → Deploy a new function → Via Editor">Edge Functions ખોલો → Deploy a new function → Via Editor</a>: <span data-en="name it exactly ask, replace all the code with the copied code, press Deploy.">નામ બરાબર ask રાખો, બધો કોડ કાઢી કૉપી કરેલો કોડ મૂકો, Deploy દબાવો.</span></li>
+    </ol></details></div>
+</section>
 <section class="card box">
   <b data-en="Upload old Excel (AIO data: VOLL, JODI, Sheet2)">જૂની Excel અપલોડ (AIO ડેટા: VOLL, JODI, Sheet2)</b>
   <div class="f" style="margin-top:8px"><input id="upf" type="file" accept=".xlsx"><button id="upb" class="on" data-en="Upload">અપલોડ</button><span id="upm" class="sub"></span></div>
@@ -58,7 +75,7 @@ async function load(){await ready;
   rows=data.map(r=>({...r,s:r.email,st:r.plan==='blocked'?'B':(r.expires_on&&r.expires_on<today?'E':'A')}));
   const act=rows.filter(r=>r.st==='A');
   $('upd').textContent=rows.length+L(' members · active ',' મેમ્બર્સ · ચાલુ ')+act.length+' (paid '+act.filter(r=>r.plan==='paid').length+', free '+act.filter(r=>r.plan==='free').length+')';
-  draw();loadSignups();loadHealth()}
+  draw();loadSignups();loadHealth();loadAI()}
 async function loadHealth(){let j;
   try{j=await getJSON('data/health.json')}catch(e){$('hT').textContent=L('· not run yet: GitHub → Actions → Health check → Run workflow','· હજુ ચાલ્યો નથી: GitHub → Actions → Health check → Run workflow');return}
   const t=new Date(j.t.replace(' ','T')+':00+05:30'),age=(Date.now()-t)/36e5,stale=age>30;
@@ -116,6 +133,22 @@ function accessMail(r){const s=sups.find(x=>x.email===r.email)||{},name=s.name||
   return {to:r.email,sub,body:lines.join('\n')}}
 function mailBtn(r){const m=accessMail(r),q=x=>encodeURIComponent(x);
   $('mailBox').innerHTML=' <a class="helpbtn" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to='+q(m.to)+'&su='+q(m.sub)+'&body='+q(m.body)+'">📧 '+L('Send access mail (Gmail)','ઍક્સેસ મેઇલ મોકલો (Gmail)')+'</a> <a class="sub" href="mailto:'+q(m.to)+'?subject='+q(m.sub)+'&body='+q(m.body)+'">'+L('other mail app','બીજી મેઇલ એપ')+'</a>'}
+// AI assistant: on / off, model, limits and this month's cost (supabase/setup.sql part 10)
+const AIM={'claude-haiku-5-5':L('Claude Haiku 5.5 (cheapest)','Claude Haiku 5.5 (સૌથી સસ્તું)'),'claude-sonnet-5-6':L('Claude Sonnet 5.6 (better, about 20x cost)','Claude Sonnet 5.6 (વધુ સારું, લગભગ 20 ગણો ખર્ચ)'),'claude-opus-5-6':L('Claude Opus 5.6 (best, about 40x cost)','Claude Opus 5.6 (સૌથી સારું, લગભગ 40 ગણો ખર્ચ)')};
+$('aiM').innerHTML=Object.entries(AIM).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
+(b=>{$('aiL1').href=b+'/sql/new';$('aiL2').href=b+'/functions/secrets';$('aiL3').href=b+'/functions'})($('ccOpen').href.replace(/\/sql\/new$/,''));
+const aiCopy=(id,url)=>$(id).onclick=async()=>{try{const r=await fetch(url+'?v='+Date.now());if(!r.ok)throw 0;await navigator.clipboard.writeText(await r.text());$(id).textContent='✓ '+L('Copied','કૉપી થયું')}catch(e){$(id).textContent=L('Not copied, try again','કૉપી ન થયું, ફરી પ્રયત્ન કરો')}};
+aiCopy('aiSql','setup-ai.sql');aiCopy('aiFn','https://raw.githubusercontent.com/kashyapkothlawala-commits/gskk-iv-tracker/main/supabase/functions/ask/index.ts');
+async function loadAI(){const {data:s,error}=await SB.from('ai_settings').select('*').maybeSingle();
+  if(error||!s){$('aiT').textContent=L('· setup not done','· સેટઅપ બાકી');$('aiD').open=true;return}
+  const m=new Date(Date.now()+330*6e4).toISOString().slice(0,7)+'-01T00:00:00+05:30';let n=0,usd=0;
+  for(let i=0;;i+=1000){const {data}=await SB.from('ai_usage').select('usd').gte('at',m).order('id').range(i,i+999);(data||[]).forEach(r=>{n++;usd+=+r.usd});if(!data||data.length<1000)break}
+  $('aiF').style.display='';$('aiOn').checked=s.enabled;$('aiM').value=s.model;$('aiN').value=s.per_member;$('aiU').value=s.month_usd;
+  $('aiT').innerHTML='· '+(s.enabled?'<span class="up">'+L('ON','ચાલુ')+'</span>':'<span class="down">'+L('OFF','બંધ')+'</span>')+' · '+L(`this month ${n} questions, $${usd.toFixed(2)} of $${f(s.month_usd)}`,`આ મહિને ${n} સવાલ, $${f(s.month_usd)} માંથી $${usd.toFixed(2)}`)}
+$('aiS').onclick=async()=>{const n=$('aiN').valueAsNumber,u=$('aiU').valueAsNumber;
+  if(!(n>=0&&n<=1000&&u>=0)){$('aiG').textContent=L('Enter both limits','બંને લિમિટ નાખો');return}
+  const {error}=await SB.from('ai_settings').update({enabled:$('aiOn').checked,model:$('aiM').value,per_member:Math.round(n),month_usd:u}).eq('id',1);
+  $('aiG').textContent=error?error.message:L('Saved','સેવ થયું');if(!error)loadAI()};
 $('q').oninput=draw;
 $('upb').onclick=async()=>{const file=$('upf').files[0];if(!file){$('upm').textContent=L('Pick the Excel file first','પહેલા Excel ફાઇલ પસંદ કરો');return}
   $('upb').disabled=true;$('upm').textContent=L('Uploading… (a 35 MB file takes a minute)','અપલોડ થાય છે… (35 MB ફાઇલમાં એક મિનિટ લાગે)');

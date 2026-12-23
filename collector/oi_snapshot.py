@@ -6,7 +6,7 @@ Writes
                                  support/resistance (highest PE/CE OI) and unusual option volume
 Change in OI is measured against the last snapshot of the previous trading day.
 Each chain file also keeps 'hist': every slot snapshot of the last HIST_DAYS trading days,
-[ts, spot, fut ltp, fut OI, {strike: [CE OI, PE OI, CE LTP, PE LTP]}], for the OI Change window and OI-vs-time charts.
+[ts, spot, fut ltp, fut OI, {strike: [CE OI, PE OI, CE LTP, PE LTP, CE volume, PE volume]}], for the OI Change window and OI-vs-time charts.
 """
 import json
 import os
@@ -78,12 +78,53 @@ def _i(v):
 
 def history(hist, ts, spot, fut, rows):
     """add this slot to the per-slot history and keep the last HIST_DAYS trading days"""
-    snap = {('%g' % r['k']): [_i((r['c'] or {}).get('oi')), _i((r['p'] or {}).get('oi')), (r['c'] or {}).get('l'), (r['p'] or {}).get('l')]
+    snap = {('%g' % r['k']): [_i((r['c'] or {}).get('oi')), _i((r['p'] or {}).get('oi')), (r['c'] or {}).get('l'), (r['p'] or {}).get('l'),
+                              _i((r['c'] or {}).get('v')), _i((r['p'] or {}).get('v'))]
             for r in rows}
     hist = [h for h in hist if h and h[0] != ts] + [[ts, spot, fut and fut.get('l'), fut and fut.get('oi'), snap]]
     hist.sort(key=lambda h: h[0])
     days = sorted({h[0][:10] for h in hist})[-HIST_DAYS:]
     return [h for h in hist if h[0][:10] in days]
+
+
+SPIKE_PCT = float(os.environ.get('SPIKE_PCT', '25'))   # premium move since the previous slot to be listed
+
+
+def premium_spikes(n, hist, rows):
+    """strikes whose premium moved SPIKE_PCT % or more since the previous snapshot.
+    Row: [script, CE/PE, strike, LTP now, LTP before, change %, change not explained by the price move %,
+          volume in this slot, OI change in this slot, volume ÷ OI, price move %, minutes between snapshots]"""
+    if len(hist) < 2:
+        return []
+    a, b = hist[-2], hist[-1]
+    same_day = a[0][:10] == b[0][:10]
+    mins = (int(b[0][11:13]) * 60 + int(b[0][14:16])) - (int(a[0][11:13]) * 60 + int(a[0][14:16])) if same_day else None
+    ds = (b[1] / a[1] - 1) if a[1] and b[1] else 0
+    out = []
+    for r in rows:
+        k = '%g' % r['k']
+        pa, pb = a[4].get(k), b[4].get(k)
+        if not pa or not pb:
+            continue
+        for j, (side, t) in enumerate((('c', 'CE'), ('p', 'PE'))):
+            x = r[side] or {}
+            l0, l1 = pa[2 + j], pb[2 + j]
+            if not l0 or not l1 or l0 < 1:
+                continue
+            chg = (l1 / l0 - 1) * 100
+            if abs(chg) < SPIKE_PCT:
+                continue
+            v0 = pa[4 + j] if same_day and len(pa) > 5 else 0
+            v1 = pb[4 + j] if len(pb) > 5 else None
+            vol = (v1 - (v0 or 0)) if v1 is not None and (v0 or 0) <= v1 else v1
+            oi0, oi1 = pa[j], pb[j]
+            de = x.get('de')
+            exp_move = (de * ds * (b[1] or 0)) if de is not None and b[1] else 0    # what delta alone would explain
+            excess = ((l1 - l0) - exp_move) / l0 * 100
+            out.append([n, t, r['k'], l1, l0, round(chg, 1), round(excess, 1), vol,
+                        (oi1 - oi0) if oi0 is not None and oi1 is not None else None,
+                        round(x['v'] / x['oi'], 1) if x.get('oi') else None, round(ds * 100, 2), mins])
+    return out
 
 
 def collect(api, ts, atm, opt_tok, fut_tok, chains, quotes, spot_tok, dry=False):
@@ -117,6 +158,7 @@ def collect(api, ts, atm, opt_tok, fut_tok, chains, quotes, spot_tok, dry=False)
 
     os.makedirs(CHAIN_DIR, exist_ok=True)
     summary = []
+    spikes = []   # premium spikes since the previous slot, for the Premium Spiker page
     screen = []   # every strike of every script, for the options screener page
     for n, (e, sel, toks, ft) in pick.items():
         greek = {}
@@ -158,6 +200,7 @@ def collect(api, ts, atm, opt_tok, fut_tok, chains, quotes, spot_tok, dry=False)
         out = {'s': n, 't': ts, 'exp': e.isoformat(), 'spot': spot, 'atm': atm[n][1], 'fut': fut,
                'base': base, 'fb': fbase, 'bt': bt, 'rows': rows,
                'hist': history((old or {}).get('hist') or [], ts, spot, fut, rows)}
+        spikes += premium_spikes(n, out['hist'], rows)
         if not dry:
             with open(path, 'w') as f:
                 json.dump(out, f, separators=(',', ':'))
@@ -196,6 +239,8 @@ def collect(api, ts, atm, opt_tok, fut_tok, chains, quotes, spot_tok, dry=False)
         return
     with open(os.path.join(DATA, 'oi.json'), 'w') as f:
         json.dump({'t': ts, 'rows': summary}, f, separators=(',', ':'))
+    with open(os.path.join(DATA, 'opt_spike.json'), 'w') as f:
+        json.dump({'t': ts, 'rows': spikes}, f, separators=(',', ':'))
     # [script, CE/PE, strike, LTP, OI, OI change, volume, IV, delta, strike vs price %]
     with open(os.path.join(DATA, 'opt_screen.json'), 'w') as f:
         json.dump({'t': ts, 'rows': screen}, f, separators=(',', ':'))
