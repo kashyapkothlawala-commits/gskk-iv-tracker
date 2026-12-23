@@ -102,10 +102,11 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 
 ## Strategy Calls (`calls.html`: admin + jene adhikar aapo e member)
 - `collector/strategy_calls.py` (darek IV run ma, `paper_calls.py` pachhi) script pramane strategy pasand kare chhe: hedged straddle, iron condor, bear call / bull put spread, straddle buy, bull call / bear put spread, synthetic + hedge. **Fakt paper, koi order nahi.** Darek call ma vadhuma vadhu nuksan nakki hoy chhe.
-- **Tested** = `backtest_strategy.py` ma 2022-24 ane 2025-26 banne ma nafo. **Trial** = nafo sabit nathi (disha vala ane result pehla na call); fakt live record jova mate.
+- **Tested** = 2022-24 ane 2025-26 banne ma nafo, NSE na sacha option bhav par (`python tools/backtest_real_prices.py`, potana computer par). **Trial** = nafo sabit nathi; fakt live record jova mate.
+- **1-2 divas na straddle buy** (expiry week ma pan): expiry ni aagli sanj jo premium samanya move na 0.75x thi ochhu (Tested, expiry e 3:25 sudhi rakhvu); expiry na 2 divas pehla, tarikh ni cycle ane W.D. Gann + confirmation (Trial). Cycle / Gann ganatri: `collector/cycles.py`. Page par aagla trading divas ni cycle / Gann yaadi pan chhe.
 - News, bulk / block deals `live_news.json` mathi; insider = NSE ni jaher PIT disclosure (`insider.py`). NSE ni aa API April-May 2026 pachhi khali aave chhe, etle nava filing fakt news parthi nishani tarike dekhay chhe.
 - Data private bucket `owner` ma `strategy_calls.json`. **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 9 Run karo, pachhi Admin page par "Strategy Calls" tick karo. Tick kadho etle tarat bandh.
-- Backtest: *Actions → Strategy backtest*. Turant chalavva: *Actions → Paper calls* (banne call update thay).
+- IV parthi andaj premium vado juno test: *Actions → Strategy backtest*. Turant chalavva: *Actions → Paper calls* (banne call update thay).
 
 ## AI assistant (`ask.html`, "Ask AI")
 - Member Gujarati, Hindi ke English ma sawal puchhe; Claude AI website na saved data mathi shodhi ne jawab aape. Data na hoy to "nathi" kahe. Kharid-vechan ni salah aapto nathi.
