@@ -50,6 +50,7 @@ SHORT = {'EXPW': 0.75, 'EXP2': 0.75, 'CYC': 0.9, 'GAN': 0.9, 'LOW': 1.0}  # 1-2 
 CYCLE = 2                                       # z-score from which a date counts as a cycle date (cycles.py)
 PER_DAY, DAY, OPEN = 2, (5, 7), (12, 7)       # new a day per strategy (1-2 day trials: up to DAY); new a day and open: (tested, trial)
 MIN = 5                                       # trial calls kept open: filled up with LOW when the signals give fewer
+ENTRY_TILL = '15:40'                          # new calls once a day: the 2:30 run (on the site at about 2:45), the 3:25 run only if that failed
 LAST_RUN = '15:00'                            # the 1-2 day straddles are closed in the 3:25 run
 BAL = 1 / 3                                   # ATM call / put volume: the smaller at least a third of the bigger
 
@@ -372,15 +373,17 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
         return 'nodata', 0
     if sum(bool(x['sig'] & {'TRAP_SELL', 'IV_TOP5_SELL'}) for x in xs) > P.PANIC:
         return 'panic', 0
-    if now.strftime('%H:%M') < P.ENTRY_FROM:
+    if not P.ENTRY_FROM <= now.strftime('%H:%M') <= ENTRY_TILL:       # later nobody can take the trade any more
         return 'early', 0
+    book['entry'] = today
+    going = lambda c: c['st'] == 'O' and not (c['k'] in SHORT and c['by'] <= today)      # not one that the 3:25 run closes today
     skip = {c['s'] for c in book['calls'] if c['st'] == 'O' or today in (c['t'][:10], (c.get('xt') or '')[:10])}
     new = {}
     for c in book['calls']:
         if c['t'][:10] == today:
             new[c['k']] = new.get(c['k'], 0) + 1
     left = [min(DAY[t] - sum(v for k, v in new.items() if RULES[k][0] == t),
-                OPEN[t] - sum(c['st'] == 'O' and RULES[c['k']][0] == t for c in book['calls'])) for t in (0, 1)]
+                OPEN[t] - sum(going(c) and RULES[c['k']][0] == t for c in book['calls'])) for t in (0, 1)]
     got, week = [], sig.get('expiry_week')
     for x in xs:
         code, ck = (None, None) if week else choose(x, news, deal, ins)
@@ -405,7 +408,7 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
         trial, _, target, stop = RULES[code]
         if x['s'] in skip or left[trial] <= 0 or new.get(code, 0) >= (DAY[1] if trial and code in SHORT else PER_DAY):
             continue
-        if code == 'LOW' and sum(c['st'] == 'O' and RULES[c['k']][0] for c in book['calls']) >= MIN:
+        if code == 'LOW' and sum(going(c) and RULES[c['k']][0] for c in book['calls']) >= MIN:
             break
         ch = chains(x['s'])
         if not ch or not ch.get('spot') or ch['t'][:10] != today or ch['t'][11:] < P.ENTRY_FROM:
@@ -533,7 +536,10 @@ def update(book, now):
         book['watch'] = {'d': now.date().isoformat(), 'next': next(d for d in tdays if d > now.date()).isoformat(),
                          'rows': watch(xs, tdays, chains, now.date().isoformat())}
     lots = (read(os.path.join(DATA, 'contracts.json')) or {}).get('c') or {}
-    note, new = open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now)
+    if book.get('entry') == now.date().isoformat():       # the 2:30 run has made today's calls
+        note, new = book['note'], 0
+    else:
+        note, new = open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now)
     book.update(updated=now.strftime('%Y-%m-%d %H:%M'), note=note, src=ok, bt=BACKTEST, rules={k: list(v) for k, v in RULES.items()})
     return marked, new
 
