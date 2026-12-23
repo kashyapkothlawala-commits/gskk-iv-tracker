@@ -56,6 +56,11 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - "Shu karvanu" ane "Trade" no bhag Strategy Calls ni file mathi aave chhe: teno adhikar alag chhe, etle fakt Plan no tick hoy to call nahi dekhay.
 - Test: `python collector/backtest_plan.py` (pandas joie) NSE bhavcopy na **sacha option bhav** (2022 thi) par. Navo test chalavo to aankda `STATS` ma nakho.
 
+## Breakout Trap Check (`trapcheck.html`: admin + "Time Cycle" adhikar vala member)
+- Chhella 5 divas na breakout (20 divas na high upar / low niche bandh) mate: aava breakout mathi ketla % 5 divas ma pachha level ni andar bandh thaya. Ane darek script ni aagla trading divas ni range.
+- **Test (NSE 2020-26, `tools/backtest_trapcheck.py`)**: shakyata 2020-23 parthi nakki kari, 2024-26 ma lagbhag e j rahi. Range ni had 2024-26 ma 80 % divas taki. Volume, delivery ane OI umerva thi khas faydo na thayo. Breakout ni sami trade ma kharch pachhi nafo nathi, etle page par buy / sell signal nathi.
+- Data `time_cycle.json` ma `trap` naam thi jay chhe (navu SQL setup nathi). Roj daily run ma bane chhe. Turant: *Actions → Build Trap Check → Run workflow*.
+
 ## IV vs Movement (`ivmove.html`)
 - IV roj ni ketli movement dhare chhe (IV × 1.596 ÷ √252, lagbhag IV ÷ 10) ane share kharekhar ketlo halyo (True Range %, 20D / 60D, result no divas ane pachhi no divas chhodi ne) e sarkhave chhe.
 - Tag: **Expensive** 1.30× ke vadhu; **Cheap** 20D par 0.90× ke ochhu ane 60D par 1.00× ke ochhu; **Sudden move** fakt 20D par ochhu; **Result near** 10 trading divas ma result; **Check first** ban, liquid strike nathi, IV 1 divas ma 50 %+ vadhi, ke taazi IV nathi.

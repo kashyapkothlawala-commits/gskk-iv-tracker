@@ -200,6 +200,17 @@ const GUIDE=[
   ['Buyers: use it to find ideas, then check the chart, IV, news and result date.','ખરીદનાર: આઇડિયા શોધવા વાપરો, પછી ચાર્ટ, IV, ન્યૂઝ અને રિઝલ્ટ તારીખ ચેક કરો.']],
  ['A date that worked in the past is no guarantee: in our check it repeated only a little more often than any other date.','ભૂતકાળમાં ચાલેલી તારીખ ગેરંટી નથી: અમારા ચેકમાં તે બીજી તારીખો કરતાં થોડી જ વધારે વાર ફરી ચાલી.']],
 
+['trapcheck','trapcheck.html',['Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક'],
+ ['Which breakouts of the last 5 days can fall back (trap), and how far can price go tomorrow? Only the admin and members allowed for Time Cycle can see it.','છેલ્લા 5 દિવસના કયા બ્રેકઆઉટ પાછા પડી શકે (ટ્રેપ), અને કાલે ભાવ ક્યાં સુધી જઈ શકે? ફક્ત એડમિન અને ટાઇમ સાયકલની છૂટવાળા મેમ્બર જોઈ શકે.'],
+ [['<b>Breakout</b>: the script closed above the high, or below the low, of the last 20 trading days.','<b>બ્રેકઆઉટ</b>: સ્ક્રિપ્ટ છેલ્લા 20 ટ્રેડિંગ દિવસના હાઈની ઉપર કે લોની નીચે બંધ થઈ.'],
+  ['<b>Trap chance</b>: out of 100 such breakouts in the past, how many closed back inside the level within 5 trading days.','<b>ટ્રેપની શક્યતા</b>: ભૂતકાળના આવા 100 બ્રેકઆઉટમાંથી કેટલા 5 ટ્રેડિંગ દિવસમાં પાછા લેવલની અંદર બંધ થયા.'],
+  ['<b>Range list</b>: the usual high and low of the next trading day, and the limit that held on about 8 of 10 days.','<b>રેન્જ લિસ્ટ</b>: આગલા ટ્રેડિંગ દિવસનો સામાન્ય હાઈ અને લો, અને 10 માંથી લગભગ 8 દિવસ ટકેલી હદ.']],
+ [['A close just past the level falls back most often. A close far past it seldom does.','લેવલથી જરાક જ આગળ બંધ થાય તે સૌથી વધુ વાર પાછો પડે છે. ઘણો આગળ બંધ થાય તે ભાગ્યે જ.'],
+  ['<b>Result</b> mark: a result is due within a week, so the range can be much bigger.','<b>રિઝલ્ટ</b> નિશાન: એક અઠવાડિયામાં રિઝલ્ટ છે, એટલે રેન્જ ઘણી મોટી થઈ શકે.']],
+ [['Do not run after a breakout with a high trap chance; wait for a stronger close.','ટ્રેપની શક્યતા વધારે હોય તેવા બ્રેકઆઉટ પાછળ ન દોડો; મજબૂત બંધ ભાવની રાહ જુઓ.'],
+  ['Option sellers: compare your strikes with the range limits.','ઓપ્શન વેચનાર: તમારી સ્ટ્રાઇક રેન્જની હદ સાથે સરખાવો.']],
+ ['It does not tell direction. Trading against the breakout did not make money after costs in our test, so this is a warning, not a buy or sell signal.','આ દિશા કહેતું નથી. બ્રેકઆઉટની સામે ટ્રેડ કરવાથી અમારા ટેસ્ટમાં ખર્ચ પછી નફો ન થયો, એટલે આ ચેતવણી છે, ખરીદ-વેચાણનો સિગ્નલ નથી.']],
+
 ['ivmove','ivmove.html',['IV vs Movement','IV સામે મૂવમેન્ટ'],
  ['Are the options of a script expensive or cheap for the way the stock really moves?','શેર ખરેખર જેટલો હાલે છે તેના પ્રમાણમાં તેના ઓપ્શન મોંઘા છે કે સસ્તા?'],
  [['<b>IV says / day</b>: the high-low range per day the option price assumes (about IV ÷ 10). Example: IV 25 = about 2.5% a day.','<b>IV નો અંદાજ / દિવસ</b>: ઓપ્શનનો ભાવ રોજની કેટલી હાઇ-લો રેન્જ ધારે છે (લગભગ IV ÷ 10). દાખલો: IV 25 = રોજ લગભગ 2.5%.'],

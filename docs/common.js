@@ -53,6 +53,8 @@ function applyLang(root=document){
     ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>'],
     ['fii',L('FII / DII Activity','FII / DII એક્ટિવિટી'),'<path d="M3 20h18M6 17v-6M10 17v-6M14 17v-6M18 17v-6M3 9l9-5 9 5z"/>']];
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',TOOLS.map(([p,n,ic])=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ic}</svg>${n}</a>`).join(''));
+  // Breakout Trap Check: same right as Time Cycle (its data is in the same private file), see rightLink
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl trp${page==='trapcheck'?' on':''}" href="trapcheck.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 9h18" stroke-dasharray="3 3"/><path d="M3 18l6-5 4-8 3 8 5 5"/></svg>${L('Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક')}</a>`);
   // Strategy Calls: shown only to the admin and the members the admin allows (addUserBar); the calls are locked in the storage too
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl scl${page==='calls'?' on':''}" href="calls.html" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>${L('Strategy Calls','સ્ટ્રેટેજી કૉલ')}</a>`);
   // Time Cycle: same as Strategy Calls, with its own tick on the Admin page (rightLink). Today's Plan (class pln, in the list above) works the same way
@@ -274,7 +276,7 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
     (a.expires_on?' · '+L('till ','')+dmy(a.expires_on)+L('',' સુધી')+(left!=null&&left<=5?' <b class="down">('+left+L(' days left',' દિવસ બાકી')+')</b>':''):'')+' · <a href="#" id="logout">'+L('Logout','લૉગઆઉટ')+'</a>';
   if(a.plan==='admin')document.querySelector('.side .adm').style.display='flex';
   document.querySelector('.side .scl').style.display=a.plan==='admin'||a.can_calls===true?'flex':'none';
-  rightLink(a,'tcy','can_see_cycle','tcyr');rightLink(a,'pln','can_see_plan','planr');
+  rightLink(a,'tcy','can_see_cycle','tcyr');rightLink(a,'trp','can_see_cycle','tcyr');rightLink(a,'pln','can_see_plan','planr');
   document.querySelector('.side .aia').style.display='flex';   // every member: words and tools are explained free (asktool.js); the AI itself has its own switch
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
 // Time Cycle and Today's Plan links: the admin, or a member the admin ticked (asked once per browser tab; no function yet =
