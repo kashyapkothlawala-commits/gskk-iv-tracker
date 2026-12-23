@@ -15,17 +15,17 @@ function applyLang(root=document){
 }
 // ---- layout: sidebar navigation + theme picker
 (function(){
-  const ICON={index:'<path d="M3 17l5-6 4 4 7-9"/><path d="M3 21h18"/>',movement:'<path d="M6 4v16M12 7v10M18 3v18"/>',sector:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  const ICON={plan:'<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 2v4M15 2v4M8 13l3 3 5-6"/>',index:'<path d="M3 17l5-6 4 4 7-9"/><path d="M3 21h18"/>',movement:'<path d="M6 4v16M12 7v10M18 3v18"/>',sector:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     results:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',scanner:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',signals:'<path d="M4 18l5-5 3 3 8-8"/><path d="M15 8h5v5"/>',
     alerts:'<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.5"/>',live:'<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>',
     sheets:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
     vsheet:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16M13 9v11M18 9v11"/>',
     admin:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>'};
-  const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),movement:L('Movement','મૂવમેન્ટ'),sector:L('Sector Movement','સેક્ટર મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),signals:L('IV Signals','IV સિગ્નલ'),alerts:L('Trap, News & Ban Alerts','ટ્રેપ, ન્યૂઝ અને બેન એલર્ટ'),live:L('Live News & Market Eye','લાઇવ ન્યૂઝ અને માર્કેટ આઈ'),sheets:L('Excel Sheets','એક્સેલ શીટ'),'vol-sheet':L('VOL Sheet','VOL શીટ'),'jodi-sheet':L('JODI Sheet','જોડી શીટ'),'move-sheet':L('Movement Sheet','મૂવમેન્ટ શીટ'),admin:L('Admin','એડમિન')};
+  const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),plan:L('Today\'s Plan','આજનો પ્લાન'),movement:L('Movement','મૂવમેન્ટ'),sector:L('Sector Movement','સેક્ટર મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),signals:L('IV Signals','IV સિગ્નલ'),alerts:L('Trap, News & Ban Alerts','ટ્રેપ, ન્યૂઝ અને બેન એલર્ટ'),live:L('Live News & Market Eye','લાઇવ ન્યૂઝ અને માર્કેટ આઈ'),sheets:L('Excel Sheets','એક્સેલ શીટ'),'vol-sheet':L('VOL Sheet','VOL શીટ'),'jodi-sheet':L('JODI Sheet','જોડી શીટ'),'move-sheet':L('Movement Sheet','મૂવમેન્ટ શીટ'),admin:L('Admin','એડમિન')};
   const page=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
   const side=document.createElement('aside');side.className='side';
   side.innerHTML='<div class="brand"><img src="logo.svg?v=5" alt="GSKK"><div>GSKK VolEdge<small>'+L('NSE F&amp;O volatility','NSE F&amp;O વોલેટિલિટી')+'</small></div></div>'+
-    ['index','live','alerts','movement','sector','results','scanner','signals','vol-sheet','jodi-sheet','move-sheet','sheets'].map(p=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]||ICON.vsheet}</svg>${NAMES[p]}</a>`).join('')+
+    ['index','plan','live','alerts','movement','sector','results','scanner','signals','vol-sheet','jodi-sheet','move-sheet','sheets'].map(p=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]||ICON.vsheet}</svg>${NAMES[p]}</a>`).join('')+
     '<a class="nl adm" href="admin.html" style="display:none"><svg viewBox="0 0 24 24">'+ICON.admin+'</svg>'+NAMES.admin+'</a>'+
     '<div class="grow"></div><div class="foot"><div id="who"></div><button id="langBtn">'+L('ગુજરાતી માં જુઓ','View in English')+'</button><button id="themeBtn"></button></div>';
   document.body.prepend(side);document.body.classList.add('app');
@@ -177,7 +177,7 @@ function busy(n){_busy+=n;let b=document.getElementById('ldbar');
   clearTimeout(_busyT);if(_busy>0)_busyT=setTimeout(()=>b.classList.add('on'),120);else b.classList.remove('on');
   document.documentElement.classList.toggle('busy',_busy>0)}
 // warm the cache for a page when its menu link is pointed at, so the page opens with its data already here
-const PREF={index:['latest'],live:['news'],alerts:['news','traps'],movement:['movement'],sector:['sectors'],results:['results'],scanner:['scanner'],signals:['signals'],
+const PREF={index:['latest'],plan:['plan'],live:['news'],alerts:['news','traps'],movement:['movement'],sector:['sectors'],results:['results'],scanner:['scanner'],signals:['signals'],
   ivmove:['ivmove'],zigzag:['zigzag'],straddle:['latest'],strategy:['contracts','latest','scanner'],chain:['oi'],gex:['gex'],oi:['oi'],oichange:['oi'],calc:['contracts','latest','scanner'],wizard:['contracts','latest','scanner'],screener:['opt_screen','oi'],spikes:['live_vol','opt_spike'],pulse:['live_q','latest'],
   'vol-sheet':['grid/vol'],'jodi-sheet':['grid/jodi'],'move-sheet':['grid/move']};
 (function(){const side=document.querySelector('.side');if(!side)return;let tm=0;

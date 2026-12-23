@@ -48,6 +48,13 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Position hakikat chhe; "Looks like" fakt andaj chhe, karan ke koi fund strategy jaher kartu nathi. "After" table: NIFTY bija divas na open thi 5 ma trading divas na close sudhi.
 - Hathe chalavvu: *Actions → FII and DII activity → Run workflow* (dry_run = kai save nahi).
 
+## Aajno Plan (`plan.html`)
+- Ek najar ma aaj no jawab: hedge sathe option vechvano divas chhe ke door rehvano, shu talvu, sauthi mongha / sasta option, ane aavta result no option bhav juna move sathe.
+- Mood = badha shant sher ma (IV no dharelo move ÷ 20 divas no kharekhar move) ni vachche ni kimat: 1.15+ lilu, 1.00-1.15 pilu, 1.00 thi niche lal. Expiry najik hoy to aavta mahina ni IV. VIX ane FII test ma kaam na aavya, etle vaprata nathi.
+- `collector/build_plan.py` darek IV run ane daily run ma `docs/data/plan.json` banave chhe. Turant: *Actions → Build IV signals → Run workflow*.
+- "Trade" no bhag Strategy Calls ni khangi file mathi aave chhe, fakt admin ane adhikar vala member ne dekhay.
+- Test: `python collector/backtest_plan.py` (pandas joie) NSE bhavcopy na **sacha option bhav** (2022 thi) par. Navo test chalavo to aankda `STATS` ma nakho.
+
 ## IV vs Movement (`ivmove.html`)
 - IV roj ni ketli movement dhare chhe (IV × 1.596 ÷ √252, lagbhag IV ÷ 10) ane share kharekhar ketlo halyo (True Range %, 20D / 60D, result no divas ane pachhi no divas chhodi ne) e sarkhave chhe.
 - Tag: **Expensive** 1.30× ke vadhu; **Cheap** 20D par 0.90× ke ochhu ane 60D par 1.00× ke ochhu; **Sudden move** fakt 20D par ochhu; **Result near** 10 trading divas ma result; **Check first** ban, liquid strike nathi, IV 1 divas ma 50 %+ vadhi, ke taazi IV nathi.
