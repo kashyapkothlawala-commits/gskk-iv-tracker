@@ -58,7 +58,9 @@ function applyLang(root=document){
   // Strategy Calls: shown only to the admin and the members the admin allows (addUserBar); the calls are locked in the storage too
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl scl${page==='calls'?' on':''}" href="calls.html" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>${L('Strategy Calls','સ્ટ્રેટેજી કૉલ')}</a>`);
   // Time Cycle: same as Strategy Calls, with its own tick on the Admin page (rightLink). Today's Plan (class pln, in the list above) works the same way
-  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tcy${page==='timecycle'?' on':''}" href="timecycle.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4M12 8v4l3 2"/></svg>${L('Time Cycle','ટાઇમ સાયકલ')}</a>`);
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tcy${page==='timecycle'?' on':''}" href="timecycle.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4M12 8v4l3 2"/></svg>${L('Time Cycle','ટાઇમ સાયકલ')}</a>`+
+    // W.D. Gann: same right as Time Cycle (its data is in the same file)
+    `<a class="nl tcy${page==='gann'?' on':''}" href="gann.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M4 20L20 4M4 20L12 4M4 20l16-8"/></svg>${L('W.D. Gann Levels','W.D. ગાન લેવલ')}</a>`);
   // Ask AI: shown to members only while the admin has it switched on (addUserBar); the server checks again on every question
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl aia${page==='ask'?' on':''}" href="ask.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M12 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>${L('Ask AI','AI ને પૂછો')}</a>`);
   // My Profile: account, subscription and login details of the logged-in user (just above Admin)
@@ -279,7 +281,7 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
 // Time Cycle and Today's Plan links: the admin, or a member the admin ticked (asked once per browser tab; no function yet =
 // part 11 / 12 of setup.sql not run). The storage rule protects the data; this only shows the link.
-function rightLink(a,cls,fn,key){const set=v=>{document.querySelector('.side .'+cls).style.display=v?'flex':'none';document.documentElement.classList.toggle('may-'+cls,v)};
+function rightLink(a,cls,fn,key){const set=v=>{document.querySelectorAll('.side .'+cls).forEach(e=>e.style.display=v?'flex':'none');document.documentElement.classList.toggle('may-'+cls,v)};
   if(a.plan==='admin')return set(true);if(sessionStorage[key])return set(sessionStorage[key]==='1');
   SB.rpc(fn).then(({data,error})=>{if(!error)sessionStorage[key]=data===true?'1':'0';set(!error&&data===true)}).catch(()=>{})}
 if(!SB){document.querySelector('.side .pln').style.display='flex';document.documentElement.classList.add('may-pln')}
@@ -459,7 +461,7 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   function pick(w,i){const r=rowsOf(w);if(!r.length)return;i=Math.max(0,Math.min(r.length-1,i));
     w.querySelectorAll('tr.kbsel').forEach(x=>x.classList.remove('kbsel'));r[i].classList.add('kbsel');r[i].scrollIntoView({block:'nearest'})}
   zones().forEach(w=>w.tabIndex=0);setTimeout(()=>zones().forEach(w=>{if(!w.hasAttribute('tabindex'))w.tabIndex=0}),1500);
-  document.addEventListener('focusin',e=>{const w=e.target;if(w.matches&&w.matches('main .wrap')&&!w.querySelector('tr.kbsel'))pick(w,0)});
+  document.addEventListener('focusin',e=>{const w=e.target;if(w.matches&&w.matches('main .wrap')&&w.matches(':focus-visible')&&!w.querySelector('tr.kbsel'))pick(w,0)});
   document.addEventListener('keydown',e=>{const z=e.target;if(!z.matches||!z.matches('main .wrap, main')||e.altKey||e.ctrlKey||e.metaKey)return;
     if(e.key==='Tab'&&e.shiftKey){e.preventDefault();const l=links();(l[cur()]||l[0]).focus();return}
     if(!z.matches('.wrap'))return;const r=rowsOf(z);if(!r.length)return;
