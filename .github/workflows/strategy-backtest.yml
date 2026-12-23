@@ -30,4 +30,4 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py pull
-      - run: python collector/backtest_strategy.py
+      - run: python collector/build_ivmove.py && python collector/build_plan.py
