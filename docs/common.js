@@ -270,7 +270,7 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
     (a.expires_on?' · '+L('till ','')+dmy(a.expires_on)+L('',' સુધી')+(left!=null&&left<=5?' <b class="down">('+left+L(' days left',' દિવસ બાકી')+')</b>':''):'')+' · <a href="#" id="logout">'+L('Logout','લૉગઆઉટ')+'</a>';
   if(a.plan==='admin')document.querySelector('.side .adm').style.display='flex';
   document.querySelector('.side .scl').style.display=a.plan==='admin'||a.can_calls===true?'flex':'none';
-  document.querySelector('.side .aia').style.display=a.plan==='admin'||a.ai===true?'flex':'none';
+  document.querySelector('.side .aia').style.display='flex';   // every member: words and tools are explained free (asktool.js); the AI itself has its own switch
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
 // password reset link lands here: let the user set a new password
 if(SB)SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')RECOVERY=true});
