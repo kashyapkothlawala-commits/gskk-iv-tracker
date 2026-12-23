@@ -44,7 +44,11 @@ jobs:
         run: python collector/store.py pull
       - run: python collector/build_signals.py
       - run: python collector/build_ivmove.py
-      - run: python collector/build_plan.py
+      - name: Today's Plan (private)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_plan.py
       - name: Upload data to private storage
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

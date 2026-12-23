@@ -48,11 +48,12 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Position hakikat chhe; "Looks like" fakt andaj chhe, karan ke koi fund strategy jaher kartu nathi. "After" table: NIFTY bija divas na open thi 5 ma trading divas na close sudhi.
 - Hathe chalavvu: *Actions → FII and DII activity → Run workflow* (dry_run = kai save nahi).
 
-## Aajno Plan (`plan.html`)
+## Aajno Plan (`plan.html`: admin + jene adhikar aapo e member)
 - Ek najar ma aaj no jawab: hedge sathe option vechvano divas chhe ke door rehvano, shu talvu, sauthi mongha / sasta option, ane aavta result no option bhav juna move sathe.
 - Mood = badha shant sher ma (IV no dharelo move ÷ 20 divas no kharekhar move) ni vachche ni kimat: 1.15+ lilu, 1.00-1.15 pilu, 1.00 thi niche lal. Expiry najik hoy to aavta mahina ni IV. VIX ane FII test ma kaam na aavya, etle vaprata nathi.
-- `collector/build_plan.py` darek IV run ane daily run ma `docs/data/plan.json` banave chhe. Turant: *Actions → Build IV signals → Run workflow*.
-- "Trade" no bhag Strategy Calls ni khangi file mathi aave chhe, fakt admin ane adhikar vala member ne dekhay.
+- `collector/build_plan.py` darek IV run ane daily run ma `plan.json` khangi bucket `owner` ma muke chhe (badha member vanchi shake teva `data` bucket ma nahi). Turant: *Actions → Build IV signals → Run workflow*.
+- **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 12 Run karo, pachhi Admin page par "Today's Plan" tick karo. Tick kadho etle tarat bandh. Page, menu, guide ane "Ask AI" no free jawab tick vagar na member ne nahi dekhay.
+- "Shu karvanu" ane "Trade" no bhag Strategy Calls ni file mathi aave chhe: teno adhikar alag chhe, etle fakt Plan no tick hoy to call nahi dekhay.
 - Test: `python collector/backtest_plan.py` (pandas joie) NSE bhavcopy na **sacha option bhav** (2022 thi) par. Navo test chalavo to aankda `STATS` ma nakho.
 
 ## IV vs Movement (`ivmove.html`)
