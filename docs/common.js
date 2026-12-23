@@ -53,10 +53,14 @@ function applyLang(root=document){
     ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>'],
     ['fii',L('FII / DII Activity','FII / DII એક્ટિવિટી'),'<path d="M3 20h18M6 17v-6M10 17v-6M14 17v-6M18 17v-6M3 9l9-5 9 5z"/>']];
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',TOOLS.map(([p,n,ic])=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ic}</svg>${n}</a>`).join(''));
+  // Breakout Trap Check: same right as Time Cycle (its data is in the same private file), see rightLink
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl trp${page==='trapcheck'?' on':''}" href="trapcheck.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 9h18" stroke-dasharray="3 3"/><path d="M3 18l6-5 4-8 3 8 5 5"/></svg>${L('Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક')}</a>`);
   // Strategy Calls: shown only to the admin and the members the admin allows (addUserBar); the calls are locked in the storage too
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl scl${page==='calls'?' on':''}" href="calls.html" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>${L('Strategy Calls','સ્ટ્રેટેજી કૉલ')}</a>`);
   // Time Cycle: same as Strategy Calls, with its own tick on the Admin page (rightLink). Today's Plan (class pln, in the list above) works the same way
-  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tcy${page==='timecycle'?' on':''}" href="timecycle.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4M12 8v4l3 2"/></svg>${L('Time Cycle','ટાઇમ સાયકલ')}</a>`);
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tcy${page==='timecycle'?' on':''}" href="timecycle.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4M12 8v4l3 2"/></svg>${L('Time Cycle','ટાઇમ સાયકલ')}</a>`+
+    // W.D. Gann: same right as Time Cycle (its data is in the same file)
+    `<a class="nl tcy${page==='gann'?' on':''}" href="gann.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M4 20L20 4M4 20L12 4M4 20l16-8"/></svg>${L('W.D. Gann Levels','W.D. ગાન લેવલ')}</a>`);
   // F&O History since 2008: private, with its own tick on the Admin page
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl his${page==='history'?' on':''}" href="history.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 5v14h16"/><path d="M7 15l3-5 3 3 6-8"/></svg>${L('F&O History 2008+','F&O હિસ્ટ્રી 2008+')}</a>`);
   // Ask AI: shown to members only while the admin has it switched on (addUserBar); the server checks again on every question
@@ -274,12 +278,12 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
     (a.expires_on?' · '+L('till ','')+dmy(a.expires_on)+L('',' સુધી')+(left!=null&&left<=5?' <b class="down">('+left+L(' days left',' દિવસ બાકી')+')</b>':''):'')+' · <a href="#" id="logout">'+L('Logout','લૉગઆઉટ')+'</a>';
   if(a.plan==='admin')document.querySelector('.side .adm').style.display='flex';
   document.querySelector('.side .scl').style.display=a.plan==='admin'||a.can_calls===true?'flex':'none';
-  rightLink(a,'tcy','can_see_cycle','tcyr');rightLink(a,'pln','can_see_plan','planr');
+  rightLink(a,'tcy','can_see_cycle','tcyr');rightLink(a,'trp','can_see_cycle','tcyr');rightLink(a,'pln','can_see_plan','planr');
   document.querySelector('.side .aia').style.display='flex';   // every member: words and tools are explained free (asktool.js); the AI itself has its own switch
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
 // Time Cycle and Today's Plan links: the admin, or a member the admin ticked (asked once per browser tab; no function yet =
 // part 11 / 12 of setup.sql not run). The storage rule protects the data; this only shows the link.
-function rightLink(a,cls,fn,key){const set=v=>{document.querySelector('.side .'+cls).style.display=v?'flex':'none';document.documentElement.classList.toggle('may-'+cls,v)};
+function rightLink(a,cls,fn,key){const set=v=>{document.querySelectorAll('.side .'+cls).forEach(e=>e.style.display=v?'flex':'none');document.documentElement.classList.toggle('may-'+cls,v)};
   if(a.plan==='admin')return set(true);if(sessionStorage[key])return set(sessionStorage[key]==='1');
   SB.rpc(fn).then(({data,error})=>{if(!error)sessionStorage[key]=data===true?'1':'0';set(!error&&data===true)}).catch(()=>{})}
 if(!SB){document.querySelector('.side .pln').style.display='flex';document.documentElement.classList.add('may-pln')}
@@ -459,7 +463,7 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   function pick(w,i){const r=rowsOf(w);if(!r.length)return;i=Math.max(0,Math.min(r.length-1,i));
     w.querySelectorAll('tr.kbsel').forEach(x=>x.classList.remove('kbsel'));r[i].classList.add('kbsel');r[i].scrollIntoView({block:'nearest'})}
   zones().forEach(w=>w.tabIndex=0);setTimeout(()=>zones().forEach(w=>{if(!w.hasAttribute('tabindex'))w.tabIndex=0}),1500);
-  document.addEventListener('focusin',e=>{const w=e.target;if(w.matches&&w.matches('main .wrap')&&!w.querySelector('tr.kbsel'))pick(w,0)});
+  document.addEventListener('focusin',e=>{const w=e.target;if(w.matches&&w.matches('main .wrap')&&w.matches(':focus-visible')&&!w.querySelector('tr.kbsel'))pick(w,0)});
   document.addEventListener('keydown',e=>{const z=e.target;if(!z.matches||!z.matches('main .wrap, main')||e.altKey||e.ctrlKey||e.metaKey)return;
     if(e.key==='Tab'&&e.shiftKey){e.preventDefault();const l=links();(l[cur()]||l[0]).focus();return}
     if(!z.matches('.wrap'))return;const r=rowsOf(z);if(!r.length)return;
