@@ -206,7 +206,7 @@ def panel():
         prevhi, prevlo = np.roll(h, 1), np.roll(l, 1)
         rng = h - l
         out.update(heavy=np.append(heavy[1:], False), gapy=np.append(gapy[1:], False), over=np.append(tr[1:], 0) > est, base=np.nan_to_num(np.cumsum(ev) / np.arange(1, n + 1)),
-                   r=est / a20, a=a5 / a20, today=tr / pa, vx=v / np.maximum(rolling(v, 20), 1), gap=np.abs(gap) / pa,
+                   r=est / a20, r2=np.fmax(est / a20, np.append(9, (est / a20)[:-1])), a=a5 / a20, today=tr / pa, vx=v / np.maximum(rolling(v, 20), 1), gap=np.abs(gap) / pa,
                    nr7=np.array([i >= 7 and rng[i] == rng[i - 6:i + 1].min() for i in range(n)]), inside=(h < prevhi) & (l > prevlo),
                    out20=np.array([i >= 20 and (c[i] > h[i - 20:i].max() or c[i] < l[i - 20:i].min()) for i in range(n)]),
                    ivup=np.append(0, 100 * (V[1:] / V[:-1] - 1)), conf=((c > prevhi) | (c < prevlo)) & (tr >= pa),
@@ -266,6 +266,23 @@ def main():
         for k in ('o1', 'c1'):
             print('left %d all  %s' % (x, k), stat(D, quiet & (D['left'] == x), k))
             print('left %d real %s' % (x, k), stat(D, quiet & (D['left'] == x) & D['real'], k))
+    print('\n== expiry week, cheap options (IV assumes less than the real movement) with the other factors')
+    fac = {'alone': quiet, 'cycle any z2': np.maximum.reduce([D['z1'], D['z3'], D['zl'], D['zy']]) >= 2, 'cycle any z3': sets['cycle: any z3'], 'gann 90 / cluster / any': D['g90'] | D['clu'] | D['gall'],
+           'confirmation': D['conf'], 'gann + confirmation': D['conf'] & (D['on_g90'] | D['on_clu'] | D['on_gall']), 'moved 1.5x': D['today'] >= 1.5, 'IV down 8%': D['ivup'] <= -8, 'result in 4-10 days': (D['res'] > 3) & (D['res'] <= 10)}
+    days = {'left 1,3,4': week & (D['left'] != 2), 'left 1': D['left'] == 1, 'left 2': D['left'] == 2, 'left 3': D['left'] == 3, 'left 4': D['left'] == 4, 'left 3-4 real': (D['left'] >= 3) & week & D['real'], 'left 5-7': (D['left'] >= 5) & (D['left'] <= 7)}
+    for key in ('r', 'r2'):
+        for lim in (1.1, 1.0, .9, .8, .7):
+            for lab, dm in days.items():
+                for k in ('o1', 'c1', 'c2', 'c3'):
+                    print('%s <= %.1f %-14s %s' % (key, lim, lab, k), stat(D, quiet & dm & (D[key] <= lim), k))
+    for lim in (1.0, .9, .8):
+        for name, m in fac.items():
+            for lab in ('left 1,3,4', 'left 3-4 real'):
+                print('r2 <= %.1f %-24s %-14s c1' % (lim, name, lab), stat(D, quiet & days[lab] & (D['r2'] <= lim) & m, 'c1'))
+    for x in (0, 1):
+        for lab, dm in days.items():
+            for k in ('o1', 'c1'):
+                print('result in %d days %-14s %s' % (x, lab, k), stat(D, dm & (D['res'] == x), k), '| real', stat(D, dm & (D['res'] == x) & D['real'], k)[-45:])
     print('\n== result tonight or tomorrow')
     for lab, part in (('expiry week', week), ('other days', ~week)):
         for x in (0, 1):
