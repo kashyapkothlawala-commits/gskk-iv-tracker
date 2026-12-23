@@ -35,7 +35,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 ## Option tools (Straddle, Strategy, Option Chain, OI Buildup)
 - **Straddle chart** (`straddle.html`): darek script nu ATM CE+PE premium darek slot e, bhav sathe chart, aaj no ane gaikal sathe ferfar, ane bhav ± straddle range.
 - **Strategy builder** (`strategy.html`): legs (Buy/Sell, CE/PE/FUT, strike, lot, premium) nakho ke taiyar strategy pasand karo. Expiry ane koi pan divas no payoff graph, max profit/loss, breakeven, nafa ni sambhavna ane greeks. Premium aapni IV parthi Black-Scholes thi; sacho bhav type kari shakay. Lot size ane strike gap `docs/data/contracts.json` mathi (IV run banave chhe).
-- **Option chain** (`chain.html`) ane **OI buildup** (`oi.html`): `collector/oi_snapshot.py` darek IV slot e ATM ni banne baju 10 strike na OI, volume, LTP ane current month future no bhav/OI Angel thi le chhe. PCR, max pain, support/resistance, long/short buildup, short covering, long unwinding, top gainers/losers ane unusual option volume. OI ferfar gaikal na chhella snapshot sathe (pehla divase khali). Aa bhag fail thay to pan IV save thay j chhe. `OI_STRIKES` ane `OI_GAP_SEC` env thi badlay.
+- **Option chain** (`chain.html`) ane **OI buildup** (`oi.html`): `collector/oi_snapshot.py` darek IV slot e ATM ni banne baju 15 strike na OI, volume, LTP ane current month future no bhav/OI Angel thi le chhe. PCR, max pain, support/resistance, long/short buildup, short covering, long unwinding, top gainers/losers ane unusual option volume. OI ferfar gaikal na chhella snapshot sathe (pehla divase khali). Aa bhag fail thay to pan IV save thay j chhe. `OI_STRIKES` ane `OI_GAP_SEC` env thi badlay.
 
 ## GEX / VEX scanner (`gex.html`)
 - `collector/build_gex.py` (darek IV run pachhi) option chain snapshot na OI ane IV parthi darek strike nu gamma ane vega gani `docs/data/gex.json` banave chhe.
@@ -66,6 +66,11 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - 1D / 2D / 5D / 10D / 20D, RV (High/Low thi) vs IV. **Long gamma** list: zigzag vadhu ane RV/IV 1 thi vadhu. **Short gamma** list: IV movement karta vadhu ane zigzag ochho.
 
 - **Backtest**: Actions → *Zigzag backtest* → Run workflow. `collector/backtest_zigzag.py` 2011 thi darek 5 divase top 10 long/short picks no delta-hedged ATM straddle chalave chhe ane parinam `zigzag.html` na niche dekhay chhe (2022 pehla sachi IV nathi, etle 20D HV ne IV ganai chhe).
+
+## Sensibull jeva tools (OI Analysis, Screener, Wizard, Calculator)
+- **OI Analysis** (`oichange.html`): OI Change (strike pramane Call/Put OI ferfar, ±5/10/15 strike, Last 1/2/3 hr, 9:30 thi, Full day ke koi pan From/To), Open Interest, Multistrike OI, Option OI vs Time, Fut OI vs Time. `oi_snapshot.py` darek chain file ma chhella 5 trading divas na slot snapshot `hist` ma rakhe chhe (`OI_HIST_DAYS`). OI kalake save thay chhe etle 5/15 minute window nathi.
+- **Options Screener** (`screener.html`): `docs/data/opt_screen.json` (badhi scripts na badha strikes) par IV, delta, OI change, volume ÷ OI filter.
+- **Strategy Wizard** (`wizard.html`): view + target + tarikh pramane 3 limited-risk strategy. **Option Calculator** (`calc.html`): target bhav ane tarikh e option ni kimat. Banne `docs/optmath.js` (Black-Scholes) vapre chhe. Strategy builder have link ma legs le chhe: `strategy.html#NIFTY/1:CE:24000:1,-1:CE:24200:1`.
 
 ## Login ane free/paid access (Supabase)
 1. https://supabase.com par free account ane navo project banavo (Region: Mumbai).

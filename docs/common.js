@@ -42,7 +42,11 @@ function applyLang(root=document){
     ['zigzag',L('Zigzag Scanner','ઝિગઝેગ સ્કેનર'),'<path d="M3 16l4-8 4 8 4-8 4 8"/>'],
     ['straddle',L('Straddle Chart','સ્ટ્રેડલ ચાર્ટ'),'<path d="M3 12c2.5-7 5.5-7 9 0s6.5 7 9 0"/>'],
     ['strategy',L('Strategy Builder','સ્ટ્રેટેજી બિલ્ડર'),'<path d="M3 15h7l11-10"/><path d="M3 20h18"/>'],
+    ['wizard',L('Strategy Wizard','સ્ટ્રેટેજી વિઝાર્ડ'),'<path d="M5 19L15 9M14 4v3M19 9h-3M17.5 5.5l-2 2"/>'],
+    ['calc',L('Option Calculator','ઓપ્શન કેલ્ક્યુલેટર'),'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2M16 12v4"/>'],
     ['chain',L('Option Chain','ઓપ્શન ચેઇન'),'<path d="M4 6h16M4 12h16M4 18h16M12 3v18"/>'],
+    ['oichange',L('OI Analysis','OI એનાલિસિસ'),'<path d="M4 20V12M8 20V7M12 20v-5M16 20V9M20 20v-3"/><path d="M3 4l5 3 4-2 5 3 4-2"/>'],
+    ['screener',L('Options Screener','ઓપ્શન સ્ક્રીનર'),'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>'],
     ['gex',L('GEX / VEX','GEX / VEX'),'<path d="M3 12h18M6 12V5M10 12V8M14 12v7M18 12v4"/>'],
     ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>'],
     ['fii',L('FII / DII Activity','FII / DII એક્ટિવિટી'),'<path d="M3 20h18M6 17v-6M10 17v-6M14 17v-6M18 17v-6M3 9l9-5 9 5z"/>']];
@@ -170,7 +174,7 @@ function busy(n){_busy+=n;let b=document.getElementById('ldbar');
   document.documentElement.classList.toggle('busy',_busy>0)}
 // warm the cache for a page when its menu link is pointed at, so the page opens with its data already here
 const PREF={index:['latest'],live:['news'],alerts:['news','traps'],movement:['movement'],sector:['sectors'],results:['results'],scanner:['scanner'],signals:['signals'],
-  ivmove:['ivmove'],zigzag:['zigzag'],straddle:['latest'],strategy:['contracts','latest','scanner'],chain:['oi'],gex:['gex'],oi:['oi'],
+  ivmove:['ivmove'],zigzag:['zigzag'],straddle:['latest'],strategy:['contracts','latest','scanner'],chain:['oi'],gex:['gex'],oi:['oi'],oichange:['oi'],calc:['contracts','latest','scanner'],wizard:['contracts','latest','scanner'],screener:['opt_screen','oi'],
   'vol-sheet':['grid/vol'],'jodi-sheet':['grid/jodi'],'move-sheet':['grid/move']};
 (function(){const side=document.querySelector('.side');if(!side)return;let tm=0;
   const warm=a=>{const pg=(a.getAttribute('href')||'').replace('.html','');(PREF[pg]||[]).forEach(f=>ready.then(()=>getText('data/'+f+'.json')).catch(()=>{}))};

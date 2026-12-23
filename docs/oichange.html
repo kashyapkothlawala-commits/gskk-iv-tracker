@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OI Analysis · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .lay{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;align-items:start}
+  @media (max-width:980px){.lay{grid-template-columns:1fr}}
+  .ctl{display:grid;gap:14px}
+  .ctl h3{margin:0 0 6px;font-size:12px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chips button{padding:4px 10px;font-size:12px}
+  .ctl select,.ctl input{width:100%}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+  .kpis div{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .kpis b{display:block;font-size:16px}
+  .kpis div>span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin:0 4px 0 10px}
+  #ks button{min-width:66px}
+  .read{font-size:13px;margin-top:10px;padding:8px 10px;border-left:3px solid var(--acc);background:var(--soft);border-radius:0 8px 8px 0}
+</style></head>
+<body>
+<header><div><h1 data-en="OI Analysis">OI એનાલિસિસ</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" list="syms" placeholder="સ્ક્રિપ્ટ પસંદ કરો…" data-en-ph="Pick a script…" autocomplete="off"><datalist id="syms"></datalist></div></header>
+<main>
+<div class="tabs card" id="tabs" style="padding:8px 12px"></div>
+<div class="lay">
+<section class="card box ctl">
+  <div><h3 data-en="Strikes above and below ATM">ATM ની ઉપર-નીચે સ્ટ્રાઇક</h3><div class="chips" id="wd"></div></div>
+  <div id="winBox"><h3 data-en="Time window">સમય</h3><div class="chips" id="win"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px"><label class="sub"><span data-en="From">થી</span><select id="from"></select></label><label class="sub"><span data-en="To">સુધી</span><select id="to"></select></label></div></div>
+  <div id="ksBox" style="display:none"><h3 id="ksT"></h3><div class="chips" id="ks"></div></div>
+  <div id="typBox" style="display:none"><h3 data-en="Option">ઓપ્શન</h3><div class="chips" id="typ"></div></div>
+  <div class="sub" id="exp"></div>
+</section>
+<section class="card box">
+  <div class="row"><b id="ct"></b><span class="sub" id="cs"></span></div>
+  <svg id="chart" style="height:340px;margin-top:8px"></svg>
+  <div class="legend" id="lg"></div>
+  <div class="kpis" id="kp" style="margin-top:12px"></div>
+  <div class="read" id="rd" style="display:none"></div>
+</section>
+</div>
+<div class="note" data-en="OI is saved at each IV slot (9:30, 10:30 … 3:25), current month, 15 strikes each side of ATM, and the last 5 trading days are kept. So the shortest window is one slot (about 1 hour). OI is in quantity (shares). Full day = since yesterday's last snapshot. This is data, not advice.">OI દરેક IV સ્લોટે (9:30, 10:30 … 3:25) સેવ થાય છે, કરંટ મહિનો, ATM ની બંને બાજુ 15 સ્ટ્રાઇક, અને છેલ્લા 5 ટ્રેડિંગ દિવસ રાખીએ છીએ. એટલે સૌથી નાનો સમય એક સ્લોટ (લગભગ 1 કલાક) છે. OI ક્વોન્ટિટી (શેર) માં છે. આખો દિવસ = ગઈકાલના છેલ્લા સ્નેપશોટથી. આ ડેટા છે, સલાહ નથી.</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const big=v=>{if(v==null)return '';const a=Math.abs(v);return (v<0?'-':'')+(a>=1e7?(a/1e7).toFixed(2)+'Cr':a>=1e5?(a/1e5).toFixed(2)+'L':a>=1e3?(a/1e3).toFixed(1)+'K':Math.round(a))};
+const sbig=v=>v==null?'-':`<span class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${big(v)}</span>`;
+const TABS=[['chg',L('OI Change','OI ફેરફાર')],['oi',L('Open Interest','ઓપન ઇન્ટરેસ્ટ')],['multi',L('Multistrike OI','મલ્ટી-સ્ટ્રાઇક OI')],['opt',L('Option OI vs Time','ઓપ્શન OI સમય સાથે')],['fut',L('Fut OI vs Time','ફ્યુચર OI સમય સાથે')]];
+const st={tab:'chg',w:10,from:null,to:null,ks:new Set(),k1:null,t1:'CE'};
+let OI={},cur=null,H=[];
+const tsLab=t=>dmy(t).slice(0,5)+' '+t.slice(11);
+const css=n=>getComputedStyle(document.body).getPropertyValue(n);
+$('tabs').innerHTML=TABS.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+$('tabs').onclick=e=>{const k=e.target.dataset.k;if(k){st.tab=k;location.hash=cur.s+'/'+k;draw()}};
+$('wd').innerHTML=[5,10,15].map(w=>`<button data-w="${w}">±${w}</button>`).join('')+`<button data-w="99">${L('All','બધી')}</button>`;
+$('wd').onclick=e=>{const w=e.target.dataset.w;if(w){st.w=+w;draw()}};
+const WIN=[['1',L('Last 1 hr','છેલ્લો 1 કલાક')],['2',L('Last 2 hrs','છેલ્લા 2 કલાક')],['3',L('Last 3 hrs','છેલ્લા 3 કલાક')],['open',L('Since 9:30','9:30 થી')],['day',L('Full day','આખો દિવસ')]];
+$('win').innerHTML=WIN.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+$('win').onclick=e=>{const k=e.target.dataset.k;if(k)setWin(k)};
+$('from').onchange=()=>{st.from=+$('from').value;st.win=null;draw()};$('to').onchange=()=>{st.to=+$('to').value;st.win=null;draw()};
+$('typ').innerHTML=['CE','PE'].map(t=>`<button data-t="${t}">${t}</button>`).join('');
+$('typ').onclick=e=>{const t=e.target.dataset.t;if(t){st.t1=t;draw()}};
+$('ks').onclick=e=>{const k=e.target.dataset.k;if(k==null)return;const v=+k;
+  if(st.tab==='multi'){st.ks.has(v)?st.ks.delete(v):st.ks.add(v)}else st.k1=v;draw()};
+getJSON('data/oi.json').then(d=>{d.rows.forEach(r=>OI[r.s]=r);const names=Object.keys(OI).sort();
+  $('syms').innerHTML=names.map(n=>`<option value="${n}">`).join('');
+  const [h,t]=decodeURIComponent(location.hash.slice(1)).split('/');if(TABS.some(x=>x[0]===t))st.tab=t;
+  open(names.includes(h)?h:names.includes('NIFTY')?'NIFTY':names[0])})
+  .catch(()=>{$('ct').textContent=L('No OI data yet. It fills in from the next market slot.','હજુ OI ડેટા નથી. આગલા માર્કેટ સ્લોટથી ભરાશે.')});
+$('q').onchange=()=>open($('q').value.trim().toUpperCase());
+function open(s){if(!s||!OI[s])return;
+  getJSON('data/chain/'+safe(s)+'.json').then(d=>{cur=d;$('q').value=s;location.hash=s+'/'+st.tab;
+    H=(d.hist||[]).length?d.hist:[[d.t,d.spot,d.fut&&d.fut.l,d.fut&&d.fut.oi,Object.fromEntries(d.rows.map(r=>[String(r.k),[(r.c||{}).oi,(r.p||{}).oi,(r.c||{}).l,(r.p||{}).l]]))]];
+    const o=OI[s];
+    $('upd').innerHTML=L('Snapshot: ','સ્નેપશોટ: ')+dmy(d.t)+' '+d.t.slice(11)+' · PCR <b>'+f(o.pcr)+'</b> · '+L('Max pain ','મેક્સ પેઇન ')+f(o.mp);
+    $('exp').textContent=L('Expiry ','એક્સપાયરી ')+dmy(d.exp)+' · '+H.length+L(' snapshots',' સ્નેપશોટ');
+    const opts=H.map((h,i)=>`<option value="${i}">${tsLab(h[0])}</option>`).join('');$('from').innerHTML=opts;$('to').innerHTML=opts;
+    const atm=nearest(allK(),d.spot||d.atm);st.ks=new Set(allK().filter(k=>Math.abs(allK().indexOf(k)-allK().indexOf(atm))<=2));st.k1=atm;
+    setWin(H.some(h=>h[0].slice(0,10)<H.at(-1)[0].slice(0,10))?'day':'open')})}
+const allK=()=>[...new Set(H.flatMap(h=>Object.keys(h[4]).map(Number)))].sort((a,b)=>a-b);
+const nearest=(ks,x)=>ks.reduce((a,k)=>Math.abs(k-x)<Math.abs(a-x)?k:a,ks[0]);
+function setWin(k){const to=H.length-1,day=H[to][0].slice(0,10),first=H.findIndex(h=>h[0].slice(0,10)===day);let from=first;
+  if(k==='day'){const p=H.map((h,i)=>[h,i]).filter(([h])=>h[0].slice(0,10)<day);from=p.length?p.at(-1)[1]:first}
+  else if(k!=='open'){const mins=t=>+t.slice(11,13)*60+ +t.slice(14,16),end=mins(H[to][0]),n=+k;
+    from=to;for(let i=to;i>=first;i--){if(end-mins(H[i][0])<=n*60+10)from=i;else break}if(from===to&&to>first)from=to-1}
+  st.win=k;st.from=from;st.to=to;draw()}
+function strikes(){const ks=allK(),sp=H[st.to][1]||cur.spot,a=ks.indexOf(nearest(ks,sp));return st.w>=99?ks:ks.filter((k,i)=>Math.abs(i-a)<=st.w)}
+function draw(){if(!cur)return;
+  [...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.k===st.tab));
+  [...$('wd').children].forEach(b=>b.classList.toggle('on',+b.dataset.w===st.w));
+  [...$('win').children].forEach(b=>b.classList.toggle('on',b.dataset.k===st.win));
+  [...$('typ').children].forEach(b=>b.classList.toggle('on',b.dataset.t===st.t1));
+  $('from').value=st.from;$('to').value=st.to;
+  const timeTab=st.tab==='multi'||st.tab==='opt'||st.tab==='fut';
+  $('winBox').style.display=timeTab?'none':'';$('ksBox').style.display=st.tab==='multi'||st.tab==='opt'?'':'none';$('typBox').style.display=st.tab==='opt'?'':'none';
+  $('wd').parentNode.style.display=st.tab==='fut'?'none':'';
+  if(st.tab==='multi'||st.tab==='opt'){$('ksT').textContent=st.tab==='multi'?L('Strikes (pick several)','સ્ટ્રાઇક (એક થી વધુ પસંદ કરો)'):L('Strike','સ્ટ્રાઇક');
+    $('ks').innerHTML=strikes().map(k=>`<button data-k="${k}" class="${(st.tab==='multi'?st.ks.has(k):st.k1===k)?'on':''}">${f(k)}</button>`).join('')}
+  $('rd').style.display='none';
+  ({chg:drawChg,oi:drawOI,multi:drawMulti,opt:drawOpt,fut:drawFut})[st.tab]()}
+const kp=a=>$('kp').innerHTML=a.map(([x,y])=>`<div><span>${x}</span><b>${y}</b></div>`).join('');
+const sw=(c,t)=>`<span class="sw" style="background:${c}"></span>${t}`;
+function drawChg(){const A=H[st.from],B=H[st.to],ks=strikes(),sp=B[1];
+  const rows=ks.map(k=>{const a=A[4][k]||[],b=B[4][k]||[];return {k,c:b[0]!=null&&a[0]!=null?b[0]-a[0]:null,p:b[1]!=null&&a[1]!=null?b[1]-a[1]:null}});
+  $('ct').textContent=L('Change in OI','OI માં ફેરફાર');$('cs').textContent=tsLab(A[0])+' → '+tsLab(B[0]);
+  bars(rows.map(r=>({k:r.k,a:r.p,b:r.c})),sp,true);
+  $('lg').innerHTML=sw(css('--up'),L('Put OI change','પુટ OI ફેરફાર'))+sw(css('--down'),L('Call OI change','કોલ OI ફેરફાર'));
+  const cs=rows.reduce((s,r)=>s+(r.c||0),0),ps=rows.reduce((s,r)=>s+(r.p||0),0),tot=i=>ks.reduce((s,k)=>s+((H[i][4][k]||[])[i===-1?0:0]||0),0);
+  const sum=(h,j)=>ks.reduce((s,k)=>s+((h[4][k]||[])[j]||0),0),pcrA=sum(A,0)?sum(A,1)/sum(A,0):null,pcrB=sum(B,0)?sum(B,1)/sum(B,0):null;
+  const topP=rows.filter(r=>r.p!=null).sort((x,y)=>y.p-x.p)[0],topC=rows.filter(r=>r.c!=null).sort((x,y)=>y.c-x.c)[0];
+  kp([[L('Call OI change','કોલ OI ફેરફાર'),sbig(cs)],[L('Put OI change','પુટ OI ફેરફાર'),sbig(ps)],['PCR',f(pcrB&&pcrB.toFixed(2))+(pcrA?' <span class="sub">('+L('was ','હતો ')+pcrA.toFixed(2)+')</span>':'')],
+    [L('Price at ','ભાવ ')+A[0].slice(11),f(A[1])],[L('Price at ','ભાવ ')+B[0].slice(11),f(B[1])+(A[1]?' '+sgn(Math.round((B[1]/A[1]-1)*1000)/10)+'%':'')],
+    [L('Most put writing','સૌથી વધુ પુટ રાઇટિંગ'),topP&&topP.p>0?f(topP.k)+' · '+big(topP.p):'-'],[L('Most call writing','સૌથી વધુ કોલ રાઇટિંગ'),topC&&topC.c>0?f(topC.k)+' · '+big(topC.c):'-']]);
+  const r=cs===0&&ps===0?'':ps>cs*1.3&&ps>0?L('More puts were added than calls in this window: writers see support below the price.','આ સમયમાં કોલ કરતાં વધુ પુટ ઉમેરાયા: રાઇટર્સને નીચે સપોર્ટ દેખાય છે.'):
+    cs>ps*1.3&&cs>0?L('More calls were added than puts in this window: writers see resistance above the price.','આ સમયમાં પુટ કરતાં વધુ કોલ ઉમેરાયા: રાઇટર્સને ઉપર રેઝિસ્ટન્સ દેખાય છે.'):L('Calls and puts changed about the same: no clear side.','કોલ અને પુટ લગભગ સરખા બદલાયા: કોઈ સ્પષ્ટ બાજુ નથી.');
+  if(r){$('rd').style.display='';$('rd').textContent=r}}
+function drawOI(){const A=H[st.from],B=H[st.to],ks=strikes();
+  $('ct').textContent=L('Open interest by strike','સ્ટ્રાઇક પ્રમાણે OI');$('cs').textContent=tsLab(B[0])+(st.from!==st.to?L(' · faded = ',' · આછું = ')+tsLab(A[0]):'');
+  bars(ks.map(k=>({k,a:(B[4][k]||[])[1],b:(B[4][k]||[])[0],a0:(A[4][k]||[])[1],b0:(A[4][k]||[])[0]})),B[1],false);
+  $('lg').innerHTML=sw(css('--up'),L('Put OI','પુટ OI'))+sw(css('--down'),L('Call OI','કોલ OI'));
+  const sum=j=>ks.reduce((s,k)=>s+((B[4][k]||[])[j]||0),0),mx=j=>ks.reduce((a,k)=>((B[4][k]||[])[j]||0)>((B[4][a]||[])[j]||0)?k:a,ks[0]);
+  kp([[L('Total call OI','કુલ કોલ OI'),big(sum(0))],[L('Total put OI','કુલ પુટ OI'),big(sum(1))],['PCR',sum(0)?(sum(1)/sum(0)).toFixed(2):'-'],[L('Highest put OI','સૌથી વધુ પુટ OI'),f(mx(1))],[L('Highest call OI','સૌથી વધુ કોલ OI'),f(mx(0))]])}
+function drawMulti(){const ks=[...st.ks].filter(k=>strikes().includes(k));
+  $('ct').textContent=L('OI of chosen strikes over time','પસંદ કરેલી સ્ટ્રાઇકનો OI સમય સાથે');$('cs').textContent=ks.map(f).join(', ');
+  const s=j=>H.map(h=>ks.length?ks.reduce((a,k)=>a+((h[4][k]||[])[j]||0),0):null);
+  lines([[s(1),css('--up')],[s(0),css('--down')]],H.map(h=>h[1]),big);
+  $('lg').innerHTML=sw(css('--up'),L('Put OI','પુટ OI'))+sw(css('--down'),L('Call OI','કોલ OI'))+sw('#e8833a',L('Price (right)','ભાવ (જમણે)'));
+  const c=s(0),p=s(1);kp([[L('Call OI now','હમણાં કોલ OI'),big(c.at(-1))],[L('Put OI now','હમણાં પુટ OI'),big(p.at(-1))],[L('Call change','કોલ ફેરફાર'),sbig(c.at(-1)-c[0])],[L('Put change','પુટ ફેરફાર'),sbig(p.at(-1)-p[0])]])}
+function drawOpt(){const k=st.k1,j=st.t1==='CE'?0:1;
+  $('ct').textContent=f(k)+' '+st.t1+L(' · OI and premium over time',' · OI અને પ્રીમિયમ સમય સાથે');$('cs').textContent='';
+  const oi=H.map(h=>(h[4][k]||[])[j]??null),lp=H.map(h=>(h[4][k]||[])[j+2]??null);
+  lines([[oi,st.t1==='CE'?css('--down'):css('--up')]],lp,big);
+  $('lg').innerHTML=sw(st.t1==='CE'?css('--down'):css('--up'),'OI')+sw('#e8833a',L('Premium (right)','પ્રીમિયમ (જમણે)'));
+  const fo=oi.find(v=>v!=null),fl=lp.find(v=>v!=null);
+  kp([['OI',big(oi.at(-1))],[L('OI change','OI ફેરફાર'),fo!=null&&oi.at(-1)!=null?sbig(oi.at(-1)-fo):'-'],[L('Premium','પ્રીમિયમ'),f(lp.at(-1))],[L('Premium change','પ્રીમિયમ ફેરફાર'),fl!=null&&lp.at(-1)!=null?sgn(Math.round((lp.at(-1)-fl)*100)/100):'-']]);
+  const dOI=fo!=null?oi.at(-1)-fo:0,dL=fl!=null?lp.at(-1)-fl:0;
+  if(dOI&&dL){$('rd').style.display='';$('rd').textContent=dOI>0&&dL<0?L('OI up and premium down: writers are adding (short buildup in this option).','OI વધ્યો અને પ્રીમિયમ ઘટ્યું: રાઇટર્સ ઉમેરે છે (આ ઓપ્શનમાં શોર્ટ બિલ્ડઅપ).'):dOI>0&&dL>0?L('OI up and premium up: buyers are adding (long buildup in this option).','OI વધ્યો અને પ્રીમિયમ વધ્યું: બાયર્સ ઉમેરે છે (આ ઓપ્શનમાં લોંગ બિલ્ડઅપ).'):dOI<0&&dL>0?L('OI down and premium up: writers are covering.','OI ઘટ્યો અને પ્રીમિયમ વધ્યું: રાઇટર્સ કવર કરે છે.'):L('OI down and premium down: buyers are exiting.','OI ઘટ્યો અને પ્રીમિયમ ઘટ્યું: બાયર્સ નીકળે છે.')}}
+function drawFut(){const oi=H.map(h=>h[3]),px=H.map(h=>h[2]);
+  $('ct').textContent=L('Futures OI and price over time','ફ્યુચર OI અને ભાવ સમય સાથે');$('cs').textContent=L('Current month','કરંટ મહિનો');
+  lines([[oi,css('--acc')]],px,big);
+  $('lg').innerHTML=sw(css('--acc'),L('Futures OI','ફ્યુચર OI'))+sw('#e8833a',L('Futures price (right)','ફ્યુચર ભાવ (જમણે)'));
+  const fo=oi.find(v=>v!=null),fp=px.find(v=>v!=null),o=OI[cur.s]||{};
+  kp([[L('Futures OI','ફ્યુચર OI'),big(oi.at(-1))],[L('OI change (5 days)','OI ફેરફાર (5 દિવસ)'),fo?sgn(Math.round((oi.at(-1)/fo-1)*1000)/10)+'%':'-'],[L('Price change (5 days)','ભાવ ફેરફાર (5 દિવસ)'),fp?sgn(Math.round((px.at(-1)/fp-1)*1000)/10)+'%':'-'],[L('Today','આજે'),o.bu?({LB:L('Long buildup','લોંગ બિલ્ડઅપ'),SB:L('Short buildup','શોર્ટ બિલ્ડઅપ'),SC:L('Short covering','શોર્ટ કવરિંગ'),LU:L('Long unwinding','લોંગ અનવાઇન્ડિંગ')})[o.bu]:'-']])}
+// grouped bars per strike: a = put (green), b = call (red); a0/b0 = faded earlier value
+function bars(rows,sp,signed){const svg=$('chart'),W=svg.clientWidth||800,Hh=340,PL=56,PR=10,T=14,B=44;
+  const vals=rows.flatMap(r=>[r.a,r.b,r.a0,r.b0]).filter(v=>v!=null);
+  if(!vals.length){svg.innerHTML=`<text x="12" y="30" font-size="13" fill="gray">${L('Not enough snapshots for this window yet.','આ સમય માટે હજુ પૂરતા સ્નેપશોટ નથી.')}</text>`;return}
+  const hi=Math.max(0,...vals),lo=Math.min(0,...vals),span=(hi-lo)||1,Y=v=>T+(hi-v)*(Hh-T-B)/span,bw=(W-PL-PR)/rows.length;
+  const up=css('--up'),dn=css('--down'),mute=css('--mute'),line=css('--line');
+  let g='';for(let i=0;i<=4;i++){const v=lo+span*i/4;g+=`<line x1="${PL}" x2="${W-PR}" y1="${Y(v)}" y2="${Y(v)}" stroke="${line}"/><text x="${PL-6}" y="${Y(v)+4}" font-size="10" text-anchor="end" fill="${mute}">${big(v)}</text>`}
+  g+=`<line x1="${PL}" x2="${W-PR}" y1="${Y(0)}" y2="${Y(0)}" stroke="${mute}" stroke-width=".6"/>`;
+  rows.forEach((r,i)=>{const x=PL+i*bw,w=Math.max(1,bw/2-2);
+    [[r.a,r.a0,up,x+1,L('Put','પુટ')],[r.b,r.b0,dn,x+bw/2,L('Call','કોલ')]].forEach(([v,v0,col,xx,n])=>{
+      if(v0!=null)g+=`<rect x="${xx}" y="${Math.min(Y(v0),Y(0))}" width="${w}" height="${Math.abs(Y(v0)-Y(0))}" fill="none" stroke="${col}" stroke-dasharray="2 2" opacity=".8"/>`;
+      if(v!=null)g+=`<rect x="${xx}" y="${Math.min(Y(v),Y(0))}" width="${w}" height="${Math.max(.5,Math.abs(Y(v)-Y(0)))}" fill="${col}" opacity=".9"><title>${f(r.k)} · ${n} ${signed&&v>0?'+':''}${big(v)}</title></rect>`});
+    if(i%Math.ceil(rows.length/16)===0)g+=`<text transform="translate(${x+bw/2},${Hh-B+14}) rotate(-40)" font-size="10" text-anchor="end" fill="${mute}">${f(r.k)}</text>`});
+  const k0=rows[0].k,k1=rows.at(-1).k;if(sp&&sp>=k0&&sp<=k1&&k1>k0){const xs=PL+bw/2+(sp-k0)/(k1-k0)*(W-PL-PR-bw);
+    g+=`<line x1="${xs}" x2="${xs}" y1="${T}" y2="${Hh-B}" stroke="currentColor" stroke-dasharray="3 3"/><text x="${xs}" y="${T-3}" font-size="11" text-anchor="middle" fill="currentColor">${cur.s} ${f(sp)}</text>`}
+  svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);svg.innerHTML=g}
+// lines over the snapshots (left axis) + one orange series on the right axis
+function lines(series,right,fmt){const svg=$('chart'),W=svg.clientWidth||800,Hh=340,PL=60,PR=60,T=14,B=28,n=H.length;
+  const vals=series.flatMap(s=>s[0]).filter(v=>v!=null);
+  if(n<2||!vals.length){svg.innerHTML=`<text x="12" y="30" font-size="13" fill="gray">${L('This chart fills in after a few more snapshots.','થોડા વધુ સ્નેપશોટ પછી આ ચાર્ટ ભરાશે.')}</text>`;return}
+  const rg=v=>{let a=Math.min(...v),b=Math.max(...v);const p=(b-a)*.08||Math.abs(b)*.02||1;return [a-p,b+p]};
+  const [a0,a1]=rg(vals),rv=right.filter(v=>v!=null),[b0,b1]=rv.length?rg(rv):[0,1];
+  const X=i=>PL+i*(W-PL-PR)/(n-1),Ya=v=>T+(a1-v)*(Hh-T-B)/(a1-a0),Yb=v=>T+(b1-v)*(Hh-T-B)/(b1-b0);
+  const mute=css('--mute'),line=css('--line'),org='#e8833a';let g='';
+  for(let i=0;i<=4;i++){const v=a0+(a1-a0)*i/4,w=b0+(b1-b0)*i/4;g+=`<line x1="${PL}" x2="${W-PR}" y1="${Ya(v)}" y2="${Ya(v)}" stroke="${line}"/><text x="${PL-6}" y="${Ya(v)+4}" font-size="10" text-anchor="end" fill="${mute}">${fmt(v)}</text>`+(rv.length?`<text x="${W-PR+6}" y="${Ya(v)+4}" font-size="10" fill="${org}">${w.toFixed(w>999?0:1)}</text>`:'')}
+  let pd='';H.forEach((h,i)=>{const d=h[0].slice(0,10);if(d!==pd){if(i)g+=`<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${Hh-B}" stroke="${mute}" stroke-dasharray="2 4" opacity=".6"/>`;g+=`<text x="${X(i)+2}" y="${Hh-8}" font-size="10" fill="${mute}">${dmy(d).slice(0,5)}</text>`;pd=d}});
+  const pl=(arr,col,yy)=>{let o='',run=[];const fl=()=>{if(run.length>1)o+=`<polyline fill="none" stroke="${col}" stroke-width="2" points="${run.join(' ')}"/>`;else if(run.length)o+=`<circle cx="${run[0].split(',')[0]}" cy="${run[0].split(',')[1]}" r="2.5" fill="${col}"/>`;run=[]};
+    arr.forEach((v,i)=>{if(v==null){fl();return}run.push(X(i).toFixed(1)+','+yy(v).toFixed(1))});fl();return o};
+  if(rv.length)g+=pl(right,org,Yb);series.forEach(([a,c])=>g+=pl(a,c,Ya));g+='<g id="tip"></g>';
+  svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);svg.innerHTML=g;
+  svg.onmousemove=e=>{const bx=svg.getBoundingClientRect(),mx=(e.clientX-bx.left)*W/bx.width,i=Math.max(0,Math.min(n-1,Math.round((mx-PL)/(W-PL-PR)*(n-1))));
+    $('tip').innerHTML=`<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${Hh-B}" stroke="${mute}"/><text x="${Math.min(X(i)+6,W-260)}" y="${T+12}" font-size="12" fill="currentColor">${tsLab(H[i][0])} · ${series.map(s=>fmt(s[0][i])).join(' / ')}${right[i]!=null?' · '+f(right[i]):''}</text>`};
+  svg.onmouseleave=()=>$('tip').innerHTML=''}
+window.onTheme=draw;window.addEventListener('resize',draw);
+</script></body></html>
