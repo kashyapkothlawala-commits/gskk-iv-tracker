@@ -1,6 +1,6 @@
 name: Build IV signals
 
-# Rebuilds docs/data/signals.json and ivmove.json (IV vs Movement) from the stored data (no Angel login needed).
+# Rebuilds docs/data/signals.json, ivmove.json (IV vs Movement) and plan.json (Today's Plan) from the stored data (no Angel login needed).
 # Runs when the signal rules change, or by hand from the Actions tab.
 on:
   push:
@@ -8,6 +8,7 @@ on:
     paths:
       - collector/build_signals.py
       - collector/build_ivmove.py
+      - collector/build_plan.py
       - .github/workflows/build-signals.yml
   workflow_dispatch:
 
@@ -43,6 +44,7 @@ jobs:
         run: python collector/store.py pull
       - run: python collector/build_signals.py
       - run: python collector/build_ivmove.py
+      - run: python collector/build_plan.py
       - name: Upload data to private storage
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
