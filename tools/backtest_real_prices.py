@@ -186,9 +186,11 @@ def straddles(px, opt, exp, days):
 
 def short_rules(T):
     T['gx'] = T.c2.where(T.left >= 2, T.c1)
-    two = lambda x: x.sort_values(['d', 'rp']).groupby('d').head(S.PER_DAY)
+    top = lambda x, n=S.DAY[1]: x.sort_values(['d', 'rp']).groupby('d').head(n)
     sets = {'EXPW': (T[(T.left == 1) & (T.rp <= S.SHORT['EXPW'])], 'c1'), 'EXP2': (T[(T.left == 2) & (T.rp <= S.SHORT['EXP2'])], 'c1'),
-            'CYC': (two(T[(T.z >= S.CYCLE) & (T.rp <= S.SHORT['CYC']) & T.c1.notna()]), 'c1'), 'GAN': (two(T[T.gan & (T.rp <= S.SHORT['GAN']) & T.gx.notna()]), 'gx')}
+            'CYC': (top(T[(T.z >= S.CYCLE) & (T.rp <= S.SHORT['CYC']) & T.c1.notna()]), 'c1'), 'GAN': (top(T[T.gan & (T.rp <= S.SHORT['GAN']) & T.gx.notna()]), 'gx')}
+    signal = pd.concat([x for x, _ in sets.values()]).index       # the fill: whatever is left, cheapest first
+    sets['LOW'] = (top(T[~T.index.isin(signal) & (T.rp <= S.SHORT['LOW']) & T.gx.notna()], S.MIN), 'gx')
     out = {}
     for code, (x, k) in sets.items():
         x = x[x[k].notna()]
