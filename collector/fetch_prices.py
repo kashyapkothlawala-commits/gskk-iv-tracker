@@ -5,6 +5,7 @@ BACKFILL=1: downloads everything from 2016-01-01 (first time only).
 Writes docs/data/px/<SYMBOL>.json  {"symbol":..., "d":[[date,o,h,l,c,volume],...]}
 """
 import datetime as dt, json, os, time
+from build_analytics import rescale, split_adjust
 from fetch_iv import Angel, load_master, safe, IST, ROOT, DRY_RUN
 
 PX_DIR = os.path.join(ROOT, 'docs', 'data', 'px')
@@ -25,6 +26,22 @@ def candles(api, token, frm, to):
         time.sleep(0.4)
         a = b + dt.timedelta(days=1)
     return out
+
+
+def merge(old, new):
+    """saved candles + the ones just downloaded. After a split / bonus the older prices are put in new shares
+    (whether Angel already adjusted its history or not), so no page sees a false 50 % or 95 % fall."""
+    new = split_adjust(new)
+    fresh = {r[0]: r for r in new}
+    both = [r for r in old if r[0] in fresh and r[4] and fresh[r[0]][4]]
+    if both:                       # the same day, saved earlier in old shares
+        k = both[0][4] / fresh[both[0][0]][4]
+        if not 0.7 < k < 1 / 0.7:
+            print('split / bonus: saved prices divided by %.4g' % k)
+            old = [rescale(r, k) for r in old]
+    out = {r[0]: r for r in old}
+    out.update(fresh)
+    return [out[d] for d in sorted(out)]
 
 
 def main():
@@ -48,9 +65,7 @@ def main():
         new = candles(api, tok, frm, today)
         if not new:
             print('no candles for', n); continue
-        merged = {r[0]: r for r in old}
-        merged.update({r[0]: r for r in new})
-        rows = [merged[k] for k in sorted(merged)]
+        rows = merge(old, new)
         if DRY_RUN:
             print('DRY', n, len(rows), rows[0][0], rows[-1]); continue
         with open(path, 'w') as f:

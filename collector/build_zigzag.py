@@ -47,7 +47,11 @@ def main():
         pts = d.get('px') or []
         if pts:
             keep = sorted({t[:10] for t, _ in pts})[-HOURLY_DAYS:]
-            out['h'] = [[t, v] for t, v in pts if t[:10] >= keep[0]]
+            # hourly prices saved before a split / bonus are in old shares: same scale as that day's candle
+            close, day_last = {r[0]: r[4] for r in out['d']}, {t[:10]: v for t, v in pts}
+            k = {x: close[x] / day_last[x] for x in keep if close.get(x) and day_last[x]}
+            k = {x: v for x, v in k.items() if not 0.7 < v < 1 / 0.7}
+            out['h'] = [[t, round(v * k.get(t[:10], 1), 2)] for t, v in pts if t[:10] >= keep[0]]
     # upcoming result date and expiry from the scanner (if built)
     sc = os.path.join(DATA, 'scanner.json')
     if os.path.exists(sc):

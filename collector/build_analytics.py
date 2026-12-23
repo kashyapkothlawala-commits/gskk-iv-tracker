@@ -72,6 +72,34 @@ def true_range(h, l, c, prev):
     return (h - l) / c * 100
 
 
+SPLIT_RATIOS = (1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100)
+
+
+def split_factor(prev, op):
+    """how many new shares one old share became, from the last close before and the first price after:
+    20 for BOSCHLTD on 23-12-2026 (1:5 split and 3:1 bonus). 1 = no split / bonus. Only a fall of 30 % or more
+    that is close to a usual ratio counts, so a real crash or a demerger normally stays as it is."""
+    if not prev or not op or prev / op < 1 / 0.7:
+        return 1
+    f = min(SPLIT_RATIOS, key=lambda x: abs(math.log(prev / op / x)))
+    return f if abs(math.log(prev / op / f)) < 0.09 else 1
+
+
+def rescale(row, f):
+    """a daily candle [date, o, h, l, c, volume] in new shares"""
+    return [row[0]] + [round(x / f, 2) if x else x for x in row[1:5]] + [int(v * f) if v else v for v in row[5:]]
+
+
+def split_adjust(rows):
+    """candles before a split / bonus in new shares, so the day has no false fall"""
+    out, f = [], 1
+    for i in range(len(rows) - 1, -1, -1):
+        out.append(rescale(rows[i], f) if f != 1 else rows[i])
+        if i:
+            f *= split_factor(rows[i - 1][4], rows[i][1])
+    return out[::-1]
+
+
 def mean(xs):
     xs = [x for x in xs if x is not None]
     return sum(xs) / len(xs) if xs else None
