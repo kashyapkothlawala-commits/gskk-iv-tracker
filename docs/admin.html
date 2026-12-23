@@ -66,7 +66,8 @@
 let rows=[];
 // private pages: members column, name. One tick opens one page only (supabase/setup.sql part 11)
 const PAGES=[['can_calls',L('Strategy Calls','સ્ટ્રેટેજી કૉલ')],['can_cycle',L('Time Cycle','ટાઇમ સાયકલ')],['can_gann',L('W.D. Gann Levels','W.D. ગાન લેવલ')],
-  ['can_trap',L('Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક')],['can_plan',L('Today\'s Plan','આજનો પ્લાન')]];
+  ['can_trap',L('Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક')],['can_plan',L('Today\'s Plan','આજનો પ્લાન')],
+  ['can_history',L('F&O History','F&O હિસ્ટ્રી')],['can_longshort',L('Long-Short Trial','લોંગ-શોર્ટ ટ્રાયલ')]];
 $('pg').innerHTML=PAGES.map(([c,n])=>`<label class="sub" style="display:flex;gap:4px;align-items:center" title="${L('Tick = this member can open this page. Untick stops it at once.','ટિક = આ મેમ્બર આ પેજ ખોલી શકે. ટિક કાઢો એટલે તરત બંધ.')}"><input type="checkbox" id="${c}">${n}</label>`).join('');
 const noCol=()=>rows.length?PAGES.filter(([c])=>!(c in rows[0])):[];      // columns that the setup has not made yet
 $('pgOpen').href='https://supabase.com/dashboard/project/'+((CFG.SUPABASE_URL||'').match(/\/\/([^.]+)/)||[])[1]+'/sql/new';
