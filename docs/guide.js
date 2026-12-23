@@ -190,6 +190,18 @@ const GUIDE=[
   ['Buyers: use it to find ideas, then check the chart, IV, news and result date.','ખરીદનાર: આઇડિયા શોધવા વાપરો, પછી ચાર્ટ, IV, ન્યૂઝ અને રિઝલ્ટ તારીખ ચેક કરો.']],
  ['A date that worked in the past is no guarantee: in our check it repeated only a little more often than any other date.','ભૂતકાળમાં ચાલેલી તારીખ ગેરંટી નથી: અમારા ચેકમાં તે બીજી તારીખો કરતાં થોડી જ વધારે વાર ફરી ચાલી.']],
 
+['history','history.html',['F&O History since 2008','F&O હિસ્ટ્રી 2008 થી'],
+ ['IV, movement and jodi of every stock that was ever in F&O since 2008, also those that left. Only the admin and allowed members can see it.','2008 થી F&O માં આવેલી દરેક સ્ક્રિપ્ટની IV, મૂવમેન્ટ અને જોડી, નીકળી ગયેલી સ્ક્રિપ્ટ પણ. ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
+ [['One row per script: when it came into F&O, when it left, its old names, and its average of every year.','દરેક સ્ક્રિપ્ટની એક લાઇન: F&O માં ક્યારે આવી, ક્યારે નીકળી, જૂના નામ, અને દરેક વર્ષની સરેરાશ.'],
+  ['Pick IV, Movement or Jodi. Show all scripts, only those in F&O now, or only those that left.','IV, મૂવમેન્ટ કે જોડી પસંદ કરો. બધી સ્ક્રિપ્ટ, ફક્ત હાલ F&O માં છે તે, કે ફક્ત નીકળી ગયેલી જુઓ.'],
+  ['Click a script for its chart and its day-by-day table.','સ્ક્રિપ્ટ પર ક્લિક કરો: ચાર્ટ અને દરેક દિવસનું ટેબલ.']],
+ [['<b>Jodi %</b> = ATM call + put, as % of the share price. <b>Movement %</b> = high to low of the day, with the gap from yesterday.','<b>જોડી %</b> = ATM કૉલ + પુટ, શેરના ભાવના % માં. <b>મૂવમેન્ટ %</b> = દિવસનો હાઈ થી લો, ગઈકાલના ગેપ સાથે.'],
+  ['IV and jodi are of the current month; in the last 5 trading days before expiry they are of the next month.','IV અને જોડી ચાલુ મહિનાની છે; એક્સપાયરી પહેલાના છેલ્લા 5 ટ્રેડિંગ દિવસમાં આવતા મહિનાની.'],
+  ['An empty cell means the option did not trade near the price that day. This is common in 2008 to 2012.','ખાલી ખાનું એટલે તે દિવસે ભાવની નજીકના ઓપ્શનમાં સોદો થયો ન હતો. 2008 થી 2012 માં આવું વધારે છે.']],
+ [['Compare today\'s IV with the same script in 2008, 2020 and other hard years before you sell.','વેચતા પહેલા આજની IV ને 2008, 2020 જેવા ભારે વર્ષની એ જ સ્ક્રિપ્ટની IV સાથે સરખાવો.'],
+  ['Look at the biggest movement of a year to see what a bad day can cost.','ખરાબ દિવસ કેટલો મોટો હોઈ શકે તે જોવા વર્ષનો સૌથી મોટો મૂવ જુઓ.']],
+ ['This IV is worked out from NSE closing prices. The live IV on the IV Dashboard comes from the broker, so the two can differ a little.','આ IV NSE ના બંધ ભાવ પરથી ગણેલી છે. IV ડેશબોર્ડની લાઇવ IV બ્રોકર પાસેથી આવે છે, એટલે બંનેમાં થોડો ફરક હોઈ શકે.']],
+
 ['ivmove','ivmove.html',['IV vs Movement','IV સામે મૂવમેન્ટ'],
  ['Are the options of a script expensive or cheap for the way the stock really moves?','શેર ખરેખર જેટલો હાલે છે તેના પ્રમાણમાં તેના ઓપ્શન મોંઘા છે કે સસ્તા?'],
  [['<b>IV says / day</b>: the high-low range per day the option price assumes (about IV ÷ 10). Example: IV 25 = about 2.5% a day.','<b>IV નો અંદાજ / દિવસ</b>: ઓપ્શનનો ભાવ રોજની કેટલી હાઇ-લો રેન્જ ધારે છે (લગભગ IV ÷ 10). દાખલો: IV 25 = રોજ લગભગ 2.5%.'],
