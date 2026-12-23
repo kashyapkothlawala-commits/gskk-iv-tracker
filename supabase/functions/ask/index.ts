@@ -14,7 +14,6 @@ const URL_ = env("SUPABASE_URL");
 // new projects have the keys as {"default": "..."}; older ones as a plain value
 const key = (neu: string, old: string) => { try { return JSON.parse(env(neu)).default || env(old); } catch { return env(old); } };
 const SERVICE = key("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
-const ORIGINS = ["https://kashyapkothlawala-commits.github.io", ...env("ASK_ORIGINS").split(",").filter(Boolean)];
 
 // $ per million tokens: input, output, cache write (5 min), cache read (platform.claude.com pricing, Dec 2026)
 const PRICE: Record<string, number[]> = {
@@ -369,8 +368,8 @@ async function answer(model: string, messages: { role: "user" | "assistant"; con
 }
 
 async function handle(req: Request): Promise<Response> {
-  const origin = req.headers.get("origin") ?? "";
-  const cors: Record<string, string> = { "Access-Control-Allow-Origin": ORIGINS.includes(origin) ? origin : ORIGINS[0], "Vary": "Origin",
+  // any address may call (the site runs on more than one): a member's login token is needed, and no cookie is used
+  const cors: Record<string, string> = { "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
   // every answer is a 200 with "err" in it, so the page can always read the reason
   const send = (o: Row) => new Response(JSON.stringify(o), { headers: { ...cors, "Content-Type": "application/json" } });
