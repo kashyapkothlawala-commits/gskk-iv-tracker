@@ -20,3 +20,8 @@ for x in xs:
 print('legs can be built',dict(real))
 S.exit_day=lambda *a:dt.date(2026,12,28)
 b={'calls':[]};print(S.open_new(b,xs,sig,td,ch,lots,news,deal,ins,now),collections.Counter(c['k'] for c in b['calls']),'lots',sum(bool(c['lot']) for c in b['calls']),'reward/risk',[round(c['mp']/c['mx'],2) if c['mp'] else None for c in b['calls']])
+
+S.EXP,S.CHEAP=0.95,0.75
+b={'calls':[]};print('loosened',collections.Counter((c or 'none:'+str(k)) for c,k in (S.choose(x,news,deal,ins) for x in xs)))
+print(S.open_new(b,xs,sig,td,ch,lots,news,deal,ins,now),collections.Counter(c['k'] for c in b['calls']),'lots',sum(bool(c['lot']) for c in b['calls']),'reward/risk',[round(c['mp']/c['mx'],2) if c['mp'] else None for c in b['calls']],'bytes',len(json.dumps(b)))
+print('mark now, % of max loss',[round(100*S.mark(c,ch(c['s']),c['iv']/100)[0]/c['mx'],1) for c in b['calls']])
