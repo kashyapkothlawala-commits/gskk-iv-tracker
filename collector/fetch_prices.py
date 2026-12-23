@@ -61,7 +61,9 @@ def main():
         if os.path.exists(path) and not backfill:
             with open(path) as f:
                 old = json.load(f)['d']
-        frm = START if (backfill or not old) else today - dt.timedelta(days=10)
+        # normally the last 10 days; a script that left F&O and came back gets the whole gap since its last saved day
+        last = dt.date.fromisoformat(old[-1][0][:10]) if old else None
+        frm = START if (backfill or not old) else min(today - dt.timedelta(days=10), last - dt.timedelta(days=5))
         new = candles(api, tok, frm, today)
         if not new:
             print('no candles for', n); continue
