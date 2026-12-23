@@ -346,7 +346,7 @@ function bars(svg,obj,opts={}){
 })();
 // ---- alerts: every alert of the site (results, critical news, news flash, ban exit, next-month IV) goes into one small panel at
 // the bottom right. A new alert opens it for 10 seconds, then it folds by itself into the 🔔 button, which keeps the unread count,
-// so nothing has to be clicked and nothing is missed. One click on ✕ marks everything seen. The list is kept on this device, so an
+// so nothing has to be clicked and nothing is missed. One click on ✕ (or Esc) marks everything seen. The list is kept on this device, so an
 // alert that was shown once does not open again on the next page.
 // NTF.put({id, ic, c, t, b, go, quiet}): id = same id replaces the old one; c = up / down / warn (colour); t / b = title and text (safe HTML);
 // go = page to open, or the name of a handler in NTF.on; quiet = only update the text, do not open the panel or count it as new
@@ -369,13 +369,15 @@ const NTF=(function(){const KEY='ntf',SHOW=10e3,KEEP=36*36e5;let timer=0,opened=
     btn.innerHTML='🔔'+(n?`<b>${n}</b>`:'');btn.classList.toggle('un',n>0);btn.style.display=l.length&&!opened?'':'none';
     box.classList.toggle('open',!!opened);if(!opened)return;
     const v=opened==='all'?l:l.filter(x=>!x.r);
-    box.innerHTML=`<div class="nh"><b>🔔 ${L('Alerts','એલર્ટ')}${n?' ('+n+')':''}</b><button type="button" class="nx" title="${L('Mark all seen and close','બધા જોયા, બંધ કરો')}">${n?L('All seen','બધું જોયું')+' ':''}✕</button></div><div class="nl2">`+
+    box.innerHTML=`<div class="nh"><b>🔔 ${L('Alerts','એલર્ટ')}${n?' ('+n+')':''}</b><button type="button" class="nx" title="${L('Mark all seen and close (Esc)','બધા જોયા, બંધ કરો (Esc)')}">${n?L('All seen','બધું જોયું')+' ':''}✕</button></div><div class="nl2">`+
       v.map(x=>`<div class="ni ${x.c||''}${x.r?' rd':''}" data-id="${gEsc(x.id)}"><i>${x.ic}</i><div><div class="nt"><span>${x.t}</span><small>${hm(x.at)}</small></div>${x.b?`<div class="nb">${x.b}</div>`:''}</div></div>`).join('')+'</div>'}
   function fold(){opened='';hover=false;clearTimeout(timer);draw()}
   function seenAll(){store(load().map(x=>({...x,r:1})));fold()}
   function show(how){opened=how;clearTimeout(timer);draw();
     if(how==='new'){const end=()=>{if(document.hidden||hover){timer=setTimeout(end,2e3);return}fold()};timer=setTimeout(end,SHOW)}}
   ready.then(()=>{build();draw()});
+  // Esc = the ✕ button. A big pop-up or the shortcuts list on top closes first, the next Esc closes this panel
+  document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!opened||e.defaultPrevented||document.querySelector('.kbhelp'))return;e.preventDefault();seenAll()});
   addEventListener('storage',e=>{if(e.key!==KEY)return;if(opened==='new'&&!load().some(x=>!x.r))fold();else draw()});   // seen in one tab = seen in the others
   return {on,put(x){const l=load(),old=l.find(i=>i.id===x.id);
     if(x.quiet){if(!old)return;Object.assign(old,{t:x.t,b:x.b});store(l);draw();return}
