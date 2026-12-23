@@ -55,6 +55,8 @@ function applyLang(root=document){
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',TOOLS.map(([p,n,ic])=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ic}</svg>${n}</a>`).join(''));
   // Strategy Calls: shown only to the admin and the members the admin allows (addUserBar); the calls are locked in the storage too
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl scl${page==='calls'?' on':''}" href="calls.html" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>${L('Strategy Calls','સ્ટ્રેટેજી કૉલ')}</a>`);
+  // Time Cycle: same as Strategy Calls, with its own tick on the Admin page (cycleLink)
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tcy${page==='timecycle'?' on':''}" href="timecycle.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4M12 8v4l3 2"/></svg>${L('Time Cycle','ટાઇમ સાયકલ')}</a>`);
   // Ask AI: shown to members only while the admin has it switched on (addUserBar); the server checks again on every question
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl aia${page==='ask'?' on':''}" href="ask.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M12 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>${L('Ask AI','AI ને પૂછો')}</a>`);
   // My Profile: account, subscription and login details of the logged-in user (just above Admin)
@@ -128,7 +130,7 @@ const dcKey=u=>new URL('/__data_cache__/'+u,location.origin).href;
 async function dcGet(u){try{if(!window.caches)return null;const r=await (await caches.open(DC.box)).match(dcKey(u));
   return r?{t:+r.headers.get('x-t')||0,s:r.headers.get('x-s')||'',text:await r.text()}:null}catch(e){return null}}
 function dcPut(u,text,s){try{if(window.caches)caches.open(DC.box).then(c=>c.put(dcKey(u),new Response(text,{headers:{'content-type':'application/json','x-t':String(Date.now()),'x-s':s||''}}))).catch(()=>{})}catch(e){}}
-function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});sessionStorage.removeItem('dstamp')}
+function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});sessionStorage.removeItem('dstamp');sessionStorage.removeItem('tcyr')}
 // the data stamp: checked at most every 30 seconds, shared by all pages of the tab
 let _stamp=null;
 function stampNow(){if(_stamp&&_stamp.v!=null&&Date.now()-_stamp.t<30e3)return _stamp.v;
@@ -270,8 +272,13 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
     (a.expires_on?' · '+L('till ','')+dmy(a.expires_on)+L('',' સુધી')+(left!=null&&left<=5?' <b class="down">('+left+L(' days left',' દિવસ બાકી')+')</b>':''):'')+' · <a href="#" id="logout">'+L('Logout','લૉગઆઉટ')+'</a>';
   if(a.plan==='admin')document.querySelector('.side .adm').style.display='flex';
   document.querySelector('.side .scl').style.display=a.plan==='admin'||a.can_calls===true?'flex':'none';
+  cycleLink(a);
   document.querySelector('.side .aia').style.display=a.plan==='admin'||a.ai===true?'flex':'none';
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
+// Time Cycle link: the admin, or a member the admin ticked (asked once per browser tab; no function yet = part 11 not run)
+function cycleLink(a){const set=v=>{document.querySelector('.side .tcy').style.display=v?'flex':'none'};
+  if(a.plan==='admin')return set(true);if(sessionStorage.tcyr)return set(sessionStorage.tcyr==='1');
+  SB.rpc('can_see_cycle').then(({data,error})=>{if(!error)sessionStorage.tcyr=data===true?'1':'0';set(!error&&data===true)}).catch(()=>{})}
 // password reset link lands here: let the user set a new password
 if(SB)SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')RECOVERY=true});
 // "Set a new password" screen, opened from the reset email link

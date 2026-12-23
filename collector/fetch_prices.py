@@ -36,7 +36,7 @@ def merge(old, new):
     both = [r for r in old if r[0] in fresh and r[4] and fresh[r[0]][4]]
     if both:                       # the same day, saved earlier in old shares
         k = both[0][4] / fresh[both[0][0]][4]
-        if not 0.7 < k < 1 / 0.7:
+        if not 0.93 < k < 1.07:     # also a small bonus (1:3, 1:4, 1:5)
             print('split / bonus: saved prices divided by %.4g' % k)
             old = [rescale(r, k) for r in old]
     out = {r[0]: r for r in old}
