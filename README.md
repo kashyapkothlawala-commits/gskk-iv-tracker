@@ -117,6 +117,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 
 ## AI assistant (`ask.html`, "Ask AI")
 - Member Gujarati, Hindi ke English ma sawal puchhe; Claude AI website na saved data mathi shodhi ne jawab aape. Data na hoy to "nathi" kahe. Kharid-vechan ni salah aapto nathi.
+- **Free bhag (AI vagar, setup vagar)**: "aa tool su batave chhe", "IVP etle su" jeva sawal no jawab `docs/asktool.js` browser ma j aape chhe (Gujarati, Roman Gujarati, Hindi, English). Page ni vigat `docs/guide.js` mathi aave chhe, je Learn page pan vapre chhe. Navu page banavo to `guide.js` ma entry umero; biji bolchal na naam ane tunko jawab `asktool.js` na `P` ma, shabd `W` ma. Menu ma chhupayelu private page (jem ke Strategy Calls) samjavatu nathi.
 - Server code: `supabase/functions/ask/index.ts` (Supabase Edge Function, naam `ask`). AI key fakt tya secret `ANTHROPIC_API_KEY` ma rahe chhe, website ke GitHub ma nahi.
 - Data member na potana login thi, fakt `data` bucket ni nakki files mathi vanchay chhe. **Strategy Calls ane Paper calls (`owner` bucket) aa code kholto j nathi**, etle AI e koi ne kahi shakto nathi.
 - **Setup ek vaar**: Admin page → "AI assistant" → 4 step (SQL part 10, Claude API key, secret, function). Pachhi "On for members" tick karo. Tick vagar badhu bandh rahe chhe.

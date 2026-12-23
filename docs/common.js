@@ -273,7 +273,7 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   if(a.plan==='admin')document.querySelector('.side .adm').style.display='flex';
   document.querySelector('.side .scl').style.display=a.plan==='admin'||a.can_calls===true?'flex':'none';
   cycleLink(a);
-  document.querySelector('.side .aia').style.display=a.plan==='admin'||a.ai===true?'flex':'none';
+  document.querySelector('.side .aia').style.display='flex';   // every member: words and tools are explained free (asktool.js); the AI itself has its own switch
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
 // Time Cycle link: the admin, or a member the admin ticked (asked once per browser tab; no function yet = part 11 not run)
 function cycleLink(a){const set=v=>{document.querySelector('.side .tcy').style.display=v?'flex':'none'};

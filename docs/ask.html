@@ -15,6 +15,7 @@
   .ask{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line);align-items:flex-end}
   .ask textarea{flex:1;min-width:0;resize:none;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);max-height:140px}
   .ask button{padding:11px 18px;font-weight:700}.ask button:disabled{opacity:.6}
+  .fr{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px;font-size:12.5px;color:var(--mut)}.fr a{font-weight:700}.fr button{padding:5px 10px;font-size:12.5px}
   .chat .note{padding:0 14px 10px}.m td{background:none!important}
   @media (max-width:800px){.chat{height:calc(100vh - 200px);height:calc(100dvh - 200px)}}   /* room for the LIVE button */
 </style></head>
@@ -24,21 +25,33 @@
 <main><section class="card chat">
   <div id="log" aria-live="polite"></div>
   <form class="ask" id="f"><textarea id="t" rows="1" maxlength="600" placeholder="તમારો સવાલ લખો…" data-en-ph="Type your question…"></textarea><button class="on" id="go" data-en="Ask">પૂછો</button></form>
-  <div class="note" data-en="AI can make mistakes: check important numbers on the page itself. This is information, not buy or sell advice. Your question is sent to the AI service (Anthropic Claude), so do not write personal details.">AI થી ભૂલ થઈ શકે: મહત્વના આંકડા પેજ પર ચેક કરો. આ માહિતી છે, ખરીદ-વેચાણની સલાહ નથી. તમારો સવાલ AI સર્વિસ (Anthropic Claude) ને જાય છે, એટલે અંગત વિગત ન લખો.</div>
+  <div class="note" data-en="AI can make mistakes: check important numbers on the page itself. This is information, not buy or sell advice. What a tool or a word means is answered free, without AI. Other questions go to the AI service (Anthropic Claude), so do not write personal details.">AI થી ભૂલ થઈ શકે: મહત્વના આંકડા પેજ પર ચેક કરો. આ માહિતી છે, ખરીદ-વેચાણની સલાહ નથી. ટૂલ કે શબ્દનો અર્થ AI વગર, ફ્રીમાં મળે છે. બાકીના સવાલ AI સર્વિસ (Anthropic Claude) ને જાય છે, એટલે અંગત વિગત ન લખો.</div>
 </section></main>
 <script src="supabase.js"></script>
 <script src="config.js"></script>
 <script src="common.js"></script>
+<script src="guide.js"></script>
+<script src="asktool.js"></script>
 <script>
-// Sends the question to the Edge Function "ask" (supabase/functions/ask/index.ts). The AI key is only there, never here.
+// "What does this tool / word mean?" is answered here, free (asktool.js). Any other question goes to the Edge Function "ask" (supabase/functions/ask/index.ts). The AI key is only there, never here.
 const EG=[L('What is the IV of RELIANCE today, is it high or low?','RELIANCE ની આજની IV કેટલી છે, ઊંચી કે નીચી?'),L('Which 10 stocks have the highest IVP?','સૌથી ઊંચી IVP વાળા 10 શેર કયા?'),
   L('Which companies have results in the next 5 days?','આવતા 5 દિવસમાં કઈ કંપનીના રિઝલ્ટ છે?'),L('Which stocks are in the F&O ban?','F&O બેનમાં કયા શેર છે?'),
-  L('What did FII do in the last 3 days?','છેલ્લા 3 દિવસમાં FII એ શું કર્યું?'),L('What is IV crush? Explain simply.','IV crush એટલે શું? સરળ રીતે સમજાવો.')];
+  L('What did FII do in the last 3 days?','છેલ્લા 3 દિવસમાં FII એ શું કર્યું?')];
+const EF=[L('What does Zigzag Scanner show?','ઝિગઝેગ સ્કેનર શું બતાવે છે?'),L('What does IVP mean?','IVP એટલે શું?'),L('How to use Option Chain?','ઓપ્શન ચેઇન કેવી રીતે વાપરવું?'),
+  L('What is IV crush?','IV crush એટલે શું?'),L('Difference between IVP and IV Rank?','IVP અને IV Rank માં શું ફરક છે?'),L('Which tools are on this website?','આ વેબસાઇટ પર કયા કયા ટૂલ છે?')];
 const ERR={off:L('Ask AI is switched off at the moment.','AI ને પૂછો હમણાં બંધ છે.'),day:L('Your questions for today are finished. You can ask again tomorrow.','આજના તમારા સવાલ પૂરા થયા. કાલે ફરી પૂછી શકશો.'),
   month:L('The assistant has reached its limit for this month.','આ મહિનાની લિમિટ પૂરી થઈ ગઈ છે.'),access:L('Please log in again.','ફરી લૉગિન કરો.'),
   setup:L('The assistant is not set up yet.','આસિસ્ટન્ટનું સેટઅપ હજુ બાકી છે.'),key:L('The AI key is not working. The admin needs to check it.','AI કી ચાલતી નથી. એડમિને ચેક કરવી પડશે.'),
   credit:L('The AI credit is finished. The admin needs to add credit.','AI ક્રેડિટ પૂરી થઈ ગઈ છે. એડમિને ઉમેરવી પડશે.'),busy:L('The AI service is busy. Try again in a minute.','AI સર્વિસ વ્યસ્ત છે. એક મિનિટ પછી ફરી પૂછો.'),
   refused:L('The AI could not answer this question. Try asking it another way.','AI આ સવાલનો જવાબ ન આપી શક્યું. બીજી રીતે પૂછો.'),failed:L('No answer came. Try again, or ask a smaller question.','જવાબ ન આવ્યો. ફરી પૂછો, અથવા સવાલ નાનો કરો.')};
+const NOAI=L('This question needs the AI, which is switched off at the moment. Free now: ask what any tool or word on this website means, such as "What does OI Buildup show?"','આ સવાલ માટે AI જોઈએ, જે હમણાં બંધ છે. હમણાં ફ્રીમાં: આ વેબસાઇટના કોઈ પણ ટૂલ કે શબ્દનો અર્થ પૂછો, જેમ કે "OI Buildup શું બતાવે છે?"'),
+  MEAN=L('The meaning of the word is below. The live figures are on the page itself.','શબ્દનો અર્થ નીચે છે. તાજા આંકડા પેજ પર જુઓ.');
+const aiOn=()=>ACCESS?.ai===true;
+let isSym=askTool.symTest([]);
+// a page is explained only if this member's own menu shows it (Strategy Calls and other private pages)
+const hidden=link=>{const a=[...document.querySelectorAll('.side a')].find(x=>x.getAttribute('href')===link);return !!a&&a.style.display==='none'};
+const free=(q,loose)=>askTool(q,{hidden,isSym,loose,last:H.at(-1)?.f?.ids});
+const freeMsg=(q,r)=>({k:'a',t:r.text,f:{q,ids:r.ids,links:r.links}});
 let H=[],wait=false;try{H=JSON.parse(sessionStorage.ask||'[]')}catch(e){}
 // the answer is escaped first; then only bold, lists and tables become HTML
 function md(t){const inl=x=>escH(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'$1');
@@ -50,23 +63,36 @@ function md(t){const inl=x=>escH(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replac
     if(/^([-*•]|\d+[.)])\s/.test(s)){let h='';for(;i<ls.length&&/^([-*•]|\d+[.)])\s/.test(ls[i].trim());i++){const x=ls[i].trim();h+='<li>'+inl(/^\d/.test(x)?x:x.replace(/^[-*•]\s+/,''))+'</li>'}out.push('<ul'+(/^\d/.test(s)?' style="list-style:none;padding-left:4px"':'')+'>'+h+'</ul>');continue}
     out.push('<p>'+inl(s.replace(/^#+\s*/,''))+'</p>');i++}
   return out.join('')}
+// under a free answer: the page to open, and the AI for whoever wants more
+const foot=f=>`<div class="fr">${f.links.map(([h,t])=>`<a href="${escH(h)}">${escH(t)} →</a>`).join('')}<span>✓ ${L('Free answer, no AI used','ફ્રી જવાબ, AI વગર')}</span>${aiOn()?`<button type="button" class="toai" data-q="${escH(f.q)}">${L('Ask the AI instead','AI ને પૂછો')}</button>`:''}</div>`;
 function draw(){const g=$('log');
-  g.innerHTML=H.length?H.map(m=>`<div class="m ${m.k}">${m.k==='u'?escH(m.t):m.k==='a'?md(m.t):escH(m.t)}</div>`).join('')+(wait?`<div class="m a" id="w">${L('Looking in the data…','ડેટામાં જોઈ રહ્યું છે…')}</div>`:'')
-    :`<div class="sub">${L('Ask anything about IV, results, OI, movement, news or how to use this website. For example:','IV, રિઝલ્ટ, OI, મૂવમેન્ટ, ન્યૂઝ કે આ વેબસાઇટ કેવી રીતે વાપરવી, કંઈ પણ પૂછો. જેમ કે:')}</div><div class="eg">${EG.map(x=>`<button type="button">${escH(x)}</button>`).join('')}</div>`;
-  g.querySelectorAll('.eg button').forEach(b=>b.onclick=()=>ask(b.textContent));g.scrollTop=g.scrollHeight;$('go').disabled=$('neu').disabled=wait}
-async function ask(q){q=q.trim();if(!q||wait)return;
+  g.innerHTML=H.length?H.map(m=>`<div class="m ${m.k}">${m.k==='a'?md(m.t):escH(m.t)}${m.f?foot(m.f):''}</div>`).join('')+(wait?`<div class="m a" id="w">${L('Looking in the data…','ડેટામાં જોઈ રહ્યું છે…')}</div>`:'')
+    :`<div class="sub">${L('Free: ask what any tool or word on this website means.','ફ્રી: આ વેબસાઇટના કોઈ પણ ટૂલ કે શબ્દ વિશે પૂછો.')}</div>${egs(EF)}`+
+      (aiOn()?`<div class="sub">${L('With AI: ask about the data, such as IV, results, OI, movement or news.','AI થી: IV, રિઝલ્ટ, OI, મૂવમેન્ટ કે ન્યૂઝના ડેટા વિશે પૂછો.')}</div>${egs(EG)}`:'');
+  g.querySelectorAll('.eg button').forEach(b=>b.onclick=()=>ask(b.textContent));g.querySelectorAll('.toai').forEach(b=>b.onclick=()=>ask(b.dataset.q,true));
+  const u=[...g.querySelectorAll('.m.u')].at(-1);g.scrollTop=u?u.offsetTop-g.offsetTop-14:0;   // a long answer is read from its start
+  $('go').disabled=$('neu').disabled=wait}
+const egs=l=>`<div class="eg">${l.map(x=>`<button type="button">${escH(x)}</button>`).join('')}</div>`;
+const keep=()=>{try{sessionStorage.ask=JSON.stringify(H.slice(-30))}catch(e){}};
+// ai: the member pressed "Ask the AI instead"
+async function ask(q,ai){q=q.trim();if(!q||wait)return;
+  if(!ai){let r=free(q);const on=aiOn(),got=!!r;if(!r&&!on)r=free(q,true);
+    if(r||!on){H.push({k:'u',t:q},r?freeMsg(q,r):{k:'e',t:NOAI});if(r&&!got)H.at(-1).t=MEAN+'\n\n'+r.text;
+      $('t').value='';size();keep();draw();return}}
   H.push({k:'u',t:q});wait=true;$('t').value='';size();draw();let r;
   // only questions that got an answer go back as the earlier chat
-  const past=[];H.slice(0,-1).forEach((m,i)=>{if(m.k==='u'&&H[i+1].k==='a')past.push({role:'user',content:m.t},{role:'assistant',content:H[i+1].t})});
+  const past=[];H.slice(0,-1).forEach((m,i)=>{if(m.k==='u'&&H[i+1].k==='a')past.push({role:'user',content:m.t},{role:'assistant',content:H[i+1].t.slice(0,1500)})});
   try{const {data,error}=await SB.functions.invoke('ask',{body:{messages:[...past.slice(-6),{role:'user',content:q}]}});
     if(error)throw error;r=data}catch(e){r={err:e?.context?.status===404?'setup':e?.context?.status===401?'access':'failed'}}
-  H.push(r.text?{k:'a',t:r.text}:{k:'e',t:ERR[r.err]||ERR.failed});wait=false;
-  try{sessionStorage.ask=JSON.stringify(H.slice(-30))}catch(e){}
+  const alt=r.text||ai?null:free(q,true);   // the AI gave nothing: at least the meaning of the word
+  H.push(r.text?{k:'a',t:r.text}:{k:'e',t:ERR[r.err]||ERR.failed});if(alt)H.push(freeMsg(q,alt));wait=false;keep();
   if(r.remaining!=null)$('upd').textContent=L(`${r.remaining} questions left today`,`આજે ${r.remaining} સવાલ બાકી`);
   draw()}
 function size(){const t=$('t');t.style.height='auto';t.style.height=Math.min(140,t.scrollHeight+2)+'px'}
 $('t').oninput=size;$('t').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask($('t').value)}};
 $('f').onsubmit=e=>{e.preventDefault();ask($('t').value)};
 $('neu').onclick=()=>{H=[];sessionStorage.removeItem('ask');draw()};
-ready.then(()=>{if(!SB){$('upd').textContent=L('Works only on the website with login','ફક્ત લૉગિન સાથે વેબસાઇટ પર ચાલે');return}draw()});
+ready.then(()=>{if(!SB){$('upd').textContent=L('Works only on the website with login','ફક્ત લૉગિન સાથે વેબસાઇટ પર ચાલે');return}
+  if(!aiOn())$('upd').textContent=L('What every tool and word means, free','દરેક ટૂલ અને શબ્દનો અર્થ, ફ્રીમાં');draw();
+  fetch('segments.csv').then(r=>r.ok?r.text():'').then(t=>{isSym=askTool.symTest(t.trim().split(/\r?\n/).slice(1).map(l=>l.split(',')[0]))}).catch(()=>{})});
 </script></body></html>
