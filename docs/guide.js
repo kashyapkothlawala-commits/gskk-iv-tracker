@@ -178,6 +178,16 @@ const GUIDE=[
   ['Compare the live record of each strategy after at least 30 closed calls.','દરેક સ્ટ્રેટેજીના ઓછામાં ઓછા 30 કૉલ પૂરા થાય પછી તેનો લાઇવ રેકોર્ડ સરખાવો.']],
  ['No order is placed. Past premiums are estimated from IV, so real results can be lower. For learning, not advice.','કોઈ ઓર્ડર મુકાતો નથી. જૂના પ્રીમિયમ IV પરથી અંદાજ છે, એટલે ખરું પરિણામ ઓછું આવી શકે. શીખવા માટે છે, સલાહ નથી.']],
 
+['gann','gann.html',['W.D. Gann Levels','W.D. ગાન લેવલ'],
+ ['Gann support and resistance levels of every script for the next trading day, and its coming Gann dates. Only the admin and members allowed for Time Cycle can see it.','દરેક સ્ક્રિપ્ટના આગલા ટ્રેડિંગ દિવસના ગાન સપોર્ટ અને રેઝિસ્ટન્સ લેવલ, અને આવનારી ગાન તારીખ. ફક્ત એડમિન અને ટાઇમ સાયકલની છૂટવાળા મેમ્બર જોઈ શકે.'],
+ [['The list shows the two nearest levels below and above the price.','લિસ્ટમાં ભાવની નીચે અને ઉપરના સૌથી નજીકના બે-બે લેવલ છે.'],
+  ['Choose the methods you want: Square of 9, range parts, angles, old top / bottom.','તમને જોઈતી મેથડ પસંદ કરો: સ્ક્વેર ઑફ 9, રેન્જના ભાગ, એંગલ, જૂના ટોપ / બોટમ.'],
+  ['Click a script for its chart, all levels with their reason, and its Gann dates.','સ્ક્રિપ્ટ પર ક્લિક કરો એટલે ચાર્ટ, દરેક લેવલનું કારણ અને ગાન તારીખ દેખાશે.']],
+ [['<b>S1, S2</b> = levels below the price (support). <b>R1, R2</b> = levels above it (resistance). Dots = how many methods give the same level.','<b>S1, S2</b> = ભાવની નીચેના લેવલ (સપોર્ટ). <b>R1, R2</b> = ઉપરના લેવલ (રેઝિસ્ટન્સ). ટપકાં = કેટલી મેથડ એ જ લેવલ આપે છે.'],
+  ['Levels are counted from the last big top and bottom: the highest or lowest price of 60 trading days on both sides.','લેવલ છેલ્લા મોટા ટોપ અને બોટમથી ગણાય છે: બંને બાજુ 60 ટ્રેડિંગ દિવસનો સૌથી ઊંચો કે નીચો ભાવ.']],
+ [['Use the levels to mark places on your chart, for example where to put a target or a stop. Decide the trade from other signs.','લેવલ ચાર્ટ પર જગ્યા નક્કી કરવા વાપરો, જેમ કે ટાર્ગેટ કે સ્ટોપ ક્યાં મૂકવો. ટ્રેડ બીજા સંકેતથી નક્કી કરો.']],
+ ['Tested on 2011-2026 prices: price turned at these levels as often as at random levels, about half the time. More dots did not make it better. Not a buy or sell signal.','2011-2026 ના ભાવ પર ટેસ્ટ કર્યું: ભાવ આ લેવલ પરથી રેન્ડમ લેવલ જેટલી જ વાર પાછો ફર્યો, લગભગ અડધી વાર. વધુ ટપકાંથી પણ ફરક ન પડ્યો. આ ખરીદ-વેચાણનો સિગ્નલ નથી.']],
+
 ['timecycle','timecycle.html',['Time Cycle','ટાઇમ સાયકલ'],
  ['Which scripts moved 3%, 5% or 10% on the same dates in most of the past 15 years? Only the admin and allowed members can see it.','છેલ્લા 15 વર્ષમાં એ જ તારીખે કઈ સ્ક્રિપ્ટ મોટા ભાગના વર્ષમાં 3%, 5% કે 10% હાલી? ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
  [['Pick any dates (from and to), the move %, and the direction: up or down, only up, only down.','કોઈ પણ તારીખ (થી અને સુધી), મૂવ %, અને દિશા પસંદ કરો: ઉપર કે નીચે, ફક્ત ઉપર, ફક્ત નીચે.'],

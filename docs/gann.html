@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W.D. Gann Levels · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .ctl{display:flex;flex-wrap:wrap;gap:12px 22px;padding:14px;align-items:flex-end}
+  .ctl>div{display:grid;gap:5px}.ctl .lb{font-size:12px;font-weight:700;color:var(--mute)}
+  .ctl .r{display:flex;gap:6px;flex-wrap:wrap}
+  .sum{padding:12px 14px;font-size:14.5px;border-top:1px solid var(--line)}
+  .lv{display:inline-grid;justify-items:end;line-height:1.25}.lv small{font-size:11.5px;font-weight:600}
+  .dt{letter-spacing:1px;font-size:9px;vertical-align:middle;color:var(--acc);margin-right:4px}
+  .near{background:color-mix(in srgb,var(--warn) 22%,transparent);border-radius:6px;padding:1px 6px;margin-right:-6px}
+  #pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
+  #pop.open{display:flex}
+  #pop #panel{display:block;width:min(980px,100%);margin:0;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  #pop .px{float:right;font-size:18px;line-height:1;padding:6px 11px;margin-left:10px}
+  #pop h3{margin:16px 0 6px;font-size:14px}#pop .wrap{max-height:none}#pop tbody tr{cursor:default}
+  #pop td{white-space:normal}#pop td.n{white-space:nowrap}
+  #lt tr.now td{background:color-mix(in srgb,var(--acc) 16%,var(--card))!important;font-weight:800}
+  #ch{height:380px;margin-top:10px}
+  .key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin-top:4px}
+  .key i{display:inline-block;width:18px;border-top:2px solid var(--k);vertical-align:middle;margin-right:5px}
+  @media(max-width:600px){#pop{padding:10px 6px}#ch{height:300px}}
+</style></head>
+<body>
+<header><div><h1 data-en="W.D. Gann Levels">W.D. ગાન લેવલ</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<div id="pop"><section class="card" id="panel"><button class="px" id="pclose" title="Close (Esc)" aria-label="Close">✕</button><h2 id="pt"></h2><div class="sub" id="pi"></div>
+  <svg id="ch"></svg><div class="key" id="key"></div>
+  <h3 data-en="Nearest levels, highest first">નજીકના લેવલ, સૌથી ઉપરનું પહેલા</h3><div class="wrap"><table id="lt"></table></div>
+  <h3 data-en="Coming Gann dates">આવનારી ગાન તારીખ</h3><div class="wrap"><table id="dt"></table></div></section></div>
+<section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
+<div id="all" style="display:none;gap:16px;min-width:0">
+<section class="card">
+  <div class="ctl">
+    <div><span class="lb" data-en="Gann methods">ગાન મેથડ</span><div class="r" id="mt"></div></div>
+    <div><span class="lb" data-en="Same level from">એક જ લેવલ કેટલી મેથડથી</span><div class="r" id="mn"></div></div>
+    <div><span class="lb" data-en="Show">બતાવો</span><div class="r" id="sh"></div></div>
+  </div>
+  <div class="sum" id="sum"></div>
+</section>
+<section class="card"><div class="wrap"><table id="t"></table></div><div class="note" id="foot"></div></section>
+</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// Levels and dates come from collector/build_gann.py, inside time_cycle.json of the private 'owner' bucket (same right as
+// Time Cycle). This page only picks the nearest ones around the live price.
+let G=null,Q=null,rows=[],tb=null,cur=null;
+const M={S:L('Square of 9','સ્ક્વેર ઑફ 9'),R:L('Range parts','રેન્જના ભાગ'),A:L('Angles','એંગલ'),O:L('Old top / bottom','જૂના ટોપ / બોટમ')};
+const st=Object.assign({mt:'SRAO',mn:1,sh:'all'},JSON.parse(localStorage.gann||'{}'));
+if(!/^[SRAO]{1,4}$/.test(st.mt))st.mt='SRAO';
+const NEARP=.25,SOON=3;
+const today=()=>new Date(Date.now()+330*6e4).toISOString().slice(0,10);
+const inr=v=>(+v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=(v,p)=>{const x=100*(v/p-1);return (x>0?'+':'')+x.toFixed(2)+'%'};
+const who=w=>({T:L('last big top','છેલ્લા મોટા ટોપ'),B:L('last big bottom','છેલ્લા મોટા બોટમ'),t:L('small top','નાના ટોપ'),b:L('small bottom','નાના બોટમ')})[w];
+const FR={'1/2':'50%','1/3':'33%','2/3':'67%','1/4':'25%','3/4':'75%','1/8':'12.5%','3/8':'37.5%','5/8':'62.5%','7/8':'87.5%'};
+function why([m,x,w],v,g){
+  if(m==='S')return L(`Square of 9: ${x}° ${v>g.p[w][1]?'above':'below'} the ${who(w)}`,`સ્ક્વેર ઑફ 9: ${who(w)}થી ${x}° ${v>g.p[w][1]?'ઉપર':'નીચે'}`);
+  if(m==='A')return L(`${x} angle ${w==='B'?'up':'down'} from the ${who(w)}`,`${x} એંગલ: ${who(w)}થી ${w==='B'?'ઉપર':'નીચે'}`);
+  if(m==='O')return L(`Old ${w==='T'||w==='t'?'top':'bottom'} of ${dmy(x)}`,`${dmy(x)} નું જૂનું ${w==='T'||w==='t'?'ટોપ':'બોટમ'}`);
+  return w?L(`${x}× the range ${w==='B'?'up from the bottom':'down from the top'}`,`રેન્જના ${x} ગણું, ${w==='B'?'બોટમથી ઉપર':'ટોપથી નીચે'}`):L(`${x} (${FR[x]}) of the bottom-to-top range`,`બોટમથી ટોપની રેન્જનો ${x} ભાગ (${FR[x]})`)}
+// zones that have a chosen method: [price, how many chosen methods, their levels]
+const zones=g=>g.z.map(([p,,l])=>{const k=l.filter(x=>st.mt.includes(x[0]));return [p,new Set(k.map(x=>x[0])).size,k]}).filter(z=>z[1]>=Math.min(st.mn,st.mt.length));
+function price(s,g){const x=Q&&Q.t&&Q.t.slice(0,10)>=G.asof&&Q.q&&Q.q[s];   // a split since the last daily run: keep the old close until the levels are made again
+  return x&&x[0]&&Math.abs(x[0]/g.c-1)<.3?{p:+x[0],ch:x[1],live:1}:{p:g.c,ch:null,live:0}}
+function calc(){const T=today();return Object.entries(G.q).map(([s,g])=>{const {p,ch}=price(s,g),z=zones(g),dn=z.filter(x=>x[0]<=p).slice(-2).reverse(),up=z.filter(x=>x[0]>p).slice(0,2);
+  const nx=g.d.find(d=>d[1]>=T),o={s,p,ch,g,line:g.l[0],over:p>=g.l[0]?1:0,nd:nx?nx[1]:null,nn:nx?nx[2].length:0};
+  [['s1',dn[0]],['s2',dn[1]],['r1',up[0]],['r2',up[1]]].forEach(([k,x])=>{o[k]=x?Math.abs(x[0]/p-1):null;o['_'+k]=x});
+  o.near=Math.min(o.s1??9,o.r1??9)*100;return o})}
+const cell=k=>(v,r)=>{const z=r['_'+k];if(!z)return '<span class="mute">–</span>';
+  return `<span class="lv${100*v<=NEARP?' near':''}" title="${escH(z[2].map(x=>why(x,z[0],r.g)).join('\n'))}"><b>${inr(z[0])}</b><small class="${k[0]==='s'?'up':'down'}"><span class="dt">${'●'.repeat(z[1])}</span>${pct(z[0],r.p)}</small></span>`};
+const dleft=d=>Math.round((Date.parse(d)-Date.parse(today()))/864e5);
+const cols=()=>[['s',L('Script','સ્ક્રિપ્ટ'),escH,'l'],['p',L('Price','ભાવ'),(v,r)=>`<span class="lv"><b>${inr(v)}</b>${r.ch==null?'':`<small>${sgn(r.ch)}%</small>`}</span>`],
+  ['s2','S2',cell('s2')],['s1','S1',cell('s1'),'',L('Nearest level below the price','ભાવની નીચે સૌથી નજીકનું લેવલ')],['r1','R1',cell('r1'),'',L('Nearest level above the price','ભાવની ઉપર સૌથી નજીકનું લેવલ')],['r2','R2',cell('r2')],
+  ['over',L('1x1 angle','1x1 એંગલ'),(v,r)=>`<span class="lv"><b class="${v?'up':'down'}">${v?L('Above','ઉપર'):L('Below','નીચે')}</b><small class="mute">${inr(r.line)}</small></span>`,'',L('Is the price above or below the 1x1 line of the newest big top or bottom? In our test this did not tell where price goes next.','ભાવ સૌથી નવા મોટા ટોપ કે બોટમની 1x1 લાઇનની ઉપર છે કે નીચે? ટેસ્ટમાં આનાથી આગળની દિશા ખબર પડી નહોતી.')],
+  ['nd',L('Next Gann date','આગલી ગાન તારીખ'),(v,r)=>v?`<span class="lv"><b>${dmy(v)}</b><small class="mute">${dleft(v)<=0?L('today','આજે'):dleft(v)===1?L('tomorrow','કાલે'):L(dleft(v)+' days',dleft(v)+' દિવસ')}</small></span>`:'–']];
+const filt=()=>{const q=$('q').value.trim().toUpperCase();return rows.filter(r=>q?r.s.includes(q):st.sh==='near'?r.near<=NEARP:st.sh==='date'?r.nd&&dleft(r.nd)<=SOON:true)};
+function draw(){if(!G)return;localStorage.gann=JSON.stringify(st);rows=calc();
+  document.querySelectorAll('#mt button').forEach(b=>b.classList.toggle('on',st.mt.includes(b.dataset.v)));
+  for(const k of ['mn','sh'])$(k).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(st[k])));
+  const n=rows.filter(r=>r.near<=NEARP).length,d=rows.filter(r=>r.nd&&dleft(r.nd)<=SOON).length;
+  $('sum').innerHTML=L(`<b>${n}</b> of ${rows.length} scripts are within ${NEARP}% of a level. <b>${d}</b> have a Gann date in the next ${SOON} days.`,`${rows.length} માંથી <b>${n}</b> સ્ક્રિપ્ટ લેવલથી ${NEARP}% ની અંદર છે. <b>${d}</b> સ્ક્રિપ્ટમાં આગલા ${SOON} દિવસમાં ગાન તારીખ છે.`);
+  if(tb)tb.set(filt());else tb=table($('t'),cols(),filt(),{sort:'s',click:open});
+  $('upd').textContent=L('Levels from the close of ','લેવલ: ')+dmy(G.asof)+L('',' ના બંધ ભાવ પરથી')+(Q&&Q.t&&Q.t.slice(0,10)>=G.asof?L(' · Price ',' · ભાવ ')+dmy(Q.t)+' '+Q.t.slice(11,16):'');
+  if(cur)open(cur)}
+$('mt').innerHTML=Object.entries(M).map(([k,n])=>`<button data-v="${k}">${n}</button>`).join('');
+$('mt').onclick=e=>{const v=e.target.dataset.v;if(!v)return;const s=st.mt.includes(v)?st.mt.replace(v,''):st.mt+v;if(s){st.mt=s;draw()}};
+$('mn').innerHTML=[[1,L('any','ગમે તે')],[2,L('2+ methods','2+ મેથડ')],[3,L('3+ methods','3+ મેથડ')]].map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('');
+$('mn').onclick=e=>{if(e.target.dataset.v){st.mn=+e.target.dataset.v;draw()}};
+$('sh').innerHTML=[['all',L('All scripts','બધી સ્ક્રિપ્ટ')],['near',L(`Within ${NEARP}% of a level`,`લેવલથી ${NEARP}% ની અંદર`)],['date',L(`Gann date in ${SOON} days`,`${SOON} દિવસમાં ગાન તારીખ`)]].map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('');
+$('sh').onclick=e=>{if(e.target.dataset.v){st.sh=e.target.dataset.v;draw()}};
+$('q').oninput=()=>tb&&tb.set(filt());
+// numbers: tools/backtest_gann.py, NSE daily prices 2011-2026, the same levels as on this page
+$('foot').innerHTML=L('<b>Our test:</b> in 2025-26 price turned back at these levels 50.6% of the time, and at random levels 50.4%. 2011-2024 was the same. No method was better, also not when several gave the same level. So use them to mark places on the chart, not as a buy or sell signal. The levels are made new every evening. Yellow = the price is within 0.25% of the level. Dots = how many methods give that level. Not advice.',
+  '<b>અમારો ટેસ્ટ:</b> 2025-26 માં ભાવ આ લેવલ પરથી 50.6% વાર પાછો ફર્યો, અને રેન્ડમ લેવલ પરથી 50.4% વાર. 2011-2024 માં પણ એવું જ. કોઈ મેથડ વધારે સારી નહોતી, ઘણી મેથડ એક જ લેવલ આપે ત્યારે પણ નહીં. એટલે ચાર્ટ પર જગ્યા નક્કી કરવા વાપરો, ખરીદ-વેચાણના સિગ્નલ તરીકે નહીં. લેવલ રોજ સાંજે નવા બને છે. પીળું = ભાવ લેવલથી 0.25% ની અંદર. ટપકાં = કેટલી મેથડ એ લેવલ આપે છે. સલાહ નથી.');
+
+// ---- one script
+function open(s){const g=G.q[s];if(!g)return;const was=$('pop').classList.contains('open');cur=s;$('pop').classList.add('open');document.body.style.overflow='hidden';
+  const {p,live}=price(s,g),z=zones(g);$('pt').textContent=s+' · '+inr(p);
+  $('pi').innerHTML=['T','B'].filter(k=>g.p[k]).map(k=>`${k==='T'?L('Last big top','છેલ્લું મોટું ટોપ'):L('Last big bottom','છેલ્લું મોટું બોટમ')}: <b>${inr(g.p[k][1])}</b> (${dmy(g.p[k][0])})`).join(' · ');
+  const up=z.filter(x=>x[0]>p).slice(0,6),dn=z.filter(x=>x[0]<=p).reverse().slice(0,6);
+  $('lt').innerHTML=`<thead><tr><th>${L('Level','લેવલ')}</th><th>${L('From price','ભાવથી')}</th><th class="l">${L('Why','કારણ')}</th></tr></thead><tbody>`+
+    [...up.map((x,i)=>['R'+(i+1),x,'down']).reverse(),null,...dn.map((x,i)=>['S'+(i+1),x,'up'])].map(r=>r?`<tr><td class="n"><span class="${r[2]}">${r[0]}</span> &nbsp;${inr(r[1][0])}</td><td class="n">${pct(r[1][0],p)}</td><td class="l"><span class="dt">${'●'.repeat(r[1][1])}</span>${r[1][2].map(x=>escH(why(x,r[1][0],g))).join('<br>')}</td></tr>`
+      :`<tr class="now"><td class="n">${inr(p)}</td><td></td><td class="l">${live?L('Price now','હાલનો ભાવ'):L('Closing price','બંધ ભાવ')}</td></tr>`).join('')+'</tbody>';
+  const T=today(),D=g.d.filter(d=>d[1]>=T);
+  $('dt').innerHTML=D.length?`<thead><tr><th>${L('Date','તારીખ')}</th><th class="l">${L('Days counted','દિવસની ગણતરી')}</th></tr></thead><tbody>`+D.map(([d,t,v])=>`<tr><td class="n">${dmy(d)}${t!==d?`<div class="sub">${L('Market shut, next day ','બજાર બંધ, પછીનો દિવસ ')}${dmy(t)}</div>`:''}</td><td class="l">${v.map(([n,w,f])=>L(`${n} days from the ${w==='T'?'big top':w==='B'?'big bottom':who(w)} of ${dmy(f)}`,`${dmy(f)} ના ${w==='T'?'મોટા ટોપ':w==='B'?'મોટા બોટમ':who(w)}થી ${n} દિવસ`)).join('<br>')}</td></tr>`).join('')+'</tbody>'
+    :`<tbody><tr><td class="l">${L('No Gann date in the next 45 days.','આગલા 45 દિવસમાં ગાન તારીખ નથી.')}</td></tr></tbody>`;
+  if(!was){$('pop').scrollTop=0;$('ch').innerHTML='';$('pclose').focus({preventScroll:true})}
+  getJSON('data/px/'+safe(s)+'.json').then(d=>{if(cur===s)chart(d.d.filter(r=>r[4]),g,p,up.slice(0,4),dn.slice(0,4))}).catch(()=>{if(cur===s)$('ch').innerHTML=`<text x="10" y="24" fill="var(--mute)" font-size="13">${L('No chart data','ચાર્ટનો ડેટા નથી')}</text>`})}
+function chart(all,g,p,up,dn){const svg=$('ch'),W=svg.clientWidth||900,H=svg.clientHeight||380,PR=74,T=10,B=22,N=W<600?70:130,k=all.slice(-N),n0=all.length-k.length;
+  const lv=[...up,...dn].map(x=>x[0]),ln=[];
+  for(const w of ['T','B']){const q=g.p[w];if(!q||!st.mt.includes('A'))continue;const i=all.findIndex(r=>r[0]>=q[0]);if(i<0)continue;const f=j=>q[1]+(w==='B'?1:-1)*(j-i)*.1*q[2];ln.push([w,i,f])}
+  const lo=Math.min(...k.map(r=>r[3]||r[4]),...lv,p),hi=Math.max(...k.map(r=>r[2]||r[4]),...lv,p),pad=(hi-lo)*.03||1;
+  const y=v=>T+(H-T-B)*(1-(v-lo+pad)/(hi-lo+2*pad)),bw=(W-PR)/(k.length+2),x=i=>(i-n0+.5)*bw;
+  let o=`<defs><clipPath id="cp"><rect x="0" y="${T}" width="${W-PR}" height="${H-T-B}"/></clipPath></defs>`,seen='';
+  k.forEach((r,i)=>{const m=r[0].slice(0,7);if(m!==seen){if(seen&&i*bw<W-PR-30)o+=`<line x1="${i*bw}" x2="${i*bw}" y1="${T}" y2="${H-B}" stroke="var(--line)"/><text x="${i*bw+3}" y="${H-7}" font-size="11" fill="var(--mute)">${m.slice(5)}-${m.slice(2,4)}</text>`;seen=m}});
+  o+='<g clip-path="url(#cp)">';
+  k.forEach((r,i)=>{const c=r[4]>=(r[1]||r[4])?'var(--up)':'var(--down)',X=(i+.5)*bw,a=y(Math.max(r[1]||r[4],r[4])),b=y(Math.min(r[1]||r[4],r[4]));
+    o+=`<line x1="${X}" x2="${X}" y1="${y(r[2]||r[4])}" y2="${y(r[3]||r[4])}" stroke="${c}"/><rect x="${X-bw*.33}" y="${a}" width="${bw*.66}" height="${Math.max(1,b-a)}" fill="${c}"><title>${dmy(r[0])}  O ${r[1]}  H ${r[2]}  L ${r[3]}  C ${r[4]}</title></rect>`});
+  for(const [,i,f] of ln){const a=Math.max(i,n0),b=all.length+1;o+=`<line x1="${x(a)}" y1="${y(f(a))}" x2="${x(b)}" y2="${y(f(b))}" stroke="var(--acc)" stroke-width="1.6" stroke-dasharray="7 4"/>`}
+  o+='</g>';
+  // labels at the right edge are pushed apart so that close levels stay readable
+  const lab=[...up.map((z,i)=>['R'+(i+1),z[0],'var(--down)']),...dn.map((z,i)=>['S'+(i+1),z[0],'var(--up)']),['',p,'var(--ink)']].sort((a,b)=>b[1]-a[1]);let last=-99;const Y=lab.map(l=>last=Math.max(y(l[1]),last+13));
+  let end=H-B;for(let i=Y.length-1;i>=0;i--){Y[i]=Math.min(Y[i],end);end=Y[i]-13}
+  lab.forEach((l,i)=>{const v=y(l[1]);o+=`<line x1="0" x2="${W-PR}" y1="${v}" y2="${v}" stroke="${l[2]}" stroke-width="${l[0]?1.2:1}" ${l[0]?'':'stroke-dasharray="2 3"'} opacity=".8"/><line x1="${W-PR}" x2="${W-PR+6}" y1="${v}" y2="${Y[i]}" stroke="${l[2]}" opacity=".8"/><text x="${W-PR+8}" y="${Y[i]+4}" font-size="11" font-weight="700" fill="${l[2]}">${l[0]} ${l[1]>=1000?(+l[1]).toFixed(0):(+l[1]).toFixed(1)}</text>`});
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=o;
+  $('key').innerHTML=`<span><i style="--k:var(--down)"></i>${L('Resistance','રેઝિસ્ટન્સ')}</span><span><i style="--k:var(--up)"></i>${L('Support','સપોર્ટ')}</span>`+(ln.length?`<span><i style="--k:var(--acc);border-top-style:dashed"></i>${L('1x1 angle from the big top / bottom','મોટા ટોપ / બોટમથી 1x1 એંગલ')}</span>`:'')}
+function closePop(){$('pop').classList.remove('open');document.body.style.overflow='';cur=null}
+$('pclose').onclick=closePop;$('pop').onclick=e=>{if(e.target===$('pop'))closePop()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur){e.preventDefault();e.stopImmediatePropagation();closePop()}},true);
+$('dl').onclick=()=>{if(!G)return;const v=(r,k)=>r['_'+k]?f(r['_'+k][0]):'';saveCSV('gann_levels.csv',[[L('Script','સ્ક્રિપ્ટ'),L('Price','ભાવ'),'S2','S1','R1','R2','1x1',L('Next Gann date','આગલી ગાન તારીખ')]].concat(filt().map(r=>[r.s,f(r.p),v(r,'s2'),v(r,'s1'),v(r,'r1'),v(r,'r2'),f(r.line),dmy(r.nd)])))};
+
+// ---- load
+const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
+  const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
+const live=()=>netText('data/live_q.json').then(x=>{Q=JSON.parse(x);draw()}).catch(()=>{});
+(async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
+  try{G=JSON.parse(await (await file('time_cycle.json')).text()).gann||null}
+  catch(e){if(SB&&ACCESS&&ACCESS.plan!=='admin'){say(L('You do not have the right to see W.D. Gann Levels. Please ask the admin.','તમને W.D. ગાન લેવલ જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'));return}}
+  if(!G){say(L('No data yet. Run "Build Time Cycle" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build Time Cycle" રન કરો.'));return}
+  $('all').style.display='grid';draw();live();
+  setInterval(()=>{if(document.hidden)return;const t=new Date(Date.now()+330*6e4),m=t.getUTCHours()*60+t.getUTCMinutes(),d=t.getUTCDay();if(d>0&&d<6&&m>=550&&m<=940)live()},6e4)})();
+</script></body></html>

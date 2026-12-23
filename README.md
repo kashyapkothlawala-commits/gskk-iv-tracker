@@ -117,6 +117,11 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - `data/price_breaks.csv`: split, bonus, demerger, rights ni ex-date, jethi e divas no khoto ghatado na ganay. Navi tarikh daily run NSE mathi umere chhe.
 - **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 11 Run karo, pachhi Admin page par "Time Cycle" tick karo.
 
+## W.D. Gann Levels (`gann.html`: admin + "Time Cycle" adhikar vala member)
+- Darek script na aagla trading divas na level: Square of 9, top-bottom range na bhag, Gann angle (1x1, 1x2, 2x1), juna top / bottom. Aagla 45 divas ni Gann tarikh pan. Niyam: `collector/build_gann.py`.
+- **Test (2011-2026, `tools/backtest_gann.py`)**: bhav aa level par random level jetli j vaar atkyo (2025-26: 50.6% same 50.4%). Etle level fakt jova mate chhe, buy / sell signal nathi.
+- Data `time_cycle.json` ma `gann` naam thi jay chhe (e j adhikar, navu SQL setup nathi). Roj daily run ma bane chhe. Turant: *Actions → Build Time Cycle → Run workflow*.
+
 ## AI assistant (`ask.html`, "Ask AI")
 - Member Gujarati, Hindi ke English ma sawal puchhe; Claude AI website na saved data mathi shodhi ne jawab aape. Data na hoy to "nathi" kahe. Kharid-vechan ni salah aapto nathi.
 - **Free bhag (AI vagar, setup vagar)**: "aa tool su batave chhe", "IVP etle su" jeva sawal no jawab `docs/asktool.js` browser ma j aape chhe (Gujarati, Roman Gujarati, Hindi, English). Page ni vigat `docs/guide.js` mathi aave chhe, je Learn page pan vapre chhe. Navu page banavo to `guide.js` ma entry umero; biji bolchal na naam ane tunko jawab `asktool.js` na `P` ma, shabd `W` ma. Menu ma chhupayelu private page (jem ke Strategy Calls) samjavatu nathi.
