@@ -16,12 +16,17 @@
   .kpis div>span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
   .sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin:0 4px 0 10px}
   #ks button{min-width:66px}
+  .verd{display:flex;gap:12px;align-items:center}
+  .verd i{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:800;color:#fff;flex:none}
+  .ratio i{display:block;height:100%}
+  .ratio{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:6px;background:var(--line)}
   .read{font-size:13px;margin-top:10px;padding:8px 10px;border-left:3px solid var(--acc);background:var(--soft);border-radius:0 8px 8px 0}
 </style></head>
 <body>
 <header><div><h1 data-en="OI Analysis">OI એનાલિસિસ</h1><div class="sub" id="upd"></div></div>
 <div class="tools"><input id="q" list="syms" placeholder="સ્ક્રિપ્ટ પસંદ કરો…" data-en-ph="Pick a script…" autocomplete="off"><datalist id="syms"></datalist></div></header>
 <main>
+<section class="card box" id="sum"></section>
 <div class="tabs card" id="tabs" style="padding:8px 12px"></div>
 <div class="lay">
 <section class="card box ctl">
@@ -99,7 +104,7 @@ function draw(){if(!cur)return;
   $('wd').parentNode.style.display=st.tab==='fut'?'none':'';
   if(st.tab==='multi'||st.tab==='opt'){$('ksT').textContent=st.tab==='multi'?L('Strikes (pick several)','સ્ટ્રાઇક (એક થી વધુ પસંદ કરો)'):L('Strike','સ્ટ્રાઇક');
     $('ks').innerHTML=strikes().map(k=>`<button data-k="${k}" class="${(st.tab==='multi'?st.ks.has(k):st.k1===k)?'on':''}">${f(k)}</button>`).join('')}
-  $('rd').style.display='none';
+  $('rd').style.display='none';drawSum();
   ({chg:drawChg,oi:drawOI,multi:drawMulti,opt:drawOpt,fut:drawFut})[st.tab]()}
 const kp=a=>$('kp').innerHTML=a.map(([x,y])=>`<div><span>${x}</span><b>${y}</b></div>`).join('');
 const sw=(c,t)=>`<span class="sw" style="background:${c}"></span>${t}`;
@@ -144,6 +149,24 @@ function drawFut(){const oi=H.map(h=>h[3]),px=H.map(h=>h[2]);
   $('lg').innerHTML=sw(css('--acc'),L('Futures OI','ફ્યુચર OI'))+sw('#e8833a',L('Futures price (right)','ફ્યુચર ભાવ (જમણે)'));
   const fo=oi.find(v=>v!=null),fp=px.find(v=>v!=null),o=OI[cur.s]||{};
   kp([[L('Futures OI','ફ્યુચર OI'),big(oi.at(-1))],[L('OI change (5 days)','OI ફેરફાર (5 દિવસ)'),fo?sgn(Math.round((oi.at(-1)/fo-1)*1000)/10)+'%':'-'],[L('Price change (5 days)','ભાવ ફેરફાર (5 દિવસ)'),fp?sgn(Math.round((px.at(-1)/fp-1)*1000)/10)+'%':'-'],[L('Today','આજે'),o.bu?({LB:L('Long buildup','લોંગ બિલ્ડઅપ'),SB:L('Short buildup','શોર્ટ બિલ્ડઅપ'),SC:L('Short covering','શોર્ટ કવરિંગ'),LU:L('Long unwinding','લોંગ અનવાઇન્ડિંગ')})[o.bu]:'-']])}
+// writer summary (today): call wall, put wall, PCR zone and which side is writing, on the chosen strike range
+function drawSum(){const ks=strikes(),B=H.at(-1),day=B[0].slice(0,10),prev=H.filter(h=>h[0].slice(0,10)<day).at(-1),A=prev||H.find(h=>h[0].slice(0,10)===day);
+  const g=(h,k,j)=>(h[4][k]||[])[j],sum=(h,j)=>ks.reduce((a,k)=>a+(g(h,k,j)||0),0);
+  const ce=sum(B,0),pe=sum(B,1),pcr=ce?pe/ce:null,wall=j=>ks.reduce((a,k)=>(g(B,k,j)||0)>(g(B,a,j)||0)?k:a,ks[0]);
+  const cw=ks.reduce((a,k)=>a+Math.max(0,(g(B,k,0)||0)-(g(A,k,0)||0)),0),pw=ks.reduce((a,k)=>a+Math.max(0,(g(B,k,1)||0)-(g(A,k,1)||0)),0);
+  const same=A===B,score=same||cw+pw===0?0:(pw-cw)/(pw+cw);
+  const v=same?['–',L('Not enough snapshots yet','હજુ પૂરતા સ્નેપશોટ નથી'),L('The writing reading starts after the next snapshot.','આગલા સ્નેપશોટ પછી રાઇટિંગ વાંચન શરૂ થશે.'),'var(--mute)']:
+    score>.25?['P',L('Put writing stronger: support building','પુટ રાઇટિંગ વધુ: સપોર્ટ બને છે'),L('More puts than calls were written '+(prev?'since yesterday':'today')+'.','કોલ કરતાં વધુ પુટ લખાયા '+(prev?'ગઈકાલથી':'આજે')+'.'),'var(--up)']:
+    score<-.25?['C',L('Call writing stronger: resistance building','કોલ રાઇટિંગ વધુ: રેઝિસ્ટન્સ બને છે'),L('More calls than puts were written '+(prev?'since yesterday':'today')+'.','પુટ કરતાં વધુ કોલ લખાયા '+(prev?'ગઈકાલથી':'આજે')+'.'),'var(--down)']:
+    ['N',L('Mixed writing: neutral','મિશ્ર રાઇટિંગ: ન્યુટ્રલ'),L('Call and put writing are about equal; wait for one side to lead.','કોલ અને પુટ રાઇટિંગ લગભગ સરખા; એક બાજુ આગળ આવે તેની રાહ જુઓ.'),'var(--warn)'];
+  const zone=pcr==null?'':pcr>1.3?L('put heavy','પુટ વધુ'):pcr<.7?L('call heavy','કોલ વધુ'):L('neutral zone','ન્યુટ્રલ ઝોન');
+  const pp=ce+pe?Math.round(pe/(ce+pe)*100):50,t=(a,b,c)=>`<div><span>${a}</span><b>${b}</b>${c?`<small class="sub" style="display:block">${c}</small>`:''}</div>`;
+  $('sum').innerHTML=`<div class="row"><div class="verd"><i style="background:${v[3]}">${v[0]}</i><div><b>${v[1]}</b><div class="sub">${v[2]}</div></div></div>
+    <div class="sub" style="text-align:right">${L('Price','ભાવ')} <b style="font-size:16px;color:var(--ink)">${f(B[1])}</b><br>${L('Writer score','રાઇટર સ્કોર')} ${sgn(Math.round(score*100)/100)}</div></div>
+    <div class="kpis" style="margin-top:10px">${t('PCR',pcr?pcr.toFixed(2):'-',zone)}${t(L('Call wall (most CE OI)','કોલ વોલ (સૌથી વધુ CE OI)'),f(wall(0)),big(g(B,wall(0),0))+' OI')}${t(L('Put wall (most PE OI)','પુટ વોલ (સૌથી વધુ PE OI)'),f(wall(1)),big(g(B,wall(1),1))+' OI')}
+      ${t(L('CE writing','CE રાઇટિંગ'),'<span class="down">'+big(cw)+'</span>',L('resistance building','રેઝિસ્ટન્સ બને છે'))}${t(L('PE writing','PE રાઇટિંગ'),'<span class="up">'+big(pw)+'</span>',L('support building','સપોર્ટ બને છે'))}${t(L('Total OI','કુલ OI'),big(ce+pe),ks.length+L(' strikes',' સ્ટ્રાઇક'))}</div>
+    <div class="row sub" style="margin-top:8px"><span>PE ${pp}%</span><span>${L('Put vs call OI','પુટ સામે કોલ OI')}</span><span>CE ${100-pp}%</span></div>
+    <div class="ratio"><i style="width:${pp}%;background:var(--up)"></i><i style="width:${100-pp}%;background:var(--down)"></i></div>`}
 // grouped bars per strike: a = put (green), b = call (red); a0/b0 = faded earlier value
 function bars(rows,sp,signed){const svg=$('chart'),W=svg.clientWidth||800,Hh=340,PL=56,PR=10,T=14,B=44;
   const vals=rows.flatMap(r=>[r.a,r.b,r.a0,r.b0]).filter(v=>v!=null);
