@@ -14,8 +14,8 @@ Dates: calendar days since the big tops / bottoms (cycles.py), and two or more c
 Tested by tools/backtest_gann.py with this same code: price turned at these zones as often as at levels moved at random
 (TEST below). They are for looking, not a signal.
 
-The result goes into time_cycle.json of the private bucket 'owner' (key "gann"), which the admin and the members with the
-"Time Cycle" right can already read, so this page needs no new storage rule. build_timecycle.py keeps the key.
+The result goes into gann.json of the private bucket 'owner': the admin, and the members with the "W.D. Gann" tick
+(supabase/setup.sql part 11).
 """
 import datetime as dt, json, os, sys
 
@@ -188,7 +188,7 @@ def build(px, breaks, off=()):
 
 
 def main():
-    from build_timecycle import META, load_breaks
+    from build_timecycle import load_breaks
     from paper_calls import storage
     from strategy_calls import FIXED, holidays
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30)))
@@ -203,13 +203,8 @@ def main():
     if not b:
         print('gann: no Supabase secrets, skipped')
         return
-    if not any(f['name'] == META for f in b.list()):
-        print('gann: no Time Cycle file yet, skipped')
-        return
-    meta = json.loads(b.download(META))
-    meta['gann'] = g
-    blob = json.dumps(meta, separators=(',', ':')).encode()
-    b.upload(META, blob, {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
+    blob = json.dumps(g, separators=(',', ':')).encode()
+    b.upload('gann.json', blob, {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
     print('gann: %d scripts, %s, %d KB' % (len(g['q']), g['asof'], len(blob) // 1024))
 
 

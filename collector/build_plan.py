@@ -1,6 +1,6 @@
 """Today's plan -> plan.json in the private bucket 'owner' (page plan.html): one simple answer a day from data the site has.
 
-Only the admin and the members with the "Today's Plan" tick can read it (supabase/setup.sql part 12), so it is never left
+Only the admin and the members with the "Today's Plan" tick can read it (supabase/setup.sql part 11), so it is never left
 in docs/data, which every member can read. Without Supabase secrets it is written there (local use).
 
   mood    are options dear or cheap for the way stocks really move? The middle value over all quiet stocks of
