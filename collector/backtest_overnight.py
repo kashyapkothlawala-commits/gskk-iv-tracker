@@ -186,7 +186,7 @@ def panel():
         rd = [x for x, _ in res.get(s, [])]
         rn = np.array([(pos.get(rd[k].isoformat(), 10 ** 6) if (k := bisect.bisect_left(rd, x)) < len(rd) else 10 ** 6) - pos.get(x.isoformat(), 0) for x in dd])
         since = np.array([(x - rd[k - 1]).days if (k := bisect.bisect_left(rd, x)) else 999 for x in dd])
-        out = {'d': np.array(d), 'left': dl, 'real': real, 'iv': e, 'res': rn, 'since': since}
+        out = {'d': np.array(d), 'left': dl, 'real': real, 'real1': np.append(real[1:], False), 'iv': e, 'res': rn, 'since': since}
         p0 = straddle(c, c, n0, e)
         prem = lambda p, sp: P.COST_PREM * p + 2 * P.COST_SPOT * sp
         ok1 = np.append(np.abs(c[1:] / c[:-1] - 1) < 0.3, False)
@@ -236,6 +236,17 @@ def stat(D, m, k):
     return ' | '.join(o)
 
 
+def best(D, m, top):
+    """the `top` cheapest scripts of each day among m"""
+    i = np.where(m)[0]
+    i = i[np.lexsort((D['r'][i], D['d'][i]))]
+    d = D['d'][i]
+    first = np.searchsorted(d, d)
+    out = np.zeros(len(m), bool)
+    out[i[np.arange(len(i)) - first < top]] = True
+    return out
+
+
 def rate(D, m, k):
     return ' | '.join('%5.1f%%' % (100 * D[k][q].mean()) if (q := m & (D['d'] >= a) & (D['d'] < b)).sum() > 20 else '   -  ' for a, b in PERIODS)
 
@@ -270,19 +281,27 @@ def main():
     fac = {'alone': quiet, 'cycle any z2': np.maximum.reduce([D['z1'], D['z3'], D['zl'], D['zy']]) >= 2, 'cycle any z3': sets['cycle: any z3'], 'gann 90 / cluster / any': D['g90'] | D['clu'] | D['gall'],
            'confirmation': D['conf'], 'gann + confirmation': D['conf'] & (D['on_g90'] | D['on_clu'] | D['on_gall']), 'moved 1.5x': D['today'] >= 1.5, 'IV down 8%': D['ivup'] <= -8, 'result in 4-10 days': (D['res'] > 3) & (D['res'] <= 10)}
     days = {'left 1,3,4': week & (D['left'] != 2), 'left 1': D['left'] == 1, 'left 2': D['left'] == 2, 'left 3': D['left'] == 3, 'left 4': D['left'] == 4, 'left 3-4 real': (D['left'] >= 3) & week & D['real'], 'left 5-7': (D['left'] >= 5) & (D['left'] <= 7)}
-    for key in ('r', 'r2'):
-        for lim in (1.1, 1.0, .9, .8, .7):
-            for lab, dm in days.items():
-                for k in ('o1', 'c1', 'c2', 'c3'):
-                    print('%s <= %.1f %-14s %s' % (key, lim, lab, k), stat(D, quiet & dm & (D[key] <= lim), k))
+    both = D['real'] & D['real1']
+    for lim in (9, 1.0, .9, .8):
+        for lab, dm in {'left 4': D['left'] == 4, 'left 3': D['left'] == 3, 'left 2': D['left'] == 2, 'left 3-4': week & (D['left'] >= 3)}.items():
+            print('buy and sell price real: r <= %.1f %-9s c1' % (lim, lab), stat(D, quiet & dm & both & (D['r'] <= lim), 'c1'))
+            print('                         r2 <= %.1f %-8s c1' % (lim, lab), stat(D, quiet & dm & both & (D['r2'] <= lim), 'c1'))
+    for lab, dm in {'left 4': D['left'] == 4, 'left 3-4': week & (D['left'] >= 3), 'left 1': D['left'] == 1}.items():
+        for lim in (1.0, .9):
+            for cut in (-5, -8, -15):
+                print('%-9s r <= %.1f, IV %d%% c1   ' % (lab, lim, cut), stat(D, quiet & dm & (D['r'] <= lim) & (D['ivup'] <= cut), 'c1'))
+    print('\n== at most 2 a day, cheapest first')
+    for name, m, k in (('left 4, r <= 0.9', (D['left'] == 4) & (D['r'] <= .9), 'c1'), ('left 4, r <= 1.0', (D['left'] == 4) & (D['r'] <= 1), 'c1'), ('left 4, r <= 1.0, IV -8', (D['left'] == 4) & (D['r'] <= 1) & (D['ivup'] <= -8), 'c1'),
+                       ('left 3-4, r <= 1.0, IV -8', week & (D['left'] >= 3) & (D['r'] <= 1) & (D['ivup'] <= -8), 'c1'), ('left 1, r <= 0.9', (D['left'] == 1) & (D['r'] <= .9), 'c1'), ('left 1, r <= 1.0', (D['left'] == 1) & (D['r'] <= 1), 'c1'),
+                       ('cycle z2, r <= 1, expiry week', fac['cycle any z2'] & week & (D['left'] != 2) & (D['r'] <= 1), 'c1'), ('cycle z2, r <= 1, other', fac['cycle any z2'] & ~week & (D['r'] <= 1), 'c1'),
+                       ('gann+conf, r <= 1, expiry week', fac['gann + confirmation'] & week & (D['left'] != 2) & (D['r'] <= 1), 'c1'), ('gann+conf, r <= 1, other', fac['gann + confirmation'] & ~week & (D['r'] <= 1), 'c2')):
+        for top in (2, 5):
+            print('%-32s top %d %s' % (name, top, k), stat(D, best(D, quiet & m, top), k))
+    print('\n== other days (5+ left), cheap options with the other factors')
     for lim in (1.0, .9, .8):
         for name, m in fac.items():
-            for lab in ('left 1,3,4', 'left 3-4 real'):
-                print('r2 <= %.1f %-24s %-14s c1' % (lim, name, lab), stat(D, quiet & days[lab] & (D['r2'] <= lim) & m, 'c1'))
-    for x in (0, 1):
-        for lab, dm in days.items():
-            for k in ('o1', 'c1'):
-                print('result in %d days %-14s %s' % (x, lab, k), stat(D, dm & (D['res'] == x), k), '| real', stat(D, dm & (D['res'] == x) & D['real'], k)[-45:])
+            for k in ('c1', 'c2', 'c3'):
+                print('r <= %.1f %-24s %s' % (lim, name, k), stat(D, quiet & ~week & (D['r'] <= lim) & m, k))
     print('\n== result tonight or tomorrow')
     for lab, part in (('expiry week', week), ('other days', ~week)):
         for x in (0, 1):
