@@ -744,7 +744,8 @@ def main():
     if os.environ.get('EARLY_PUSH') and not DRY_RUN:
         early_push()
     # next-expiry IV (the 'nx' column), read after the main IV is already on the website
-    # far month: IV of the most traded strike near ATM, and its straddle (CE + PE) for the far-month JODI
+    # far month: ATM IV (nearest liquid strike when the ATM does not trade), and the most traded strike's
+    # straddle (CE + PE) for the far-month JODI
     far = {}
     for n, e in later:
         chain = api.greeks(n, e.strftime('%d%b%Y').upper())
@@ -769,7 +770,12 @@ def main():
         print('far month quotes failed, plain ATM IV saved:', repr(ex))
     fb, qnow = defaultdict(int), dt.datetime.now(IST)
     for n, (e, k, ivs, iv0) in far.items():
-        iv, used, flag = (pick_volume(ivs, k, n, e, opt_tok, fq, qnow)[:3]) if fq else (iv0, k, '')
+        # IV: the ATM strike when it trades properly, else the nearest well-traded strike (same rule as the
+        # current month). The most traded strike moves from day to day, and its IV differs from the ATM IV
+        # (skew), which made next-month IV jump between readings. The far-month JODI straddle keeps using
+        # the most traded strike.
+        iv, used, flag = (pick_liquid(ivs, k, n, e, opt_tok, fq, qnow)[:3]) if fq else (iv0, k, '')
+        sk = pick_volume(ivs, k, n, e, opt_tok, fq, qnow)[1] if fq else used
         if fq:
             iv, pnote = price_check(iv, n, e, used, quotes.get(spot_tok.get(n) or ''), opt_tok, fq, qnow)
             if pnote:
@@ -781,7 +787,7 @@ def main():
         if flag:
             fb[flag] += 1
             save(n, ts, [used, flag], 'nxq')
-        ce, pe = opt_tok.get((n, e, round(used, 2), 'CE')), opt_tok.get((n, e, round(used, 2), 'PE'))
+        ce, pe = opt_tok.get((n, e, round(sk, 2), 'CE')), opt_tok.get((n, e, round(sk, 2), 'PE'))
         sp = quotes.get(spot_tok.get(n) or '')
         try:
             st = float(fq[ce]['ltp']) + float(fq[pe]['ltp'])
@@ -789,7 +795,7 @@ def main():
                 save(n, ts, round(st, 2), 'stx')
         except (KeyError, TypeError, ValueError):
             pass
-    print('far month IV: %d scripts (ATM most traded %d, other strike most traded %d, not liquid %d, price IV used %d)' % (len(far), fb['A'], fb['F'], fb['L'], fb['P']))
+    print('far month IV: %d scripts (ATM %d, nearby strike %d, not liquid %d, price IV used %d)' % (len(far), fb['A'], fb['F'], fb['L'], fb['P']))
     print('next expiry IV done %.0f s after start' % (time.monotonic() - t0))
     if not DRY_RUN or os.environ.get('OI_DRY'):
         try:   # option chain OI + futures OI buildup; a failure here never stops the IV run
