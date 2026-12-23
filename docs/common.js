@@ -53,14 +53,11 @@ function applyLang(root=document){
     ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>'],
     ['fii',L('FII / DII Activity','FII / DII એક્ટિવિટી'),'<path d="M3 20h18M6 17v-6M10 17v-6M14 17v-6M18 17v-6M3 9l9-5 9 5z"/>']];
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',TOOLS.map(([p,n,ic])=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ic}</svg>${n}</a>`).join(''));
-  // Breakout Trap Check: same right as Time Cycle (its data is in the same private file), see rightLink
+  // Private pages (this one to W.D. Gann, and Today's Plan above): hidden until showPages finds the user's right to each
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl trp${page==='trapcheck'?' on':''}" href="trapcheck.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 9h18" stroke-dasharray="3 3"/><path d="M3 18l6-5 4-8 3 8 5 5"/></svg>${L('Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક')}</a>`);
-  // Strategy Calls: shown only to the admin and the members the admin allows (addUserBar); the calls are locked in the storage too
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl scl${page==='calls'?' on':''}" href="calls.html" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>${L('Strategy Calls','સ્ટ્રેટેજી કૉલ')}</a>`);
-  // Time Cycle: same as Strategy Calls, with its own tick on the Admin page (rightLink). Today's Plan (class pln, in the list above) works the same way
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tcy${page==='timecycle'?' on':''}" href="timecycle.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4M12 8v4l3 2"/></svg>${L('Time Cycle','ટાઇમ સાયકલ')}</a>`+
-    // W.D. Gann: same right as Time Cycle (its data is in the same file)
-    `<a class="nl tcy${page==='gann'?' on':''}" href="gann.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M4 20L20 4M4 20L12 4M4 20l16-8"/></svg>${L('W.D. Gann Levels','W.D. ગાન લેવલ')}</a>`);
+    `<a class="nl gan${page==='gann'?' on':''}" href="gann.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M4 20L20 4M4 20L12 4M4 20l16-8"/></svg>${L('W.D. Gann Levels','W.D. ગાન લેવલ')}</a>`);
   // Ask AI: shown to members only while the admin has it switched on (addUserBar); the server checks again on every question
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl aia${page==='ask'?' on':''}" href="ask.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M12 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>${L('Ask AI','AI ને પૂછો')}</a>`);
   // My Profile: account, subscription and login details of the logged-in user (just above Admin)
@@ -134,7 +131,7 @@ const dcKey=u=>new URL('/__data_cache__/'+u,location.origin).href;
 async function dcGet(u){try{if(!window.caches)return null;const r=await (await caches.open(DC.box)).match(dcKey(u));
   return r?{t:+r.headers.get('x-t')||0,s:r.headers.get('x-s')||'',text:await r.text()}:null}catch(e){return null}}
 function dcPut(u,text,s){try{if(window.caches)caches.open(DC.box).then(c=>c.put(dcKey(u),new Response(text,{headers:{'content-type':'application/json','x-t':String(Date.now()),'x-s':s||''}}))).catch(()=>{})}catch(e){}}
-function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});sessionStorage.removeItem('dstamp');sessionStorage.removeItem('tcyr');sessionStorage.removeItem('planr')}
+function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});sessionStorage.removeItem('dstamp');RIGHTS=null}
 // the data stamp: checked at most every 30 seconds, shared by all pages of the tab
 let _stamp=null;
 function stampNow(){if(_stamp&&_stamp.v!=null&&Date.now()-_stamp.t<30e3)return _stamp.v;
@@ -220,7 +217,7 @@ async function gate(){
       const ck='gacc_'+session.user.id,today=new Date().toISOString().slice(0,10);let a=null;
       try{const c=JSON.parse(localStorage[ck]||'null');if(c&&Date.now()-c.t<6*36e5&&c.a&&c.a.ok&&(!c.a.expires_on||c.a.expires_on>=today))a=c.a}catch(e){}
       if(a){const was=JSON.stringify(a);SB.rpc('my_access').then(({data,error})=>{if(error)return;const b=data&&data[0];
-          if(b&&b.ok){localStorage[ck]=JSON.stringify({t:Date.now(),a:b});if(JSON.stringify(b)!==was){ACCESS=b;CANDL=b.plan==='admin'||b.can_dl===true;dlUI();addUserBar(b)}}
+          if(b&&b.ok){localStorage[ck]=JSON.stringify({t:Date.now(),a:b});if(JSON.stringify(b)!==was){ACCESS=b;RIGHTS=null;CANDL=b.plan==='admin'||b.can_dl===true;dlUI();addUserBar(b)}}
           else{localStorage.removeItem(ck);location.reload()}}).catch(()=>{})}
       else{const {data}=await SB.rpc('my_access');a=data&&data[0];if(a&&a.ok)localStorage[ck]=JSON.stringify({t:Date.now(),a});else localStorage.removeItem(ck)}
       ACCESS=a;
@@ -275,16 +272,23 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   w.innerHTML='<a href="profile.html" title="'+L('My Profile','મારી પ્રોફાઇલ')+'" style="display:block;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;text-decoration:none">👤 '+a.email+'</a>'+a.plan.toUpperCase()+
     (a.expires_on?' · '+L('till ','')+dmy(a.expires_on)+L('',' સુધી')+(left!=null&&left<=5?' <b class="down">('+left+L(' days left',' દિવસ બાકી')+')</b>':''):'')+' · <a href="#" id="logout">'+L('Logout','લૉગઆઉટ')+'</a>';
   if(a.plan==='admin')document.querySelector('.side .adm').style.display='flex';
-  document.querySelector('.side .scl').style.display=a.plan==='admin'||a.can_calls===true?'flex':'none';
-  rightLink(a,'tcy','can_see_cycle','tcyr');rightLink(a,'trp','can_see_cycle','tcyr');rightLink(a,'pln','can_see_plan','planr');
+  pageRights(a).then(showPages);
   document.querySelector('.side .aia').style.display='flex';   // every member: words and tools are explained free (asktool.js); the AI itself has its own switch
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
-// Time Cycle and Today's Plan links: the admin, or a member the admin ticked (asked once per browser tab; no function yet =
-// part 11 / 12 of setup.sql not run). The storage rule protects the data; this only shows the link.
-function rightLink(a,cls,fn,key){const set=v=>{document.querySelectorAll('.side .'+cls).forEach(e=>e.style.display=v?'flex':'none');document.documentElement.classList.toggle('may-'+cls,v)};
-  if(a.plan==='admin')return set(true);if(sessionStorage[key])return set(sessionStorage[key]==='1');
-  SB.rpc(fn).then(({data,error})=>{if(!error)sessionStorage[key]=data===true?'1':'0';set(!error&&data===true)}).catch(()=>{})}
-if(!SB){document.querySelector('.side .pln').style.display='flex';document.documentElement.classList.add('may-pln')}
+// Private pages: each has its own tick on the Admin page and its own link class here. The storage rule (setup.sql part 11)
+// protects the data; this only shows the links. pageRights gives the keys of the pages this user may open.
+const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his'};
+let RIGHTS=null;
+function pageRights(a){return RIGHTS=RIGHTS||(async()=>{
+  if(a.plan==='admin')return [...Object.keys(PAGE_LINK),'history_xl'];
+  const {data,error}=await SB.rpc('my_pages');if(!error)return data||[];
+  if(error.code!=='PGRST202')throw error;                    // no answer: not the same as no right (RIGHTS stays null)
+  // part 11 not run yet: the older rights, each with its own function
+  const has=fn=>SB.rpc(fn).then(r=>!r.error&&r.data===true),[c,p]=await Promise.all([has('can_see_cycle'),has('can_see_plan')]);
+  return [a.can_calls===true&&'calls',c&&'cycle',p&&'plan'].filter(Boolean)})().catch(()=>{RIGHTS=null;return []})}
+function showPages(list){for(const [k,cls] of Object.entries(PAGE_LINK)){const v=list.includes(k);
+  document.querySelectorAll('.side .'+cls).forEach(e=>e.style.display=v?'flex':'none');document.documentElement.classList.toggle('may-'+cls,v)}}
+if(!SB)showPages(['plan']);
 // password reset link lands here: let the user set a new password
 if(SB)SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')RECOVERY=true});
 // "Set a new password" screen, opened from the reset email link

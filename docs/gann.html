@@ -47,8 +47,8 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
-// Levels and dates come from collector/build_gann.py, inside time_cycle.json of the private 'owner' bucket (same right as
-// Time Cycle). This page only picks the nearest ones around the live price.
+// Levels and dates come from collector/build_gann.py, in gann.json of the private 'owner' bucket (its own right
+// on the Admin page). This page only picks the nearest ones around the live price.
 let G=null,Q=null,rows=[],tb=null,cur=null;
 const M={S:L('Square of 9','સ્ક્વેર ઑફ 9'),R:L('Range parts','રેન્જના ભાગ'),A:L('Angles','એંગલ'),O:L('Old top / bottom','જૂના ટોપ / બોટમ')};
 const st=Object.assign({mt:'SRAO',mn:1,sh:'all'},JSON.parse(localStorage.gann||'{}'));
@@ -140,7 +140,7 @@ const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new E
   const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
 const live=()=>netText('data/live_q.json').then(x=>{Q=JSON.parse(x);draw()}).catch(()=>{});
 (async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
-  try{G=JSON.parse(await (await file('time_cycle.json')).text()).gann||null}
+  try{G=JSON.parse(await (await file('gann.json')).text())}
   catch(e){if(SB&&ACCESS&&ACCESS.plan!=='admin'){say(L('You do not have the right to see W.D. Gann Levels. Please ask the admin.','તમને W.D. ગાન લેવલ જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'));return}}
   if(!G){say(L('No data yet. Run "Build Time Cycle" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build Time Cycle" રન કરો.'));return}
   $('all').style.display='grid';draw();live();

@@ -23,17 +23,11 @@
     <input id="am" type="number" placeholder="રકમ ₹" data-en-ph="Amount ₹" style="width:110px">
     <input id="nt" placeholder="નોંધ (નામ, ફોન…)" data-en-ph="Note (name, phone…)" style="min-width:200px">
     <label class="sub" style="display:flex;gap:4px;align-items:center" title="ટિક કરો તો આ મેમ્બર CSV / Excel ડાઉનલોડ કરી શકે. ટિક ન હોય તો ફક્ત વેબસાઇટ પર જોઈ શકે." data-en-title="Tick to let this member download CSV / Excel. Untick = view on the website only."><input type="checkbox" id="cd"><span data-en="Can download">ડાઉનલોડ છૂટ</span></label>
-    <label class="sub" style="display:flex;gap:4px;align-items:center" title="ટિક કરો તો આ મેમ્બર સ્ટ્રેટેજી કૉલ પેજ જોઈ શકે. ટિક કાઢો એટલે તરત બંધ." data-en-title="Tick to let this member see the Strategy Calls page. Untick to stop it at once."><input type="checkbox" id="cc"><span data-en="Strategy Calls">સ્ટ્રેટેજી કૉલ</span></label>
-    <label class="sub" style="display:flex;gap:4px;align-items:center" title="ટિક કરો તો આ મેમ્બર ટાઇમ સાયકલ, W.D. ગાન લેવલ અને બ્રેકઆઉટ ટ્રેપ ચેક પેજ જોઈ શકે. ટિક કાઢો એટલે તરત બંધ." data-en-title="Tick to let this member see the Time Cycle, W.D. Gann Levels and Breakout Trap Check pages. Untick to stop it at once."><input type="checkbox" id="ct"><span data-en="Time Cycle + Gann + Trap">ટાઇમ સાયકલ + ગાન + ટ્રેપ</span></label>
-    <label class="sub" style="display:flex;gap:4px;align-items:center" title="ટિક કરો તો આ મેમ્બર આજનો પ્લાન પેજ જોઈ શકે. ટિક કાઢો એટલે તરત બંધ." data-en-title="Tick to let this member see the Today's Plan page. Untick to stop it at once."><input type="checkbox" id="cp"><span data-en="Today's Plan">આજનો પ્લાન</span></label>
     <button id="save" class="on" data-en="Save">સેવ</button><span id="msg" class="sub"></span><span id="mailBox"></span>
   </div>
-  <div class="note" id="ccSql" style="display:none;padding:8px 0 0"><b data-en="One-time setup for Strategy Calls rights:">સ્ટ્રેટેજી કૉલ ના અધિકાર માટે એક વારનું સેટઅપ:</b>
-    <button id="ccCopy" data-en="1. Copy the text">1. લખાણ કૉપી કરો</button> <a id="ccOpen" target="_blank" rel="noopener" data-en="2. Open Supabase SQL Editor, paste, press Run">2. Supabase SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a> · <span data-en="3. Refresh this page">3. આ પેજ રિફ્રેશ કરો</span></div>
-  <div class="note" id="ctSql" style="display:none;padding:8px 0 0"><b data-en="One-time setup for Time Cycle rights:">ટાઇમ સાયકલ ના અધિકાર માટે એક વારનું સેટઅપ:</b>
-    <button id="ctCopy" data-en="1. Copy the text">1. લખાણ કૉપી કરો</button> <a id="ctOpen" target="_blank" rel="noopener" data-en="2. Open Supabase SQL Editor, paste, press Run">2. Supabase SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a> · <span data-en="3. Refresh this page">3. આ પેજ રિફ્રેશ કરો</span></div>
-  <div class="note" id="cpSql" style="display:none;padding:8px 0 0"><b data-en="One-time setup for Today's Plan rights:">આજના પ્લાન ના અધિકાર માટે એક વારનું સેટઅપ:</b>
-    <button id="cpCopy" data-en="1. Copy the text">1. લખાણ કૉપી કરો</button> <a id="cpOpen" target="_blank" rel="noopener" data-en="2. Open Supabase SQL Editor, paste, press Run">2. Supabase SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a> · <span data-en="3. Refresh this page">3. આ પેજ રિફ્રેશ કરો</span></div>
+  <div class="f" style="margin-top:8px"><b class="sub" data-en="Private pages this member may open:">આ મેમ્બર કયા પ્રાઇવેટ પેજ ખોલી શકે:</b><span id="pg" class="f"></span></div>
+  <div class="note" id="pgSql" style="display:none;padding:8px 0 0"><b data-en="One-time setup for the private pages:">પ્રાઇવેટ પેજ માટે એક વારનું સેટઅપ:</b>
+    <button id="pgCopy" data-en="1. Copy the text">1. લખાણ કૉપી કરો</button> <a id="pgOpen" target="_blank" rel="noopener" data-en="2. Open Supabase SQL Editor, paste, press Run">2. Supabase SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a> · <span data-en="3. Refresh this page">3. આ પેજ રિફ્રેશ કરો</span></div>
   <div class="note" style="padding:8px 0 0" data-en="The member creates a &quot;New account&quot; on the website with this same email. Access starts as soon as you add the email here, and stops automatically at expiry.">મેમ્બર પોતે વેબસાઇટ પર આ જ ઈમેલથી "નવું એકાઉન્ટ" બનાવે. તમે અહીં ઈમેલ ઉમેરો એટલે તરત ઍક્સેસ મળશે. એક્સપાયરી પૂરી થાય એટલે ઍક્સેસ આપોઆપ બંધ.</div>
 </section>
 <section class="card box" id="aiBox">
@@ -70,10 +64,14 @@
 <script src="common.js"></script>
 <script>
 let rows=[];
-$('cpOpen').href=$('ctOpen').href=$('ccOpen').href='https://supabase.com/dashboard/project/'+((CFG.SUPABASE_URL||'').match(/\/\/([^.]+)/)||[])[1]+'/sql/new';
-$('ccCopy').onclick=async()=>{await navigator.clipboard.writeText(await (await fetch('setup-calls.sql?v='+Date.now())).text());$('ccCopy').textContent='✓ '+L('Copied','કૉપી થયું')};
-$('ctCopy').onclick=async()=>{const r=await fetch('setup-timecycle.sql?v='+Date.now());if(!r.ok)return;await navigator.clipboard.writeText(await r.text());$('ctCopy').textContent='✓ '+L('Copied','કૉપી થયું')};
-$('cpCopy').onclick=async()=>{const r=await fetch('setup-plan.sql?v='+Date.now());if(!r.ok)return;await navigator.clipboard.writeText(await r.text());$('cpCopy').textContent='✓ '+L('Copied','કૉપી થયું')};
+// private pages: members column, name. One tick opens one page only (supabase/setup.sql part 11)
+const PAGES=[['can_calls',L('Strategy Calls','સ્ટ્રેટેજી કૉલ')],['can_cycle',L('Time Cycle','ટાઇમ સાયકલ')],['can_gann',L('W.D. Gann Levels','W.D. ગાન લેવલ')],
+  ['can_trap',L('Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક')],['can_plan',L('Today\'s Plan','આજનો પ્લાન')]];
+$('pg').innerHTML=PAGES.map(([c,n])=>`<label class="sub" style="display:flex;gap:4px;align-items:center" title="${L('Tick = this member can open this page. Untick stops it at once.','ટિક = આ મેમ્બર આ પેજ ખોલી શકે. ટિક કાઢો એટલે તરત બંધ.')}"><input type="checkbox" id="${c}">${n}</label>`).join('');
+const noCol=()=>rows.length?PAGES.filter(([c])=>!(c in rows[0])):[];      // columns that the setup has not made yet
+$('pgOpen').href='https://supabase.com/dashboard/project/'+((CFG.SUPABASE_URL||'').match(/\/\/([^.]+)/)||[])[1]+'/sql/new';
+$('pgCopy').onclick=async()=>{try{const r=await fetch('setup-pages.sql?v='+Date.now());if(!r.ok)throw 0;await navigator.clipboard.writeText(await r.text());$('pgCopy').textContent='✓ '+L('Copied','કૉપી થયું')}
+  catch(e){$('pgCopy').textContent=L('Not copied, try again','કૉપી ન થયું, ફરી પ્રયત્ન કરો')}};
 const today=new Date().toISOString().slice(0,10);
 async function load(){await ready;
   if(!SB){$('upd').textContent=L('Supabase not connected yet (config.js)','Supabase હજુ જોડાયું નથી (config.js)');return}
@@ -83,6 +81,7 @@ async function load(){await ready;
   rows=data.map(r=>({...r,s:r.email,st:r.plan==='blocked'?'B':(r.expires_on&&r.expires_on<today?'E':'A')}));
   const act=rows.filter(r=>r.st==='A');
   $('upd').textContent=rows.length+L(' members · active ',' મેમ્બર્સ · ચાલુ ')+act.length+' (paid '+act.filter(r=>r.plan==='paid').length+', free '+act.filter(r=>r.plan==='free').length+')';
+  $('pgSql').style.display=noCol().length?'':'none';
   draw();loadSignups();loadHealth();loadAI()}
 async function loadHealth(){let j;
   try{j=await getJSON('data/health.json')}catch(e){$('hT').textContent=L('· not run yet: GitHub → Actions → Health check → Run workflow','· હજુ ચાલ્યો નથી: GitHub → Actions → Health check → Run workflow');return}
@@ -108,10 +107,10 @@ $('su').addEventListener('click',e=>{if(!e.target.classList.contains('give'))ret
   $('em').value=r.email;$('pl').value='free';$('nt').value=[r.name,r.mobile].filter(Boolean).join(' · ');scrollTo(0,0);$('ex').focus()});
 function draw(){const q=$('q').value.toLowerCase();
   table($('t'),[['email',L('Email','ઈમેલ'),null,'l'],['plan',L('Plan','પ્લાન'),v=>v.toUpperCase()],['st',L('Status','સ્થિતિ'),v=>v==='A'?'<span class="up">'+L('Active','ચાલુ')+'</span>':'<span class="down">'+(v==='B'?L('Blocked','બ્લોક'):L('Expired','પૂરું'))+'</span>'],
-    ['expires_on',L('Expiry','એક્સપાયરી'),v=>v?dmy(v):'—'],['amount','₹',f],['can_download',L('Download','ડાઉનલોડ'),v=>v?'<span class="up">✓</span>':'—'],['can_calls',L('Strategy Calls','સ્ટ્રેટેજી કૉલ'),(v,r)=>r.plan==='admin'||v?'<span class="up">✓</span>':'—'],['can_cycle',L('Time Cycle + Gann + Trap','ટાઇમ સાયકલ + ગાન + ટ્રેપ'),(v,r)=>r.plan==='admin'||v?'<span class="up">✓</span>':'—'],['can_plan',L('Today\'s Plan','આજનો પ્લાન'),(v,r)=>r.plan==='admin'||v?'<span class="up">✓</span>':'—'],['note',L('Note','નોંધ'),null,'l'],['added_on',L('Added','ઉમેર્યું'),dmy],
+    ['expires_on',L('Expiry','એક્સપાયરી'),v=>v?dmy(v):'—'],['amount','₹',f],['can_download',L('Download','ડાઉનલોડ'),v=>v?'<span class="up">✓</span>':'—'],...PAGES.map(([c,n])=>[c,n,(v,r)=>r.plan==='admin'||v?'<span class="up">✓</span>':'—']),['note',L('Note','નોંધ'),null,'l'],['added_on',L('Added','ઉમેર્યું'),dmy],
     ['email','',()=>'<button class="ed">'+L('Edit','બદલો')+'</button> <button class="rm">'+L('Remove','કાઢો')+'</button>']],rows.filter(r=>r.email.includes(q)),{sort:'added_on',dir:-1})}
 $('t').addEventListener('click',async e=>{const tr=e.target.closest('tr');if(!tr)return;const r=rows.find(x=>x.email===tr.dataset.s);if(!r)return;
-  if(e.target.classList.contains('ed')){$('em').value=r.email;$('pl').value=r.plan;$('ex').value=r.expires_on||'';$('am').value=r.amount??'';$('nt').value=r.note||'';$('cd').checked=!!r.can_download;$('cc').checked=!!r.can_calls;$('ct').checked=!!r.can_cycle;$('cp').checked=!!r.can_plan;scrollTo(0,0)}
+  if(e.target.classList.contains('ed')){$('em').value=r.email;$('pl').value=r.plan;$('ex').value=r.expires_on||'';$('am').value=r.amount??'';$('nt').value=r.note||'';$('cd').checked=!!r.can_download;PAGES.forEach(([c])=>$(c).checked=!!r[c]);scrollTo(0,0)}
   if(e.target.classList.contains('rm')&&!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent=L('Sure?','પાકું?');return}
   if(e.target.classList.contains('rm')){await SB.from('members').delete().eq('email',r.email);load()}});
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;
@@ -120,14 +119,11 @@ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const d=+b.datas
 $('save').onclick=async()=>{const email=$('em').value.trim().toLowerCase();if(!email.includes('@')){$('msg').textContent=L('Enter a valid email','ઈમેલ બરાબર નાખો');return}
   const rec={email,plan:$('pl').value,expires_on:$('ex').value||null,amount:$('am').value===''?null:+$('am').value,note:$('nt').value||null};
   if(!rows.length||'can_download' in rows[0])rec.can_download=$('cd').checked;   // column exists after part 5 of supabase/setup.sql
-  if(rows.length&&'can_calls' in rows[0])rec.can_calls=$('cc').checked;   // column exists after part 9
-  else if($('cc').checked){$('ccSql').style.display='';$('msg').textContent=L('Not saved. Strategy Calls rights need a one-time setup, see below.','સેવ નથી થયું. સ્ટ્રેટેજી કૉલ ના અધિકાર માટે એક વારનું સેટઅપ બાકી છે, નીચે જુઓ.');return}
-  if(rows.length&&'can_cycle' in rows[0])rec.can_cycle=$('ct').checked;   // column exists after part 11
-  else if($('ct').checked){$('ctSql').style.display='';$('msg').textContent=L('Not saved. Time Cycle rights need a one-time setup, see below.','સેવ નથી થયું. ટાઇમ સાયકલ ના અધિકાર માટે એક વારનું સેટઅપ બાકી છે, નીચે જુઓ.');return}
-  if(rows.length&&'can_plan' in rows[0])rec.can_plan=$('cp').checked;   // column exists after part 12
-  else if($('cp').checked){$('cpSql').style.display='';$('msg').textContent=L('Not saved. Today\'s Plan rights need a one-time setup, see below.','સેવ નથી થયું. આજના પ્લાન ના અધિકાર માટે એક વારનું સેટઅપ બાકી છે, નીચે જુઓ.');return}
+  const miss=noCol().map(([c])=>c);
+  if(miss.some(c=>$(c).checked)){$('msg').textContent=L('Not saved. The private pages need a one-time setup, see below.','સેવ નથી થયું. પ્રાઇવેટ પેજ માટે એક વારનું સેટઅપ બાકી છે, નીચે જુઓ.');return}
+  PAGES.forEach(([c])=>{if(rows.length&&!miss.includes(c))rec[c]=$(c).checked});
   const {error}=await SB.from('members').upsert(rec);$('msg').textContent=error?error.message:L('Saved: ','સેવ થયું: ')+email;
-  if(!error){mailBtn(rec);['em','ex','am','nt'].forEach(i=>$(i).value='');$('cd').checked=$('cc').checked=$('ct').checked=$('cp').checked=false;load()}};
+  if(!error){mailBtn(rec);['em','ex','am','nt'].forEach(i=>$(i).value='');$('cd').checked=false;PAGES.forEach(([c])=>$(c).checked=false);load()}};
 // after access is given: one click opens the admin's Gmail with a ready welcome mail (plan, dates, how to log in)
 function accessMail(r){const s=sups.find(x=>x.email===r.email)||{},name=s.name||(r.note||'').split(' · ')[0]||'';
   const fd=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'});
@@ -148,7 +144,7 @@ function mailBtn(r){const m=accessMail(r),q=x=>encodeURIComponent(x);
 // AI assistant: on / off, model, limits and this month's cost (supabase/setup.sql part 10)
 const AIM={'claude-haiku-5-5':L('Claude Haiku 5.5 (cheapest)','Claude Haiku 5.5 (સૌથી સસ્તું)'),'claude-sonnet-5-6':L('Claude Sonnet 5.6 (better, about 20x cost)','Claude Sonnet 5.6 (વધુ સારું, લગભગ 20 ગણો ખર્ચ)'),'claude-opus-5-6':L('Claude Opus 5.6 (best, about 40x cost)','Claude Opus 5.6 (સૌથી સારું, લગભગ 40 ગણો ખર્ચ)')};
 $('aiM').innerHTML=Object.entries(AIM).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
-(b=>{$('aiL1').href=b+'/sql/new';$('aiL2').href=b+'/functions/secrets';$('aiL3').href=b+'/functions'})($('ccOpen').href.replace(/\/sql\/new$/,''));
+(b=>{$('aiL1').href=b+'/sql/new';$('aiL2').href=b+'/functions/secrets';$('aiL3').href=b+'/functions'})($('pgOpen').href.replace(/\/sql\/new$/,''));
 const aiCopy=(id,url)=>$(id).onclick=async()=>{try{const r=await fetch(url+'?v='+Date.now());if(!r.ok)throw 0;await navigator.clipboard.writeText(await r.text());$(id).textContent='✓ '+L('Copied','કૉપી થયું')}catch(e){$(id).textContent=L('Not copied, try again','કૉપી ન થયું, ફરી પ્રયત્ન કરો')}};
 aiCopy('aiSql','setup-ai.sql');aiCopy('aiFn','https://raw.githubusercontent.com/kashyapkothlawala-commits/gskk-iv-tracker/main/supabase/functions/ask/index.ts');
 async function loadAI(){const {data:s,error}=await SB.from('ai_settings').select('*').maybeSingle();

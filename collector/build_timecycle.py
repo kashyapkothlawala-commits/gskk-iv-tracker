@@ -2,7 +2,7 @@
 date range, move % and direction by itself.
 
 Writes two files to the private Supabase bucket 'owner' (admin, and the members the admin allows: supabase/setup.sql part 11):
-  time_cycle.json  {"v": version, "asof", ...}   small, read on every visit (build_gann.py adds its levels, key "gann")
+  time_cycle.json  {"v": version, "asof", ...}   small, read on every visit
   time_cycle.bin   gzip: uint32 length of the JSON head, the head {"days": [...], "s": [[script, first day, days], ...]},
                    then int16 blocks (every script's closes, then highs, then lows), each value = move from the previous
                    close in 0.01 %. NONE = no candle that day. Browsers keep it until the version changes.
@@ -114,13 +114,11 @@ def main():
     blob, head = pack(px, breaks)
     names = [s[0] for s in head['s']]
     age = (today - dt.date.fromisoformat(old['asof'])).days if old.get('asof') else 999
-    if not os.environ.get('FORCE') and age < WEEK and old.get('names') == names and old.get('breaks') == len(breaks):
+    if not os.environ.get('FORCE') and 'gann' not in old and age < WEEK and old.get('names') == names and old.get('breaks') == len(breaks):
         print('time cycle: %d days old, kept' % age)
         return
     b.upload(FILE, blob, {'content-type': 'application/octet-stream', 'upsert': 'true', 'cache-control': '0'})
     meta = {'v': int(time.time()), 'asof': head['days'][-1], 'names': names, 'breaks': len(breaks)}
-    if old.get('gann'):
-        meta['gann'] = old['gann']           # the W.D. Gann page's part of this file (build_gann.py)
     b.upload(META, json.dumps(meta, separators=(',', ':')).encode(),
              {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
     since = sorted((head['days'][a], s) for s, a, n in head['s'])
