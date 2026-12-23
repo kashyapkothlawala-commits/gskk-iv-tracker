@@ -1,7 +1,7 @@
 """F&O History page (docs/history.html): IV, movement and jodi of every stock that was in F&O since January 2008,
 also those that left, from NSE's daily files (history_days.py works out one line per stock and day).
 
-Private Supabase bucket 'owner' (admin, and the members the admin allows: supabase/the tick "History" on the Admin page):
+Private Supabase bucket 'owner' (admin, and the members the admin allows: "F&O History" tick on the Admin page):
   history_raw/2008.csv.gz ...  every line of a year, so NSE is asked only once for a day        (admin only)
   history/s/<SCRIPT>.json.gz   one script, all days up to 'base'                                (members with the right)
   history/now.json.gz          the days after 'base', all scripts                               (members with the right)
