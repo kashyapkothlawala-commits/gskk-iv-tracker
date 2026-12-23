@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breakout Trap Check · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .ctl{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px 0}
+  h2.sec{font-size:15px;margin:0;padding:12px 14px 0}
+  .two{display:inline-grid;justify-items:end;line-height:1.25}.two small{font-size:11.5px;font-weight:600}
+  .ch{display:inline-block;min-width:52px;text-align:center;padding:2px 8px;border-radius:6px;font-weight:800;background:color-mix(in srgb,var(--k) 20%,var(--card))}
+  .rs{font-size:11px;font-weight:800;color:var(--warn);margin-left:6px}
+</style></head>
+<body>
+<header><div><h1 data-en="Breakout Trap Check">બ્રેકઆઉટ ટ્રેપ ચેક</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
+<div id="all" style="display:none;gap:16px;min-width:0">
+<section class="card"><h2 class="sec" data-en="Breakouts of the last 5 trading days">છેલ્લા 5 ટ્રેડિંગ દિવસના બ્રેકઆઉટ</h2><div class="note" id="n1" style="padding-bottom:0"></div>
+  <div class="ctl" id="sh"></div><div class="wrap" style="margin-top:10px;max-height:62vh"><table id="t1"></table></div><div class="note" id="f1"></div></section>
+<section class="card"><h2 class="sec" id="h2"></h2><div class="note" id="n2" style="padding-bottom:0"></div>
+  <div class="wrap" style="margin-top:10px"><table id="t2"></table></div><div class="note" id="f2"></div></section>
+</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// Made by collector/build_trapcheck.py, inside time_cycle.json of the private 'owner' bucket (same right as Time Cycle).
+// q[script] = {c: close, a: average daily range, r: result date, b: {d: day, n: 1 up / -1 down, l: level, p: trap %, f: day it fell back}}
+let G=null,Q=null,A=[],t1=null,t2=null,sh=localStorage.trapSh||'all';
+const inr=v=>(+v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pc=v=>(v>0?'+':'')+v.toFixed(1)+'%';
+const newer=()=>!!(Q&&Q.t&&Q.t.slice(0,10)>G.asof);           // live prices of a day after the last close: the range is for today
+function price(s,g){const x=Q&&Q.t&&Q.t.slice(0,10)>=G.asof&&Q.q&&Q.q[s];   // a split since the last daily run: keep the old close
+  return x&&x[0]&&Math.abs(x[0]/g.c-1)<.3?+x[0]:g.c}
+function calc(){return Object.entries(G.q).map(([s,g])=>{const p=price(s,g),o={s,g,p,r:g.r||null,
+    lo:g.c-G.wide[1]*g.a,ml:g.c-G.mid[1]*g.a,mh:g.c+G.mid[0]*g.a,hi:g.c+G.wide[0]*g.a,w:100*(G.wide[0]+G.wide[1])*g.a/g.c};
+  if(g.b){o.n=g.b.n;o.l=g.b.l;o.d=g.b.d;o.x=100*(p/g.b.l-1)*g.b.n;o.pr=g.b.f?-1:g.b.p}return o})}
+const res=r=>r.r?`<span class="rs" title="${L('Result date','રિઝલ્ટ તારીખ')}: ${dmy(r.r)}">${L('RESULT','રિઝલ્ટ')}</span>`:'';
+const name=(v,r)=>escH(v)+res(r),side=n=>n>0?L('Up','ઉપર'):L('Down','નીચે');
+const state=r=>{const b=r.g.b;return b.f?L('Trap: back inside on ','ટ્રેપ: પાછો અંદર ')+dmy(b.f):r.x<0?L('Price is back inside now','હમણાં ભાવ પાછો અંદર છે'):L('Still outside the level','હજુ લેવલની બહાર છે')};
+const C1=()=>[['s',L('Script','સ્ક્રિપ્ટ'),name,'l'],
+  ['pr',L('Trap chance','ટ્રેપની શક્યતા'),(v,r)=>r.g.b.f?`<span class="ch" style="--k:var(--down)">${L('Trap','ટ્રેપ')}</span>`:`<span class="ch" style="--k:var(${v>=55?'--down':v>=40?'--warn':'--up'})">${v}%</span>`,'',L('At the last close: how many of 100 such breakouts closed back inside the level within the next 5 trading days','છેલ્લા બંધ ભાવ પ્રમાણે: આવા 100 માંથી કેટલા બ્રેકઆઉટ આગલા 5 ટ્રેડિંગ દિવસમાં પાછા લેવલની અંદર બંધ થયા')],
+  ['n',L('Side','બાજુ'),v=>`<b class="${v>0?'up':'down'}">${side(v)}</b>`],['d',L('Breakout day','બ્રેકઆઉટનો દિવસ'),dmy],
+  ['l',L('Level','લેવલ'),inr,'',L('The high (or low) of the 20 trading days before the breakout','બ્રેકઆઉટ પહેલાના 20 ટ્રેડિંગ દિવસનો હાઈ (કે લો)')],['p',L('Price','ભાવ'),inr],
+  ['x',L('Beyond the level','લેવલથી કેટલો આગળ'),v=>`<span class="${v<0?'mute':''}">${pc(v)}</span>`],
+  ['pr',L('Now','હાલ'),(v,r)=>state(r),'l']];
+const lv=k=>(v,r)=>`<span class="two"><b>${inr(v)}</b><small class="mute">${pc(100*(v/r.g.c-1))}</small></span>`;
+const C2=()=>[['s',L('Script','સ્ક્રિપ્ટ'),name,'l'],['p',L('Price','ભાવ'),inr],['lo',L('Low limit','નીચેની હદ'),lv()],['ml',L('Usual low','સામાન્ય લો'),lv()],['mh',L('Usual high','સામાન્ય હાઈ'),lv()],['hi',L('High limit','ઉપરની હદ'),lv()],
+  ['w',L('Range width','રેન્જની પહોળાઈ'),v=>v.toFixed(1)+'%'],
+  ['at',L('Price is','ભાવ ક્યાં છે'),(v,r)=>!newer()?'–':r.p>r.hi?`<b class="up">${L('above the limit','હદની ઉપર')}</b>`:r.p<r.lo?`<b class="down">${L('below the limit','હદની નીચે')}</b>`:L('inside','અંદર')]];
+const hit=r=>{const q=$('q').value.trim().toUpperCase();return !q||r.s.includes(q)};
+const F={all:()=>1,risk:r=>!r.g.b.f&&r.pr>=55,up:r=>r.n>0,dn:r=>r.n<0,trap:r=>!!r.g.b.f};
+const l1=()=>A.filter(r=>r.g.b&&hit(r)&&F[sh](r)),l2=()=>A.filter(hit);
+const see=s=>{location.href='scanner.html#'+encodeURIComponent(s)};
+if(!F[sh])sh='all';
+$('sh').innerHTML=[['all',L('All','બધા')],['risk',L('Trap chance 55%+','ટ્રેપની શક્યતા 55%+')],['up',L('Up','ઉપર')],['dn',L('Down','નીચે')],['trap',L('Already a trap','ટ્રેપ થઈ ગયા')]].map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('');
+$('sh').onclick=e=>{if(e.target.dataset.v){sh=localStorage.trapSh=e.target.dataset.v;draw()}};
+$('q').oninput=()=>{if(t1){t1.set(l1());t2.set(l2())}};
+function draw(){if(!G)return;A=calc();A.forEach(r=>r.at=r.p>r.hi?1:r.p<r.lo?-1:0);
+  $('sh').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===sh));
+  const B=A.filter(r=>r.g.b),bad=B.filter(r=>r.g.b.f).length,risk=B.filter(F.risk).length;
+  $('n1').innerHTML=L(`<b>${B.length}</b> scripts broke out. <b>${bad}</b> already fell back inside (trap). <b>${risk}</b> more have a trap chance of 55% or higher.`,`<b>${B.length}</b> સ્ક્રિપ્ટમાં બ્રેકઆઉટ થયો. <b>${bad}</b> પાછી અંદર આવી ગઈ (ટ્રેપ). બીજી <b>${risk}</b> માં ટ્રેપની શક્યતા 55% કે વધુ છે.`);
+  $('h2').textContent=newer()?L('How far can price go today?','આજે ભાવ ક્યાં સુધી જઈ શકે?'):L('How far can price go on the next trading day?','આગલા ટ્રેડિંગ દિવસે ભાવ ક્યાં સુધી જઈ શકે?');
+  $('n2').textContent=L('Both limits together held on about 8 of 10 days. The usual high and low are the middle values: price goes past each about half the time.','બંને હદ સાથે 10 માંથી લગભગ 8 દિવસ ટકી. સામાન્ય હાઈ અને લો વચ્ચેની કિંમત છે: ભાવ તે દરેકની બહાર લગભગ અડધી વાર જાય છે.');
+  if(t1){t1.set(l1());t2.set(l2())}else{t1=table($('t1'),C1(),l1(),{sort:'pr',dir:-1,click:see});t2=table($('t2'),C2(),l2(),{sort:'s',click:see})}
+  $('upd').textContent=L('Made from the close of ','આધાર: ')+dmy(G.asof)+L('',' નો બંધ ભાવ')+(Q&&Q.t&&Q.t.slice(0,10)>=G.asof?L(' · Price ',' · ભાવ ')+dmy(Q.t)+' '+Q.t.slice(11,16):'')}
+// numbers: tools/backtest_trapcheck.py
+$('f1').innerHTML=L('<b>Our test (NSE, F&O stocks):</b> the chances were set on 2020-23 and came out almost the same in 2024-26. Overall 55 to 57% of up breakouts and 61 to 63% of down breakouts closed back inside within 5 trading days. <b>This is a warning, not a buy or sell signal:</b> trading against these breakouts did not make money after costs. Nobody can see an operator\'s intention in the data; this only counts what happened after similar closes.',
+  '<b>અમારો ટેસ્ટ (NSE, F&O સ્ટોક):</b> શક્યતા 2020-23 પરથી નક્કી કરી અને 2024-26 માં લગભગ એટલી જ આવી. કુલ ઉપરના 55 થી 57% અને નીચેના 61 થી 63% બ્રેકઆઉટ 5 ટ્રેડિંગ દિવસમાં પાછા અંદર બંધ થયા. <b>આ ચેતવણી છે, ખરીદ-વેચાણનો સિગ્નલ નથી:</b> આવા બ્રેકઆઉટની સામે ટ્રેડ કરવાથી ખર્ચ પછી નફો ન થયો. ઑપરેટરનો ઇરાદો ડેટામાં દેખાતો નથી; આ ફક્ત ગણે છે કે આવા બંધ ભાવ પછી શું થયું.');
+$('f2').innerHTML=L('The limits come from the script\'s average daily range of the last 14 days. They do not tell the direction. <b>RESULT</b> = a result is due within a week; the move can then be much bigger than this range. Not advice.',
+  'હદ સ્ક્રિપ્ટની છેલ્લા 14 દિવસની સરેરાશ રોજની રેન્જ પરથી છે. તે દિશા કહેતી નથી. <b>રિઝલ્ટ</b> = એક અઠવાડિયામાં રિઝલ્ટ છે; ત્યારે મૂવ આ રેન્જ કરતાં ઘણો મોટો થઈ શકે. સલાહ નથી.');
+$('dl').onclick=()=>{if(!G)return;saveCSV('breakout_trap_check.csv',[[L('Script','સ્ક્રિપ્ટ'),L('Price','ભાવ'),L('Low limit','નીચેની હદ'),L('Usual low','સામાન્ય લો'),L('Usual high','સામાન્ય હાઈ'),L('High limit','ઉપરની હદ'),L('Side','બાજુ'),L('Breakout day','બ્રેકઆઉટનો દિવસ'),L('Level','લેવલ'),L('Trap chance','ટ્રેપની શક્યતા')+' %',L('Now','હાલ'),L('Result date','રિઝલ્ટ તારીખ')]]
+  .concat(l2().map(r=>[r.s,f(r.p),f(r.lo),f(r.ml),f(r.mh),f(r.hi),...(r.g.b?[side(r.n),dmy(r.d),f(r.l),r.g.b.f?'':r.pr,state(r)]:['','','','','']),r.r?dmy(r.r):''])))};
+
+// ---- load
+const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
+  const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
+const live=()=>netText('data/live_q.json').then(x=>{Q=JSON.parse(x);draw()}).catch(()=>{});
+(async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
+  try{G=JSON.parse(await (await file('time_cycle.json')).text()).trap||null}
+  catch(e){if(SB&&ACCESS&&ACCESS.plan!=='admin'){say(L('You do not have the right to see Breakout Trap Check. Please ask the admin.','તમને બ્રેકઆઉટ ટ્રેપ ચેક જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'));return}}
+  if(!G){say(L('No data yet. Run "Build Trap Check" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build Trap Check" રન કરો.'));return}
+  $('all').style.display='grid';draw();live();
+  setInterval(()=>{if(document.hidden)return;const t=new Date(Date.now()+330*6e4),m=t.getUTCHours()*60+t.getUTCMinutes(),d=t.getUTCDay();if(d>0&&d<6&&m>=550&&m<=940)live()},6e4)})();
+</script></body></html>
