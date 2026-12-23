@@ -3,7 +3,8 @@
   python collector/store.py pull && python collector/backtest_strategy.py
 
 Needs docs/data: sym/ and old/vol.json (IV since Jan 2022) and px/ (daily OHLC).
-There are no historical option prices, so premiums are Black-Scholes ESTIMATES from the ATM IV (paper_calls.model).
+The site stores no old option prices, so premiums here are Black-Scholes ESTIMATES from the ATM IV (paper_calls.model).
+They came out too good: BACKTEST in strategy_calls.py is from tools/backtest_real_prices.py (same rules, NSE's real prices).
  - signal and entry at the close; no entry in the last 4 trading days of a series or on a doubtful IV reading
  - each day: the open, then the worse of High / Low, then the close. A stop hit inside the day is filled half way
    between the stop and the day's worst price; the target is only checked at the open and the close
