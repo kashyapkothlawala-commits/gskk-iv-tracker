@@ -49,6 +49,7 @@ EYE_Q = os.path.join(DATA, 'live_q.json')          # price + % change of every F
 EYE_ST = os.path.join(DATA, 'live_eye_st.json')    # day high / low seen so far, for a restarted run (not read by the site)
 NEWS = os.path.join(DATA, 'live_news.json')        # news of the last days (written every 5 min)
 NEWS_D = os.path.join(DATA, 'live_news_d.json')    # news first seen in the last 5 minutes (every minute)
+NEWS_CRIT = os.path.join(DATA, 'live_crit.json')   # today's critical F&O news (split, bonus, buyback ...): a pop-up that stays
 BAN = os.path.join(DATA, 'ban_live.json')          # F&O ban list + live ban % (every 3 min)
 FULL_GAP = 120                 # full event file + price list
 NEWS_FULL_GAP = 300
@@ -478,6 +479,33 @@ def same_story(a, b):
     return a['c'] == b['c']
 
 
+# critical news: kind, words. Shown in a pop-up that stays on every page until the member presses OK.
+CRIT = [(k, re.compile(w, re.I)) for k, w in [
+    ('split', r'stock split|split of (equity )?shares|sub-?division of (equity )?shares'),
+    ('bonus', r'\bbonus (issue|shares?|equity)|issue of bonus'),
+    ('buyback', r'buy.?back'),
+    ('demerger', r'de-?merger|spin.?off|hive.?off'),
+    ('merger', r'\bmerger\b|amalgamation|scheme of arrangement'),
+    ('offer', r'open offer|takeover|delist'),
+    ('rights', r'rights issue|issue of (equity )?shares on rights'),
+    ('fraud', r'\bfraud|forensic audit|\bdefault(ed)? (on|in)|insolvency|\bcirp\b|\bnclt\b.{0,40}admit'),
+    ('auditor', r'(resignation|cessation) of (the )?(statutory )?auditor|auditor.{0,20}resign'),
+]]
+NOT_CRIT = re.compile(r'newspaper|trading window|clarification sought|record date.{0,30}(dividend|agm)|postal ballot results?|esop|esos', re.I)
+
+
+def critical_kind(x):
+    if not x.get('fo') or x.get('z') or not x.get('s'):
+        return None
+    t = (x.get('h') or '') + ' ' + (x.get('sub') or '')
+    if NOT_CRIT.search(t):
+        return None
+    for k, rx in CRIT:
+        if rx.search(t):
+            return k
+    return None
+
+
 class News:
     def __init__(self):
         old = read_json(NEWS) or {}
@@ -549,6 +577,17 @@ class News:
         since = (now - dt.timedelta(minutes=5)).strftime('%Y-%m-%d %H:%M:%S')
         items = sorted((x for x in self.items.values() if x.get('a', '') >= since), key=lambda x: x['t'], reverse=True)[:300]
         return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'ok': self.ok, 'items': items}
+
+    def critical(self, now):
+        """critical F&O news of the last 24 hours (small file for the pop-up on every page)"""
+        since = (now - dt.timedelta(hours=24)).strftime('%Y-%m-%d %H:%M:%S')
+        out = []
+        for x in sorted(self.items.values(), key=lambda x: x['t'], reverse=True):
+            if x['t'] >= since:
+                k = critical_kind(x)
+                if k:
+                    out.append(dict(x, k=k))
+        return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'items': out[:40]}
 
 
 # ---------------------------------------------------------------- files
@@ -725,6 +764,7 @@ def main():
         log('news: +%d, %d kept' % (added, len(n.items)), n.ok)
         save(NEWS, n.dump(now_ist()))
         save(NEWS_D, n.delta(now_ist()))
+        save(NEWS_CRIT, n.critical(now_ist()))
         return
     test = int(os.environ.get('LIVE_TEST') or 0)
     end = end_time(now)
@@ -823,6 +863,7 @@ def main():
             try:
                 added = news.update(nse, now)
                 save(NEWS_D, news.delta(now))
+                save(NEWS_CRIT, news.critical(now))
                 if time.time() - news_full_at >= NEWS_FULL_GAP:
                     news_full_at = time.time()
                     save(NEWS, news.dump(now))

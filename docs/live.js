@@ -63,6 +63,12 @@ body.app #lvFlash{left:228px}
 .lvf .im{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:0 6px}
 .lvf .h{margin-top:3px;font-weight:600;line-height:1.4}.lvf .sx{font-size:11.5px;color:var(--mute);margin-top:2px}
 @keyframes lvin{from{transform:translateY(12px);opacity:0}}
+#lvCrit{position:fixed;right:16px;top:70px;z-index:42;display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 90px);overflow:auto}
+.lvc{background:var(--card);border:3px solid var(--down);border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,.35);padding:10px 12px;font-size:13px;animation:lvin .3s ease-out}
+.lvc .t{display:flex;gap:6px;align-items:center;white-space:nowrap;font-weight:800;font-size:12px;color:var(--down)}.lvc .t b{color:var(--ink);font-size:15px}.lvc .t .k{background:var(--down);color:#fff;border-radius:6px;padding:1px 7px;font-size:11.5px}
+.lvc .t .tm{margin-left:auto;color:var(--mute);font-weight:600}
+.lvc .h{margin-top:5px;font-weight:600;line-height:1.4}.lvc .h a{color:var(--acc)}.lvc .sx{font-size:11.5px;color:var(--mute);margin-top:3px}
+.lvc .b{display:flex;gap:8px;justify-content:flex-end;margin-top:7px}.lvc .b button{padding:4px 12px;font-weight:800;font-size:12.5px}
 .lv-new{animation:lvflash 2.5s ease-out}
 @keyframes lvflash{from{background:color-mix(in srgb,var(--warn) 30%,var(--card))}to{background:transparent}}
 .lv-st{font-size:11.5px;color:var(--mute);padding:5px 10px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
@@ -291,7 +297,7 @@ function openWin(){let w=document.getElementById('lvWin');if(w){w.remove();st.op
 // ---------------- flash: important F&O news pops up on every page (only the small 5-minute news file is
 // read, every 90 s while the tab is visible in market hours, every 10 min after)
 const FLASH_KEY='lvFlashSeen';
-function flashWorthy(x){if(!x.fo||x.z||!x.s)return false;const m=impact(x);return m.v!==0||['res','ord','deal','blk'].includes(x.c)}
+function flashWorthy(x){if(!x.fo||x.z||!x.s)return false;if((LS.get(CRIT_KEY)||[]).includes(x.id)||document.querySelector(`#lvCrit [data-id="${CSS.escape(x.id)}"]`))return false;const m=impact(x);return m.v!==0||['res','ord','deal','blk'].includes(x.c)}
 function showFlash(x){if(st.flash===false)return;let box=document.getElementById('lvFlash');
   if(!box){box=document.createElement('div');box.id='lvFlash';document.body.appendChild(box)}
   const m=impact(x),el=document.createElement('div');el.className='lvf'+(m.v>0?' pos':m.v<0?' neg':'');
@@ -300,6 +306,30 @@ function showFlash(x){if(st.flash===false)return;let box=document.getElementById
   el.querySelector('.x').onclick=e=>{e.stopPropagation();el.remove()};
   el.onclick=()=>{el.remove();st.wp='news';save();if(!document.getElementById('lvWin')&&PAGE!=='live')openWin()};
   box.prepend(el);while(box.children.length>3)box.lastChild.remove();setTimeout(()=>el.remove(),20e3)}
+// ---------------- critical news (split, bonus, buyback, merger ...): its own small file, a pop-up that
+// stays until the member presses OK, also for today's ones that came while the site was closed
+const CRIT_KEY='lvCritSeen';
+const CK={split:['Stock split','સ્ટોક સ્પ્લિટ'],bonus:['Bonus','બોનસ'],buyback:['Buyback','બાયબેક'],demerger:['Demerger','ડીમર્જર'],merger:['Merger','મર્જર'],
+  offer:['Open offer / Delisting','ઓપન ઓફર / ડીલિસ્ટિંગ'],rights:['Rights issue','રાઇટ્સ ઇશ્યૂ'],fraud:['Fraud / Default','ફ્રોડ / ડિફોલ્ટ'],auditor:['Auditor quits','ઓડિટર રાજીનામું']};
+function showCrit(x,s){let box=document.getElementById('lvCrit');
+  if(!box){box=document.createElement('div');box.id='lvCrit';document.body.appendChild(box)}
+  if(box.querySelector(`[data-id="${CSS.escape(x.id)}"]`))return;
+  const m=impact(x),el=document.createElement('div');el.className='lvc';el.dataset.id=x.id;
+  el.innerHTML=`<div class="t">⚠ ${L('Critical news','ક્રિટિકલ ન્યૂઝ')} <b>${esc(x.s)}</b><span class="k">${L(...(CK[x.k]||['Critical','ક્રિટિકલ']))}</span><span class="tm">${esc((x.t||'').slice(11,16))}</span></div>
+    <div class="h">${x.u?`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.h.slice(0,220))}</a>`:esc(x.h.slice(0,220))}</div>${m.sec.length?`<div class="sx">${L('Sector','સેક્ટર')}: ${esc(m.sec.join(', '))}${m.peers.length?' · '+L('may also move','આ પણ હાલી શકે')+': '+m.peers.slice(0,4).map(esc).join(', '):''}</div>`:''}
+    <div class="b"><button type="button" class="nw">${L('All news','બધા ન્યૂઝ')}</button><button type="button" class="ok">${L('OK, seen','ઓકે, જોયું')}</button></div>`;
+  const done=()=>{el.remove();const v=new Set(LS.get(CRIT_KEY)||[]);v.add(x.id);LS.set(CRIT_KEY,[...v].slice(-300))};
+  el.querySelector('.ok').onclick=done;
+  el.querySelector('.nw').onclick=()=>{done();st.wp='news';save();if(!document.getElementById('lvWin')&&PAGE!=='live')openWin()};
+  box.append(el)}
+let critAt=0;
+async function critPoll(){if(document.hidden)return;
+  const t=istNow(),m=t.getHours()*60+t.getMinutes(),mkt=t.getDay()>0&&t.getDay()<6&&m>=540&&m<=960;
+  if(Date.now()-critAt<(mkt?85e3:6e5))return;critAt=Date.now();
+  let d;try{d=await fetchLive('live_crit.json')}catch(e){return}
+  const day=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+  const s=new Set(LS.get(CRIT_KEY)||[]);
+  (d.items||[]).filter(x=>!s.has(x.id)&&(x.t||'').slice(0,10)===day).slice(0,6).forEach(x=>showCrit(x,s))}
 let flashAt=0;
 async function flashPoll(){if(document.hidden||st.flash===false)return;
   const t=istNow(),m=t.getHours()*60+t.getMinutes(),mkt=t.getDay()>0&&t.getDay()<6&&m>=540&&m<=960;
@@ -316,6 +346,6 @@ ready.then(()=>{
   const b=document.createElement('button');b.id='lvBtn';b.type='button';b.title=L('Live Market Eye (new highs / lows) and company news','લાઇવ માર્કેટ આઈ (નવા હાઈ / લો) અને કંપની ન્યૂઝ');
   b.innerHTML='<span class="dot"></span>LIVE';b.onclick=openWin;document.body.appendChild(b);
   if(st.open)openWin()});
-ready.then(()=>{if(['learn','admin','profile'].includes(PAGE))return;setTimeout(flashPoll,4e3);setInterval(flashPoll,15e3);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)flashPoll()})});
+ready.then(()=>{if(['learn','admin','profile'].includes(PAGE))return;const poll=async()=>{await critPoll();flashPoll()};setTimeout(poll,4e3);setInterval(poll,15e3);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})});
 })();
