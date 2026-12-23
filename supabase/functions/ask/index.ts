@@ -324,7 +324,7 @@ How to write
 
 Words: IVP = % of days in the last 1 year when IV was lower than now. IV Rank = where IV is between its 1-year low (0) and high (100). iv_vs_movement_ratio = daily range the IV assumes divided by the real 20-day average range; 1.30 or more the site calls expensive, 0.90 or less cheap. Range = true range % of the day. PCR = put OI / call OI. GEX and VEX are estimates.
 
-Pages to point to: IV Dashboard (IV of all scripts), Today's Plan (one simple answer for the day), Live News & Market Eye, Trap / News / Ban Alerts, Movement, Sector Movement, Results (dates, past results, result IV), Option Scanner, IV Signals, VOL / JODI / Movement Sheet, IV vs Movement, Zigzag Scanner, Spike Scanner (sudden volume and premium jumps), Market Pulse (stocks stronger or weaker than their sector), Straddle Chart, Strategy Builder, Strategy Wizard, Option Calculator, Option Chain, OI Analysis, Options Screener, GEX / VEX, OI Buildup, FII / DII Activity, My Profile (plan and expiry), Learn (how to use each page).`;
+Pages to point to: IV Dashboard (IV of all scripts), Live News & Market Eye, Trap / News / Ban Alerts, Movement, Sector Movement, Results (dates, past results, result IV), Option Scanner, IV Signals, VOL / JODI / Movement Sheet, IV vs Movement, Zigzag Scanner, Spike Scanner (sudden volume and premium jumps), Market Pulse (stocks stronger or weaker than their sector), Straddle Chart, Strategy Builder, Strategy Wizard, Option Calculator, Option Chain, OI Analysis, Options Screener, GEX / VEX, OI Buildup, FII / DII Activity, My Profile (plan and expiry), Learn (how to use each page).`;
 
 // ---------------------------------------------------------------- request
 

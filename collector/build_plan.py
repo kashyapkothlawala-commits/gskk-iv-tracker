@@ -1,4 +1,7 @@
-"""Today's plan -> docs/data/plan.json (page plan.html): one simple answer a day from data the site already has.
+"""Today's plan -> plan.json in the private bucket 'owner' (page plan.html): one simple answer a day from data the site has.
+
+Only the admin and the members with the "Today's Plan" tick can read it (supabase/setup.sql part 12), so it is never left
+in docs/data, which every member can read. Without Supabase secrets it is written there (local use).
 
   mood    are options dear or cheap for the way stocks really move? The middle value over all quiet stocks of
           IV's estimate / real 20-day movement (the ratio of build_ivmove.py). In the week of expiry the
@@ -10,12 +13,13 @@
 
 India VIX, its 1- and 5-day change, the FII long share in index futures and its change were tested as well
 (12 ways to split the days): none of them separated good from bad days in both halves, so they are not in the mood.
-STATS is printed by backtest_plan.py (real NSE option closes, 2022-2026). The strategy calls are NOT in this file,
-every member can read it; the page adds them from the private bucket for those who may see them.
+STATS is printed by backtest_plan.py (real NSE option closes, 2022-2026). The strategy calls are NOT in this file: they
+have their own right, and the page adds them for those who may see them.
 Runs after build_ivmove.py. All numbers are past statistics, not a prediction or advice.
 """
 import bisect
 import datetime as dt
+import json
 import math
 import os
 import statistics as st
@@ -24,7 +28,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_analytics import DATA, IST, dump, load_iv, load_json, load_px, load_results, next_expiry, r2  # noqa: E402
 from build_traps import trading_days  # noqa: E402
+import store  # noqa: E402
 
+FILE = 'plan.json'
 RANGE = 1.596 / math.sqrt(252)      # IV -> high-low range per day, as in build_ivmove.py
 FULL, WEAK = 1.15, 1.0              # mood limits
 DEAR, SELL, CHEAP = 1.3, 1.5, 0.9   # one stock
@@ -128,9 +134,26 @@ def build(now):
             'over': OVER, 'full': FULL, 'weak': WEAK, 'near': NEAR, 'stats': STATS}
 
 
+def save(d):
+    from paper_calls import storage
+    b = storage()
+    if not b:
+        dump(FILE, d)
+        return
+    b.upload(FILE, json.dumps(d, separators=(',', ':')).encode(),
+             {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
+    # until 23-12-2026 the file was in the bucket every member can read: take that copy away, here and in the Actions cache
+    old = os.path.join(DATA, FILE)
+    if os.path.exists(old):
+        os.remove(old)
+    pub = store.client()
+    if any(f['name'] == FILE for f in store.retry(lambda: pub.list('', {'limit': 1000, 'search': FILE}))):
+        store.rm([FILE])
+
+
 def main():
     d = build(dt.datetime.now(IST))
-    dump('plan.json', d)
+    save(d)
     print('plan: mood %s (%s) from %d stocks, dear %d, cheap %d, results %d' % (
         d['mood'], d['q'], d['n'], len(d['dear']), len(d['cheap']), len(d['res'])))
 

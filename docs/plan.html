@@ -28,8 +28,8 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
-// data/plan.json (collector/build_plan.py) for every member; "Today's trades" comes from the private strategy_calls.json
-// and is only there for those the storage rule lets read it (see calls.html)
+// plan.json (collector/build_plan.py) is in the private 'owner' bucket: the storage rule lets the admin and members with the
+// "Today's Plan" tick read it (supabase/setup.sql part 12). "What to do" and "Trades" come from strategy_calls.json, which has its own right
 let D=null,C=null;
 const K={FLY:L('Straddle sell with hedge','હેજ સાથે સ્ટ્રેડલ સેલ'),CON:L('Iron condor','આયર્ન કોન્ડોર'),BECS:L('Bear call spread','બેર કૉલ સ્પ્રેડ'),STR:L('Buy straddle','સ્ટ્રેડલ બાય'),EXPW:L('Buy straddle: evening before expiry','સ્ટ્રેડલ બાય: એક્સપાયરીની આગલી સાંજ'),BUPS:L('Bull put spread','બુલ પુટ સ્પ્રેડ'),
   PRE:L('Buy straddle before result','રિઝલ્ટ પહેલા સ્ટ્રેડલ બાય'),BUCS:L('Bull call spread','બુલ કૉલ સ્પ્રેડ'),BEPS:L('Bear put spread','બેર પુટ સ્પ્રેડ'),SYNL:L('Synthetic long + hedge','સિન્થેટિક લોંગ + હેજ'),SYNS:L('Synthetic short + hedge','સિન્થેટિક શોર્ટ + હેજ')};
@@ -98,9 +98,14 @@ function draw(){const age=(Date.now()-new Date(D.asof+'T15:30:00+05:30'))/864e5;
   $('upd').textContent=L('IV of ','IV તારીખ ')+dmy(D.asof)+' · '+L('made ','બનાવ્યું ')+dmy(D.t)+' '+D.t.slice(11);
   $('body').innerHTML=(age>4?`<section class="card note"><b class="down">${L('This data is old. Do not use it for a trade today.','આ ડેટા જૂનો છે. આજના ટ્રેડ માટે ન વાપરો.')}</b></section>`:'')+todo()+mood()+calls()+avoid()+watch()+results()+how()}
 async function load(){await ready;
-  try{D=await getJSON('data/plan.json')}catch(e){if(!D)$('body').innerHTML=`<section class="card note">${L('No plan yet. It comes after the next IV run.','હજુ પ્લાન નથી. આગલા IV રન પછી આવશે.')}</section>`;return}
+  const own=n=>SB.storage.from('owner').download(n,{cacheNonce:Date.now()}).then(async r=>{if(r.error)throw r.error;return JSON.parse(await r.data.text())});
+  try{D=SB?await own('plan.json'):await getJSON('data/plan.json')}catch(e){
+    // no right (or taken away), or no file yet. A plan already on the screen stays only when the right is still there
+    let no=false;if(SB&&ACCESS.plan!=='admin'){const r=await SB.rpc('can_see_plan').then(x=>x,()=>({}));no=r.data===false||!D&&r.data!==true}
+    if(D&&!no)return;D=null;$('upd').textContent='';
+    $('body').innerHTML=`<section class="card note" style="font-size:14px">${no?L('You do not have the right to see Today\'s Plan. Please ask the admin.','તમને આજનો પ્લાન જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'):L('No plan yet. It comes after the next IV run.','હજુ પ્લાન નથી. આગલા IV રન પછી આવશે.')}</section>`;return}
   const may=SB&&ACCESS&&(ACCESS.plan==='admin'||ACCESS.can_calls===true);
-  const [n,c]=await Promise.all([getJSON('data/news.json').catch(()=>null),may?SB.storage.from('owner').download('strategy_calls.json',{cacheNonce:Date.now()}).then(async r=>r.error?null:JSON.parse(await r.data.text())).catch(()=>null):null]);
+  const [n,c]=await Promise.all([getJSON('data/news.json').catch(()=>null),may?own('strategy_calls.json').catch(()=>null):null]);
   BAN=((n&&n.ban)||{}).syms||[];C=c;draw()}
 $('body').onclick=e=>{const r=e.target.closest('[data-s]');if(r&&!e.target.closest('a'))location.href='chain.html#'+encodeURIComponent(r.dataset.s)};
 load();window.onNewData=()=>load().catch(()=>{});
