@@ -83,6 +83,7 @@ def panel():
                         'dir': S.trend(close[:j + 1]), 'mom5': 100 * (c / close[j - 5] - 1), 'mom20': 100 * (c / close[j - 20] - 1),
                         'ma50': mean(close[j - 49:j + 1]), 'hi20': max(r[2] for r in rows[j - 20:j]), 'lo20': min(r[3] for r in rows[j - 20:j]),
                         'f5': 100 * (close[j + 5] / c - 1) if j + 5 < len(rows) else None,
+                        'f10': 100 * (close[j + 10] / c - 1) if j + 10 < len(rows) else None,
                         'seg': [(r, (exp - dt.date.fromisoformat(r[0])).days / 365, cl.get(r[0]), am.get(r[0])) for r in seg]})
     return out
 
@@ -154,59 +155,71 @@ def line(tr):
     return one([x for x in tr if x[0] < '2025']) + ' | ' + one([x for x in tr if x[0] >= '2025'])
 
 
+def insiders(syms):
+    """{symbol: [(filed day, +/- ₹ crore)]} promoter / director market trades filed with NSE (public PIT list)"""
+    import live_feed
+    import insider
+    nse, out, a = live_feed.Nse(), defaultdict(list), dt.date(2021, 12, 1)
+    while a < dt.date(2026, 6, 1):
+        b = (a + dt.timedelta(days=32)).replace(day=1)
+        for sym, t, side, who, cr, _ in insider.fetch(nse, a, b - dt.timedelta(days=1)) or []:
+            if sym in syms and side in 'BS':
+                day = dt.date.fromisoformat(t[:10]) + dt.timedelta(days=1 if t[11:] > '15:00' else 0)
+                out[sym].append((day.isoformat(), cr if side == 'B' else -cr))
+        a = b
+    return out
+
+
 def main():
     al = panel()
     print('script-days', len(al), min(t['d'] for t in al), max(t['d'] for t in al))
     q = [t for t in al if t['quiet']]
-
-    print('\n== direction only: how often the price is on the right side 5 trading days later (2022-24 | 2025-26)')
-    rules = {'any day, up': lambda t: 1,
-             'trend (scanner rule)': lambda t: t['dir'],
-             'trend up only': lambda t: max(0, t['dir']), 'trend down only': lambda t: min(0, t['dir']),
-             'close above/below 20-day range': lambda t: 1 if t['S'] > t['hi20'] else -1 if t['S'] < t['lo20'] else 0,
-             'dip in an up trend / bounce in a down trend': lambda t: 1 if t['S'] > t['ma50'] and t['mom5'] < -3 else -1 if t['S'] < t['ma50'] and t['mom5'] > 3 else 0,
-             'against a 20-day move of 12%+': lambda t: -1 if t['mom20'] > 12 else 1 if t['mom20'] < -12 else 0}
-    for name, f in rules.items():
+    ins = insiders({t['s'] for t in al})
+    print('insider filings', sum(map(len, ins.values())), 'scripts', len(ins), 'last', max((x[0] for v in ins.values() for x in v), default='-'))
+    for t in q:
+        lo = (dt.date.fromisoformat(t['d']) - dt.timedelta(days=10)).isoformat()
+        got = [c for d, c in ins.get(t['s'], ()) if lo < d <= t['d']]
+        t['ib'], t['is'] = sum(c for c in got if c > 0), -sum(c for c in got if c < 0)
+    q26 = [t for t in q if t['d'] < '2026-04']
+    print('\n== insiders of the last 10 days: price on the right side after 5 / 10 trading days, against any day')
+    base = lambda a: lambda k: [t[k] for t in a if t[k] is not None]
+    for name, sel, sg in (('any day', q26, 1), ('bought 1 Cr+', [t for t in q26 if t['ib'] >= 1 and t['ib'] > 2 * t['is']], 1),
+                          ('bought 5 Cr+', [t for t in q26 if t['ib'] >= 5 and t['ib'] > 2 * t['is']], 1), ('bought 25 Cr+', [t for t in q26 if t['ib'] >= 25 and t['ib'] > 2 * t['is']], 1),
+                          ('sold 5 Cr+', [t for t in q26 if t['is'] >= 5 and t['is'] > 2 * t['ib']], -1), ('sold 50 Cr+', [t for t in q26 if t['is'] >= 50 and t['is'] > 2 * t['ib']], -1)):
         o = []
         for a, b in (('0', '2025'), ('2025', '9')):
-            x = [f(t) * t['f5'] for t in q if a <= t['d'] < b and t['f5'] is not None and f(t)]
-            o.append('n %6d right %4.1f avg %5.2f%%' % (len(x), 100 * sum(v > 0 for v in x) / max(1, len(x)), mean(x) or 0))
-        print('%-46s' % name, ' | '.join(o))
+            r = [t for t in sel if a <= t['d'] < b]
+            for k in ('f5', 'f10'):
+                v = [sg * x for x in base(r)(k)]
+                o.append('%s n %5d right %4.1f avg %5.2f%%' % (k, len(v), 100 * sum(x > 0 for x in v) / max(1, len(v)), mean(v) or 0))
+        print('%-14s' % name, ' | '.join(o))
+    ok = lambda t: (1 if t['ib'] >= 5 and t['ib'] > 2 * t['is'] else -1 if t['is'] >= 5 and t['is'] > 2 * t['ib'] else 0)
+    for lab, up, dn in (('credit', 'BUPS', 'BECS'), ('debit', 'BUCS', 'BEPS'), ('synthetic', 'SYNL', 'SYNS')):
+        for s_ in (1, -1):
+            print('insider %+d %-10s hold 10' % (s_, lab), line(book([t for t in q26 if ok(t) == s_], up if s_ > 0 else dn, 10, 9, 9, lambda t: -max(t['ib'], t['is']))))
 
     trap = [t for t in q if t['div'] is not None and t['div'] >= 15 and t['rng'] < 1.2 * t['iv'] * 100 / math.sqrt(252) * 1.66]
     top = [t for t in q if t['ivp'] is not None and t['ivp'] >= 95]
-    sell = {(t['s'], t['d']): t for t in trap + top}.values()
+    sell = list({(t['s'], t['d']): t for t in trap + top}.values())
     good = [t for t in sell if t['r'] >= S.EXP and not t['wake']]
-    rich = lambda t: -t['r']
-    print('\n== hedged short straddle (FLY)')
-    for name, rows in (('trap', trap), ('IVP 95+', top), ('either', sell), ('either + expensive', [t for t in sell if t['r'] >= S.EXP]),
-                       ('either + calm', [t for t in sell if not t['wake']]), ('either + expensive + calm', good)):
-        for hold in (3, 5):
-            print('%-28s hold %d' % (name, hold), line(book(rows, 'FLY', hold, 9, 9, rich, P.PANIC)))
-    for tg in (0.25, 0.4, 9):
-        for sl in (0.3, 0.5, 9):
-            print('good hold 5 target %.2f stop %.2f x premium' % (tg, sl), line(book(good, 'FLY', 5, tg, sl, rich, P.PANIC)))
-
-    print('\n== long straddle (STR)')
-    pre = [t for t in al if t['nxt'] in (5, 6)]
-    drop = [t for t in q if t['div'] is not None and t['div'] <= -15]
-    cheap = lambda a: [t for t in a if t['r'] <= S.CHEAP]
-    for name, rows, hold in (('result in 5-6 days', pre, 'res'), ('  and cheap', cheap(pre), 'res'), ('IV fell 15%+', drop, 1), ('  and cheap', cheap(drop), 1), ('IV fell 15%+, 3 days', drop, 3)):
-        for sl in (0.25, 9):
-            print('%-28s stop %.2f' % (name, sl), line(book(rows, 'STR', hold, 9, sl, lambda t: t['r'])))
-
-    print('\n== with a direction: every structure on every IV level (trend rule)')
     side = lambda up, dn: lambda t: up if t['dir'] > 0 else dn
-    tr = [t for t in q if t['dir']]
-    lv = {'expensive': [t for t in tr if t['r'] >= S.EXP and not t['wake']], 'normal': [t for t in tr if S.CHEAP < t['r'] < S.EXP], 'cheap': [t for t in tr if t['r'] <= S.CHEAP]}
-    for name, rows in lv.items():
-        for lab, c in (('credit spread', side('BUPS', 'BECS')), ('debit spread', side('BUCS', 'BEPS')), ('synthetic + hedge', side('SYNL', 'SYNS'))):
-            for hold in (5, 10):
-                for tg, sl in ((9, 9), (0.5, 0.5)):
-                    print('%-10s %-18s hold %2d target/stop %.1f' % (name, lab, hold, tg), line(book(rows, c, hold, tg, sl, lambda t: -abs(t['mom20']))))
-    for up in (1, -1):
-        x = [t for t in tr if t['dir'] == up]
-        print('trend %+d, synthetic, hold 10' % up, line(book(x, side('SYNL', 'SYNS'), 10, 9, 9, lambda t: -abs(t['mom20']))))
+    rich = lambda t: -t['r']
+    mom = lambda t: -abs(t['mom20'])
+    print('\n== expensive scripts, seller side: which structure (hold 5 and 10, target x stop)')
+    exp = [t for t in q if t['r'] >= S.EXP and not t['wake']]
+    for name, rows, code, panic in (('good, no trend FLY', [t for t in good if not t['dir']], 'FLY', P.PANIC), ('good, any FLY', good, 'FLY', P.PANIC), ('good, any condor', good, 'CON', P.PANIC),
+                                    ('good, trend, spread', [t for t in good if t['dir']], side('BUPS', 'BECS'), P.PANIC), ('expensive, no trend, condor', [t for t in exp if not t['dir']], 'CON', None),
+                                    ('expensive, trend, spread', [t for t in exp if t['dir']], side('BUPS', 'BECS'), None), ('1.5x, trend, spread', [t for t in exp if t['dir'] and t['r'] >= 1.5], side('BUPS', 'BECS'), None),
+                                    ('expensive, up trend', [t for t in exp if t['dir'] > 0], 'BUPS', None), ('expensive, down trend', [t for t in exp if t['dir'] < 0], 'BECS', None)):
+        for hold, tg, sl in ((5, 9, 9), (5, .25, .5), (10, 9, 9), (10, .5, 1.5), (10, .5, 9)):
+            print('%-28s hold %2d t %.2f s %.1f' % (name, hold, tg, sl), line(book(rows, code, hold, tg, sl, rich, panic)))
+    drop = [t for t in q if t['div'] is not None and t['div'] <= -15 and t['r'] <= S.CHEAP]
+    print('\n== IV fell 15%+ and cheap')
+    for hold in (1, 2, 3):
+        for sl in (.25, 9):
+            tr = book(drop, 'STR', hold, 9, sl, lambda t: t['r'])
+            v = sorted((x[1] for x in tr), reverse=True)
+            print('hold %d stop %.2f' % (hold, sl), line(tr), '| avg without the best 5 trades %.1f' % mean(v[5:]))
 
 
 if __name__ == '__main__':
