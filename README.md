@@ -52,14 +52,14 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Ek najar ma aaj no jawab: hedge sathe option vechvano divas chhe ke door rehvano, shu talvu, sauthi mongha / sasta option, ane aavta result no option bhav juna move sathe.
 - Mood = badha shant sher ma (IV no dharelo move ÷ 20 divas no kharekhar move) ni vachche ni kimat: 1.15+ lilu, 1.00-1.15 pilu, 1.00 thi niche lal. Expiry najik hoy to aavta mahina ni IV. VIX ane FII test ma kaam na aavya, etle vaprata nathi.
 - `collector/build_plan.py` darek IV run ane daily run ma `plan.json` khangi bucket `owner` ma muke chhe (badha member vanchi shake teva `data` bucket ma nahi). Turant: *Actions → Build IV signals → Run workflow*.
-- **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 12 Run karo, pachhi Admin page par "Today's Plan" tick karo. Tick kadho etle tarat bandh. Page, menu, guide ane "Ask AI" no free jawab tick vagar na member ne nahi dekhay.
+- **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 11 Run karo (badha private page mate ek j setup), pachhi Admin page par "Today's Plan" tick karo. Tick kadho etle tarat bandh. Page, menu, guide ane "Ask AI" no free jawab tick vagar na member ne nahi dekhay.
 - "Shu karvanu" ane "Trade" no bhag Strategy Calls ni file mathi aave chhe: teno adhikar alag chhe, etle fakt Plan no tick hoy to call nahi dekhay.
 - Test: `python collector/backtest_plan.py` (pandas joie) NSE bhavcopy na **sacha option bhav** (2022 thi) par. Navo test chalavo to aankda `STATS` ma nakho.
 
-## Breakout Trap Check (`trapcheck.html`: admin + "Time Cycle" adhikar vala member)
+## Breakout Trap Check (`trapcheck.html`: admin + jene adhikar aapo e member)
 - Chhella 5 divas na breakout (20 divas na high upar / low niche bandh) mate: aava breakout mathi ketla % 5 divas ma pachha level ni andar bandh thaya. Ane darek script ni aagla trading divas ni range.
 - **Test (NSE 2020-26, `tools/backtest_trapcheck.py`)**: shakyata 2020-23 parthi nakki kari, 2024-26 ma lagbhag e j rahi. Range ni had 2024-26 ma 80 % divas taki. Volume, delivery ane OI umerva thi khas faydo na thayo. Breakout ni sami trade ma kharch pachhi nafo nathi, etle page par buy / sell signal nathi.
-- Data `time_cycle.json` ma `trap` naam thi jay chhe (navu SQL setup nathi). Roj daily run ma bane chhe. Turant: *Actions → Build Trap Check → Run workflow*.
+- Data khangi bucket `owner` ma `trapcheck.json`. Adhikar: Admin page par "Breakout Trap Check" tick. Roj daily run ma bane chhe. Turant: *Actions → Build Trap Check → Run workflow*.
 
 ## IV vs Movement (`ivmove.html`)
 - IV roj ni ketli movement dhare chhe (IV × 1.596 ÷ √252, lagbhag IV ÷ 10) ane share kharekhar ketlo halyo (True Range %, 20D / 60D, result no divas ane pachhi no divas chhodi ne) e sarkhave chhe.
@@ -112,7 +112,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **1-2 divas na straddle buy** (expiry week ma pan): expiry ni aagli sanj jo premium samanya move na 0.75x thi ochhu (Tested, expiry e 3:25 sudhi rakhvu); expiry na 2 divas pehla, tarikh ni cycle ane W.D. Gann + confirmation (Trial). Cycle / Gann ganatri: `collector/cycles.py`. Page par aagla trading divas ni cycle / Gann yaadi pan chhe. Trial call 5 thi 7 chalu rakhay chhe: signal ochha hoy to sauthi sasta straddle (premium 1.00x sudhi, 2 divas) thi yaadi puri thay, page par "signal vagar" lakhelu hoy.
 - **Samay**: navi call divas ma ek vaar, 14:30 na run ma (site par aashare 14:45), jethi 15:00 thi 15:30 ma entry thai shake; e run fail thay to j 15:25 no run banave. 15:40 pachhi navi call nahi. 1-2 divas ni call chhella divase 15:25 na run ma bandh thay. `plan.html` par e j data mathi "shu karvanu" bhag (aaje bandh karvani, chalu rakhvani, navi).
 - News, bulk / block deals `live_news.json` mathi; insider = NSE ni jaher PIT disclosure (`insider.py`). NSE ni aa API April-May 2026 pachhi khali aave chhe, etle nava filing fakt news parthi nishani tarike dekhay chhe.
-- Data private bucket `owner` ma `strategy_calls.json`. **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 9 Run karo, pachhi Admin page par "Strategy Calls" tick karo. Tick kadho etle tarat bandh.
+- Data private bucket `owner` ma `strategy_calls.json`. **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 11 Run karo (badha private page mate ek j setup), pachhi Admin page par "Strategy Calls" tick karo. Tick kadho etle tarat bandh.
 - IV parthi andaj premium vado juno test: *Actions → Strategy backtest*. Turant chalavva: *Actions → Paper calls* (banne call update thay).
 
 ## Time Cycle (`timecycle.html`: admin + jene adhikar aapo e member)
@@ -120,12 +120,17 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Shani / ravi ke raja hoy to pachhi no trading divas ganay chhe. "Usual" = e script varsh na koi pan samaye aavo move ketli vaar kare chhe; "luck" = fakt nasib thi ketli script pass thay.
 - `collector/build_timecycle.py` khangi bucket `owner` ma `time_cycle.json` ane `time_cycle.bin` (lagbhag 3 MB) muke chhe, athvadiye ek vaar (daily run ma) ke script ni yaadi badlay tyare. Turant: *Actions → Build Time Cycle → Run workflow*.
 - `data/price_breaks.csv`: split, bonus, demerger, rights ni ex-date, jethi e divas no khoto ghatado na ganay. Navi tarikh daily run NSE mathi umere chhe.
-- **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 11 Run karo, pachhi Admin page par "Time Cycle" tick karo.
+- **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 11 Run karo (badha private page mate ek j setup), pachhi Admin page par "Time Cycle" tick karo.
 
-## W.D. Gann Levels (`gann.html`: admin + "Time Cycle" adhikar vala member)
+## W.D. Gann Levels (`gann.html`: admin + jene adhikar aapo e member)
 - Darek script na aagla trading divas na level: Square of 9, top-bottom range na bhag, Gann angle (1x1, 1x2, 2x1), juna top / bottom. Aagla 45 divas ni Gann tarikh pan. Niyam: `collector/build_gann.py`.
 - **Test (2011-2026, `tools/backtest_gann.py`)**: bhav aa level par random level jetli j vaar atkyo (2025-26: 50.6% same 50.4%). Etle level fakt jova mate chhe, buy / sell signal nathi.
-- Data `time_cycle.json` ma `gann` naam thi jay chhe (e j adhikar, navu SQL setup nathi). Roj daily run ma bane chhe. Turant: *Actions → Build Time Cycle → Run workflow*.
+- Data khangi bucket `owner` ma `gann.json`. Adhikar: Admin page par "W.D. Gann Levels" tick. Roj daily run ma bane chhe. Turant: *Actions → Build Time Cycle → Run workflow*.
+
+## Private page na adhikar (darek page no alag tick)
+- Strategy Calls, Time Cycle, W.D. Gann, Breakout Trap Check, Aajno Plan, F&O History, Long-Short Trial: Admin page par darek no potano tick. Badha tick sharu ma bandh hoy chhe, etle tick na aapo tya sudhi fakt admin joi shake. History ni Excel (`history/xl/`) mate Download tick pan joie. Ek tick thi biju page ke teno data khulto nathi (Supabase na niyam thi lock).
+- **Ek vaar setup**: Admin page par "Copy the text" → Supabase SQL Editor ma paste → Run (`docs/setup-pages.sql`, e j `supabase/setup.sql` no bhag 11). Fari chalavo to pan vandho nathi, aapela tick rahe chhe.
+- Navu private page: `setup.sql` bhag 11 ma column, `my_pages()` ma naam, `page_of_file()` ma file; `docs/common.js` ma `PAGE_LINK`, `docs/admin.html` ma `PAGES`. Bhag 11 ane `setup-pages.sql` sarkha rakhva.
 
 ## F&O History 2008 thi (`history.html`: admin + jene adhikar aapo e member)
 - Januari 2008 thi F&O ma aaveli **darek** script (nikli gayeli pan): roj ni IV, movement % ane jodi, varsh pramane sarerash, F&O ma kyarthi kya sudhi, juna naam. Script par click = chart ane roj nu table. Download tick hoy to Excel (IV, Movement, Jodi) pan.

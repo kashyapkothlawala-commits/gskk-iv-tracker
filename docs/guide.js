@@ -179,7 +179,7 @@ const GUIDE=[
  ['No order is placed. Past premiums are estimated from IV, so real results can be lower. For learning, not advice.','કોઈ ઓર્ડર મુકાતો નથી. જૂના પ્રીમિયમ IV પરથી અંદાજ છે, એટલે ખરું પરિણામ ઓછું આવી શકે. શીખવા માટે છે, સલાહ નથી.']],
 
 ['gann','gann.html',['W.D. Gann Levels','W.D. ગાન લેવલ'],
- ['Gann support and resistance levels of every script for the next trading day, and its coming Gann dates. Only the admin and members allowed for Time Cycle can see it.','દરેક સ્ક્રિપ્ટના આગલા ટ્રેડિંગ દિવસના ગાન સપોર્ટ અને રેઝિસ્ટન્સ લેવલ, અને આવનારી ગાન તારીખ. ફક્ત એડમિન અને ટાઇમ સાયકલની છૂટવાળા મેમ્બર જોઈ શકે.'],
+ ['Gann support and resistance levels of every script for the next trading day, and its coming Gann dates. Only the admin and allowed members can see it.','દરેક સ્ક્રિપ્ટના આગલા ટ્રેડિંગ દિવસના ગાન સપોર્ટ અને રેઝિસ્ટન્સ લેવલ, અને આવનારી ગાન તારીખ. ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
  [['The list shows the two nearest levels below and above the price.','લિસ્ટમાં ભાવની નીચે અને ઉપરના સૌથી નજીકના બે-બે લેવલ છે.'],
   ['Choose the methods you want: Square of 9, range parts, angles, old top / bottom.','તમને જોઈતી મેથડ પસંદ કરો: સ્ક્વેર ઑફ 9, રેન્જના ભાગ, એંગલ, જૂના ટોપ / બોટમ.'],
   ['Click a script for its chart, all levels with their reason, and its Gann dates.','સ્ક્રિપ્ટ પર ક્લિક કરો એટલે ચાર્ટ, દરેક લેવલનું કારણ અને ગાન તારીખ દેખાશે.']],
@@ -201,7 +201,7 @@ const GUIDE=[
  ['A date that worked in the past is no guarantee: in our check it repeated only a little more often than any other date.','ભૂતકાળમાં ચાલેલી તારીખ ગેરંટી નથી: અમારા ચેકમાં તે બીજી તારીખો કરતાં થોડી જ વધારે વાર ફરી ચાલી.']],
 
 ['trapcheck','trapcheck.html',['Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક'],
- ['Which breakouts of the last 5 days can fall back (trap), and how far can price go tomorrow? Only the admin and members allowed for Time Cycle can see it.','છેલ્લા 5 દિવસના કયા બ્રેકઆઉટ પાછા પડી શકે (ટ્રેપ), અને કાલે ભાવ ક્યાં સુધી જઈ શકે? ફક્ત એડમિન અને ટાઇમ સાયકલની છૂટવાળા મેમ્બર જોઈ શકે.'],
+ ['Which breakouts of the last 5 days can fall back (trap), and how far can price go tomorrow? Only the admin and allowed members can see it.','છેલ્લા 5 દિવસના કયા બ્રેકઆઉટ પાછા પડી શકે (ટ્રેપ), અને કાલે ભાવ ક્યાં સુધી જઈ શકે? ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
  [['<b>Breakout</b>: the script closed above the high, or below the low, of the last 20 trading days.','<b>બ્રેકઆઉટ</b>: સ્ક્રિપ્ટ છેલ્લા 20 ટ્રેડિંગ દિવસના હાઈની ઉપર કે લોની નીચે બંધ થઈ.'],
   ['<b>Trap chance</b>: out of 100 such breakouts in the past, how many closed back inside the level within 5 trading days.','<b>ટ્રેપની શક્યતા</b>: ભૂતકાળના આવા 100 બ્રેકઆઉટમાંથી કેટલા 5 ટ્રેડિંગ દિવસમાં પાછા લેવલની અંદર બંધ થયા.'],
   ['<b>Range list</b>: the usual high and low of the next trading day, and the limit that held on about 8 of 10 days.','<b>રેન્જ લિસ્ટ</b>: આગલા ટ્રેડિંગ દિવસનો સામાન્ય હાઈ અને લો, અને 10 માંથી લગભગ 8 દિવસ ટકેલી હદ.']],

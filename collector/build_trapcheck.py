@@ -7,8 +7,8 @@ average daily range (ATR, 14 days). Volume, delivery and OI added almost nothing
 no buy or sell signal, because none made money after costs. Numbers: tools/backtest_trapcheck.py, NSE files, the F&O list
 of each day; limits set on 2020-23 and checked on 2024-26.
 
-Runs in the daily run and after a change (Build Trap Check). The result goes into time_cycle.json of the private bucket
-'owner' under the key "trap": the page has the same right as Time Cycle, so no new Supabase setup is needed.
+Runs in the daily run and after a change (Build Trap Check). The result goes into trapcheck.json of the private bucket
+'owner': the admin, and the members with the "Breakout Trap Check" tick (supabase/setup.sql part 11).
 """
 import datetime as dt
 import json
@@ -109,7 +109,7 @@ def build(px, exd, results, today):
 
 
 def main():
-    from build_timecycle import META, load_breaks
+    from build_timecycle import load_breaks
     from paper_calls import storage
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date()
     exd = {}
@@ -120,13 +120,8 @@ def main():
     if not b:
         print('trap check: no Supabase secrets, skipped')
         return
-    if not any(f['name'] == META for f in b.list()):
-        print('trap check: no Time Cycle file yet, skipped')
-        return
-    meta = json.loads(b.download(META))
-    meta['trap'] = t
-    blob = json.dumps(meta, separators=(',', ':')).encode()
-    b.upload(META, blob, {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
+    blob = json.dumps(t, separators=(',', ':')).encode()
+    b.upload('trapcheck.json', blob, {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
     print('trap check: %d scripts, %d breakouts, %s, %d KB' % (
         len(t['q']), sum('b' in v for v in t['q'].values()), t['asof'], len(blob) // 1024))
 

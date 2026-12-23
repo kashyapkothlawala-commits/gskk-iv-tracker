@@ -2,23 +2,19 @@ name: Build Trap Check
 
 # Rebuilds the private data of the Breakout Trap Check page from the stored daily prices (no Angel login needed).
 # Runs when its program changes, or by hand. The daily run refreshes it every day.
-# Also after Build Time Cycle, which writes time_cycle.json anew; same concurrency group, so they never write together.
 on:
   push:
     branches: [main]
     paths:
       - collector/build_trapcheck.py
       - .github/workflows/build-trapcheck.yml
-  workflow_run:
-    workflows: [Build Time Cycle]
-    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-timecycle
+  group: build-trapcheck
   cancel-in-progress: false
 
 jobs:
