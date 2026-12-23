@@ -775,7 +775,10 @@ def main():
         # (skew), which made next-month IV jump between readings. The far-month JODI straddle keeps using
         # the most traded strike.
         iv, used, flag = (pick_liquid(ivs, k, n, e, opt_tok, fq, qnow)[:3]) if fq else (iv0, k, '')
-        sk = pick_volume(ivs, k, n, e, opt_tok, fq, qnow)[1] if fq else used
+        pv = pick_volume(ivs, k, n, e, opt_tok, fq, qnow) if fq else (None, used, '')
+        sk = pv[1]
+        if pv[0] and pv[2] != 'L':
+            save(n, ts, [pv[0], sk], 'nxv')     # IV of the most traded strike, shown beside the ATM IV
         if fq:
             iv, pnote = price_check(iv, n, e, used, quotes.get(spot_tok.get(n) or ''), opt_tok, fq, qnow)
             if pnote:

@@ -158,6 +158,8 @@ def main():
         nxok = [(t, v) for t, v in d.get('nx', []) if t not in nxl and v and
                 not (ivat.get(t) and (v > 2 * ivat[t] or v < 0.5 * ivat[t]))]
         nx = [v for t, v in nxok if t[:10] == last_day]
+        # next month IV of the most traded strike (beside the ATM one): [iv, strike] of today's last reading
+        nxv = [v for t, v in d.get('nxv', []) if t[:10] == last_day and isinstance(v, list)]
         # previous trading day's last next-month IV (Next Month IV: previous day / today / difference)
         nxprev = [v for t, v in nxok if prev_days and t[:10] == prev_days[-1]]
         # IVP / IV Rank over the last 1 year (252 trading days, one closing reading per day)
@@ -197,7 +199,8 @@ def main():
             's': sym, 'sec': ((sectors.get(sym) or {}).get('sector') or '').strip(),
             'seg': (segments.get(sym) or {}).get('segment') or ((sectors.get(sym) or {}).get('sector') or '').strip(),
             'ord': int((segments.get(sym) or {}).get('order') or 9999),
-            'iv': iv[-1][1], 'ivg': ivg, 'dbt': dbt, 'nx': nx[-1] if nx else None, 'nxp': nxprev[-1] if nxprev else None, 't': iv[-1][0], 'day': day, 'prev': prev_close,
+            'iv': iv[-1][1], 'ivg': ivg, 'dbt': dbt, 'nx': nx[-1] if nx else None, 'nxp': nxprev[-1] if nxprev else None,
+            'nxv': nxv[-1][0] if nxv else None, 'nxvk': nxv[-1][1] if nxv else None, 't': iv[-1][0], 'day': day, 'prev': prev_close,
             'min': min(base) if base else None, 'avg': round(sum(base) / len(base), 2) if base else None,
             'max': max(base) if base else None, 'n': len(iv),
             'res': res, 'dor': dor,
