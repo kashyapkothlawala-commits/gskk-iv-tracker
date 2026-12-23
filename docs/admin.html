@@ -23,8 +23,11 @@
     <input id="am" type="number" placeholder="રકમ ₹" data-en-ph="Amount ₹" style="width:110px">
     <input id="nt" placeholder="નોંધ (નામ, ફોન…)" data-en-ph="Note (name, phone…)" style="min-width:200px">
     <label class="sub" style="display:flex;gap:4px;align-items:center" title="ટિક કરો તો આ મેમ્બર CSV / Excel ડાઉનલોડ કરી શકે. ટિક ન હોય તો ફક્ત વેબસાઇટ પર જોઈ શકે." data-en-title="Tick to let this member download CSV / Excel. Untick = view on the website only."><input type="checkbox" id="cd"><span data-en="Can download">ડાઉનલોડ છૂટ</span></label>
+    <label class="sub" style="display:flex;gap:4px;align-items:center" title="ટિક કરો તો આ મેમ્બર સ્ટ્રેટેજી કૉલ પેજ જોઈ શકે. ટિક કાઢો એટલે તરત બંધ." data-en-title="Tick to let this member see the Strategy Calls page. Untick to stop it at once."><input type="checkbox" id="cc"><span data-en="Strategy Calls">સ્ટ્રેટેજી કૉલ</span></label>
     <button id="save" class="on" data-en="Save">સેવ</button><span id="msg" class="sub"></span><span id="mailBox"></span>
   </div>
+  <div class="note" id="ccSql" style="display:none;padding:8px 0 0"><b data-en="One-time setup for Strategy Calls rights:">સ્ટ્રેટેજી કૉલ ના અધિકાર માટે એક વારનું સેટઅપ:</b>
+    <button id="ccCopy" data-en="1. Copy the text">1. લખાણ કૉપી કરો</button> <a id="ccOpen" target="_blank" rel="noopener" data-en="2. Open Supabase SQL Editor, paste, press Run">2. Supabase SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a> · <span data-en="3. Refresh this page">3. આ પેજ રિફ્રેશ કરો</span></div>
   <div class="note" style="padding:8px 0 0" data-en="The member creates a &quot;New account&quot; on the website with this same email. Access starts as soon as you add the email here, and stops automatically at expiry.">મેમ્બર પોતે વેબસાઇટ પર આ જ ઈમેલથી "નવું એકાઉન્ટ" બનાવે. તમે અહીં ઈમેલ ઉમેરો એટલે તરત ઍક્સેસ મળશે. એક્સપાયરી પૂરી થાય એટલે ઍક્સેસ આપોઆપ બંધ.</div>
 </section>
 <section class="card box">
@@ -44,6 +47,8 @@
 <script src="common.js"></script>
 <script>
 let rows=[];
+$('ccOpen').href='https://supabase.com/dashboard/project/'+((CFG.SUPABASE_URL||'').match(/\/\/([^.]+)/)||[])[1]+'/sql/new';
+$('ccCopy').onclick=async()=>{await navigator.clipboard.writeText(await (await fetch('setup-calls.sql?v='+Date.now())).text());$('ccCopy').textContent='✓ '+L('Copied','કૉપી થયું')};
 const today=new Date().toISOString().slice(0,10);
 async function load(){await ready;
   if(!SB){$('upd').textContent=L('Supabase not connected yet (config.js)','Supabase હજુ જોડાયું નથી (config.js)');return}
@@ -78,10 +83,10 @@ $('su').addEventListener('click',e=>{if(!e.target.classList.contains('give'))ret
   $('em').value=r.email;$('pl').value='free';$('nt').value=[r.name,r.mobile].filter(Boolean).join(' · ');scrollTo(0,0);$('ex').focus()});
 function draw(){const q=$('q').value.toLowerCase();
   table($('t'),[['email',L('Email','ઈમેલ'),null,'l'],['plan',L('Plan','પ્લાન'),v=>v.toUpperCase()],['st',L('Status','સ્થિતિ'),v=>v==='A'?'<span class="up">'+L('Active','ચાલુ')+'</span>':'<span class="down">'+(v==='B'?L('Blocked','બ્લોક'):L('Expired','પૂરું'))+'</span>'],
-    ['expires_on',L('Expiry','એક્સપાયરી'),v=>v?dmy(v):'—'],['amount','₹',f],['can_download',L('Download','ડાઉનલોડ'),v=>v?'<span class="up">✓</span>':'—'],['note',L('Note','નોંધ'),null,'l'],['added_on',L('Added','ઉમેર્યું'),dmy],
+    ['expires_on',L('Expiry','એક્સપાયરી'),v=>v?dmy(v):'—'],['amount','₹',f],['can_download',L('Download','ડાઉનલોડ'),v=>v?'<span class="up">✓</span>':'—'],['can_calls',L('Strategy Calls','સ્ટ્રેટેજી કૉલ'),(v,r)=>r.plan==='admin'||v?'<span class="up">✓</span>':'—'],['note',L('Note','નોંધ'),null,'l'],['added_on',L('Added','ઉમેર્યું'),dmy],
     ['email','',()=>'<button class="ed">'+L('Edit','બદલો')+'</button> <button class="rm">'+L('Remove','કાઢો')+'</button>']],rows.filter(r=>r.email.includes(q)),{sort:'added_on',dir:-1})}
 $('t').addEventListener('click',async e=>{const tr=e.target.closest('tr');if(!tr)return;const r=rows.find(x=>x.email===tr.dataset.s);if(!r)return;
-  if(e.target.classList.contains('ed')){$('em').value=r.email;$('pl').value=r.plan;$('ex').value=r.expires_on||'';$('am').value=r.amount??'';$('nt').value=r.note||'';$('cd').checked=!!r.can_download;scrollTo(0,0)}
+  if(e.target.classList.contains('ed')){$('em').value=r.email;$('pl').value=r.plan;$('ex').value=r.expires_on||'';$('am').value=r.amount??'';$('nt').value=r.note||'';$('cd').checked=!!r.can_download;$('cc').checked=!!r.can_calls;scrollTo(0,0)}
   if(e.target.classList.contains('rm')&&!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent=L('Sure?','પાકું?');return}
   if(e.target.classList.contains('rm')){await SB.from('members').delete().eq('email',r.email);load()}});
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;
@@ -90,8 +95,10 @@ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const d=+b.datas
 $('save').onclick=async()=>{const email=$('em').value.trim().toLowerCase();if(!email.includes('@')){$('msg').textContent=L('Enter a valid email','ઈમેલ બરાબર નાખો');return}
   const rec={email,plan:$('pl').value,expires_on:$('ex').value||null,amount:$('am').value===''?null:+$('am').value,note:$('nt').value||null};
   if(!rows.length||'can_download' in rows[0])rec.can_download=$('cd').checked;   // column exists after part 5 of supabase/setup.sql
+  if(rows.length&&'can_calls' in rows[0])rec.can_calls=$('cc').checked;   // column exists after part 9
+  else if($('cc').checked){$('ccSql').style.display='';$('msg').textContent=L('Not saved. Strategy Calls rights need a one-time setup, see below.','સેવ નથી થયું. સ્ટ્રેટેજી કૉલ ના અધિકાર માટે એક વારનું સેટઅપ બાકી છે, નીચે જુઓ.');return}
   const {error}=await SB.from('members').upsert(rec);$('msg').textContent=error?error.message:L('Saved: ','સેવ થયું: ')+email;
-  if(!error){mailBtn(rec);['em','ex','am','nt'].forEach(i=>$(i).value='');$('cd').checked=false;load()}};
+  if(!error){mailBtn(rec);['em','ex','am','nt'].forEach(i=>$(i).value='');$('cd').checked=$('cc').checked=false;load()}};
 // after access is given: one click opens the admin's Gmail with a ready welcome mail (plan, dates, how to log in)
 function accessMail(r){const s=sups.find(x=>x.email===r.email)||{},name=s.name||(r.note||'').split(' · ')[0]||'';
   const fd=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'});

@@ -99,6 +99,14 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/paper_calls.py
+      - name: Strategy calls
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/strategy_calls.py
       - name: Upload data to private storage
         if: ${{ !inputs.dry_run }}
         env:

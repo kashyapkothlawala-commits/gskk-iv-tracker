@@ -83,6 +83,13 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Turant chalavva: *Actions → Paper calls → Run workflow* (IV run chalto na hoy tyare).
 - Juna data no test: `python collector/store.py pull && python collector/backtest_paper.py`. Juna option na bhav nathi, etle premium IV parthi andaj chhe.
 
+## Strategy Calls (`calls.html`: admin + jene adhikar aapo e member)
+- `collector/strategy_calls.py` (darek IV run ma, `paper_calls.py` pachhi) script pramane strategy pasand kare chhe: hedged straddle, iron condor, bear call / bull put spread, straddle buy, bull call / bear put spread, synthetic + hedge. **Fakt paper, koi order nahi.** Darek call ma vadhuma vadhu nuksan nakki hoy chhe.
+- **Tested** = `backtest_strategy.py` ma 2022-24 ane 2025-26 banne ma nafo. **Trial** = nafo sabit nathi (disha vala ane result pehla na call); fakt live record jova mate.
+- News, bulk / block deals `live_news.json` mathi; insider = NSE ni jaher PIT disclosure (`insider.py`). NSE ni aa API April-May 2026 pachhi khali aave chhe, etle nava filing fakt news parthi nishani tarike dekhay chhe.
+- Data private bucket `owner` ma `strategy_calls.json`. **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 9 Run karo, pachhi Admin page par "Strategy Calls" tick karo. Tick kadho etle tarat bandh.
+- Backtest: *Actions → Strategy backtest*. Turant chalavva: *Actions → Paper calls* (banne call update thay).
+
 ## Download no adhikar (CSV / Excel)
 - Download fakt admin ane Admin page par "ડાઉનલોડ છૂટ" tick karela members j kari shake. Biji badha members website par data joi shake, pan download na kari shake.
 - Pehli vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 5 Run karo. Aa Excel files (`sheets/`) ne storage ma pan lock kare chhe, etle fakt button chhupavvanu nathi.
