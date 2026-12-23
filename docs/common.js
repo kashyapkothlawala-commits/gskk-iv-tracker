@@ -344,24 +344,62 @@ function bars(svg,obj,opts={}){
     if(moved)addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault()},{capture:true,once:true});
     w=null});
 })();
-// ---- live results (NSE + BSE, checked every 10 minutes in result season): pop-up on every page for new results / result dates
+// ---- alerts: every alert of the site (results, critical news, news flash, ban exit, next-month IV) goes into one small panel at
+// the bottom right. A new alert opens it for 10 seconds, then it folds by itself into the 🔔 button, which keeps the unread count,
+// so nothing has to be clicked and nothing is missed. One click on ✕ marks everything seen. The list is kept on this device, so an
+// alert that was shown once does not open again on the next page.
+// NTF.put({id, ic, c, t, b, go, quiet}): id = same id replaces the old one; c = up / down / warn (colour); t / b = title and text (safe HTML);
+// go = page to open, or the name of a handler in NTF.on; quiet = only update the text, do not open the panel or count it as new
+const NTF=(function(){const KEY='ntf',SHOW=10e3,KEEP=36*36e5;let timer=0,opened='',hover=false;const on={};
+  const load=()=>{try{return JSON.parse(localStorage[KEY]||'[]').filter(x=>Date.now()-x.at<KEEP)}catch(e){return []}};
+  const store=l=>{try{localStorage[KEY]=JSON.stringify(l.slice(0,60))}catch(e){}};
+  const hm=at=>new Date(at).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});
+  let btn=null,box=null;
+  function build(){if(btn)return;
+    btn=document.createElement('button');btn.id='ntfBtn';btn.type='button';btn.title=L('Alerts: click to see them all','એલર્ટ: બધા જોવા ક્લિક કરો');
+    box=document.createElement('div');box.id='ntf';box.setAttribute('role','status');document.body.append(btn,box);
+    btn.onclick=()=>show('all');
+    // the timer waits while the mouse is on the panel, so it never folds while it is being read
+    box.onpointerenter=()=>hover=true;box.onpointerleave=()=>hover=false;
+    box.onclick=e=>{if(e.target.closest('.nx')){seenAll();return}
+      if(e.target.closest('a'))return;const r=e.target.closest('.ni');if(!r)return;
+      const l=load(),x=l.find(i=>i.id===r.dataset.id);if(!x)return;x.r=1;store(l);fold();
+      if(on[x.go])on[x.go]();else if(x.go)location.href=x.go}}
+  function draw(){if(!btn)return;const l=load(),n=l.filter(x=>!x.r).length;
+    btn.innerHTML='🔔'+(n?`<b>${n}</b>`:'');btn.classList.toggle('un',n>0);btn.style.display=l.length&&!opened?'':'none';
+    box.classList.toggle('open',!!opened);if(!opened)return;
+    const v=opened==='all'?l:l.filter(x=>!x.r);
+    box.innerHTML=`<div class="nh"><b>🔔 ${L('Alerts','એલર્ટ')}${n?' ('+n+')':''}</b><button type="button" class="nx" title="${L('Mark all seen and close','બધા જોયા, બંધ કરો')}">${n?L('All seen','બધું જોયું')+' ':''}✕</button></div><div class="nl2">`+
+      v.map(x=>`<div class="ni ${x.c||''}${x.r?' rd':''}" data-id="${gEsc(x.id)}"><i>${x.ic}</i><div><div class="nt"><span>${x.t}</span><small>${hm(x.at)}</small></div>${x.b?`<div class="nb">${x.b}</div>`:''}</div></div>`).join('')+'</div>'}
+  function fold(){opened='';hover=false;clearTimeout(timer);draw()}
+  function seenAll(){store(load().map(x=>({...x,r:1})));fold()}
+  function show(how){opened=how;clearTimeout(timer);draw();
+    if(how==='new'){const end=()=>{if(document.hidden||hover){timer=setTimeout(end,2e3);return}fold()};timer=setTimeout(end,SHOW)}}
+  ready.then(()=>{build();draw()});
+  addEventListener('storage',e=>{if(e.key!==KEY)return;if(opened==='new'&&!load().some(x=>!x.r))fold();else draw()});   // seen in one tab = seen in the others
+  return {on,put(x){const l=load(),old=l.find(i=>i.id===x.id);
+    if(x.quiet){if(!old)return;Object.assign(old,{t:x.t,b:x.b});store(l);draw();return}
+    store([{id:x.id,ic:x.ic,c:x.c,t:x.t,b:x.b,go:x.go,at:Date.now()},...l.filter(i=>i.id!==x.id)]);
+    ready.then(()=>{build();if(opened==='all')draw();else show('new')})}}})();
+
+// ---- live results (NSE + BSE, checked every 10 minutes in result season): alert on every page for new results / result dates
 const RL_SEEN='rlSeen';
 function rlText(it){const src=it.src.join(' + ');
-  if(it.k==='date')return `📅 <b>${escH(it.s)}</b> ${L('result date','રિઝલ્ટ તારીખ')}: <b>${dmy(it.rd)}</b> <span class="mute">(${src})</span>`;
+  if(it.k==='date')return {t:`${escH(it.s)} · ${L('result date','રિઝલ્ટ તારીખ')} ${dmy(it.rd)}`,b:src};
   const links=Object.entries(it.url||{}).filter(([,u])=>u).map(([s,u])=>`<a href="${safeU(u)}" target="_blank" rel="noopener">${escH(s)} PDF</a>`).join(' · ');
-  return `🔔 <b>${escH(it.s)}</b> ${L('result announced','રિઝલ્ટ આવ્યું')} <span class="mute">${src} · ${dmy(it.t.slice(0,10))} ${it.t.slice(11)}</span><br><span class="mute">${escH((it.head||'').slice(0,110))}</span>${links?'<br>'+links:''}`}
+  return {t:`${escH(it.s)} · ${L('result announced','રિઝલ્ટ આવ્યું')}`,b:`${links?links+' · ':''}${src} ${dmy(it.t.slice(0,10))} ${it.t.slice(11)} · ${escH((it.head||'').slice(0,110))}`}}
 function rlShow(d){if(!d||!d.items)return;
   const now=Date.now(),seen=new Set(JSON.parse(localStorage[RL_SEEN]||'[]'));
   const recent=d.items.filter(it=>now-new Date(it.t.replace(' ','T')+':00+05:30')<36*36e5);
   const nav=document.querySelector('.side a[href="results.html"]');
   if(nav){nav.querySelector('.rlb')?.remove();const n=recent.filter(it=>it.k==='result').length;if(n)nav.insertAdjacentHTML('beforeend',`<span class="rlb" title="${L('Results announced in the last 36 hours','છેલ્લા 36 કલાકમાં આવેલા રિઝલ્ટ')}">${n}</span>`)}
-  const fresh=recent.filter(it=>!seen.has(it.id));document.getElementById('rlPop')?.remove();if(!fresh.length)return;
-  const box=document.createElement('div');box.id='rlPop';
-  box.innerHTML=`<div class="rlh"><span>${L('New on NSE / BSE','NSE / BSE પર નવું')} (${fresh.length})</span><span class="mute" style="font-size:11px">${L('checked','ચેક')} ${d.t.slice(11)}</span></div>`+
-    fresh.slice(0,5).map(it=>`<div class="rli">${rlText(it)}</div>`).join('')+
-    `<div class="rlf">${fresh.length>5?`<span class="mute" style="margin-right:auto">+${fresh.length-5} ${L('more','વધુ')}</span>`:''}<a href="results.html#live"><button>${L('Open list','લિસ્ટ જુઓ')}</button></a><button class="on" id="rlOk">${L('OK, seen','બરાબર, જોયું')}</button></div>`;
-  document.body.appendChild(box);
-  box.querySelector('#rlOk').onclick=()=>{d.items.forEach(it=>seen.add(it.id));localStorage[RL_SEEN]=JSON.stringify([...seen].slice(-1500));box.remove()}}
+  const fresh=recent.filter(it=>!seen.has(it.id));if(!fresh.length)return;
+  // many at once (first visit of the day in result season): one line with all the names
+  if(fresh.length>3){const nm=k=>[...new Set(fresh.filter(it=>it.k===k).map(it=>escH(it.s)))],r=nm('result'),t=nm('date');
+    NTF.put({id:'rl'+fresh[0].id,ic:'📊',c:'warn',go:'results.html#live',t:L('New on NSE / BSE','NSE / BSE પર નવું')+' ('+fresh.length+')',
+      b:[r.length&&L('Results','રિઝલ્ટ')+': <b>'+r.join(', ')+'</b>',t.length&&L('Result dates','રિઝલ્ટ તારીખ')+': <b>'+t.join(', ')+'</b>'].filter(Boolean).join('<br>')})}
+  else fresh.forEach(it=>NTF.put({id:'rl'+it.id,ic:it.k==='date'?'📅':'📊',c:'warn',go:'results.html#live',...rlText(it)}));
+  d.items.forEach(it=>seen.add(it.id));localStorage[RL_SEEN]=JSON.stringify([...seen].slice(-1500))}
 function rlPoll(){if(document.hidden)return;getJSON('data/result_live.json').then(d=>{window.RLIVE=d;rlShow(d);if(window.onLive)window.onLive(d)}).catch(()=>{})}
 ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)rlPoll()})});
 
@@ -450,6 +488,26 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&!n.classList.contains('bantag'))))later()})
     .observe(document.body,{childList:true,subtree:true});
   load();setInterval(load,10*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+})();
+
+// ---- out of the F&O ban: an alert on every page, twice on a trading morning (9:00 to 9:07 and 9:08 to 9:15 IST), with the
+// stocks that were in the ban list of the trading day before and are not in today's (news.json: ban.out).
+// The second one replaces the first in the alert panel and opens it again.
+(function(){const KEY='banOutSeen';let day='',out=null,askAt=0;
+  const now=()=>{const d=new Date(Date.now()+(330+new Date().getTimezoneOffset())*6e4),z=n=>String(n).padStart(2,'0');
+    return {day:d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()),m:d.getHours()*60+d.getMinutes()}};
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+  function show(id){localStorage[KEY]=id;
+    NTF.put({id:'ban'+day,ic:'✅',c:'up',go:'alerts.html#ban',t:L('Out of F&O ban today','આજે F&O બેનમાંથી બહાર')+' · '+out.length,
+      b:'<b>'+out.map(esc).join(', ')+'</b><br>'+L('New F&O positions are allowed again.','હવે નવી F&O પોઝિશન લઈ શકાય.')})}
+  async function tick(){const t=now();
+    if(t.m<540||t.m>555)return;
+    if(day!==t.day){                       // today's list not read yet: ask at most every 2 minutes
+      if(Date.now()-askAt<115e3)return;askAt=Date.now();
+      try{const b=((await getJSON('data/news.json'))||{}).ban;if(!b||b.date!==t.day||!b.out)return;out=b.out;day=t.day}catch(e){return}}
+    const id=t.day+(t.m<548?'-1':'-2');
+    if(!out.length||(localStorage[KEY]||'')>=id)return;show(id)}
+  ready.then(()=>{tick();setInterval(tick,10e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})});
 })();
 
 // ---- Live News + Market Eye: floating LIVE window on every page, and the live.html page

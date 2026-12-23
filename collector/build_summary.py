@@ -192,6 +192,9 @@ def main():
         # previous trading day's last price (spot saved with each IV reading, else the daily close), for Price %
         px_prev = [v for t, v in d.get('px', []) if t[:10] < last_day]
         pxp = px_prev[-1] if px_prev else prev_close_px(sym, last_day)
+        if pxp and px_today:      # split / bonus today: yesterday's price in new shares
+            from build_analytics import split_factor
+            pxp = round(pxp / split_factor(pxp, px_today[min(px_today)]), 2)
         rows.append({
             's': sym, 'sec': ((sectors.get(sym) or {}).get('sector') or '').strip(),
             'seg': (segments.get(sym) or {}).get('segment') or ((sectors.get(sym) or {}).get('sector') or '').strip(),

@@ -193,21 +193,29 @@ function loadGX(){getJSON('data/gex.json').then(d=>{GX=d;if(rows.length){applyGX
 loadGX();
 pollLQ();setInterval(pollLQ,60e3);document.addEventListener('visibilitychange',pollLQ);
 // a new data run while the page is open: numbers update in place, filters / sort / scroll stay as they are
-// pop-up when a script's next-month IV is 2 IV points or more above (22 -> 24) or below (24 -> 22) the previous day:
-// up in green on top, down in red below; once for each new data run
-// (closing it keeps it closed until the next run brings new readings)
+// alert when a script's next-month IV is 2 IV points or more above (22 -> 24) or below (24 -> 22) the previous day:
+// it goes in the alert panel (bottom right) when a script crosses the limit for the first time that day in that direction; later
+// runs only refresh its numbers. A click on it opens the full table: up in green on top, down in red below
 let LUPD='';
-function nxAlert(force){
-  const up=rows.filter(r=>r.nxd>=NXA).sort((a,b)=>b.nxd-a.nxd),dn=rows.filter(r=>r.nxd<=-NXA).sort((a,b)=>a.nxd-b.nxd),
-    key=LUPD+'|'+up.map(r=>r.s).join(',')+'|'+dn.map(r=>r.s).join(',');
-  if(!(up.length+dn.length)||(!force&&localStorage.nxSeen===key))return;
+const nxLists=()=>[rows.filter(r=>r.nxd>=NXA).sort((a,b)=>b.nxd-a.nxd),rows.filter(r=>r.nxd<=-NXA).sort((a,b)=>a.nxd-b.nxd)];
+function nxAlert(){const [up,dn]=nxLists(),day=LUPD.slice(0,10);if(!(up.length+dn.length))return;
+  let o={};try{o=JSON.parse(localStorage.nxDay||'{}')}catch(e){}
+  const had=new Set(o.day===day?o.s:[]),now=[...up.map(r=>r.s+'+'),...dn.map(r=>r.s+'-')],fresh=now.some(x=>!had.has(x));
+  localStorage.nxDay=JSON.stringify({day,s:[...new Set([...had,...now])]});
+  // the newly crossed ones first, so they are seen in the three lines of the panel
+  const part=(l,sg,c,a)=>l.length?`<b class="${c}">${a} ${l.length}:</b> `+[...l].sort((x,y)=>had.has(x.s+sg)-had.has(y.s+sg)).slice(0,5).map(r=>r.s+' '+(r.nxd>0?'+':'')+n2(r.nxd)).join(', ')+(l.length>5?' …':''):'';
+  NTF.put({id:'nx'+day,ic:'📈',c:up.length>=dn.length?'up':'down',go:'index.html#nxalert',quiet:!fresh,t:L('Next-month IV moved 2+ points','નેક્સ્ટ મહિનાની IV 2+ પોઇન્ટ બદલાઈ'),
+    b:[part(up,'+','up','▲'),part(dn,'-','down','▼')].filter(Boolean).join('<br>')})}
+// same page: the hash changes without a reload
+addEventListener('hashchange',()=>{if(location.hash==='#nxalert')nxShow()});
+function nxShow(){const [up,dn]=nxLists();history.replaceState(null,'',location.pathname);
   $('nxinfo').textContent=L('Up '+up.length+' · down '+dn.length+' · '+LUPD+' IST · click a script for its chart','વધી: '+up.length+' · ઘટી: '+dn.length+' · '+LUPD+' IST · ચાર્ટ માટે સ્ક્રિપ્ટ પર ક્લિક કરો');
   const sg=v=>(v>0?'+':'')+n2(v),part=(list,cls,title)=>list.length?`<tr class="nxh"><td colspan="5"><b class="${cls}">${title}</b></td></tr>`+
     list.map(r=>`<tr data-s="${r.s}"><td><b>${r.s}</b></td><td>${n2(r.nxp)}</td><td>${n2(r.nx)}</td><td><b class="${cls}">${sg(r.nxd)}</b></td><td><b class="${cls}">${sg(r.nxpc)}%</b></td></tr>`).join(''):'';
   $('nxt').innerHTML=`<thead><tr><th>${L('Script','સ્ક્રિપ્ટ')}</th><th>${L('Prev day','આગલો દિવસ')}</th><th>${L('Today','આજે')}</th><th>${L('Diff','ફરક')}</th><th>%</th></tr></thead><tbody>`+
     part(up,'up',L('▲ Up 2 points or more ('+up.length+')','▲ 2 પોઇન્ટ કે વધુ વધી ('+up.length+')'))+part(dn,'down',L('▼ Down 2 points or more ('+dn.length+')','▼ 2 પોઇન્ટ કે વધુ ઘટી ('+dn.length+')'))+'</tbody>';
-  $('nxpop').classList.add('open');$('nxpop').dataset.key=key}
-function nxClose(){$('nxpop').classList.remove('open');localStorage.nxSeen=$('nxpop').dataset.key||''}
+  $('nxpop').classList.add('open')}
+function nxClose(){$('nxpop').classList.remove('open')}
 $('nxclose').onclick=nxClose;
 $('nxpop').onclick=e=>{const tr=e.target.closest('tr[data-s]');if(tr){nxClose();open(tr.dataset.s);return}if(e.target.id==='nxpop')nxClose()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('nxpop').classList.contains('open')){e.preventDefault();e.stopImmediatePropagation();nxClose()}},true);
@@ -220,7 +228,7 @@ Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
   const so={};rows.forEach(r=>so[r.sec]=Math.min(so[r.sec]??1e9,r.ord));
   [...new Set(rows.map(r=>r.sec).filter(Boolean))].sort((a,b)=>so[a]-so[b]||(a<b?-1:1)).forEach(s=>$('sec').add(new Option(s+' ('+rows.filter(r=>r.sec===s).length+')',s)));
   setWin(WIN);
-  const h=decodeURIComponent(location.hash.slice(1)); if(h) open(h); else nxAlert();
+  const h=decodeURIComponent(location.hash.slice(1)); nxAlert();if(h==='nxalert')nxShow();else if(h)open(h);
 });
 
 const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when IV was lower than today. 80+ = IV expensive (consider selling options), below 20 = IV cheap (consider buying options).','IV પર્સેન્ટાઇલ (1 વર્ષ): છેલ્લા 252 ટ્રેડિંગ દિવસમાં કેટલા % દિવસે IV આજ કરતાં ઓછી હતી. 80+ = IV મોંઘી (ઓપ્શન વેચવાનો વિચાર), 20 થી ઓછી = IV સસ્તી (ઓપ્શન ખરીદવાનો વિચાર).'),
@@ -229,8 +237,8 @@ const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when I
   ivrk:L('IV Rank (1 year): where today\'s IV sits between the 1-year Low (0) and High (100). (IV − Low) ÷ (High − Low) × 100.','IV રેન્ક (1 વર્ષ): આજની IV, 1 વર્ષના Low (0) અને High (100) ની વચ્ચે ક્યાં છે. (IV − Low) ÷ (High − Low) × 100.'),
   nx:L('Next-month IV now (latest reading today). Saved in the last 15 days before the current-month expiry.','અત્યારની નેક્સ્ટ મહિનાની IV (આજની છેલ્લી રીડિંગ). ચાલુ મહિનાની એક્સપાયરીના છેલ્લા 15 દિવસમાં સેવ થાય છે.'),
   nxp:L('Next-month IV at the end of the previous trading day.','ગયા ટ્રેડિંગ દિવસના અંતે નેક્સ્ટ મહિનાની IV.'),
-  nxv:L('Next-month IV of the strike with the most volume near ATM today (strike shown after @). The ATM IV in Today stays the one the pop-up and Diff use, since the most traded strike can change from hour to hour.','આજે ATM ની આસપાસ સૌથી વધુ વોલ્યુમ વાળા સ્ટ્રાઇકની નેક્સ્ટ મહિનાની IV (@ પછી સ્ટ્રાઇક). પોપ-અપ અને ફરક Today ની ATM IV પરથી જ ગણાય છે, કારણ કે વધુ વોલ્યુમ વાળો સ્ટ્રાઇક કલાકે કલાકે બદલાઈ શકે.'),
-  nxd:L('Today\'s next-month IV minus the previous day\'s, with the % change. Green = up, red = down. Up or down 2 IV points or more comes in the pop-up alert.','આજની નેક્સ્ટ મહિનાની IV માઇનસ આગલા દિવસની, % ફેરફાર સાથે. લીલો = વધી, લાલ = ઘટી. 2 પોઇન્ટ કે વધુ વધે કે ઘટે તો પોપ-અપ એલર્ટમાં આવે છે.'),
+  nxv:L('Next-month IV of the strike with the most volume near ATM today (strike shown after @). The ATM IV in Today stays the one the alert panel and Diff use, since the most traded strike can change from hour to hour.','આજે ATM ની આસપાસ સૌથી વધુ વોલ્યુમ વાળા સ્ટ્રાઇકની નેક્સ્ટ મહિનાની IV (@ પછી સ્ટ્રાઇક). એલર્ટ પેનલ અને ફરક Today ની ATM IV પરથી જ ગણાય છે, કારણ કે વધુ વોલ્યુમ વાળો સ્ટ્રાઇક કલાકે કલાકે બદલાઈ શકે.'),
+  nxd:L('Today\'s next-month IV minus the previous day\'s, with the % change. Green = up, red = down. Up or down 2 IV points or more comes in the alert panel (🔔).','આજની નેક્સ્ટ મહિનાની IV માઇનસ આગલા દિવસની, % ફેરફાર સાથે. લીલો = વધી, લાલ = ઘટી. 2 પોઇન્ટ કે વધુ વધે કે ઘટે તો એલર્ટ પેનલ (🔔) માં આવે છે.'),
   min:L('Lowest IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસ (9:30 અને 3:25 રીડિંગ) ની સૌથી ઓછી IV.'),avg:L('Average IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસની સરેરાશ IV (9:30 અને 3:25 રીડિંગ).'),max:L('Highest IV of the last 90 days (9:30 and 3:25 readings).','છેલ્લા 90 દિવસની સૌથી વધુ IV (9:30 અને 3:25 રીડિંગ).'),
   pos:L('Where today\'s IV is between Min (left) and Max (right).','આજની IV, Min (ડાબે) અને Max (જમણે) ની વચ્ચે ક્યાં છે.'),dor:L('Days to result (negative = days since the last result).','રિઝલ્ટ સુધીના દિવસ (માઇનસ = છેલ્લા રિઝલ્ટને કેટલા દિવસ થયા).'),
   lp:L('Live price (spot), updated every 1-2 minutes in market hours. Outside market hours: the price at the latest IV reading.','લાઇવ ભાવ (સ્પોટ), માર્કેટ ચાલુ હોય ત્યારે દર 1-2 મિનિટે અપડેટ. માર્કેટ બંધ હોય ત્યારે: છેલ્લી IV રીડિંગ વખતનો ભાવ.'),
@@ -255,7 +263,7 @@ const QF=[['all',L('All','બધી'),()=>true,L('Every script.','બધી સ�
   ['nx3',L('Next M IV up 2+ pts','નેક્સ્ટ M IV 2+ પોઇન્ટ વધી'),r=>r.nxd>=NXA,L('Next-month IV is 2 IV points or more above the previous day.','નેક્સ્ટ મહિનાની IV આગલા દિવસ કરતાં 2 પોઇન્ટ કે વધુ છે.')],
   ['nx3d',L('Next M IV down 2+ pts','નેક્સ્ટ M IV 2+ પોઇન્ટ ઘટી'),r=>r.nxd<=-NXA,L('Next-month IV is 2 IV points or more below the previous day.','નેક્સ્ટ મહિનાની IV આગલા દિવસ કરતાં 2 પોઇન્ટ કે વધુ ઓછી છે.')],
   ['res7',L('Result in 7 days','7 દિવસમાં રિઝલ્ટ'),r=>r.dor!=null&&r.dor>=0&&r.dor<=7,L('The company\'s result comes in the next 7 days (DOR 0 to 7).','કંપનીનું રિઝલ્ટ આવતા 7 દિવસમાં છે (DOR 0 થી 7).')]];
-const NXA=2;   // pop-up when next-month IV is up or down this many IV points or more from the previous day
+const NXA=2;   // alert when next-month IV is up or down this many IV points or more from the previous day
 const esc=t=>String(t).replace(/"/g,'&quot;');
 // Min / Avg / Max / Range for the chosen window of trading days (from the summary's 'w'; older summaries only have 90 / 30)
 function setWin(w){WIN=w;localStorage.ivwin=w;
