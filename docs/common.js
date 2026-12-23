@@ -47,6 +47,8 @@ function applyLang(root=document){
     ['chain',L('Option Chain','ઓપ્શન ચેઇન'),'<path d="M4 6h16M4 12h16M4 18h16M12 3v18"/>'],
     ['oichange',L('OI Analysis','OI એનાલિસિસ'),'<path d="M4 20V12M8 20V7M12 20v-5M16 20V9M20 20v-3"/><path d="M3 4l5 3 4-2 5 3 4-2"/>'],
     ['screener',L('Options Screener','ઓપ્શન સ્ક્રીનર'),'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>'],
+    ['spikes',L('Spike Scanner','સ્પાઇક સ્કેનર'),'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'],
+    ['pulse',L('Market Pulse','માર્કેટ પલ્સ'),'<path d="M3 12h4l2-6 4 12 2-6h6"/>'],
     ['gex',L('GEX / VEX','GEX / VEX'),'<path d="M3 12h18M6 12V5M10 12V8M14 12v7M18 12v4"/>'],
     ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>'],
     ['fii',L('FII / DII Activity','FII / DII એક્ટિવિટી'),'<path d="M3 20h18M6 17v-6M10 17v-6M14 17v-6M18 17v-6M3 9l9-5 9 5z"/>']];
@@ -118,7 +120,7 @@ const ready=SB?gate():Promise.resolve();
 // ---- data cache: a file already downloaded is reused on the next page or click instead of waiting for the network.
 // It is reused while the data stamp (changed by every collector push) is the same; files sent on their own
 // (news, live results, backtest, old sheets) and everything else are reused for 60 seconds at most without a check.
-const DC={mem:new Map(),box:'gskk-data-1',fresh:60e3,solo:/^data\/(news|live_news|live_news_d|live_crit|live_eye|live_eye_d|live_q|ban_live|fii|result_live|zigzag_bt|stamp|health)\.json|^data\/old\//};
+const DC={mem:new Map(),box:'gskk-data-1',fresh:60e3,solo:/^data\/(news|live_news|live_news_d|live_crit|live_eye|live_eye_d|live_q|live_vol|ban_live|fii|result_live|zigzag_bt|stamp|health)\.json|^data\/old\//};
 function netText(u){
   if(!SB)return fetch(u+(u.includes('?')?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error(u);return r.text()});
   return SB.storage.from('data').download(u.replace(/^data\//,''),{cacheNonce:Date.now()}).then(({data,error})=>{if(error)throw error;return data.text()})}
@@ -176,7 +178,7 @@ function busy(n){_busy+=n;let b=document.getElementById('ldbar');
   document.documentElement.classList.toggle('busy',_busy>0)}
 // warm the cache for a page when its menu link is pointed at, so the page opens with its data already here
 const PREF={index:['latest'],live:['news'],alerts:['news','traps'],movement:['movement'],sector:['sectors'],results:['results'],scanner:['scanner'],signals:['signals'],
-  ivmove:['ivmove'],zigzag:['zigzag'],straddle:['latest'],strategy:['contracts','latest','scanner'],chain:['oi'],gex:['gex'],oi:['oi'],oichange:['oi'],calc:['contracts','latest','scanner'],wizard:['contracts','latest','scanner'],screener:['opt_screen','oi'],
+  ivmove:['ivmove'],zigzag:['zigzag'],straddle:['latest'],strategy:['contracts','latest','scanner'],chain:['oi'],gex:['gex'],oi:['oi'],oichange:['oi'],calc:['contracts','latest','scanner'],wizard:['contracts','latest','scanner'],screener:['opt_screen','oi'],spikes:['live_vol','opt_spike'],pulse:['live_q','latest'],
   'vol-sheet':['grid/vol'],'jodi-sheet':['grid/jodi'],'move-sheet':['grid/move']};
 (function(){const side=document.querySelector('.side');if(!side)return;let tm=0;
   const warm=a=>{const pg=(a.getAttribute('href')||'').replace('.html','');(PREF[pg]||[]).forEach(f=>ready.then(()=>getText('data/'+f+'.json')).catch(()=>{}))};

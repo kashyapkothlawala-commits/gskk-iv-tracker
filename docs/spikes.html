@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike Scanner · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .flt{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .fld{display:grid;gap:3px;font-size:11px;color:var(--mute)}
+  .fld input,.fld select{width:120px}
+</style></head>
+<body>
+<header><div><h1 data-en="Spike Scanner">સ્પાઇક સ્કેનર</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<div class="tabs card" id="tabs" style="padding:8px 12px"></div>
+<section class="card box flt" id="flt"></section>
+<section class="card"><div class="wrap"><table id="tb"></table></div><div class="note" id="note"></div></section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const big=v=>{if(v==null)return '';const a=Math.abs(v);return (v<0?'-':'')+(a>=1e7?(a/1e7).toFixed(2)+'Cr':a>=1e5?(a/1e5).toFixed(2)+'L':a>=1e3?(a/1e3).toFixed(1)+'K':Math.round(a))};
+const sbig=v=>v==null?'':`<span class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${big(v)}</span>`;
+const pct=v=>v==null?'':sgn(v)+'%';
+const X=v=>v==null?'':`<b class="${v>=3?'up':v>=1.5?'':'mute'}">${f(v)}×</b>`;
+const TABS=[['vol',L('Volume Spiker','વોલ્યુમ સ્પાઇકર')],['prem',L('Premium Spiker','પ્રીમિયમ સ્પાઇકર')],['ua',L('Unusual Options','અસામાન્ય ઓપ્શન')]];
+let tab=(location.hash.slice(1)||'vol'),D={},tb=null;
+$('tabs').innerHTML=TABS.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+$('tabs').onclick=e=>{const k=e.target.dataset.k;if(k){tab=k;location.hash=k;show()}};
+const NOTE={vol:L('Live from the Market Eye feed (updates about every 2 minutes in market hours). Spike 5m / 15m = shares traded in the last 5 / 15 minutes ÷ the normal pace (20-day average daily volume spread over the day). Day pace = volume so far ÷ what an average day has traded by now. A split or bonus day is adjusted. This is data, not advice.',
+  'માર્કેટ આઇ ફીડથી લાઇવ (માર્કેટ સમયમાં લગભગ દર 2 મિનિટે). સ્પાઇક 5m / 15m = છેલ્લી 5 / 15 મિનિટનું વોલ્યુમ ÷ સામાન્ય ગતિ (20 દિવસનું સરેરાશ દૈનિક વોલ્યુમ આખા દિવસમાં વહેંચીને). દિવસ ગતિ = અત્યાર સુધીનું વોલ્યુમ ÷ સામાન્ય દિવસે આ સમય સુધીનું વોલ્યુમ. સ્પ્લિટ કે બોનસ દિવસ એડજસ્ટ થાય છે. આ ડેટા છે, સલાહ નથી.'),
+  prem:L('Option strikes (15 each side of ATM, current month) whose premium moved 25 % or more since the previous hourly snapshot. Not explained by price = the part of the premium move that the stock\'s own move (delta) does not explain, so a big number means IV or demand jumped. Slot volume and ΔOI are for the same period. This is data, not advice.',
+  'ઓપ્શન સ્ટ્રાઇક (ATM ની બંને બાજુ 15, કરંટ મહિનો) જેનું પ્રીમિયમ પાછલા કલાકના સ્નેપશોટથી 25 % કે વધુ બદલાયું. ભાવથી ન સમજાય = પ્રીમિયમ ફેરફારનો એ ભાગ જે સ્ટોકના પોતાના મૂવ (ડેલ્ટા) થી નથી સમજાતો, એટલે મોટો આંકડો = IV કે માંગ ઉછળી. સ્લોટ વોલ્યુમ અને ΔOI એ જ સમયના છે. આ ડેટા છે, સલાહ નથી.'),
+  ua:L('Strikes where today\'s volume is 2× or more of their open interest, from the last hourly snapshot. Heavy new trading compared with what is already open often comes before a move or with news. This is data, not advice.',
+  'જે સ્ટ્રાઇકમાં આજનું વોલ્યુમ તેના OI કરતાં 2 ગણું કે વધુ છે, છેલ્લા કલાકના સ્નેપશોટ પરથી. પહેલેથી ખુલ્લા સોદા કરતાં ઘણું નવું ટ્રેડિંગ ઘણી વાર મૂવ પહેલા કે ન્યૂઝ સાથે આવે છે. આ ડેટા છે, સલાહ નથી.')};
+const COLS={vol:[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['sec',L('Sector','સેક્ટર'),null,'l'],['l','LTP',f],['p5',L('Price 5m','ભાવ 5m'),pct],['r5',L('Spike 5m','સ્પાઇક 5m'),X],['w5',L('Vol 5m','વોલ્યુમ 5m'),big],
+    ['r15',L('Spike 15m','સ્પાઇક 15m'),X],['w15',L('Vol 15m','વોલ્યુમ 15m'),big],['rd',L('Day pace','દિવસ ગતિ'),X],['v',L('Volume today','આજનું વોલ્યુમ'),big],['avg',L('20-day avg','20 દિવસ સરેરાશ'),big]],
+  prem:[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['t',L('Type','ટાઇપ'),v=>`<span class="pill ${v==='CE'?'sell':'buy'}">${v}</span>`,'l'],['k',L('Strike','સ્ટ્રાઇક'),f],['l0',L('Before','પહેલાં'),f],['l1',L('Now','હમણાં'),f],
+    ['chg',L('Premium %','પ્રીમિયમ %'),pct],['x',L('Not explained by price %','ભાવથી ન સમજાય %'),pct],['ds',L('Price move %','ભાવ ફેરફાર %'),pct],['sv',L('Slot volume','સ્લોટ વોલ્યુમ'),big],['doi','ΔOI',sbig],['vo',L('Vol ÷ OI','વોલ્યુમ ÷ OI'),f]],
+  ua:[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['t',L('Type','ટાઇપ'),v=>`<span class="pill ${v==='CE'?'sell':'buy'}">${v}</span>`,'l'],['k',L('Strike','સ્ટ્રાઇક'),f],['m',L('vs price %','ભાવ સામે %'),pct],['l','LTP',f],['iv','IV',f],
+    ['v',L('Volume','વોલ્યુમ'),big],['oi','OI',big],['vo',L('Vol ÷ OI','વોલ્યુમ ÷ OI'),X],['doi','ΔOI',sbig]]};
+const SEC={};
+Promise.all([getJSON('data/live_vol.json').catch(()=>null),getJSON('data/opt_spike.json').catch(()=>null),getJSON('data/opt_screen.json').catch(()=>null),getJSON('data/latest.json').catch(()=>({rows:[]}))]).then(([v,p,u,l])=>{
+  l.rows.forEach(r=>SEC[r.s]=r.sec||'');
+  D.vol=v&&{t:v.t,rows:v.rows.map(r=>({...r,sec:SEC[r.s]||''}))};
+  D.prem=p&&{t:p.t,rows:p.rows.map(([s,t,k,l1,l0,chg,x,sv,doi,vo,ds,mins])=>({s,t,k,l1,l0,chg,x,sv,doi,vo,ds,mins}))};
+  D.ua=u&&{t:u.t,rows:u.rows.map(([s,t,k,lp,oi,doi,v,iv,de,m])=>({s,t,k,l:lp,oi,doi,v,iv,m,vo:oi?Math.round(v/oi*10)/10:null})).filter(r=>r.vo>=2&&r.v>=1000)};
+  show()});
+function filters(){const n=id=>$(id)&&$(id).value!==''?+$(id).value:null;
+  if(tab==='vol')return r=>(n('mn')==null||Math.max(r.r5||0,r.r15||0)>=n('mn'))&&(!$('dir').value||($('dir').value==='up'?r.p5>0:r.p5<0));
+  if(tab==='prem')return r=>(n('mn')==null||Math.abs(r.chg)>=n('mn'))&&(!$('dir').value||($('dir').value==='up'?r.chg>0:r.chg<0));
+  return r=>n('mn')==null||r.vo>=n('mn')}
+function show(){[...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.k===tab));
+  const d=D[tab];$('note').textContent=NOTE[tab];
+  $('flt').innerHTML=`<label class="fld"><span>${L('Script','સ્ક્રિપ્ટ')}</span><input id="q" placeholder="NIFTY…"></label>`+
+    (tab==='vol'?`<label class="fld"><span>${L('Min spike ×','ઓછામાં ઓછો સ્પાઇક ×')}</span><input id="mn" type="number" step="0.5" value="2"></label><label class="fld"><span>${L('Price in 5m','5m માં ભાવ')}</span><select id="dir"><option value="">${L('Any','કોઈ પણ')}</option><option value="up">${L('Up','વધ્યો')}</option><option value="dn">${L('Down','ઘટ્યો')}</option></select></label>`:
+     tab==='prem'?`<label class="fld"><span>${L('Min premium move %','ઓછામાં ઓછો પ્રીમિયમ ફેરફાર %')}</span><input id="mn" type="number" step="5" value="25"></label><label class="fld"><span>${L('Direction','દિશા')}</span><select id="dir"><option value="">${L('Any','કોઈ પણ')}</option><option value="up">${L('Premium up','પ્રીમિયમ વધ્યું')}</option><option value="dn">${L('Premium down','પ્રીમિયમ ઘટ્યું')}</option></select></label>`:
+     `<label class="fld"><span>${L('Min volume ÷ OI','ઓછામાં ઓછું વોલ્યુમ ÷ OI')}</span><input id="mn" type="number" step="0.5" value="2"></label>`);
+  $('flt').querySelectorAll('input,select').forEach(e=>e.oninput=filt);
+  if(!d||!d.rows.length){$('tb').innerHTML='<tr><td class="l mute">'+(tab==='vol'?L('No live volume yet today. It starts with the Market Eye at 9:15.','આજે હજુ લાઇવ વોલ્યુમ નથી. 9:15 એ માર્કેટ આઇ સાથે શરૂ થશે.'):L('Nothing yet. This fills in from the next hourly snapshot.','હજુ કંઈ નથી. આગલા કલાકના સ્નેપશોટથી ભરાશે.'))+'</td></tr>';$('upd').textContent='';tb=null;return}
+  const live=tab==='vol'&&d.t.slice(0,10)===new Date(Date.now()+5.5*36e5).toISOString().slice(0,10);
+  $('upd').innerHTML=(live?'<b class="up">● LIVE</b> ':'')+dmy(d.t)+' '+d.t.slice(11,16)+' · '+d.rows.length+L(' rows',' રો');
+  tb=table($('tb'),COLS[tab],[],{sort:tab==='vol'?'r5':tab==='prem'?'x':'vo',dir:-1,click:s=>location.href=(tab==='vol'?'movement.html#':'chain.html#')+encodeURIComponent(s)});filt()}
+function filt(){if(!tb)return;const q=$('q').value.toUpperCase(),fn=filters();tb.set(D[tab].rows.filter(r=>r.s.includes(q)&&fn(r)))}
+$('dl').onclick=()=>{const d=D[tab];if(d)saveCSV(tab+'_spikes.csv',[COLS[tab].map(c=>c[1])].concat(d.rows.map(r=>COLS[tab].map(c=>r[c[0]]))))};
+</script></body></html>

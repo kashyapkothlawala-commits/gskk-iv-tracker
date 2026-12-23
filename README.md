@@ -72,6 +72,11 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Options Screener** (`screener.html`): `docs/data/opt_screen.json` (badhi scripts na badha strikes) par IV, delta, OI change, volume ÷ OI filter.
 - **Strategy Wizard** (`wizard.html`): view + target + tarikh pramane 3 limited-risk strategy. **Option Calculator** (`calc.html`): target bhav ane tarikh e option ni kimat. Banne `docs/optmath.js` (Black-Scholes) vapre chhe. Strategy builder have link ma legs le chhe: `strategy.html#NIFTY/1:CE:24000:1,-1:CE:24200:1`.
 
+## HexaDelta jeva tools (Spike Scanner, Market Pulse)
+- **Spike Scanner** (`spikes.html`): *Volume Spiker* live: Market Eye (`live_feed.py` ane Oracle par `live_stream.py`) darek stock no aaj no volume le chhe, `collector/vol_spike.py` chhella 5/15 minute no volume 20 divas ni average gati sathe sarkhave chhe -> `docs/data/live_vol.json` (dar ~2 min). *Premium Spiker*: `oi_snapshot.py` aagla kalak na snapshot thi 25 % (`SPIKE_PCT`) ke vadhu badlayela premium -> `opt_spike.json`. *Unusual Options*: volume ≥ 2× OI.
+- **Market Pulse** (`pulse.html`): `live_q.json` (split-adjusted % ferfar) ane sector parthi stock ni sector sathe strength = (stock % − sector %) ÷ (IV ÷ √252).
+- **OI Analysis** upar aaj nu writer summary: call wall, put wall, PCR zone, CE/PE writing.
+
 ## Login ane free/paid access (Supabase)
 1. https://supabase.com par free account ane navo project banavo (Region: Mumbai).
 2. Project → **SQL Editor** ma `supabase/setup.sql` paste karo, chhelli line ma `YOUR_EMAIL@gmail.com` ni jagya e tamaro email lakho, ane **Run** karo.
