@@ -52,23 +52,8 @@ const css=`
 .lv-n .fo{font-size:10px;font-weight:800;border:1px solid var(--line);border-radius:5px;padding:0 4px;color:var(--ink)}
 .lv-n.pos{box-shadow:inset 4px 0 0 var(--up)}.lv-n.neg{box-shadow:inset 4px 0 0 var(--down)}
 .lv-n .im{display:inline-block;font-size:11.5px;font-weight:800;border-radius:6px;padding:0 6px;margin-right:6px;vertical-align:1px}
-.lv-n .im.pos,.lvf .im.pos{color:var(--up);background:color-mix(in srgb,var(--up) 13%,var(--card))}.lv-n .im.neg,.lvf .im.neg{color:var(--down);background:color-mix(in srgb,var(--down) 13%,var(--card))}
+.lv-n .im.pos{color:var(--up);background:color-mix(in srgb,var(--up) 13%,var(--card))}.lv-n .im.neg{color:var(--down);background:color-mix(in srgb,var(--down) 13%,var(--card))}
 .lv-n .sx{font-size:11.5px;color:var(--mute);margin-top:3px;font-weight:600}.lv-n .sx b{color:var(--ink)}
-#lvFlash{position:fixed;left:16px;bottom:62px;z-index:41;display:flex;flex-direction:column;gap:8px;width:min(400px,calc(100vw - 32px))}
-body.app #lvFlash{left:228px}
-@media (max-width:860px){body.app #lvFlash{left:12px}}
-.lvf{background:var(--card);border:2px solid var(--warn);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:9px 12px;font-size:13px;cursor:pointer;animation:lvin .3s ease-out}
-.lvf.pos{border-color:var(--up)}.lvf.neg{border-color:var(--down)}
-.lvf .t{display:flex;gap:6px;align-items:center;font-weight:800;font-size:12px;color:var(--mute)}.lvf .t b{color:var(--ink);font-size:14px}.lvf .t .x{margin-left:auto;border:0;background:none;padding:0 4px;font-size:14px}
-.lvf .im{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:0 6px}
-.lvf .h{margin-top:3px;font-weight:600;line-height:1.4}.lvf .sx{font-size:11.5px;color:var(--mute);margin-top:2px}
-@keyframes lvin{from{transform:translateY(12px);opacity:0}}
-#lvCrit{position:fixed;right:16px;top:70px;z-index:42;display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 90px);overflow:auto}
-.lvc{background:var(--card);border:3px solid var(--down);border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,.35);padding:10px 12px;font-size:13px;animation:lvin .3s ease-out}
-.lvc .t{display:flex;gap:6px;align-items:center;white-space:nowrap;font-weight:800;font-size:12px;color:var(--down)}.lvc .t b{color:var(--ink);font-size:15px}.lvc .t .k{background:var(--down);color:#fff;border-radius:6px;padding:1px 7px;font-size:11.5px}
-.lvc .t .tm{margin-left:auto;color:var(--mute);font-weight:600}
-.lvc .h{margin-top:5px;font-weight:600;line-height:1.4}.lvc .h a{color:var(--acc)}.lvc .sx{font-size:11.5px;color:var(--mute);margin-top:3px}
-.lvc .b{display:flex;gap:8px;justify-content:flex-end;margin-top:7px}.lvc .b button{padding:4px 12px;font-weight:800;font-size:12.5px}
 .lv-new{animation:lvflash 2.5s ease-out}
 @keyframes lvflash{from{background:color-mix(in srgb,var(--warn) 30%,var(--card))}to{background:transparent}}
 .lv-st{font-size:11.5px;color:var(--mute);padding:5px 10px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
@@ -294,34 +279,23 @@ function openWin(){let w=document.getElementById('lvWin');if(w){w.remove();st.op
   h.addEventListener('pointerup',()=>{if(!drag)return;drag=false;st.x=w.offsetLeft;st.y=w.offsetTop;save()});
   new ResizeObserver(()=>{if(w.offsetWidth>100){st.w=w.offsetWidth;st.h=w.offsetHeight;save()}}).observe(w);
   start()}
-// ---------------- flash: important F&O news pops up on every page (only the small 5-minute news file is
-// read, every 90 s while the tab is visible in market hours, every 10 min after)
+// ---------------- flash: important F&O news comes in the alert panel on every page (only the small 5-minute news
+// file is read, every 90 s while the tab is visible in market hours, every 10 min after)
 const FLASH_KEY='lvFlashSeen';
-function flashWorthy(x){if(!x.fo||x.z||!x.s)return false;if((LS.get(CRIT_KEY)||[]).includes(x.id)||document.querySelector(`#lvCrit [data-id="${CSS.escape(x.id)}"]`))return false;const m=impact(x);return m.v!==0||['res','ord','deal','blk'].includes(x.c)}
-function showFlash(x){if(st.flash===false)return;let box=document.getElementById('lvFlash');
-  if(!box){box=document.createElement('div');box.id='lvFlash';document.body.appendChild(box)}
-  const m=impact(x),el=document.createElement('div');el.className='lvf'+(m.v>0?' pos':m.v<0?' neg':'');
-  el.innerHTML=`<div class="t">⚡ <b>${esc(x.s)}</b>${imTag(m)}<span>${L(...(CAT[x.c]||CAT.oth))}</span><button class="x" type="button" title="${L('Close','બંધ')}">✕</button></div>
-    <div class="h">${esc(x.h.slice(0,180))}</div>${m.sec.length?`<div class="sx">${L('Sector','સેક્ટર')}: ${esc(m.sec.join(', '))}${m.peers.length?' · '+L('may also move','આ પણ હાલી શકે')+': '+m.peers.slice(0,4).map(esc).join(', '):''}</div>`:''}`;
-  el.querySelector('.x').onclick=e=>{e.stopPropagation();el.remove()};
-  el.onclick=()=>{el.remove();st.wp='news';save();if(!document.getElementById('lvWin')&&PAGE!=='live')openWin()};
-  box.prepend(el);while(box.children.length>3)box.lastChild.remove();setTimeout(()=>el.remove(),20e3)}
-// ---------------- critical news (split, bonus, buyback, merger ...): its own small file, a pop-up that
-// stays until the member presses OK, also for today's ones that came while the site was closed
+NTF.on.news=()=>{st.wp='news';save();if(!document.getElementById('lvWin')&&PAGE!=='live')openWin()};
+const secLine=m=>m.sec.length?`<br>${L('Sector','સેક્ટર')}: ${esc(m.sec.join(', '))}${m.peers.length?' · '+L('may also move','આ પણ હાલી શકે')+': '+m.peers.slice(0,4).map(esc).join(', '):''}`:'';
+function flashWorthy(x){if(!x.fo||x.z||!x.s)return false;if((LS.get(CRIT_KEY)||[]).includes(x.id))return false;const m=impact(x);return m.v!==0||['res','ord','deal','blk'].includes(x.c)}
+function showFlash(x){const m=impact(x);
+  NTF.put({id:'fl'+x.id,ic:'⚡',c:m.v>0?'up':m.v<0?'down':'',go:'news',t:`${esc(x.s)} · ${m.v?`<span class="${m.v>0?'up':'down'}">${m.v>0?'▲':'▼'} ${esc(L(...m.why))}</span>`:L(...(CAT[x.c]||CAT.oth))}`,b:esc(x.h.slice(0,180))+secLine(m)})}
+// ---------------- critical news (split, bonus, buyback, merger ...): its own small file; stays unread in the
+// alert panel until the member has seen it, also today's ones that came while the site was closed
 const CRIT_KEY='lvCritSeen';
 const CK={split:['Stock split','સ્ટોક સ્પ્લિટ'],bonus:['Bonus','બોનસ'],buyback:['Buyback','બાયબેક'],demerger:['Demerger','ડીમર્જર'],merger:['Merger','મર્જર'],
   offer:['Open offer / Delisting','ઓપન ઓફર / ડીલિસ્ટિંગ'],rights:['Rights issue','રાઇટ્સ ઇશ્યૂ'],fraud:['Fraud / Default','ફ્રોડ / ડિફોલ્ટ'],auditor:['Auditor quits','ઓડિટર રાજીનામું']};
-function showCrit(x,s){let box=document.getElementById('lvCrit');
-  if(!box){box=document.createElement('div');box.id='lvCrit';document.body.appendChild(box)}
-  if(box.querySelector(`[data-id="${CSS.escape(x.id)}"]`))return;
-  const m=impact(x),el=document.createElement('div');el.className='lvc';el.dataset.id=x.id;
-  el.innerHTML=`<div class="t">⚠ ${L('Critical news','ક્રિટિકલ ન્યૂઝ')} <b>${esc(x.s)}</b>${String(x.k||'').split('+').map(k=>`<span class="k">${L(...(CK[k]||['Critical','ક્રિટિકલ']))}</span>`).join('')}<span class="tm">${esc((x.t||'').slice(11,16))}</span></div>
-    <div class="h">${x.u?`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.h.slice(0,220))}</a>`:esc(x.h.slice(0,220))}</div>${m.sec.length?`<div class="sx">${L('Sector','સેક્ટર')}: ${esc(m.sec.join(', '))}${m.peers.length?' · '+L('may also move','આ પણ હાલી શકે')+': '+m.peers.slice(0,4).map(esc).join(', '):''}</div>`:''}
-    <div class="b"><button type="button" class="nw">${L('All news','બધા ન્યૂઝ')}</button><button type="button" class="ok">${L('OK, seen','ઓકે, જોયું')}</button></div>`;
-  const done=()=>{el.remove();const v=new Set(LS.get(CRIT_KEY)||[]);v.add(x.id);LS.set(CRIT_KEY,[...v].slice(-300))};
-  el.querySelector('.ok').onclick=done;
-  el.querySelector('.nw').onclick=()=>{done();st.wp='news';save();if(!document.getElementById('lvWin')&&PAGE!=='live')openWin()};
-  box.append(el)}
+function showCrit(x){const m=impact(x);
+  NTF.put({id:'cr'+x.id,ic:'⚠',c:'down',go:'news',t:`${esc(x.s)} · <span class="down">${String(x.k||'').split('+').map(k=>L(...(CK[k]||['Critical','ક્રિટિકલ']))).join(' + ')}</span>`,
+    b:(x.u?`<a href="${safeU(x.u)}" target="_blank" rel="noopener">${esc(x.h.slice(0,180))}</a>`:esc(x.h.slice(0,180)))+secLine(m)});
+  LS.set(CRIT_KEY,[...new Set(LS.get(CRIT_KEY)||[]).add(x.id)].slice(-300))}
 let critAt=0;
 async function critPoll(){if(document.hidden)return;
   const t=istNow(),m=t.getHours()*60+t.getMinutes(),mkt=t.getDay()>0&&t.getDay()<6&&m>=540&&m<=960;
@@ -329,7 +303,7 @@ async function critPoll(){if(document.hidden)return;
   let d;try{d=await fetchLive('live_crit.json')}catch(e){return}
   const day=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
   const s=new Set(LS.get(CRIT_KEY)||[]);
-  (d.items||[]).filter(x=>!s.has(x.id)&&(x.t||'').slice(0,10)===day).slice(0,6).forEach(x=>showCrit(x,s))}
+  (d.items||[]).filter(x=>!s.has(x.id)&&(x.t||'').slice(0,10)===day).slice(0,6).forEach(showCrit)}
 let flashAt=0;
 async function flashPoll(){if(document.hidden||st.flash===false)return;
   const t=istNow(),m=t.getHours()*60+t.getMinutes(),mkt=t.getDay()>0&&t.getDay()<6&&m>=540&&m<=960;
