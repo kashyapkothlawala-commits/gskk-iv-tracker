@@ -13,6 +13,7 @@ No order is ever placed. Every call has a fixed maximum loss (a hedge, or an opt
     PRE   long straddle             result in 5-6 trading days, out the day before it   (trial)
     CYC   long straddle             tomorrow is a date on which this stock often moved, 1 day (trial)
     GAN   long straddle             W.D. Gann day count + a confirmation candle, 2 days       (trial)
+    LOW   long straddle             no signal: the cheapest ones, only to keep MIN trial calls open, 2 days  (trial)
   a direction from trend + news / insiders / bulk deals, options not expensive (trial):
     BUCS / BEPS  call / put debit spread, when options are cheap
     SYNL / SYNS  synthetic long / short future with a hedge option, at a normal IV
@@ -42,12 +43,13 @@ EXP, CHEAP = 1.3, 0.9               # IV's estimate / real movement
 OFF = 9                             # "no target" / "no stop": the hedge is the limit
 # strategy: trial?, hold (trading days), target, stop (x premium; x max loss for BUCS BEPS SYNL SYNS)
 RULES = {'FLY': (0, 5, 0.25, 0.5), 'CON': (0, 10, 0.5, 1.5), 'BECS': (0, 10, OFF, OFF), 'EXPW': (0, 1, OFF, OFF),
-         'EXP2': (1, 1, OFF, OFF), 'STR': (1, 3, OFF, OFF), 'CYC': (1, 1, OFF, OFF), 'GAN': (1, 2, OFF, OFF), 'BUPS': (1, 10, OFF, OFF), 'PRE': (1, 6, OFF, OFF),
+         'EXP2': (1, 1, OFF, OFF), 'STR': (1, 3, OFF, OFF), 'CYC': (1, 1, OFF, OFF), 'GAN': (1, 2, OFF, OFF), 'LOW': (1, 2, OFF, OFF), 'BUPS': (1, 10, OFF, OFF), 'PRE': (1, 6, OFF, OFF),
          'BUCS': (1, 10, 0.5, 0.5), 'BEPS': (1, 10, 0.5, 0.5), 'SYNL': (1, 10, 0.5, 0.5), 'SYNS': (1, 10, 0.5, 0.5)}
-PREMIUM = ('FLY', 'CON', 'STR', 'PRE', 'EXPW', 'EXP2', 'CYC', 'GAN', 'BUPS', 'BECS')
-SHORT = {'EXPW': 0.75, 'EXP2': 0.75, 'CYC': 0.9, 'GAN': 0.9}  # 1-2 day straddles: premium / (what the stock usually moves till expiry), at most
+PREMIUM = ('FLY', 'CON', 'STR', 'PRE', 'EXPW', 'EXP2', 'CYC', 'GAN', 'LOW', 'BUPS', 'BECS')
+SHORT = {'EXPW': 0.75, 'EXP2': 0.75, 'CYC': 0.9, 'GAN': 0.9, 'LOW': 1.0}  # 1-2 day straddles: premium / (what the stock usually moves till expiry), at most
 CYCLE = 2                                       # z-score from which a date counts as a cycle date (cycles.py)
-PER_DAY, DAY, OPEN = 2, (5, 4), (12, 8)       # new a day per strategy; new a day and open: (tested, trial)
+PER_DAY, DAY, OPEN = 2, (5, 7), (12, 7)       # new a day per strategy (1-2 day trials: up to DAY); new a day and open: (tested, trial)
+MIN = 5                                       # trial calls kept open: filled up with LOW when the signals give fewer
 LAST_RUN = '15:00'                            # the 1-2 day straddles are closed in the 3:25 run
 BAL = 1 / 3                                   # ATM call / put volume: the smaller at least a third of the bigger
 
@@ -59,8 +61,9 @@ BACKTEST = {
     'EXPW': [dict(n=708, win=47.7, avg=37.3, worst=-104), dict(n=698, win=46.4, avg=19.6, worst=-104)],
     'EXP2': [dict(n=667, win=42.3, avg=12.4, worst=-101), dict(n=346, win=41.0, avg=10.4, worst=-70)],
     'STR': [dict(n=147, win=34.7, avg=4.0, worst=-83), dict(n=92, win=35.9, avg=11.6, worst=-49)],
-    'CYC': [dict(n=709, win=26.7, avg=-0.5, worst=-102), dict(n=544, win=31.8, avg=1.1, worst=-102)],
-    'GAN': [dict(n=412, win=29.9, avg=4.3, worst=-100), dict(n=340, win=35.6, avg=8.6, worst=-104)],
+    'CYC': [dict(n=1408, win=26.4, avg=-2.1, worst=-102), dict(n=1158, win=29.8, avg=0.4, worst=-102)],
+    'GAN': [dict(n=508, win=29.7, avg=2.6, worst=-100), dict(n=543, win=36.8, avg=6.6, worst=-104)],
+    'LOW': [dict(n=3388, win=30.3, avg=-0.4, worst=-102), dict(n=2263, win=28.9, avg=-0.2, worst=-102)],
     'BUPS': [dict(n=467, win=66.0, avg=-2.5, worst=-106), dict(n=161, win=62.7, avg=-2.5, worst=-104)],
     'PRE': [dict(n=470, win=36.8, avg=-0.4, worst=-76), dict(n=342, win=45.3, avg=2.4, worst=-74)],
     'BUCS': [dict(n=386, win=49.2, avg=4.8, worst=-104), dict(n=306, win=37.3, avg=-10.4, worst=-103)],
@@ -289,7 +292,7 @@ def short(x, left):
     cy = x.get('cy')
     if not cy or not x['after'] or x['nxt'] <= 3 or left < 1:
         return []
-    return [c for c, ok in (('EXPW', left == 1), ('EXP2', left == 2), ('CYC', cy['z'] >= CYCLE), ('GAN', cy['on'] and cy['conf'])) if ok]
+    return [c for c, ok in (('EXPW', left == 1), ('EXP2', left == 2), ('CYC', cy['z'] >= CYCLE), ('GAN', cy['on'] and cy['conf']), ('LOW', True)) if ok]
 
 
 def cheapness(x, chain, left):
@@ -396,11 +399,14 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
     for g in sorted(got, key=lambda g: g[:2]):       # one of each strategy in turn, best first
         order.setdefault(g[0], []).append(g)
     queue = sorted(((i, k, g) for k, a in order.items() for i, g in enumerate(a)), key=lambda q: q[:2])
+    queue.sort(key=lambda q: q[2][2] == 'LOW')       # the fill comes after every signal
     n = 0
     for _, _, (_, _, code, x, ck) in queue:
         trial, _, target, stop = RULES[code]
-        if x['s'] in skip or left[trial] <= 0 or new.get(code, 0) >= PER_DAY:
+        if x['s'] in skip or left[trial] <= 0 or new.get(code, 0) >= (DAY[1] if trial and code in SHORT else PER_DAY):
             continue
+        if code == 'LOW' and sum(c['st'] == 'O' and RULES[c['k']][0] for c in book['calls']) >= MIN:
+            break
         ch = chains(x['s'])
         if not ch or not ch.get('spot') or ch['t'][:10] != today or ch['t'][11:] < P.ENTRY_FROM:
             continue
