@@ -61,12 +61,9 @@ def panel():
             if left < 5:
                 continue
             roll = next_expiry(dt.date.fromisoformat(days[i - 1]), tdays) != exp
-            calm = lambda n, need: (lambda x: mean(x) if len(x) >= need else None)([tr[k] for k in range(j - n + 1, j + 1) if k not in hot and tr[k]])
-            a5, a20, a60 = calm(5, 3), calm(20, 14), calm(60, 40)
-            if not a20:
+            x = S.look(rows, tr, hot, j, cl, cur)
+            if not x:
                 continue
-            est = cur * S.RANGE
-            over = sum(1 for k in range(j - 4, j + 1) if rows[k - 1][0] in cl and tr[k] and tr[k] > cl[rows[k - 1][0]] * S.RANGE)
             hist = [cl[x] for x in days[max(0, i - 250):i]]
             k = bisect.bisect_left(rd, day)
             nxt = sum(1 for x in tdays[pos[day] + 1:pos[day] + 30] if x <= rd[k]) if k < len(rd) else 99
@@ -79,8 +76,8 @@ def panel():
             out.append({'s': s, 'd': d, 'i': pos[day], 'iv': cur / 100, 'S': c, 'T': (exp - day).days / 365,
                         'div': None if roll else 100 * (cur / prv - 1), 'rng': 100 * (rows[j][2] - rows[j][3]) / rows[j - 1][4],
                         'ivp': 100 * sum(h < cur for h in hist) / len(hist) if len(hist) >= 150 else None,
-                        'r': est / a20, 'r60': est / a60 if a60 else None, 'wake': S.waking(a5, a20, est, over), 'nxt': nxt, 'quiet': quiet,
-                        'dir': S.trend(close[:j + 1]), 'mom5': 100 * (c / close[j - 5] - 1), 'mom20': 100 * (c / close[j - 20] - 1),
+                        'nxt': nxt, 'quiet': quiet, **x,
+                        'mom5': 100 * (c / close[j - 5] - 1),
                         'ma50': mean(close[j - 49:j + 1]), 'hi20': max(r[2] for r in rows[j - 20:j]), 'lo20': min(r[3] for r in rows[j - 20:j]),
                         'f5': 100 * (close[j + 5] / c - 1) if j + 5 < len(rows) else None,
                         'f10': 100 * (close[j + 10] / c - 1) if j + 10 < len(rows) else None,
@@ -220,6 +217,27 @@ def main():
             tr = book(drop, 'STR', hold, 9, sl, lambda t: t['r'])
             v = sorted((x[1] for x in tr), reverse=True)
             print('hold %d stop %.2f' % (hold, sl), line(tr), '| avg without the best 5 trades %.1f' % mean(v[5:]))
+
+
+    # the rules exactly as strategy_calls.py uses them -> BACKTEST there (news, deals and OI are not in it: no history)
+    sig = {(t['s'], t['d']) for t in sell}
+    rows = defaultdict(list)
+    for t in q:
+        c = S.seller(t, (t['s'], t['d']) in sig)
+        if c:
+            rows[c].append(t)
+        elif t['dir']:
+            rows[('BUCS' if t['dir'] > 0 else 'BEPS') if t['r'] <= S.CHEAP else ('SYNL' if t['dir'] > 0 else 'SYNS')].append(t)
+    rows['STR'], rows['PRE'] = drop, [t for t in al if t['nxt'] in (5, 6)]
+    out = {}
+    print('\n== final rules')
+    for c, (trial, hold, tg, sl) in S.RULES.items():
+        rk = (lambda t: t['r']) if c in ('STR', 'PRE') else mom if trial and c != 'BUPS' else rich
+        tr = book(rows[c], c, 'res' if c == 'PRE' else hold, tg, sl, rk, P.PANIC if c == 'FLY' else None)
+        print('%-5s' % c, line(tr))
+        out[c] = [dict(n=len(a), win=round(100 * sum(x[1] > 0 for x in a) / len(a), 1), avg=round(mean([x[1] for x in a]), 1), worst=round(min(x[1] for x in a)))
+                  for a in ([x for x in tr if x[0] < '2025'], [x for x in tr if x[0] >= '2025']) if a]
+    print('BACKTEST =', out)
 
 
 if __name__ == '__main__':
