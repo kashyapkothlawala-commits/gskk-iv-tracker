@@ -27,6 +27,7 @@ Env: SUPABASE_URL, SUPABASE_SECRET_KEY and the Angel One secrets.
 """
 import datetime as dt
 import json
+import math
 import os
 import re
 import sys
@@ -58,6 +59,8 @@ DRY_RUN = bool(os.environ.get('DRY_RUN'))
 EYE_GAP = float(os.environ.get('EYE_GAP', '20'))
 NEWS_GAP = float(os.environ.get('NEWS_GAP', '60'))
 DEALS_GAP = 300
+SHOW_CA = bool(os.environ.get('LIVE_TEST') or os.environ.get('SHOW'))
+CA_GAP = 1800        # NSE corporate actions with ex-date today (split, bonus, buyback ...): every 30 minutes
 RSS_GAP = float(os.environ.get('RSS_GAP', '120'))   # newspaper / web headlines (ET, Moneycontrol, Mint, BS, Google News)
 SPIKE_PCT = 2.0          # a move this big within SPIKE_MIN minutes makes the run search the news for that stock at once
 SPIKE_MIN = 5
@@ -239,6 +242,20 @@ def load_px(symbols, today):
     return {s: d for s, d in got.items() if d}
 
 
+ADJ_RATIOS = (1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 16, 20, 25, 30, 40, 50, 100)
+
+
+def adj_factor(pc, ref):
+    """split / bonus on its ex-date: the quote's previous close (and the price history) are still the old,
+    unadjusted price. A fall of more than 37 % at the open is taken as that, and the nearest usual ratio returned
+    (Bosch, Dec 2026: 1 share -> 5 by split and x4 by 3:1 bonus = 20). 1 = nothing to adjust."""
+    if not pc or not ref or pc / ref < 1.6:
+        return 1
+    r = pc / ref
+    f = min(ADJ_RATIOS, key=lambda x: abs(math.log(r / x)))
+    return f if abs(math.log(r / f)) < math.log(1.25) else 1
+
+
 def levels(rows, today):
     """yesterday's pivots and the highs / lows of the days before today"""
     rows = [r for r in rows if r[0] < today]
@@ -263,6 +280,7 @@ class Eye:
         self.last = {}          # (symbol, code) -> unix time of the last event
         self.done = set()       # (symbol, code) once-a-day events already logged
         self.lv = {}
+        self.adj = {}           # symbol -> split / bonus factor on its ex-date (old prices / factor)
         self.q = {}
         self.ix = {}            # NIFTY / BANKNIFTY / SENSEX / BANKEX -> [ltp, pct] (index box on the IV dashboard)
         self.src = ''
@@ -299,6 +317,16 @@ class Eye:
             ltp, op, hi, lo, pc = q
             if hi <= 0 or lo <= 0:
                 continue
+            f = self.adj.get(s)
+            if f is None:
+                f = self.adj[s] = adj_factor(pc, op if op > 0 else ltp)
+                if f != 1:
+                    log('eye: %s looks like a split / bonus ex-date, old prices / %s' % (s, f))
+                    if s in self.lv:
+                        self.lv[s] = {k: round(v / f, 2) for k, v in self.lv[s].items()}
+            if f != 1:
+                pc = pc / f
+                q = (ltp, op, hi, lo, pc)
             prev = self.st.get(s)
             lv = self.lv.get(s) or {}
             if prev:
@@ -472,6 +500,30 @@ def deals(nse, fo):
     return out
 
 
+def corp_actions(nse, day, fo):
+    """F&O stocks whose split / bonus / buyback / rights / demerger has its ex-date on this day (price and option
+    strikes get adjusted that morning): one item per stock"""
+    d = day.strftime('%d-%m-%Y')
+    j = nse.json('https://www.nseindia.com/api/corporates-corporateActions?index=equities&from_date=%s&to_date=%s' % (d, d))
+    if j is None:
+        return None
+    by = {}
+    for x in j if isinstance(j, list) else (j.get('data') or []):
+        sym = (x.get('symbol') or '').strip().upper()
+        subj = ' '.join((x.get('subject') or '').split())
+        if sym not in fo or not subj or not any(rx.search(subj) for k, rx in CRIT if k in ('split', 'bonus', 'buyback', 'rights', 'demerger')):
+            continue
+        b = by.setdefault(sym, {'n': (x.get('comp') or '').strip(), 'subj': [], 'rec': (x.get('recDate') or '').strip()})
+        if subj not in b['subj']:
+            b['subj'].append(subj)
+    out = []
+    for sym, b in by.items():
+        h = 'Ex-date today: %s%s' % (' + '.join(b['subj']), ' (record date %s)' % b['rec'] if b['rec'] and b['rec'] != '-' else '')
+        out.append({'id': 'X%s%s' % (sym, day.strftime('%Y%m%d')), 't': day.isoformat() + ' 09:00:00', 's': sym, 'n': b['n'],
+                    'sub': 'Corporate action', 'h': h, 'c': 'ca', 'z': 0, 'src': 'NSE', 'u': '', 'fo': 1})
+    return out
+
+
 def same_story(a, b):
     """NSE and BSE copies of one filing: same company, within 45 minutes, similar category"""
     if abs((dt.datetime.fromisoformat(a['t']) - dt.datetime.fromisoformat(b['t'])).total_seconds()) > 45 * 60:
@@ -481,13 +533,13 @@ def same_story(a, b):
 
 # critical news: kind, words. Shown in a pop-up that stays on every page until the member presses OK.
 CRIT = [(k, re.compile(w, re.I)) for k, w in [
-    ('split', r'stock split|split of (equity )?shares|sub-?division of (equity )?shares'),
-    ('bonus', r'\bbonus (issue|shares?|equity)|issue of bonus'),
+    ('split', r'\b(stock|share|equity|face value) split|split of (equity )?shares|sub-?division|\bsplit\b.{0,25}\bbonus\b|\bbonus\b.{0,25}\bsplit\b'),
+    ('bonus', r'\bbonus (issue|shares?|equity|\d+ ?: ?\d+)|issue of bonus|\bsplit\b.{0,25}\bbonus\b|\bbonus\b.{0,25}\bsplit\b'),
     ('buyback', r'buy.?back'),
     ('demerger', r'de-?merger|spin.?off|hive.?off'),
     ('merger', r'\bmerger\b|amalgamation|scheme of arrangement'),
     ('offer', r'open offer|takeover|delist'),
-    ('rights', r'rights issue|issue of (equity )?shares on rights'),
+    ('rights', r'rights issue|issue of (equity )?shares on rights|\brights \d+ ?: ?\d+'),
     ('fraud', r'\bfraud|forensic audit|\bdefault(ed)? (on|in)|insolvency|\bcirp\b|\bnclt\b.{0,40}admit'),
     ('auditor', r'(resignation|cessation) of (the )?(statutory )?auditor|auditor.{0,20}resign'),
 ]]
@@ -500,10 +552,8 @@ def critical_kind(x):
     t = (x.get('h') or '') + ' ' + (x.get('sub') or '')
     if NOT_CRIT.search(t):
         return None
-    for k, rx in CRIT:
-        if rx.search(t):
-            return k
-    return None
+    kinds = [k for k, rx in CRIT if rx.search(t)]
+    return '+'.join(kinds) if kinds else None
 
 
 class News:
@@ -517,6 +567,7 @@ class News:
         self.name2sym = {}
         self.fo = set(bse.fo_names())
         self.deals_at = 0
+        self.ca_at = 0
 
     def update(self, nse, now, pages=3):
         today = now.date()
@@ -558,6 +609,19 @@ class News:
                     else:
                         x['t'] = self.items[x['id']]['t'] if x['id'] in self.items else now.strftime('%Y-%m-%d %H:%M:%S')
                     self.put(x, now)
+        if time.time() - self.ca_at > CA_GAP:
+            self.ca_at = time.time()
+            try:
+                ca = corp_actions(nse, today, self.fo)
+            except Exception as ex:  # noqa: BLE001
+                log('corporate actions failed', repr(ex)[:160])
+                ca = None
+            if ca is not None:
+                self.ok['ca'] = now.strftime('%Y-%m-%d %H:%M')
+                for x in ca:
+                    self.put(x, now)
+                if SHOW_CA:
+                    log('corporate actions with ex-date today (F&O):', len(ca), [(x['s'], x['h'][:120]) for x in ca])
         cut = (today - dt.timedelta(days=NEWS_DAYS)).isoformat()
         cut_z = today.isoformat()      # routine filings only for today
         self.items = {k: v for k, v in self.items.items() if v['t'] >= (cut_z if v.get('z') else cut)}
@@ -805,9 +869,9 @@ def main():
                 if not writer and rounds:
                     # the live server stopped: carry on from the events it saved
                     log('eye: the live server is quiet, this run takes the prices again')
-                    lv = eye.lv
+                    lv, adj = eye.lv, eye.adj
                     eye = Eye(now.date())
-                    eye.lv = lv
+                    eye.lv, eye.adj = lv, adj
                 writer = True
                 # Angel One first (NSE's price list answers 404 to GitHub's servers); NSE when Angel fails
                 q, src = angel.quotes(), 'Angel'
