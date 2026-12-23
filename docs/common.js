@@ -452,5 +452,29 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   load();setInterval(load,10*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 })();
 
+// ---- out of the F&O ban: a pop-up on every page, twice on a trading morning (9:00 to 9:07 and 9:08 to 9:15 IST), with the
+// stocks that were in the ban list of the trading day before and are not in today's (news.json: ban.out).
+// Each of the two stays until OK, also when another page is opened, and goes away by itself after 9:15.
+(function(){const KEY='banOutSeen';let day='',out=null,prev='',askAt=0,shown='';
+  const now=()=>{const d=new Date(Date.now()+(330+new Date().getTimezoneOffset())*6e4),z=n=>String(n).padStart(2,'0');
+    return {day:d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()),m:d.getHours()*60+d.getMinutes()}};
+  const close=()=>{document.getElementById('banOut')?.remove();shown=''};
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+  function show(id){close();shown=id;const box=document.createElement('div');box.id='banOut';box.setAttribute('role','alertdialog');
+    box.innerHTML=`<div class="boh">✅ ${L('Out of F&O ban today','આજે F&O બેનમાંથી બહાર')} · ${out.length}</div>
+      <div class="bos">${out.map(s=>'<b>'+esc(s)+'</b>').join('')}</div>
+      <div class="bon">${L('In the ban on ','')}${dmy(prev)}${L(', not in the list for ',' ના રોજ બેનમાં હતા, ')}${dmy(day)}${L('. New F&O positions are allowed again.',' ની લિસ્ટમાં નથી. હવે નવી F&O પોઝિશન લઈ શકાય.')}</div>
+      <div class="bof"><a href="alerts.html#ban"><button>${L('Ban list','બેન લિસ્ટ')}</button></a><button class="on">${L('OK, seen','બરાબર, જોયું')}</button></div>`;
+    document.body.appendChild(box);box.querySelector('button.on').onclick=()=>{localStorage[KEY]=id;close()}}
+  async function tick(){const t=now();
+    if(t.m<540||t.m>555){if(shown)close();return}
+    if(day!==t.day){                       // today's list not read yet: ask at most every 2 minutes
+      if(Date.now()-askAt<115e3)return;askAt=Date.now();
+      try{const b=((await getJSON('data/news.json'))||{}).ban;if(!b||b.date!==t.day||!b.out)return;out=b.out;prev=b.prev;day=t.day}catch(e){return}}
+    const id=t.day+(t.m<548?'-1':'-2');
+    if(!out.length||shown===id||(localStorage[KEY]||'')>=id)return;show(id)}
+  ready.then(()=>{tick();setInterval(tick,10e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})});
+})();
+
 // ---- Live News + Market Eye: floating LIVE window on every page, and the live.html page
 (function(){const sc=document.createElement('script');sc.src='live.js?v=1';document.body.appendChild(sc)})();

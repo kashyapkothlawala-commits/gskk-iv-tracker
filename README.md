@@ -95,6 +95,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Darek page par niche dabi baju **LIVE** button: Market Eye ane News nani window ma khule, khasedi ane moti-nani kari shakay.
 - **Supabase free limit (5 GB download / mahino)**: website aakhi file ek j vaar le chhe (browser ma rakhe chhe), pachhi fakt nani update file: chhella 90 second na event dar 30 second e, chhella 5 minute ni news dar 90 second e, bhav dar 3 minute e. Window bandh hoy ke tab chhupayeli hoy to kai download nathi thatu. Andaj: ek member aakho divas window khuli rakhe to ~3-4 MB/divas, etle 30 member = ~2-2.5 GB/mahino. Supabase → Usage ma Egress jota rehjo.
 - **F&O ban list live**: Market Eye no run dar 3 minute e NSE ni ban list ane live ban % lai ne `docs/data/ban_live.json` banave chhe. Alerts page khulu hoy to ban tab dar ~1 minute e aa nani file (~2 KB) jue chhe. News run (`news.json`) backup chhe.
+- **Ban mathi bahar pop-up**: je stock aagla trading divas ni ban list ma hato ane aaj ni ma nathi (`news.json` → `ban.out`), teno pop-up darek page par savare 2 vaar aave chhe: 9:00-9:07 ane 9:08-9:15. Website khuli hovi joie.
 - **GitHub Actions**: repo public chhe etle minutes free. Repo private karo to aa live job ekla j ~8,400 minute/mahino vapre, je free 2,000 minute karta vadhu chhe.
 
 ## Health check: takleef aave te pehla alert (`collector/health.py`)
