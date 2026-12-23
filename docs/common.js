@@ -37,7 +37,7 @@ function applyLang(root=document){
   side.querySelector('.brand').append(tog);setMini(localStorage.navMini==='1');
   document.addEventListener('keydown',e=>{if(e.key==='['&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))){e.preventDefault();tog.click()}});
   if(page==='admin')side.querySelector('.adm').style.display='flex',side.querySelector('.adm').classList.add('on');
-  // option tools: IV vs movement, zigzag, straddle chart, strategy builder, option chain, OI buildup (listed just above Admin)
+  // option tools: IV vs movement, zigzag, straddle chart, strategy builder, option chain, OI buildup, FII / DII (listed just above Admin)
   const TOOLS=[['ivmove',L('IV vs Movement','IV સામે મૂવમેન્ટ'),'<path d="M5 20V8M10 20v-6M15 20V6M20 20v-9"/><path d="M3 10h18"/>'],
     ['zigzag',L('Zigzag Scanner','ઝિગઝેગ સ્કેનર'),'<path d="M3 16l4-8 4 8 4-8 4 8"/>'],
     ['straddle',L('Straddle Chart','સ્ટ્રેડલ ચાર્ટ'),'<path d="M3 12c2.5-7 5.5-7 9 0s6.5 7 9 0"/>'],
@@ -48,7 +48,8 @@ function applyLang(root=document){
     ['oichange',L('OI Analysis','OI એનાલિસિસ'),'<path d="M4 20V12M8 20V7M12 20v-5M16 20V9M20 20v-3"/><path d="M3 4l5 3 4-2 5 3 4-2"/>'],
     ['screener',L('Options Screener','ઓપ્શન સ્ક્રીનર'),'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>'],
     ['gex',L('GEX / VEX','GEX / VEX'),'<path d="M3 12h18M6 12V5M10 12V8M14 12v7M18 12v4"/>'],
-    ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>']];
+    ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>'],
+    ['fii',L('FII / DII Activity','FII / DII એક્ટિવિટી'),'<path d="M3 20h18M6 17v-6M10 17v-6M14 17v-6M18 17v-6M3 9l9-5 9 5z"/>']];
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',TOOLS.map(([p,n,ic])=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ic}</svg>${n}</a>`).join(''));
   // My Profile: account, subscription and login details of the logged-in user (just above Admin)
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl${page==='profile'?' on':''}" href="profile.html"><svg viewBox="0 0 24 24">${ICON.admin}</svg>${L('My Profile','મારી પ્રોફાઇલ')}</a>`);
@@ -113,7 +114,7 @@ const ready=SB?gate():Promise.resolve();
 // ---- data cache: a file already downloaded is reused on the next page or click instead of waiting for the network.
 // It is reused while the data stamp (changed by every collector push) is the same; files sent on their own
 // (news, live results, backtest, old sheets) and everything else are reused for 60 seconds at most without a check.
-const DC={mem:new Map(),box:'gskk-data-1',fresh:60e3,solo:/^data\/(news|live_news|live_news_d|live_crit|live_eye|live_eye_d|live_q|ban_live|result_live|zigzag_bt|stamp|health)\.json|^data\/old\//};
+const DC={mem:new Map(),box:'gskk-data-1',fresh:60e3,solo:/^data\/(news|live_news|live_news_d|live_crit|live_eye|live_eye_d|live_q|ban_live|fii|result_live|zigzag_bt|stamp|health)\.json|^data\/old\//};
 function netText(u){
   if(!SB)return fetch(u+(u.includes('?')?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error(u);return r.text()});
   return SB.storage.from('data').download(u.replace(/^data\//,''),{cacheNonce:Date.now()}).then(({data,error})=>{if(error)throw error;return data.text()})}

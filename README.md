@@ -42,6 +42,12 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **GEX** = gamma × OI × bhav² × 1 % (₹ Cr, bhav 1 % chale tyare). **VEX** = vega × OI (₹ Cr, IV 1 point badlay tyare). Net ma call plus ane put minus: dealer call long ane put short chhe evi dharana, etle sign **andaj** chhe. Motu gamma strike call + put bhega kari ne chhe.
 - Fakt chalu mahina ni expiry, ATM ni banne baju 10 strike. NIFTY weekly gana ma nathi.
 
+## FII / DII activity (`fii.html`, badha members mate)
+- `collector/fii_dii.py`, workflow *FII and DII activity* (sanje 18:50, 20:20, 22:20 ane bija divase savare 8:10): NSE ni participant-wise OI file (FII, DII, Pro, Client; pehla run ma 2 varsh) ane cash market ni FII / DII kharidi-vechan `docs/data/fii.json` ma.
+- NSE cash no **fakt chhello divas** aape chhe, etle cash no itihas pehla run thi sharu thay chhe. File vanchi na shakay to run atke chhe, jethi juno itihas bhusay nahi.
+- Position hakikat chhe; "Looks like" fakt andaj chhe, karan ke koi fund strategy jaher kartu nathi. "After" table: NIFTY bija divas na open thi 5 ma trading divas na close sudhi.
+- Hathe chalavvu: *Actions → FII and DII activity → Run workflow* (dry_run = kai save nahi).
+
 ## IV vs Movement (`ivmove.html`)
 - IV roj ni ketli movement dhare chhe (IV × 1.596 ÷ √252, lagbhag IV ÷ 10) ane share kharekhar ketlo halyo (True Range %, 20D / 60D, result no divas ane pachhi no divas chhodi ne) e sarkhave chhe.
 - Tag: **Expensive** 1.30× ke vadhu; **Cheap** 20D par 0.90× ke ochhu ane 60D par 1.00× ke ochhu; **Sudden move** fakt 20D par ochhu; **Result near** 10 trading divas ma result; **Check first** ban, liquid strike nathi, IV 1 divas ma 50 %+ vadhi, ke taazi IV nathi.
