@@ -3,6 +3,12 @@ name: Strategy backtest
 # Tests the rules of the admin-only strategy calls on the stored data. Reads only, saves nothing, prints totals only.
 on:
   workflow_dispatch:
+    inputs:
+      test:
+        description: Which backtest
+        type: choice
+        options: [backtest_strategy, backtest_overnight]
+        default: backtest_strategy
 
 permissions:
   contents: read
@@ -30,4 +36,6 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py pull
-      - run: python collector/backtest_strategy.py
+      - run: pip install numpy && python "collector/$TEST.py"
+        env:
+          TEST: ${{ inputs.test }}
