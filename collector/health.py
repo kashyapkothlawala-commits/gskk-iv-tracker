@@ -375,30 +375,40 @@ def check_angel(prev):
     one = [n for n in names if near and len([e for e in expiries[n] if e >= TODAY]) < 2]
     # index price tokens (FINNIFTY, MIDCPNIFTY ...) are not in the cash list: only stocks are checked
     no_spot = [n for n in names if not spot.get(n) and 'NIFTY' not in n and n not in fetch_iv.BSE_INDEX]
-    msgs_en, msgs_gu = [], []
+    msgs_en, msgs_gu = [], []      # problems (yellow)
+    info_en, info_gu = [], []      # known F&O changes: shown as information, not as a problem
     if one:
-        msgs_en.append('next month expiry not listed for %d scripts, leaving F&O? (%s)' % (len(one), ', '.join(one[:6])))
-        msgs_gu.append('%d script માં આવતા મહિનાની expiry નથી, F&O માંથી નીકળે છે? (%s)' % (len(one), ', '.join(one[:6])))
+        info_en.append('no next month contracts, so leaving F&O after this expiry: %s. Its IV, price and result '
+                       'history stay saved and are used again if it comes back' % ', '.join(one))
+        info_gu.append('આવતા મહિનાના contract નથી, એટલે આ expiry પછી F&O માંથી નીકળે છે: %s. તેની IV, ભાવ અને result '
+                       'નો જૂનો ડેટા સચવાયેલો રહેશે, ફરી F&O માં આવે તો એ જ ડેટા વપરાશે' % ', '.join(one))
     if no_spot:
         msgs_en.append('no cash price token for %s' % ', '.join(no_spot[:6]))
         msgs_gu.append('%s નો cash ભાવ token નથી' % ', '.join(no_spot[:6]))
     old = set(prev.get('fo') or [])
     sectors = set()
-    with open(os.path.join(ROOT, 'data', 'sectors.csv')) as f:
-        sectors = {r['symbol'] for r in csv.DictReader(f)}
+    for name in ('sectors.csv', 'sectors_extra.csv'):
+        with open(os.path.join(ROOT, 'data', name)) as f:
+            sectors |= {r['symbol'] for r in csv.DictReader(f)}
     if old:
         new, gone = sorted(set(names) - old), sorted(old - set(names))
+        nosec = [n for n in new if n not in sectors]
         if new:
-            nosec = [n for n in new if n not in sectors]
-            msgs_en.append('NEW F&O scripts: %s%s' % (', '.join(new), ' (no sector yet: %s)' % ', '.join(nosec) if nosec else ''))
-            msgs_gu.append('નવી F&O script: %s%s' % (', '.join(new), ' (sector હજુ નથી: %s)' % ', '.join(nosec) if nosec else ''))
+            info_en.append('NEW in F&O: %s (IV starts by itself, price history is downloaded at the next daily run)' % ', '.join(new))
+            info_gu.append('F&O માં નવી: %s (IV આપોઆપ શરૂ, ભાવનો જૂનો ડેટા આગલા daily run માં આવી જશે)' % ', '.join(new))
+        if nosec:
+            msgs_en.append('no sector yet for the new script %s' % ', '.join(nosec))
+            msgs_gu.append('નવી script %s નો sector હજુ નથી' % ', '.join(nosec))
         if gone:
-            msgs_en.append('scripts removed from F&O: %s' % ', '.join(gone))
-            msgs_gu.append('F&O માંથી નીકળી ગઈ: %s' % ', '.join(gone))
+            info_en.append('left F&O: %s (history kept)' % ', '.join(gone))
+            info_gu.append('F&O માંથી નીકળી: %s (જૂનો ડેટા સચવાયેલો)' % ', '.join(gone))
+    if info_en:
+        add('fo_info', OK, 'F&O list: ' + '; '.join(info_en), 'F&O લિસ્ટ: ' + '; '.join(info_gu))
+        items[-1]['info'] = True
     if msgs_en:
         add('master', WARN, 'F&O list: ' + '; '.join(msgs_en), 'F&O લિસ્ટ: ' + '; '.join(msgs_gu),
-            'New scripts get IV by themselves. Tell Claude to add the sector of a new script.',
-            'નવી script ની IV આપોઆપ આવશે. નવી script નો sector ઉમેરવા Claude ને કહો.')
+            'Tell Claude to add the sector (data/sectors_extra.csv).',
+            'Sector ઉમેરવા Claude ને કહો (data/sectors_extra.csv).')
     else:
         add('master', OK, '%d F&O scripts, NIFTY expiries %s' % (len(names), ', '.join(e.strftime('%d-%b') for e in nexp[:3])),
             '%d F&O script, NIFTY expiry %s' % (len(names), ', '.join(e.strftime('%d-%b') for e in nexp[:3])))
@@ -472,19 +482,26 @@ def check_telegram():
 
 def message(mode, prev):
     bad = [i for i in items if i['lvl']]
+    info = [i for i in items if i.get('info')]
     if mode == 'evening':
         was = {(i['k'], i['lvl']) for i in prev.get('items', [])}
         bad = [i for i in bad if (i['k'], i['lvl']) not in was]
-        if not bad:
+        seen = {i['en'] for i in prev.get('items', []) if i.get('info')}
+        info = [i for i in info if i['en'] not in seen]
+        if not bad and not info:
             return None
     if not bad:
-        return '✅ Health check %s: બધું બરાબર (%d ચેક). Angel login, NSE/BSE, Supabase, GitHub OK.' % (NOW.strftime('%d-%m %H:%M'), len(items))
-    lines = ['🩺 Health check %s: %d પ્રોબ્લેમ%s' % (NOW.strftime('%d-%m %H:%M'), len(bad), ' (નવા)' if mode == 'evening' else '')]
+        lines = ['✅ Health check %s: બધું બરાબર (%d ચેક). Angel login, NSE/BSE, Supabase, GitHub OK.' % (NOW.strftime('%d-%m %H:%M'), len(items))]
+    else:
+        lines = ['🩺 Health check %s: %d પ્રોબ્લેમ%s' % (NOW.strftime('%d-%m %H:%M'), len(bad), ' (નવા)' if mode == 'evening' else '')]
     for i in sorted(bad, key=lambda x: -x['lvl']):
         lines.append('')
         lines.append(('🔴 ' if i['lvl'] == BAD else '🟡 ') + i['gu'])
         if i['fix_gu']:
             lines.append('👉 ' + i['fix_gu'])
+    for i in info:
+        lines.append('')
+        lines.append('ℹ️ ' + i['gu'] + ' (જાણ માટે, કંઈ કરવાનું નથી)')
     text = '\n'.join(lines)
     return text if len(text) < 3800 else text[:3790] + '\n…'
 

@@ -60,8 +60,10 @@ SEC_NORM = {'AUTO&ANC': 'AUTO', 'AUTO TYRE': 'AUTO', 'OIL&GAS': 'OIL', 'REAL ES.
 
 def load_sectors():
     out = {}
-    path = os.path.join(ROOT, 'data', 'sectors.csv')
-    if os.path.exists(path):
+    for name in ('sectors_extra.csv', 'sectors.csv'):   # sectors.csv (from the Excel) wins
+        path = os.path.join(ROOT, 'data', name)
+        if not os.path.exists(path):
+            continue
         with open(path) as f:
             for r in csv.DictReader(f):
                 g = (r.get('sector') or '').strip().upper()

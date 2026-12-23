@@ -86,7 +86,7 @@ async function loadHealth(){let j;
   $('hT').innerHTML='· '+gEsc(j.t.slice(8,10)+'-'+j.t.slice(5,7)+' '+j.t.slice(11))+' · '+(j.bad?'<span class="down">🔴 '+j.bad+'</span> ':'')+(j.warn?'🟡 '+j.warn+' ':'')+(!j.bad&&!j.warn?'<span class="up">✅ '+L('all OK','બધું બરાબર')+'</span>':'')
     +(stale?' <span class="down">'+L('⚠ last check is '+Math.round(age)+' h old: the Health check is not running (GitHub Actions)','⚠ છેલ્લો ચેક '+Math.round(age)+' કલાક જૂનો: Health check ચાલતો નથી (GitHub Actions)')+'</span>':'');
   const ic=['✅','🟡','🔴'],its=(j.items||[]).slice().sort((a,b)=>b.lvl-a.lvl);
-  $('hL').innerHTML=its.map(i=>'<div style="padding:3px 0">'+ic[i.lvl]+' '+gEsc(L(i.en,i.gu))+(i.lvl&&(i.fix_en||i.fix_gu)?'<div class="sub" style="padding-left:22px">👉 '+gEsc(L(i.fix_en,i.fix_gu))+'</div>':'')+'</div>').join('')}
+  $('hL').innerHTML=its.map(i=>'<div style="padding:3px 0">'+(i.info?'ℹ️':ic[i.lvl])+' '+gEsc(L(i.en,i.gu))+(i.lvl&&(i.fix_en||i.fix_gu)?'<div class="sub" style="padding-left:22px">👉 '+gEsc(L(i.fix_en,i.fix_gu))+'</div>':'')+'</div>').join('')}
 let sups=[];
 async function loadSignups(){const {data,error}=await SB.rpc('admin_signups');
   if(error){$('suN').textContent=/admin_signups/.test(error.message)?L('(run part 6 of supabase/setup.sql in Supabase → SQL Editor)','(supabase/setup.sql નો ભાગ 6 Supabase → SQL Editor માં Run કરો)'):error.message;return}
