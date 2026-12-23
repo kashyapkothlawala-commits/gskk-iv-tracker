@@ -315,7 +315,7 @@ function showCrit(x,s){let box=document.getElementById('lvCrit');
   if(!box){box=document.createElement('div');box.id='lvCrit';document.body.appendChild(box)}
   if(box.querySelector(`[data-id="${CSS.escape(x.id)}"]`))return;
   const m=impact(x),el=document.createElement('div');el.className='lvc';el.dataset.id=x.id;
-  el.innerHTML=`<div class="t">⚠ ${L('Critical news','ક્રિટિકલ ન્યૂઝ')} <b>${esc(x.s)}</b><span class="k">${L(...(CK[x.k]||['Critical','ક્રિટિકલ']))}</span><span class="tm">${esc((x.t||'').slice(11,16))}</span></div>
+  el.innerHTML=`<div class="t">⚠ ${L('Critical news','ક્રિટિકલ ન્યૂઝ')} <b>${esc(x.s)}</b>${String(x.k||'').split('+').map(k=>`<span class="k">${L(...(CK[k]||['Critical','ક્રિટિકલ']))}</span>`).join('')}<span class="tm">${esc((x.t||'').slice(11,16))}</span></div>
     <div class="h">${x.u?`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.h.slice(0,220))}</a>`:esc(x.h.slice(0,220))}</div>${m.sec.length?`<div class="sx">${L('Sector','સેક્ટર')}: ${esc(m.sec.join(', '))}${m.peers.length?' · '+L('may also move','આ પણ હાલી શકે')+': '+m.peers.slice(0,4).map(esc).join(', '):''}</div>`:''}
     <div class="b"><button type="button" class="nw">${L('All news','બધા ન્યૂઝ')}</button><button type="button" class="ok">${L('OK, seen','ઓકે, જોયું')}</button></div>`;
   const done=()=>{el.remove();const v=new Set(LS.get(CRIT_KEY)||[]);v.add(x.id);LS.set(CRIT_KEY,[...v].slice(-300))};
