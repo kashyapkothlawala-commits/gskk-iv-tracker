@@ -95,6 +95,14 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Data private bucket `owner` ma `strategy_calls.json`. **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 9 Run karo, pachhi Admin page par "Strategy Calls" tick karo. Tick kadho etle tarat bandh.
 - Backtest: *Actions → Strategy backtest*. Turant chalavva: *Actions → Paper calls* (banne call update thay).
 
+## AI assistant (`ask.html`, "Ask AI")
+- Member Gujarati, Hindi ke English ma sawal puchhe; Claude AI website na saved data mathi shodhi ne jawab aape. Data na hoy to "nathi" kahe. Kharid-vechan ni salah aapto nathi.
+- Server code: `supabase/functions/ask/index.ts` (Supabase Edge Function, naam `ask`). AI key fakt tya secret `ANTHROPIC_API_KEY` ma rahe chhe, website ke GitHub ma nahi.
+- Data member na potana login thi, fakt `data` bucket ni nakki files mathi vanchay chhe. **Strategy Calls ane Paper calls (`owner` bucket) aa code kholto j nathi**, etle AI e koi ne kahi shakto nathi.
+- **Setup ek vaar**: Admin page → "AI assistant" → 4 step (SQL part 10, Claude API key, secret, function). Pachhi "On for members" tick karo. Tick vagar badhu bandh rahe chhe.
+- **Kharcho**: darek sawal no kharcho `ai_usage` table ma lakhay chhe (sawal pote save thato nathi). Admin page par model, member dith roj na sawal ane mahina ni limit ($) badlay. Limit puri thay to jawab bandh. Claude Console ma auto-reload bandh rakho, to credit thi vadhare kyarey na kapay.
+- Function no code badlay to Supabase → Edge Functions → `ask` → Code ma navo code paste kari Deploy karvo pade (aapo-aap nathi thatu).
+
 ## Download no adhikar (CSV / Excel)
 - Download fakt admin ane Admin page par "ડાઉનલોડ છૂટ" tick karela members j kari shake. Biji badha members website par data joi shake, pan download na kari shake.
 - Pehli vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 5 Run karo. Aa Excel files (`sheets/`) ne storage ma pan lock kare chhe, etle fakt button chhupavvanu nathi.
