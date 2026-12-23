@@ -1,18 +1,21 @@
 """Backtest of every rule of collector/strategy_calls.py on REAL option prices: NSE's public daily F&O file.
 
   pip install numpy pandas requests
-  python tools/backtest_real_prices.py [folder for the downloads]      (about 15 minutes the first time, 600 MB)
+  python tools/backtest_real_prices.py [folder for the downloads] [first year] [last year]
+  (2022 till now without the years; about 15 minutes the first time, 600 MB; use another folder for other years)
 
-Downloads the daily share prices since 2012 and the stock options of the nearest two expiries since December 2021.
+Downloads the daily share prices since 10 years before and the stock options of the nearest two expiries. The rules were
+chosen on 2022 and later, so "2011 2021" is a test on years they have never seen. Before 2011 stock options were American.
  - signal and entry at the close; the script needs a traded ATM call and put (20+ contracts, 10+ for the longer calls)
  - exit at real opens / closes of the same strikes. An option that did not trade that day: put-call parity or the model
  - stops and targets are only checked at the open and the close; on expiry day the straddle is worth its real payoff
  - costs as in paper_calls.py (1.5 % of the premium and 0.01 % of the price, each way); profit / loss in % of the max loss
  - no result within 3 trading days (short straddles) or as in strategy_calls.py; news, deals and insiders are not in it
-Prints BACKTEST for strategy_calls.py: [2022-24, 2025-26].  The levels were chosen after seeing these years, so real
+Prints BACKTEST for strategy_calls.py: [2022-24, 2025-26], or one entry for years before 2025.  The levels were chosen after seeing these years, so real
 results can be lower. Past results, not a guarantee.
 """
 import bisect
+import csv
 import datetime as dt
 import glob
 import io
@@ -41,9 +44,21 @@ import paper_calls as P  # noqa: E402
 import strategy_calls as S  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(tempfile.gettempdir(), 'nse_daily')
+FIRST = int(sys.argv[2]) if len(sys.argv) > 2 else 2022
+END = '%d' % (int(sys.argv[3]) + 1) if len(sys.argv) > 3 else '9'       # days before this
 URL = 'https://nsearchives.nseindia.com/content/'
 NEW = dt.date(2024, 7, 1)            # NSE changed the file format
 SESSION = threading.local()
+# demergers that data/price_breaks.csv does not have: the strikes changed, so a trade over the ex-date is not a real one
+BREAKS = {('ABIRLANUVO', '2016-01-20'), ('ADANIENT', '2015-06-03'), ('ADANIENT', '2018-04-05'), ('WIPRO', '2013-04-09'), ('RELCAPITAL', '2017-09-05'),
+          ('AARTIIND', '2022-10-19'), ('NMDC', '2022-10-27'), ('PEL', '2022-08-30'), ('CESC', '2018-10-30'), ('CENTURYTEX', '2019-10-11')}
+with open(os.path.join(ROOT, 'data', 'price_breaks.csv')) as f:
+    BREAKS |= {(r['symbol'], r['date']) for r in csv.DictReader(f)}
+
+
+def broken(s, day, o, before):
+    """an ex-date (split, bonus, demerger, rights) with a jump of the price"""
+    return (s, day) in BREAKS and o and before and abs(o / before - 1) > 0.05
 
 
 # ---------------------------------------------------------------- download
@@ -92,13 +107,13 @@ def download(job):
         x = pd.DataFrame(dict(s=x.TckrSymb, i=x.ISIN, o=x.OpnPric, h=x.HghPric, l=x.LwPric, c=x.ClsPric, v=x.TtlTradgVol))
     else:
         x = x[x.SERIES.isin(['EQ', 'BE'])]
-        x = pd.DataFrame(dict(s=x.SYMBOL, i=x.ISIN, o=x.OPEN, h=x.HIGH, l=x.LOW, c=x.CLOSE, v=x.TOTTRDQTY))
+        x = pd.DataFrame(dict(s=x.SYMBOL, i=x.get('ISIN'), o=x.OPEN, h=x.HIGH, l=x.LOW, c=x.CLOSE, v=x.TOTTRDQTY))
     x.reset_index(drop=True).to_pickle(path + '.part')
     os.replace(path + '.part', path)
 
 
 def days_from(first):
-    d = dt.date.today()
+    d = dt.date.today() if END == '9' else min(dt.date.today(), dt.date(int(END), 1, 31))       # to the end of the last series
     while d >= first:
         if d.weekday() < 5:
             yield d
@@ -135,7 +150,11 @@ def load():
     cm['s'] = cm.s.map(name)
     cm = cm[cm.s.isin({s for _, s in opt})].sort_values(['s', 'd']).drop_duplicates(['s', 'd'], keep='last')
     px = {s: g[['d', 'o', 'h', 'l', 'c', 'v']].values.tolist() for s, g in cm.groupby('s') if len(g) >= 300}
-    return px, opt, exp, sorted(cm.d.unique())
+    days = sorted(cm.d.unique())
+    for d, e in exp.items():         # a holiday declared later (24-04-2014, 29-06-2023) moved the expiry to the day before
+        if e <= days[-1]:
+            exp[d] = days[bisect.bisect_right(days, e) - 1]
+    return px, opt, exp, days
 
 
 # ---------------------------------------------------------------- 1-2 day straddles
@@ -157,7 +176,7 @@ def straddles(px, opt, exp, days):
         for j in range(60, n - 1):
             q, sp = opt.get((d[j], s)), raw[j][4]
             both = [k for cp, k in q if cp == 'C' and ('P', k) in q] if q and dl[j] >= 1 else []
-            if not both or d[j] < '2022':
+            if not both or not str(FIRST) <= d[j] < END:
                 continue
             k = min(both, key=lambda k: abs(k - sp))
             c, p = q['C', k], q['P', k]
@@ -170,7 +189,8 @@ def straddles(px, opt, exp, days):
             out = {'s': s, 'd': d[j], 'left': dl[j], 'rp': 100 * p0 / sp / (0.5 * a20[j] * math.sqrt(dl[j])), 'z': st['zmax'][j],
                    'gan': bool(st['on'][j] and st['conf'][j])}
             for m in (1, 2):
-                if j + m >= n or m > dl[j] or pos[d[j + m]] != pos[d[j]] + m or not 0.7 < raw[j + m][1] / raw[j + m - 1][4] < 1.3:
+                if j + m >= n or m > dl[j] or pos[d[j + m]] != pos[d[j]] + m or not 0.7 < raw[j + m][1] / raw[j + m - 1][4] < 1.3 \
+                        or broken(s, d[j + m], raw[j + m][1], raw[j + m - 1][4]):
                     break
                 x, q1 = raw[j + m][4], opt.get((d[j + m], s), {})
                 a, b, worth = q1.get(('C', k)), q1.get(('P', k)), abs(raw[j + m][4] - k)
@@ -197,7 +217,7 @@ def short_rules(T):
         by = x.groupby('d')[k].mean()
         print('%-5s days with a profit %d of %d; per year' % (code, (by > 0).sum(), len(by)), x.groupby(x.d.str[:4])[k].mean().round(1).to_dict())
         out[code] = [dict(n=len(g), win=round(100 * float((g[k] > 0).mean()), 1), avg=round(float(g[k].mean()), 1), worst=round(float(g[k].min())))
-                     for g in (x[x.d < '2025'], x[x.d >= '2025'])]
+                     for g in (x[x.d < '2025'], x[x.d >= '2025']) if len(g)]
     return out
 
 
@@ -229,7 +249,7 @@ def long_rules(px, opt, exp, days):
         for (d, s), q in opt.items():
             sp = raw.get(s, {}).get(d, (0,))[0]
             both = [k for cp, k in q if cp == 'C' and ('P', k) in q and min(q['C', k][2], q['P', k][2]) >= 20]
-            if sp and both and d >= '2022':
+            if sp and both and str(FIRST) <= d < END:
                 k = min(both, key=lambda k: abs(k - sp))
                 v = implied(q['C', k][1] + q['P', k][1], sp, k, (dt.date.fromisoformat(exp[d]) - dt.date.fromisoformat(d)).days / 365)
                 if v and abs(k / sp - 1) < 0.02:
@@ -253,10 +273,11 @@ def long_rules(px, opt, exp, days):
             top = S.shown(legs)[0]
             if mx <= 0 or (top is not None and top <= 0):
                 return None
-            c0, iv, end = P.cost([l[3] for l in legs], sp), t['iv'], None
+            c0, iv, end, last = P.cost([l[3] for l in legs], sp), t['iv'], None, sp / f
             for n, (r, ty, c, _) in enumerate(t['seg'][:hold], 1):
-                if r[0] not in raw[s] or abs(raw[s][r[0]][1] / f - 1) > 0.02:
+                if r[0] not in raw[s] or abs(raw[s][r[0]][1] / f - 1) > 0.02 or broken(s, r[0], r[1], last):
                     return None
+                last = r[4]
                 iv, q1 = c / 100 if c else iv, opt.get((r[0], s), {})
 
                 def worth(i, spot):
@@ -277,7 +298,7 @@ def long_rules(px, opt, exp, days):
 def main():
     for k in ('fo', 'cm'):
         os.makedirs(os.path.join(OUT, k), exist_ok=True)
-    jobs = [(d, 'fo') for d in days_from(dt.date(2021, 12, 1))] + [(d, 'cm') for d in days_from(dt.date(2012, 1, 1))]
+    jobs = [(d, 'fo') for d in days_from(dt.date(FIRST - 1, 12, 1))] + [(d, 'cm') for d in days_from(dt.date(max(2008, FIRST - 10), 1, 1))]
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(download, jobs))
     px, opt, exp, days = load()
