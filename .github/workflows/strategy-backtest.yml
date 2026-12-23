@@ -3,9 +3,6 @@ name: Strategy backtest
 # Tests the rules of the admin-only strategy calls on the stored data. Reads only, saves nothing, prints totals only.
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-eseq1o]
-    paths: [collector/_dry.py]
 
 permissions:
   contents: read
@@ -33,7 +30,4 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py pull
-      - env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-        run: python collector/_dry.py
+      - run: python collector/backtest_strategy.py
