@@ -1,12 +1,13 @@
 name: Build Time Cycle
 
-# Rebuilds the private data of the Time Cycle page from the stored daily prices (no Angel login needed).
+# Rebuilds the private data of the Time Cycle and W.D. Gann pages from the stored daily prices (no Angel login needed).
 # Runs when its program changes, or by hand. The daily run refreshes it once a week.
 on:
   push:
     branches: [main]
     paths:
       - collector/build_timecycle.py
+      - collector/build_gann.py
       - .github/workflows/build-timecycle.yml
   workflow_dispatch:
 
@@ -46,3 +47,8 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           FORCE: '1'
         run: python collector/build_timecycle.py
+      - name: W.D. Gann levels (after Time Cycle, into the same private file)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_gann.py
