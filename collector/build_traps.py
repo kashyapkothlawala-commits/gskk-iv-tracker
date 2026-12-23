@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from alerts_lib import alert, atr, candle_traps, intraday_traps, iv_traps, pct  # noqa: E402
-from build_analytics import DATA, IST, dump, load_iv, load_px, load_results, next_expiry  # noqa: E402
+from build_analytics import DATA, IST, dump, load_iv, load_px, load_results, next_expiry, rescale, split_factor  # noqa: E402
 
 
 def trading_days(px, iv, today):
@@ -38,6 +38,9 @@ def with_today(rows, spot_pts):
     if rows and last <= rows[-1][0]:
         return rows, False
     pts = [p for _, p in sorted(by_day[last])]
+    f = split_factor(rows[-1][4], pts[0]) if rows else 1     # split / bonus today: older candles in new shares
+    if f != 1:
+        rows = [rescale(r, f) for r in rows]
     return rows + [[last, pts[0], max(pts), min(pts), pts[-1], 0]], True
 
 

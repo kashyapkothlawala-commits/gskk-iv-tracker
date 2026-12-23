@@ -153,3 +153,6 @@ Workflow *Health check (early alerts)*: dar working day **savare 08:00** (pehla 
    - `TELEGRAM_BOT_TOKEN` = token
    - `TELEGRAM_CHAT_ID` = chat id
 5. *Actions → Live results watch → Run workflow* ma **test_telegram** tick kari ne chalavo: Telegram ma test message aavvo joie. Pehla run ma message nathi jato (juna results no dher na aave), pachhi darek navu result / navi date Telegram ma aavse.
+
+## Split ane bonus
+- Split / bonus na divase juna bhav (`docs/data/px`) aapo-aap nava share pramane thay chhe (`fetch_prices.py` → `merge`, `build_analytics.py` → `split_factor`), etle 50 % ke 95 % no khoto ghatado koi page par nathi aavto. Daily candle aave te pehla (divas darmiyan) Trap, IV Signals ane dashboard pan aa j factor vapre chhe.
