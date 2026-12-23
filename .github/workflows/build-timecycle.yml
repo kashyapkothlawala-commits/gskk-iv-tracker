@@ -1,0 +1,48 @@
+name: Build Time Cycle
+
+# Rebuilds the private data of the Time Cycle page from the stored daily prices (no Angel login needed).
+# Runs when its program changes, or by hand. The daily run refreshes it once a week.
+on:
+  push:
+    branches: [main]
+    paths:
+      - collector/build_timecycle.py
+      - .github/workflows/build-timecycle.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-timecycle
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r collector/requirements.txt
+      - name: Restore data cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            docs/data
+            .store_mark.json
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Download data from private storage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/store.py pull
+      - name: Time Cycle data
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          FORCE: '1'
+        run: python collector/build_timecycle.py

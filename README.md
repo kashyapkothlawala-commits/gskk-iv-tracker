@@ -108,6 +108,13 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Data private bucket `owner` ma `strategy_calls.json`. **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 9 Run karo, pachhi Admin page par "Strategy Calls" tick karo. Tick kadho etle tarat bandh.
 - IV parthi andaj premium vado juno test: *Actions → Strategy backtest*. Turant chalavva: *Actions → Paper calls* (banne call update thay).
 
+## Time Cycle (`timecycle.html`: admin + jene adhikar aapo e member)
+- Tarikh (thi - sudhi), % (3 / 5 / 10 / koi pan) ane disha (up, down, banne) pasand karo: chhella 15 varsh ma kai script ketla varsh evi hali e yaadi. Aakha varsh ni darek tarikh nu table pan chhe. Badhi ganatri browser ma thay chhe.
+- Shani / ravi ke raja hoy to pachhi no trading divas ganay chhe. "Usual" = e script varsh na koi pan samaye aavo move ketli vaar kare chhe; "luck" = fakt nasib thi ketli script pass thay.
+- `collector/build_timecycle.py` khangi bucket `owner` ma `time_cycle.json` ane `time_cycle.bin` (lagbhag 3 MB) muke chhe, athvadiye ek vaar (daily run ma) ke script ni yaadi badlay tyare. Turant: *Actions → Build Time Cycle → Run workflow*.
+- `data/price_breaks.csv`: split, bonus, demerger, rights ni ex-date, jethi e divas no khoto ghatado na ganay. Navi tarikh daily run NSE mathi umere chhe.
+- **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 11 Run karo, pachhi Admin page par "Time Cycle" tick karo.
+
 ## AI assistant (`ask.html`, "Ask AI")
 - Member Gujarati, Hindi ke English ma sawal puchhe; Claude AI website na saved data mathi shodhi ne jawab aape. Data na hoy to "nathi" kahe. Kharid-vechan ni salah aapto nathi.
 - **Free bhag (AI vagar, setup vagar)**: "aa tool su batave chhe", "IVP etle su" jeva sawal no jawab `docs/asktool.js` browser ma j aape chhe (Gujarati, Roman Gujarati, Hindi, English). Page ni vigat `docs/guide.js` mathi aave chhe, je Learn page pan vapre chhe. Navu page banavo to `guide.js` ma entry umero; biji bolchal na naam ane tunko jawab `asktool.js` na `P` ma, shabd `W` ma. Menu ma chhupayelu private page (jem ke Strategy Calls) samjavatu nathi.

@@ -178,6 +178,18 @@ const GUIDE=[
   ['Compare the live record of each strategy after at least 30 closed calls.','દરેક સ્ટ્રેટેજીના ઓછામાં ઓછા 30 કૉલ પૂરા થાય પછી તેનો લાઇવ રેકોર્ડ સરખાવો.']],
  ['No order is placed. Past premiums are estimated from IV, so real results can be lower. For learning, not advice.','કોઈ ઓર્ડર મુકાતો નથી. જૂના પ્રીમિયમ IV પરથી અંદાજ છે, એટલે ખરું પરિણામ ઓછું આવી શકે. શીખવા માટે છે, સલાહ નથી.']],
 
+['timecycle','timecycle.html',['Time Cycle','ટાઇમ સાયકલ'],
+ ['Which scripts moved 3%, 5% or 10% on the same dates in most of the past 15 years? Only the admin and allowed members can see it.','છેલ્લા 15 વર્ષમાં એ જ તારીખે કઈ સ્ક્રિપ્ટ મોટા ભાગના વર્ષમાં 3%, 5% કે 10% હાલી? ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
+ [['Pick any dates (from and to), the move %, and the direction: up or down, only up, only down.','કોઈ પણ તારીખ (થી અને સુધી), મૂવ %, અને દિશા પસંદ કરો: ઉપર કે નીચે, ફક્ત ઉપર, ફક્ત નીચે.'],
+  ['The whole-year table shows every date. The number is the best script of that date and in what % of the years it moved.','આખા વર્ષના ટેબલમાં દરેક તારીખ છે. આંકડો = તે તારીખની સૌથી આગળની સ્ક્રિપ્ટ કેટલા % વર્ષમાં હાલી.'],
+  ['The list shows the move of each year. Click a script for its exact dates and its strongest dates of the year.','લિસ્ટમાં દરેક વર્ષનો મૂવ છે. સ્ક્રિપ્ટ પર ક્લિક કરો એટલે તેની ચોક્કસ તારીખો અને વર્ષની સૌથી મજબૂત તારીખો દેખાશે.']],
+ [['<b>Closing price</b>: close of the last day against the close before the period. <b>High / Low touched</b>: the price reached the move at any moment.','<b>બંધ ભાવ</b>: પિરિયડ પહેલાના બંધ ભાવ સામે છેલ્લા દિવસનો બંધ ભાવ. <b>હાઈ / લો અડ્યો</b>: ભાવ ક્યારેય પણ તેટલો હાલ્યો.'],
+  ['<b>Usual</b>: how often the script makes such a move at any time of the year. Look only at scripts far above their usual.','<b>સામાન્ય રીતે</b>: સ્ક્રિપ્ટ વર્ષના કોઈ પણ સમયે આવો મૂવ કેટલી વાર કરે છે. જે આના કરતાં ઘણી ઉપર હોય તે જ જુઓ.'],
+  ['Saturday, Sunday or a holiday: the next trading day is counted.','શનિવાર, રવિવાર કે રજા: પછીનો ટ્રેડિંગ દિવસ ગણાય છે.']],
+ [['Option sellers: check your script\'s dates before you sell, and hedge if a strong date is near.','ઓપ્શન વેચનાર: વેચતા પહેલા તમારી સ્ક્રિપ્ટની તારીખો જુઓ, મજબૂત તારીખ નજીક હોય તો હેજ રાખો.'],
+  ['Buyers: use it to find ideas, then check the chart, IV, news and result date.','ખરીદનાર: આઇડિયા શોધવા વાપરો, પછી ચાર્ટ, IV, ન્યૂઝ અને રિઝલ્ટ તારીખ ચેક કરો.']],
+ ['A date that worked in the past is no guarantee: in our check it repeated only a little more often than any other date.','ભૂતકાળમાં ચાલેલી તારીખ ગેરંટી નથી: અમારા ચેકમાં તે બીજી તારીખો કરતાં થોડી જ વધારે વાર ફરી ચાલી.']],
+
 ['ivmove','ivmove.html',['IV vs Movement','IV સામે મૂવમેન્ટ'],
  ['Are the options of a script expensive or cheap for the way the stock really moves?','શેર ખરેખર જેટલો હાલે છે તેના પ્રમાણમાં તેના ઓપ્શન મોંઘા છે કે સસ્તા?'],
  [['<b>IV says / day</b>: the high-low range per day the option price assumes (about IV ÷ 10). Example: IV 25 = about 2.5% a day.','<b>IV નો અંદાજ / દિવસ</b>: ઓપ્શનનો ભાવ રોજની કેટલી હાઇ-લો રેન્જ ધારે છે (લગભગ IV ÷ 10). દાખલો: IV 25 = રોજ લગભગ 2.5%.'],

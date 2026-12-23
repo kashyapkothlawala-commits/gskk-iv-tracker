@@ -107,6 +107,13 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py push
+      - name: Time Cycle data (private, once a week)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_timecycle.py
       - name: Save data
         if: ${{ !inputs.dry_run }}
         run: |
