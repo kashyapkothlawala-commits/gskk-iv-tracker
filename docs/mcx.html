@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCX Cycle & Gann Dates · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .ctl{display:flex;flex-wrap:wrap;gap:12px 22px;padding:14px;align-items:flex-end}
+  .ctl>div{display:grid;gap:5px}.ctl .lb{font-size:12px;font-weight:700;color:var(--mute)}.ctl .r{display:flex;gap:6px;flex-wrap:wrap}
+  h2.sec{font-size:15px;margin:0;padding:12px 14px 0}
+  .say{padding:12px 14px;font-size:14px;line-height:1.55}
+  .d2{display:grid;line-height:1.35}.d2 small{font-size:12px;font-weight:600;color:var(--mute)}
+  .deg{color:var(--acc);font-weight:800}
+  .d2 small.now{color:var(--acc);font-weight:800}
+  #gt td:last-child{white-space:normal;min-width:250px}
+  @media(max-width:600px){#gt th,#gt td,#ct th,#ct td{padding-left:8px;padding-right:8px}}
+</style></head>
+<body>
+<header><div><h1 data-en="MCX Cycle & Gann Dates">MCX સાયકલ અને ગાન તારીખ</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><a class="helpbtn" href="timecycle.html?mcx" data-en="Time Cycle: any date →">ટાઇમ સાયકલ: કોઈ પણ તારીખ →</a></div></header>
+<main>
+<section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
+<div id="all" style="display:none;gap:16px;min-width:0">
+<section class="card"><div class="ctl">
+  <div><span class="lb" data-en="Commodity">કોમોડિટી</span><div class="r" id="cm"></div></div>
+  <div><span class="lb" data-en="Gann dates from">ગાન તારીખ ક્યાંથી</span><div class="r" id="bg"></div></div></div>
+  <div class="ctl" style="padding-top:0"><div><span class="lb" data-en="Tops and bottoms of">ટોપ / બોટમ કયા ભાવના</span><div class="r" id="src"></div></div></div>
+  <div class="say" id="say"></div></section>
+<section class="card"><h2 class="sec" data-en="Coming Gann dates (60 days)">આવનારી ગાન તારીખ (60 દિવસ)</h2><div class="wrap"><table id="gt"></table></div><div class="note" id="gn"></div></section>
+<section class="card"><h2 class="sec" data-en="Time cycle: weeks that went the same way in most years (next 45 days)">ટાઇમ સાયકલ: મોટા ભાગના વર્ષમાં એક જ દિશામાં ગયેલા અઠવાડિયા (આગલા 45 દિવસ)</h2><div class="wrap"><table id="ct"></table></div><div class="note" id="cn"></div></section>
+</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// mcx_dates.json (collector/build_mcx.py) holds dates and % only, no price. It is in the private 'owner' bucket and
+// belongs to no page of the storage rule, so only the admin can read it.
+let G=null;
+const NM={NATURALGAS:L('Natural Gas','નેચરલ ગેસ'),CRUDEOIL:L('Crude Oil','ક્રૂડ ઓઇલ'),GOLD:L('Gold','સોનું'),SILVER:L('Silver','ચાંદી'),COPPER:L('Copper','કોપર')};
+const st=Object.assign({cm:'all',bg:'all',src:'us'},JSON.parse(localStorage.mcxp||'{}'));
+const WD=L('Sun Mon Tue Wed Thu Fri Sat','રવિ સોમ મંગળ બુધ ગુરુ શુક્ર શનિ').split(' ');
+const today=()=>new Date(Date.now()+330*6e4).toISOString().slice(0,10);
+const left=d=>Math.round((Date.parse(d)-Date.parse(today()))/864e5),wd=d=>WD[new Date(d).getUTCDay()];
+const when=d=>{const n=left(d);return n<=0?L('today','આજે'):n===1?L('tomorrow','કાલે'):L(n+' days',n+' દિવસ')};
+const who=w=>({T:L('big top','મોટા ટોપ'),B:L('big bottom','મોટા બોટમ'),t:L('small top','નાના ટોપ'),b:L('small bottom','નાના બોટમ')})[w];
+const names=()=>Object.keys(NM).filter(s=>G.q[s]&&(st.cm==='all'||st.cm===s));
+const degs=v=>[...new Set([...v].sort((a,b)=>/[tb]/.test(a[1])-/[tb]/.test(b[1])||a[0]-b[0]).map(c=>c[0]))];
+function draw(){localStorage.mcxp=JSON.stringify(st);const T=today();
+  for(const k of ['cm','bg','src'])$(k).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===st[k]));
+  const by={},Q=st.src==='mcx'?G.m:G.q;
+  for(const s of names())for(const [d,day,v] of (Q[s]||{d:[]}).d){if(day<T)continue;const k=v.filter(x=>st.bg==='all'||/[TB]/.test(x[1]));if(!k.length)continue;
+    const r=by[day+s]=by[day+s]||{day,s,v:[]};k.forEach(x=>r.v.push([...x,d!==day?d:'']))}
+  const g=Object.values(by).map(r=>({...r,n:r.v.length}));
+  table($('gt'),[['day',L('Date','તારીખ'),(v,r)=>`<span class="d2"><b>${dmy(v)}</b><small${left(v)<2?' class="now"':''}>${wd(v)} · ${when(v)}</small></span>`,'l'],['s',L('Commodity','કોમોડિટી'),v=>`<b>${NM[v]}</b>`,'l'],
+    ['n',L('Counts','ગણતરી'),v=>`<b>${v}</b>`,'',L('How many counts end on this date','આ તારીખે કેટલી ગણતરી પૂરી થાય છે')],['deg',L('Degree','ડિગ્રી'),(v,r)=>`<span class="deg">${degs(r.v).map(x=>x+'°').join(' · ')}</span>`,'l'],
+    ['why',L('From which top / bottom','કયા ટોપ / બોટમથી'),(v,r)=>r.v.map(([n,w,f,off])=>L(`${n} days from the ${who(w)} of ${dmy(f)}`,`${dmy(f)} ના ${who(w)}થી ${n} દિવસ`)+(off?` <span class="mute">(${L(dmy(off)+', MCX shut',dmy(off)+', MCX બંધ')})</span>`:'')).join('<br>'),'l']],g,{sort:'day'});
+  if(!g.length)$('gt').innerHTML=`<tbody><tr><td class="l">${L('No Gann date in this list.','આ લિસ્ટમાં ગાન તારીખ નથી.')}</td></tr></tbody>`;
+  const c=names().flatMap(s=>G.q[s].c.map(([a,b,up,dn,avg,all])=>({s,a,b,up,dn,avg,n:up+dn,dir:up>dn?1:0,rate:Math.max(up,dn)/(up+dn),usual:up>dn?all:100-all}))).filter(r=>r.b>=T);
+  table($('ct'),[['a',L('Week','અઠવાડિયું'),(v,r)=>`<span class="d2"><b>${dmy(v).slice(0,5)} → ${dmy(r.b).slice(0,5)}</b><small>${left(v)<=0?L('running now','હાલ ચાલુ'):when(v)}</small></span>`,'l'],['s',L('Commodity','કોમોડિટી'),v=>`<b>${NM[v]}</b>`,'l'],
+    ['dir',L('Direction','દિશા'),v=>v?`<b class="up">▲ ${L('Up','ઉપર')}</b>`:`<b class="down">▼ ${L('Down','નીચે')}</b>`],
+    ['rate',L('Years it happened','કેટલા વર્ષમાં થયું'),(v,r)=>`<b>${Math.max(r.up,r.dn)}</b> / ${r.n} (${Math.round(100*v)}%)`],['usual',L('Any week','કોઈ પણ અઠવાડિયે'),v=>v+'%','',L('How often any week of the year closes in this direction','વર્ષનું કોઈ પણ અઠવાડિયું આ દિશામાં કેટલી વાર બંધ થાય છે')],
+    ['avg',L('Average move','સરેરાશ મૂવ'),v=>`<span class="${v>0?'up':'down'}">${v>0?'+':''}${v.toFixed(1)}%</span>`],
+    ['x','',(v,r)=>`<a href="timecycle.html?mcx=${r.a.slice(5)}">${L('Every year →','દરેક વર્ષ →')}</a>`]],c,{sort:'a'});
+  if(!c.length)$('ct').innerHTML=`<tbody><tr><td class="l">${L('No such week in the next 45 days.','આગલા 45 દિવસમાં આવું અઠવાડિયું નથી.')}</td></tr></tbody>`}
+const seg=(id,list)=>{$(id).innerHTML=list.map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('');$(id).onclick=e=>{const v=e.target.dataset.v;if(v){st[id]=v;draw()}}};
+seg('cm',[['all',L('All','બધા')],...Object.entries(NM)]);seg('src',[['us',L('US future','US ફ્યુચર')],['mcx',L('MCX (in rupees)','MCX (રૂપિયામાં)')]]);seg('bg',[['all',L('All tops / bottoms','બધા ટોપ / બોટમ')],['big',L('Only big ones','ફક્ત મોટા')]]);
+$('say').innerHTML=L('MCX prices follow the US future, so <b>US future</b> is the first choice. MCX prices also have the dollar-rupee rate in them, so some tops and bottoms fall on another day, mostly in gold and silver: press <b>MCX</b> to see those dates. No price is shown on this page. <b>A date means that day, give or take one day</b>: the US market runs after MCX closes at night, so a late turn shows on MCX the next morning.',
+  'MCX ના ભાવ US ફ્યુચરને અનુસરે છે, એટલે પહેલી પસંદગી <b>US ફ્યુચર</b> છે. MCX ના ભાવમાં ડોલર-રૂપિયાનો ભાવ પણ ભળે છે, એટલે ખાસ કરીને સોના-ચાંદીમાં અમુક ટોપ-બોટમ બીજા દિવસે આવે છે: તે તારીખો જોવા <b>MCX</b> દબાવો. આ પેજ પર કોઈ ભાવ બતાવાતો નથી. <b>તારીખ એટલે તે દિવસ, એક દિવસ આગળ-પાછળ</b>: રાત્રે MCX બંધ થયા પછી પણ US બજાર ચાલે છે, એટલે મોડો ટર્ન MCX માં બીજા દિવસે સવારે દેખાય.');
+// numbers: tools/backtest_mcx.py, US futures 2004-2026
+$('gn').innerHTML=L('<b>Our test (2004-2026, 5,203 Gann dates):</b> a top or bottom came within a day of a Gann date 34.7% of the time, and of any other day 35.0%. So a Gann date alone is not a signal. Big = highest / lowest of 60 trading days on both sides, small = 20 days (shown only when two or more counts meet).',
+  '<b>અમારો ટેસ્ટ (2004-2026, 5,203 ગાન તારીખ):</b> ગાન તારીખની એક દિવસ આસપાસ 34.7% વાર ટોપ કે બોટમ બન્યું, અને કોઈ પણ દિવસે 35.0% વાર. એટલે ફક્ત ગાન તારીખ સિગ્નલ નથી. મોટા = બંને બાજુ 60 ટ્રેડિંગ દિવસનો સૌથી ઊંચો / નીચો ભાવ, નાના = 20 દિવસ (બે કે વધુ ગણતરી ભેગી થાય ત્યારે જ).');
+$('cn').innerHTML=L('Last 15 years, 7 calendar days, at least 70% of the years in one direction. <b>Our test:</b> in 794 such cases the next year went the same way 49.7% of the time; any week does so 51.6%. So use it for ideas, not as a signal. Past data, not advice.','છેલ્લા 15 વર્ષ, 7 દિવસ, ઓછામાં ઓછા 70% વર્ષમાં એક જ દિશા. <b>અમારો ટેસ્ટ:</b> આવા 794 કેસમાં પછીના વર્ષે 49.7% વાર એ જ દિશા આવી; કોઈ પણ અઠવાડિયે 51.6% વાર આવે છે. એટલે આઇડિયા માટે વાપરો, સિગ્નલ તરીકે નહીં. ભૂતકાળનો ડેટા છે, સલાહ નથી.');
+const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
+  const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
+(async()=>{await ready;
+  try{G=JSON.parse(await (await file('mcx_dates.json')).text())}
+  catch(e){$('msg').style.display='';$('msg').firstElementChild.textContent=SB&&ACCESS&&ACCESS.plan!=='admin'?L('This page is only for the admin.','આ પેજ ફક્ત એડમિન માટે છે.'):L('No data yet. Run "Build MCX dates" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build MCX dates" રન કરો.');return}
+  $('all').style.display='grid';$('upd').textContent=L('Tops and bottoms up to ','ટોપ અને બોટમ: ')+dmy(G.asof)+L('',' સુધી');draw()})();
+</script></body></html>

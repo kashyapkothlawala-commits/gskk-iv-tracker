@@ -60,9 +60,14 @@
 const MON=L('Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec','જાન્યુ ફેબ્રુ માર્ચ એપ્રિલ મે જૂન જુલાઈ ઑગસ્ટ સપ્ટે ઑક્ટો નવે ડિસે').split(' ');
 const ML=[31,29,31,30,31,30,31,31,30,31,30,31],NONE=-32768,DAY=864e5;
 const ord=(y,m,d)=>Date.UTC(y,m,d)/DAY,dm=(m,d)=>d+' '+MON[m];
+// timecycle.html?mcx: the five MCX commodities from collector/build_mcx.py. Those files are for the admin only
+const MCX=new URLSearchParams(location.search).get('mcx'),FILE=MCX===null?'time_cycle':'mcx_cycle',KEY=MCX===null?'tcyc':'tcycM';
 let D=null,S=null,rows=[],tb=null,cur=null,tok=0;
-const st=Object.assign({mv:5,dir:'A',mode:'E',yrs:15,min:50,ny:8},JSON.parse(localStorage.tcyc||'{}'));
-{const t=new Date(Date.now()+330*6e4+DAY),e=new Date(+t+4*DAY);Object.assign(st,{m1:t.getUTCMonth(),d1:t.getUTCDate(),m2:e.getUTCMonth(),d2:e.getUTCDate()})}
+const st=Object.assign({mv:MCX===null?5:3,dir:'A',mode:'E',yrs:15,min:50,ny:8},JSON.parse(localStorage[KEY]||'{}'));
+{const t=new Date(Date.now()+330*6e4+DAY),e=new Date(+t+4*DAY);Object.assign(st,{m1:t.getUTCMonth(),d1:t.getUTCDate(),m2:e.getUTCMonth(),d2:e.getUTCDate()})
+  const p=/^(\d\d)-(\d\d)$/.exec(MCX||'');if(p){const a=new Date(Date.UTC(2024,p[1]-1,+p[2])),b=new Date(+a+6*DAY);Object.assign(st,{m1:a.getUTCMonth(),d1:a.getUTCDate(),m2:b.getUTCMonth(),d2:b.getUTCDate()})}}
+if(MCX!==null){document.title='MCX Time Cycle · GSKK VolEdge';document.querySelector('h1').dataset.en='MCX Time Cycle';document.querySelector('h1').textContent=L('MCX Time Cycle','MCX ટાઇમ સાયકલ');
+  document.querySelector('header .tools').insertAdjacentHTML('afterbegin',`<a class="helpbtn" href="mcx.html">← ${L('MCX Gann dates','MCX ગાન તારીખ')}</a>`)}
 
 // ---- data
 function unpack(buf){const n=new DataView(buf).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n)));
@@ -100,14 +105,14 @@ function tail(k,n,p){if(k<=0)return 1;if(p<=0)return 0;if(p>=1)return 1;let q=Ma
 const need=n=>Math.max(1,Math.ceil(st.min/100*n-EPS));
 
 // ---- controls
-const save=()=>{const {m1,d1,m2,d2,...o}=st;localStorage.tcyc=JSON.stringify(o)};
+const save=()=>{const {m1,d1,m2,d2,...o}=st;localStorage[KEY]=JSON.stringify(o)};
 const seg=(id,k,list)=>{$(id).innerHTML=list.map(([v,l,t])=>`<button data-v="${v}"${t?` title="${t}"`:''}>${l}</button>`).join('');
   $(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;st[k]=k==='mv'?+b.dataset.v:b.dataset.v;go()}};
 seg('mv','mv',[[3,'3%'],[5,'5%'],[10,'10%']]);$('mv').insertAdjacentHTML('beforeend',`<input id="mvx" type="number" min="0.5" max="50" step="0.5" aria-label="%" title="${L('Any other %','બીજા કોઈ %')}"><span class="sub">%</span>`);
 seg('dir','dir',[['A',L('Up or down','ઉપર કે નીચે')],['U',L('Only up','ફક્ત ઉપર')],['D',L('Only down','ફક્ત નીચે')]]);
 seg('mode','mode',[['E',L('Closing price','બંધ ભાવ'),L('Close of the last day against the close before the period','પિરિયડ પહેલાના બંધ ભાવ સામે છેલ્લા દિવસનો બંધ ભાવ')],['T',L('High / Low touched','હાઈ / લો અડ્યો'),L('The price reached this move at any moment in the period, even if it came back','પિરિયડમાં ક્યારેય પણ ભાવ આટલો હાલ્યો, ભલે પછી પાછો આવ્યો')]]);
 const opt=(id,k,list)=>{$(id).innerHTML=list.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');$(id).onchange=()=>{st[k]=+$(id).value;go()}};
-opt('yrs','yrs',[5,10,15].map(n=>[n,n+L(' years',' વર્ષ')]));
+opt('yrs','yrs',(MCX===null?[5,10,15]:[5,10,15,20,25]).map(n=>[n,n+L(' years',' વર્ષ')]));
 opt('min','min',[[0,L('any (at least 1 year)','ગમે તેટલા (1 વર્ષ પણ)')],[40,'40%+'],[50,L('50%+ (majority)','50%+ (મેજોરિટી)')],[60,'60%+'],[70,'70%+'],[80,'80%+']]);
 opt('ny','ny',[[1,L('any','ગમે તેટલો')],...[5,8,10,15].map(n=>[n,n+L('+ years','+ વર્ષ')])]);
 for(const i of [1,2]){$('m'+i).innerHTML=MON.map((m,k)=>`<option value="${k}">${m}</option>`).join('');
@@ -143,7 +148,8 @@ function cols(P){return [['s',L('Script','સ્ક્રિપ્ટ'),escH,'l'
 let C=null;
 // walk-forward check on NSE daily prices 2011-2026: a period was picked only from the years before (8+ years of data, 5 days,
 // 5 % up or down at the close, half or more of the years), then the next year was looked at (2020-2026, 9,837 cases)
-const TESTED=L('We checked it: scripts that moved 5%+ in half or more of the past years did it again the next year 27% of the time. On other dates they do it 25% of the time. So use this for ideas, not as a signal by itself.','અમે ચેક કર્યું: જે સ્ક્રિપ્ટ અડધા કે વધુ વર્ષમાં 5%+ હાલી હતી, તે પછીના વર્ષે 27% વાર ફરી હાલી. બીજી તારીખે પણ તે 25% વાર હાલે છે. એટલે આને આઇડિયા માટે વાપરો, ફક્ત આના પર ટ્રેડ ન કરો.');
+const TESTED=MCX!==null?L('We checked it (US futures since 2000): a commodity that moved 3%+ in half or more of the past years did it again the next year 49% of the time. On other dates it does so 50% of the time. So use this for ideas, not as a signal by itself.','અમે ચેક કર્યું (2000 થી US ફ્યુચર): જે કોમોડિટી અડધા કે વધુ વર્ષમાં 3%+ હાલી હતી, તે પછીના વર્ષે 49% વાર ફરી હાલી. બીજી તારીખે પણ તે 50% વાર હાલે છે. એટલે આને આઇડિયા માટે વાપરો, ફક્ત આના પર ટ્રેડ ન કરો.'):
+  L('We checked it: scripts that moved 5%+ in half or more of the past years did it again the next year 27% of the time. On other dates they do it 25% of the time. So use this for ideas, not as a signal by itself.','અમે ચેક કર્યું: જે સ્ક્રિપ્ટ અડધા કે વધુ વર્ષમાં 5%+ હાલી હતી, તે પછીના વર્ષે 27% વાર ફરી હાલી. બીજી તારીખે પણ તે 25% વાર હાલે છે. એટલે આને આઇડિયા માટે વાપરો, ફક્ત આના પર ટ્રેડ ન કરો.');
 function go(){if(!D)return;save();show();C=calc();const el=C.all.filter(r=>r.n>=Math.min(st.ny,C.P.length)),pass=el.filter(r=>r.k>=need(r.n));
   const luck=el.reduce((a,r)=>a+tail(need(r.n),r.n,r.p),0);
   let list=pass,extra='';
@@ -156,7 +162,8 @@ function go(){if(!D)return;save();show();C=calc();const el=C.all.filter(r=>r.n>=
     (pass.length?`<div class="lk">${L(`By luck alone about ${luck<.95?luck.toFixed(1):Math.round(luck)} would pass, because there are so many scripts. If the count is close to this or lower, do not trust the date.`,`આટલી બધી સ્ક્રિપ્ટ હોવાથી ફક્ત નસીબથી પણ લગભગ ${luck<.95?luck.toFixed(1):Math.round(luck)} સ્ક્રિપ્ટ આવી જાય. સંખ્યા આની નજીક કે ઓછી હોય તો તારીખ પર ભરોસો ન કરો.`)}</div>`:'')+
     `<div class="lk">${TESTED}</div>`;
   tb=table($('t'),cols(C.P),filt(),{sort:'rate',dir:-1,click:open});
-  $('foot').innerHTML=L('Year columns show the move of that year; the coloured ones reached your limit. If all dates are holidays, the next trading day is counted, together with its opening gap. Splits, bonuses and demergers are taken out. The list has today\'s F&O scripts only, so companies that failed and left are not in it. Past data, not advice.',
+  $('foot').innerHTML=MCX!==null?L('Year columns show the % move of that year in the US future, which MCX follows; the rupee move also has the dollar rate in it. The coloured ones reached your limit. If all dates are holidays, the next trading day is counted. The price jump when natural gas and crude oil change to a new monthly contract is taken out. Past data, not advice.',
+    'વર્ષની કૉલમમાં તે વર્ષનો US ફ્યુચરનો % મૂવ છે, જેને MCX અનુસરે છે; રૂપિયાના મૂવમાં ડોલરનો ભાવ પણ ભળે છે. રંગવાળા ખાનામાં તમારી લિમિટ જેટલો મૂવ આવ્યો. બધી તારીખે રજા હોય તો પછીનો ટ્રેડિંગ દિવસ ગણાય છે. નેચરલ ગેસ અને ક્રૂડમાં નવા મહિનાનો કૉન્ટ્રાક્ટ શરૂ થાય ત્યારનો ભાવનો કૂદકો કાઢી નાખ્યો છે. ભૂતકાળનો ડેટા છે, સલાહ નથી.'):L('Year columns show the move of that year; the coloured ones reached your limit. If all dates are holidays, the next trading day is counted, together with its opening gap. Splits, bonuses and demergers are taken out. The list has today\'s F&O scripts only, so companies that failed and left are not in it. Past data, not advice.',
     'વર્ષની કૉલમમાં તે વર્ષનો મૂવ છે; રંગવાળા ખાનામાં તમારી લિમિટ જેટલો મૂવ આવ્યો. બધી તારીખે રજા હોય તો પછીનો ટ્રેડિંગ દિવસ ગણાય છે, તેના ઓપનિંગ ગેપ સાથે. સ્પ્લિટ, બોનસ અને ડિમર્જર કાઢી નાખ્યા છે. લિસ્ટમાં ફક્ત આજની F&O સ્ક્રિપ્ટ છે, એટલે નિષ્ફળ થઈને નીકળી ગયેલી કંપની તેમાં નથી. ભૂતકાળનો ડેટા છે, સલાહ નથી.');
   if(cur)open(cur);const t=++tok;setTimeout(()=>calendar(t),30)}
 const filt=()=>{const q=$('q').value.trim().toUpperCase();if(!q)return rows;
@@ -196,17 +203,17 @@ $('pb').onclick=e=>{const b=e.target.closest('button');if(!b)return;const [m,d]=
 function closePop(){$('pop').classList.remove('open');document.body.style.overflow='';cur=null}
 $('pclose').onclick=closePop;$('pop').onclick=e=>{if(e.target===$('pop'))closePop()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur){e.preventDefault();e.stopImmediatePropagation();closePop()}},true);
-$('dl').onclick=()=>{if(!C)return;const c=cols(C.P);saveCSV('time_cycle.csv',[[L('Script','સ્ક્રિપ્ટ'),L('Years it happened','કેટલા વર્ષમાં થયું'),L('Years','વર્ષ'),'%',L('Usual %','સામાન્ય %'),L('Average move %','સરેરાશ મૂવ %'),...C.P.map(p=>p[0])]].concat([...filt()].sort((a,b)=>b.rate-a.rate).map(r=>[r.s,r.k,r.n,f(100*r.pct),f(100*r.p),f(r.avg),...C.P.map(p=>f(r['y'+p[0]]))])))};
+$('dl').onclick=()=>{if(!C)return;const c=cols(C.P);saveCSV(FILE+'.csv',[[L('Script','સ્ક્રિપ્ટ'),L('Years it happened','કેટલા વર્ષમાં થયું'),L('Years','વર્ષ'),'%',L('Usual %','સામાન્ય %'),L('Average move %','સરેરાશ મૂવ %'),...C.P.map(p=>p[0])]].concat([...filt()].sort((a,b)=>b.rate-a.rate).map(r=>[r.s,r.k,r.n,f(100*r.pct),f(100*r.p),f(r.avg),...C.P.map(p=>f(r['y'+p[0]]))])))};
 
 // ---- load: the small file on every visit (it also proves the right), the big one only when its version changed
 const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
   const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
-async function big(v){const key=dcKey('time_cycle.bin');let c=null;try{c=window.caches&&await caches.open(DC.box);const r=c&&await c.match(key);if(r&&r.headers.get('x-v')===String(v))return r.blob()}catch(e){}
-  const b=await file('time_cycle.bin');try{if(c)await c.put(key,new Response(b,{headers:{'x-v':String(v)}}))}catch(e){}return b}
+async function big(v){const key=dcKey(FILE+'.bin');let c=null;try{c=window.caches&&await caches.open(DC.box);const r=c&&await c.match(key);if(r&&r.headers.get('x-v')===String(v))return r.blob()}catch(e){}
+  const b=await file(FILE+'.bin');try{if(c)await c.put(key,new Response(b,{headers:{'x-v':String(v)}}))}catch(e){}return b}
 (async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
-  let meta;try{meta=JSON.parse(await (await file('time_cycle.json')).text())}
+  let meta;try{meta=JSON.parse(await (await file(FILE+'.json')).text())}
   catch(e){say(SB&&ACCESS&&ACCESS.plan!=='admin'?L('You do not have the right to see Time Cycle. Please ask the admin.','તમને ટાઇમ સાયકલ જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'):L('No data yet. Run "Build Time Cycle" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build Time Cycle" રન કરો.'));return}
-  say(L('Loading 15 years of data (about 4 MB, only the first time)…','15 વર્ષનો ડેટા લોડ થાય છે (લગભગ 4 MB, ફક્ત પહેલી વાર)…'));busy(1);
+  say(MCX!==null?L('Loading…','લોડ થાય છે…'):L('Loading 15 years of data (about 4 MB, only the first time)…','15 વર્ષનો ડેટા લોડ થાય છે (લગભગ 4 MB, ફક્ત પહેલી વાર)…'));busy(1);
   try{D=unpack(await new Response((await big(meta.v)).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());S=D.s}
   catch(e){say(L('The data could not be opened. Refresh the page; if it stays, use a newer browser.','ડેટા ખુલ્યો નહીં. પેજ રિફ્રેશ કરો; તો પણ ન ખુલે તો નવું બ્રાઉઝર વાપરો.'));return}finally{busy(-1)}
   $('msg').style.display='none';$('all').style.display='grid';

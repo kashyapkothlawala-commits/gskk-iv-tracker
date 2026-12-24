@@ -62,6 +62,9 @@ function applyLang(root=document){
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl scl${page==='calls'?' on':''}" href="calls.html" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>${L('Strategy Calls','સ્ટ્રેટેજી કૉલ')}</a>`);
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tcy${page==='timecycle'?' on':''}" href="timecycle.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4M12 8v4l3 2"/></svg>${L('Time Cycle','ટાઇમ સાયકલ')}</a>`+
     `<a class="nl gan${page==='gann'?' on':''}" href="gann.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M4 20L20 4M4 20L12 4M4 20l16-8"/></svg>${L('W.D. Gann Levels','W.D. ગાન લેવલ')}</a>`);
+  // MCX Gann dates and time cycle: only the admin (my_pages never names it, and the storage rule has no page for its files)
+  const mcx=page==='mcx'||page==='timecycle'&&/[?&]mcx/.test(location.search);if(mcx)side.querySelector('.tcy').classList.remove('on');
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl mcx${mcx?' on':''}" href="mcx.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 3c3.5 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 2.5-6.5 6-11z"/><path d="M12 11v4l2.5 1.5"/></svg>${L('MCX Cycle & Gann Dates','MCX સાયકલ અને ગાન તારીખ')}</a>`);
   // F&O History since 2008: private, with its own tick on the Admin page
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl his${page==='history'?' on':''}" href="history.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 5v14h16"/><path d="M7 15l3-5 3 3 6-8"/></svg>${L('F&O History 2008+','F&O હિસ્ટ્રી 2008+')}</a>`);
   // Ask AI: shown to members only while the admin has it switched on (addUserBar); the server checks again on every question
@@ -71,7 +74,7 @@ function applyLang(root=document){
   // Learn / how-to-use guide: menu link, plus a "? How to use" button on every page that opens its part of the guide
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl${page==='learn'?' on':''}" href="learn.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/></svg>${L('Learn / How to use','શીખો / કેવી રીતે વાપરવું')}</a>`);
   const h=document.querySelector('header');
-  if(h&&page!=='learn'&&page!=='profile'){const t=h.querySelector('.tools')||h;t.insertAdjacentHTML('beforeend',`<a class="helpbtn" href="learn.html#${page.replace(/^(jodi|move)-sheet$/,'vol-sheet')}" title="${L('What this page shows and how to use it','આ પેજ શું બતાવે છે અને કેવી રીતે વાપરવું')}">? ${L('How to use','કેવી રીતે વાપરવું')}</a>`)}
+  if(h&&!mcx&&page!=='learn'&&page!=='profile'){const t=h.querySelector('.tools')||h;t.insertAdjacentHTML('beforeend',`<a class="helpbtn" href="learn.html#${page.replace(/^(jodi|move)-sheet$/,'vol-sheet')}" title="${L('What this page shows and how to use it','આ પેજ શું બતાવે છે અને કેવી રીતે વાપરવું')}">? ${L('How to use','કેવી રીતે વાપરવું')}</a>`)}
   if(h){const b=document.createElement('button');b.className='menu';b.textContent='☰';b.onclick=()=>document.body.classList.toggle('navopen');h.prepend(b)}
   document.addEventListener('click',e=>{if(document.body.classList.contains('navopen')&&!e.target.closest('.side,.menu'))document.body.classList.remove('navopen')});
   // theme picker: classic light/dark plus four eye-comfort themes (colours live in common.css)
@@ -287,7 +290,7 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
 // Private pages: each has its own tick on the Admin page and its own link class here. The storage rule (setup.sql part 11)
 // protects the data; this only shows the links. pageRights gives the keys of the pages this user may open.
-const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his',longshort:'lst',decay:'dcy',updates:'bup',planner:'tpl'};
+const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his',longshort:'lst',decay:'dcy',updates:'bup',planner:'tpl',mcx:'mcx'};
 let RIGHTS=null;
 function pageRights(a){return RIGHTS=RIGHTS||(async()=>{
   if(a.plan==='admin')return [...Object.keys(PAGE_LINK),'history_xl'];

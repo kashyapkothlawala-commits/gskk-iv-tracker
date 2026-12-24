@@ -76,7 +76,11 @@ def pack(px, breaks):
     ex = {}
     for s, d in breaks:
         ex.setdefault(s, set()).add(d)
-    data = {s: moves(rows, ex.get(s, ())) for s, rows in sorted(px.items())}
+    return pack_moves({s: moves(rows, ex.get(s, ())) for s, rows in sorted(px.items())})
+
+
+def pack_moves(data):
+    """(gzip file, its head) from {script: moves()}. Also used by build_mcx.py"""
     data = {s: m for s, m in data.items() if len(m) > 20}
     days = sorted({x[0] for m in data.values() for x in m})
     pos = {d: i for i, d in enumerate(days)}
