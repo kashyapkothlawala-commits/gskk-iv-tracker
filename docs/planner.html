@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade Planner · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .pl{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:16px;align-items:start}
+  @media (max-width:1000px){.pl{grid-template-columns:minmax(0,1fr)}}
+  h2.sec{font-size:15px;margin:0;padding:12px 14px 0}
+  .fm{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+  .fm label{display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--mute)}.fm input,.fm select{width:100%;min-width:0;font-size:15px;font-weight:600}
+  .fm .w{grid-column:1/3}.ch{display:flex;flex-wrap:wrap;gap:6px}.ch button{padding:4px 9px;font-size:12.5px}
+  #bs{display:grid;grid-template-columns:1fr 1fr;gap:6px}#bs button{font-weight:700}
+  #bs .on[data-v="1"]{background:var(--up);border-color:var(--up)}#bs .on[data-v="-1"]{background:var(--down);border-color:var(--down)}
+  .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px 14px}
+  .big>div{border:1px solid var(--line);border-radius:9px;padding:9px 12px;min-width:0}.big small{display:block;color:var(--mute);font-size:12px;font-weight:600}.big b{font-size:19px;font-weight:800;overflow-wrap:anywhere}
+  .od{display:flex;height:28px;border-radius:7px;overflow:hidden;margin:6px 14px;font-weight:800;font-size:12.5px;color:var(--card)}.od i{font-style:normal;display:grid;place-items:center;min-width:0;overflow:hidden}
+  .key{display:flex;flex-wrap:wrap;gap:4px 16px;padding:0 14px;font-size:13px;font-weight:600}.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+  #ck{list-style:none;margin:0;padding:8px 14px 12px;display:grid;gap:6px}#ck li{padding:7px 10px;border-radius:8px;border-left:4px solid var(--k);background:color-mix(in srgb,var(--k) 9%,var(--card));font-weight:600;font-size:13.5px}
+  .ctl{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px 0}
+  .rs{font-size:11px;font-weight:800;color:var(--warn);margin-left:6px}
+  table.cs{width:auto;margin:0 14px 12px}table.cs td{position:static;cursor:default;background:none!important;padding:3px 14px 3px 0;border:0;font-weight:500}table.cs td:last-child{padding-right:0;font-weight:700}
+</style></head>
+<body>
+<header><div><h1 data-en="Trade Planner">ટ્રેડ પ્લાનર</h1><div class="sub" id="upd"></div></div>
+<div class="tools" style="align-items:center"><span class="pill" data-en="Plan only: no order is placed">ફક્ત પ્લાન: કોઈ ઓર્ડર મુકાતો નથી</span></div></header>
+<main>
+<section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
+<div id="all" style="display:none;gap:16px;min-width:0">
+<div class="pl">
+<section class="card"><h2 class="sec" data-en="Your trade">તમારો ટ્રેડ</h2>
+  <div class="fm">
+    <label class="w"><span data-en="Script">સ્ક્રિપ્ટ</span><input id="s" list="sl" autocomplete="off"><datalist id="sl"></datalist></label>
+    <div class="w" id="bs"><button data-v="1" data-en="Buy">ખરીદી</button><button data-v="-1" data-en="Sell">વેચાણ</button></div>
+    <label><span data-en="Trade in">શેમાં ટ્રેડ</span><select id="k"><option value="f" data-en="Future">ફ્યુચર</option><option value="s" data-en="Shares, same day">શેર, તે જ દિવસે</option></select></label>
+    <label><span data-en="Most I will lose (₹)">વધુમાં વધુ નુકસાન (₹)</span><input id="r" type="number" min="1" step="500" inputmode="numeric"></label>
+    <label class="w"><span data-en="Entry price">એન્ટ્રી ભાવ</span><input id="e" type="number" step="0.05" inputmode="decimal"></label><div class="w ch" id="ec"></div>
+    <label class="w"><span data-en="Stop loss">સ્ટોપ લૉસ</span><input id="x" type="number" step="0.05" inputmode="decimal"></label><div class="w ch" id="xc"></div>
+    <label class="w"><span data-en="Target">ટાર્ગેટ</span><input id="t" type="number" step="0.05" inputmode="decimal"></label><div class="w ch" id="tc"></div>
+  </div></section>
+<section class="card"><h2 class="sec" data-en="The plan">પ્લાન</h2><div id="out"></div></section>
+</div>
+<section class="card"><h2 class="sec" data-en="Broke the 9:15 to 9:30 range">9:15 થી 9:30 ની રેન્જ તોડનાર સ્ટોક</h2><div class="note" id="n1" style="padding-bottom:0"></div>
+  <div class="ctl" id="sh"></div><div class="wrap" style="margin-top:10px;max-height:62vh"><table id="t1"></table></div><div class="note" id="f1"></div></section>
+</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// planner.json (collector/build_planner.py) and orb.json (collector/orb.py), both in the private 'owner' bucket (own right on the Admin page).
+// q[script] = {c: close, a: usual day range %, n: lot size, r: result date}; r[script] = [high, low] of 09:15-09:30; b[script] = [side, time, price]
+let G=null,O=null,Q=null,BAN=[],t1=null,side=1,cur='',sh=localStorage.plSh||'all';
+const inr=(v,d=2)=>(+v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d}),rs=v=>(v<0?'−₹':'₹')+inr(Math.abs(v),0),tick=v=>Math.round(v*20)/20,V=id=>$(id).valueAsNumber;
+const ist=()=>new Date(Date.now()+330*6e4),mins=()=>{const t=ist();return t.getUTCHours()*60+t.getUTCMinutes()},today=()=>ist().toISOString().slice(0,10);
+const open=()=>{const d=ist().getUTCDay();return d>0&&d<6&&mins()>=555&&mins()<930&&!!(Q&&Q.t&&Q.t.slice(0,10)===today())};
+const live=s=>{const x=Q&&Q.q&&Q.q[s];return x&&Q.t.slice(0,10)>=G.asof?+x[0]:null};
+const price=s=>live(s)??G.q[s].c;
+const orb=s=>O&&O.day===(Q&&Q.t?Q.t.slice(0,10):today())&&O.r[s]||null;
+// ---- odds: a random walk until 15:15. LEFT = share of a day's movement (variance, usual day range = 1) still to come at each
+// time; measured on 2021-23 and checked on 2024-26 with tools/backtest_orb.py
+const LEFT=__LEFT__;
+function left(m){m=Math.max(570,Math.min(915,m));let i=1;while(i<LEFT.length-1&&LEFT[i][0]<m)i++;const [a,x]=LEFT[i-1],[b,y]=LEFT[i];return x+(y-x)*(m-a)/(b-a)}
+function odds(a,b,v){                                        // a = stop, b = target, in usual day ranges
+  if(v<1e-6)return [0,0];const w=a+b;let t=a/w,s=b/w;
+  for(let n=1;n<200;n++){const e=Math.exp(-((n*Math.PI/w)**2)*v/2);if(e<1e-9)break;const k=2/Math.PI*(n%2?-1:1)/n*e;t+=k*Math.sin(n*Math.PI*a/w);s+=k*Math.sin(n*Math.PI*b/w)}
+  return [Math.min(1,Math.max(0,t)),Math.min(1,Math.max(0,s))]}
+// ---- charges of buying and selling q units (Angel One's price list, NSE, December 2026)
+function cost(kind,q,buy,sell){const B=q*buy,S=q*sell,T=B+S,F=kind==='f',br=v=>F?20:Math.max(5,Math.min(20,v*.001));
+  const b=br(B)+br(S),stt=S*(F?.0005:.00025),tx=T*(F?.000018299:.000030699),se=T*1e-6,st=B*(F?.00002:.00003);
+  return {b,stt,tx:tx+se,st,gst:.18*(b+tx+se),all:b+stt+tx+se+st+.18*(b+tx+se)}}
+const res=r=>r?`<span class="rs" title="${L('Result date','રિઝલ્ટ તારીખ')}: ${dmy(r)}">${L('RESULT','રિઝલ્ટ')}</span>`:'';
+
+function chips(){const g=G.q[cur],p=price(cur),o=orb(cur),u=p*g.a/100,put=(id,v)=>`<button data-i="${id}" data-v="${v}"`;
+  $('ec').innerHTML=put('e',tick(p))+`>${live(cur)?L('Price now','હાલનો ભાવ'):L('Last close','છેલ્લો બંધ ભાવ')} ${inr(p)}</button>`+(o?put('e',tick(side>0?o[0]+.05:o[1]-.05))+`>${side>0?L('Above 9:30 high','9:30 ના હાઈ ઉપર'):L('Below 9:30 low','9:30 ના લો નીચે')} ${inr(side>0?o[0]:o[1])}</button>`:'');
+  const e=V('e')||p,S=[.3,.5].map(k=>[tick(e-side*k*u),L(`${k*100}% of a usual day`,`સામાન્ય દિવસના ${k*100}%`)]);
+  if(o)S.push([tick((o[0]+o[1])/2),L('Middle of 9:30 range','9:30 રેન્જની વચ્ચે')],[tick(side>0?o[1]:o[0]),side>0?L('9:30 low','9:30 નો લો'):L('9:30 high','9:30 નો હાઈ')]);
+  $('xc').innerHTML=S.filter(([v])=>(e-v)*side>0).map(([v,l])=>put('x',v)+`>${l} · ${inr(v)}</button>`).join('');
+  const d=Math.abs(e-V('x'));$('tc').innerHTML=d>0?[1,1.5,2,3].map(k=>put('t',tick(e+side*k*d))+`>${L(k+'x the risk',k+' ગણું')} · ${inr(tick(e+side*k*d))}</button>`).join(''):''}
+function fill(){const p=price(cur),u=p*G.q[cur].a/100;$('e').value=tick(p);$('x').value=tick(p-side*.3*u);$('t').value=tick(p+side*.6*u)}
+function pick(s,sd,byRange){if(!G.q[s])return;cur=s;if(sd)side=sd;$('s').value=s;fill();const o=orb(s);
+  if(byRange&&o){const e=tick(side>0?o[0]+.05:o[1]-.05),x=tick(side>0?o[1]:o[0]);$('e').value=e;$('x').value=x;$('t').value=tick(e+2*(e-x))}
+  localStorage.plS=s;draw()}
+function plan(){const g=G.q[cur],k=$('k').value,e=V('e'),x=V('x'),t=V('t'),R=V('r'),unit=k==='f'?g.n:1;
+  if(!(e>0&&x>0&&t>0&&R>0))return {err:L('Fill in entry, stop loss, target and the most you will lose.','એન્ટ્રી, સ્ટોપ લૉસ, ટાર્ગેટ અને વધુમાં વધુ નુકસાન ભરો.')};
+  if((e-x)*side<=0)return {err:side>0?L('For a buy, the stop loss must be below the entry.','ખરીદીમાં સ્ટોપ લૉસ એન્ટ્રીથી નીચે હોવો જોઈએ.'):L('For a sell, the stop loss must be above the entry.','વેચાણમાં સ્ટોપ લૉસ એન્ટ્રીથી ઉપર હોવો જોઈએ.')};
+  if((t-e)*side<=0)return {err:side>0?L('For a buy, the target must be above the entry.','ખરીદીમાં ટાર્ગેટ એન્ટ્રીથી ઉપર હોવો જોઈએ.'):L('For a sell, the target must be below the entry.','વેચાણમાં ટાર્ગેટ એન્ટ્રીથી નીચે હોવો જોઈએ.')};
+  const ch=(q,o)=>side>0?cost(k,q,e,o):cost(k,q,o,e),loss=q=>q*Math.abs(e-x)+ch(q,x).all;
+  let n=Math.floor(R/(unit*Math.abs(e-x)));while(n>0&&loss(n*unit)>R)n--;
+  const q=Math.max(n,1)*unit,L1=loss(q),c=ch(q,t),P=q*Math.abs(t-e)-c.all,u=e*g.a/100,m=open()?mins():570,[pt,ps]=odds(Math.abs(e-x)/u,Math.abs(t-e)/u,left(m));
+  return {g,k,e,x,t,R,n,q,unit,L1,P,c,m,pt,ps,u,need:P>0?L1/(L1+P):1}}
+function draw(){if(!G||!cur)return;$('bs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===side));chips();show()}
+function show(){const p=plan();
+  if(p.err){$('out').innerHTML=`<div class="note" style="font-size:14px">${p.err}</div>`;return}
+  const pc=v=>Math.round(100*v),box=(l,v,c='')=>`<div><small>${l}</small><b class="${c}">${v}</b></div>`,F=p.k==='f';
+  const a=pc(p.pt),b=pc(p.ps),z=100-a-b,time=String(Math.floor(p.m/60)).padStart(2,'0')+':'+String(p.m%60).padStart(2,'0');
+  const C=[],add=(k,t)=>C.push(`<li style="--k:var(--${k})">${t}</li>`);
+  if(!p.n)add('down',L(`Too big: even 1 ${F?'lot':'share'} can lose ${rs(p.L1)}, more than your ${rs(p.R)}. The numbers above are for 1 ${F?'lot':'share'}.`,`મોટો ટ્રેડ: 1 ${F?'લૉટ':'શેર'} માં પણ ${rs(p.L1)} નુકસાન થઈ શકે, જે તમારા ${rs(p.R)} થી વધુ છે. ઉપરના આંકડા 1 ${F?'લૉટ':'શેર'} ના છે.`));
+  if(BAN.includes(cur))add('down',L('In F&O ban today: no new futures position is allowed.','આજે F&O બેનમાં છે: ફ્યુચરમાં નવી પોઝિશન લઈ શકાતી નથી.'));
+  if(p.g.r)add('warn',L(`Result on ${dmy(p.g.r)}: the price can jump past your stop loss.`,`${dmy(p.g.r)} એ રિઝલ્ટ છે: ભાવ સ્ટોપ લૉસ કૂદીને આગળ જઈ શકે.`));
+  if(Math.abs(p.e-p.x)<.15*p.u)add('warn',L('Stop loss is very close: a normal small move can hit it.','સ્ટોપ લૉસ બહુ નજીક છે: સામાન્ય નાની હલચલમાં પણ વાગી શકે.'));
+  if(Math.abs(p.t-p.e)>p.u)add('warn',L(`Target is farther than a full usual day (${inr(p.u)} points).`,`ટાર્ગેટ આખા સામાન્ય દિવસની રેન્જ (${inr(p.u)} પોઈન્ટ) થી પણ દૂર છે.`));
+  if(p.P<=0)add('down',L('Charges eat the whole profit at this target.','આ ટાર્ગેટ પર આખો નફો ખર્ચમાં જતો રહે છે.'));
+  else if(p.P<p.L1)add('warn',L(`You risk ${rs(p.L1)} to make ${rs(p.P)}.`,`${rs(p.P)} કમાવા ${rs(p.L1)} નું જોખમ લો છો.`));
+  if(open()&&p.m>=870)add('warn',L('Little time is left before 3:15.','3:15 પહેલા થોડો જ સમય બાકી છે.'));
+  if(!C.length)add('up',L('No warning from these checks. This does not mean the trade will win.','આ તપાસમાં કોઈ ચેતવણી નથી. આનો અર્થ એ નથી કે ટ્રેડ જીતશે.'));
+  $('out').innerHTML='<div class="big">'+box(L('Quantity','ક્વોન્ટિટી'),F?`${p.n} ${L(p.n===1?'lot':'lots','લૉટ')}`+(p.n?` <span class="sub">(${inr(p.q,0)})</span>`:''):inr(p.n,0)+' '+L('shares','શેર'))+
+    box(L('Loss at stop loss','સ્ટોપ લૉસ પર નુકસાન'),rs(-p.L1),'down')+box(L('Profit at target','ટાર્ગેટ પર નફો'),rs(p.P),p.P>0?'up':'down')+box(L('Trade value','ટ્રેડની કિંમત'),rs(p.q*p.e))+'</div>'+
+    `<h2 class="sec" style="padding-top:2px">${L('What can happen by 3:15 today','આજે 3:15 સુધીમાં શું થઈ શકે')}</h2><div class="od">${[[a,'--up'],[b,'--down'],[z,'--mute']].map(([v,c])=>`<i style="width:${v}%;background:var(${c})">${v>7?v+'%':''}</i>`).join('')}</div>
+    <div class="key"><span><i style="background:var(--up)"></i>${L('Target first','પહેલા ટાર્ગેટ')} ${a}%</span><span><i style="background:var(--down)"></i>${L('Stop loss first','પહેલા સ્ટોપ લૉસ')} ${b}%</span><span><i style="background:var(--mute)"></i>${L('Neither','બેમાંથી એકેય નહીં')} ${z}%</span></div>
+    <div class="note">${L(`Entry at ${time}. This is the chance when price has no direction. If every such trade ended at the target or the stop loss, you would need ${pc(p.need)} targets in 100 only to cover losses and charges.`,`એન્ટ્રી ${time} વાગ્યે. ભાવની કોઈ દિશા ન હોય ત્યારે આ શક્યતા છે. જો દરેક ટ્રેડ ટાર્ગેટ કે સ્ટોપ લૉસ પર જ પૂરો થાય, તો ફક્ત નુકસાન અને ખર્ચ સરભર કરવા 100 માંથી ${pc(p.need)} વાર ટાર્ગેટ આવવો જોઈએ.`)}</div>
+    <h2 class="sec" style="padding-top:2px">${L('Check before you trade','ટ્રેડ પહેલા તપાસો')}</h2><ul id="ck">${C.join('')}</ul>
+    <details><summary class="note" style="cursor:pointer;padding-top:0">${L('Charges at target','ટાર્ગેટ પર ખર્ચ')}: <b>${rs(p.c.all)}</b></summary><table class="cs"><tbody>${[[L('Brokerage, 2 orders','બ્રોકરેજ, 2 ઓર્ડર'),p.c.b],['STT',p.c.stt],[L('Exchange and SEBI','એક્સચેન્જ અને SEBI'),p.c.tx],[L('Stamp duty','સ્ટેમ્પ ડ્યુટી'),p.c.st],['GST',p.c.gst]].map(([l,v])=>`<tr><td>${l}</td><td>₹${inr(v)}</td></tr>`).join('')}</tbody></table></details>`}
+
+// ---- stocks that broke the opening range
+const F={all:()=>1,up:r=>r.n>0,dn:r=>r.n<0,out:r=>r.x>0,in:r=>r.x<=0};if(!F[sh])sh='all';
+$('sh').innerHTML=[['all',L('All','બધા')],['up',L('Up','ઉપર')],['dn',L('Down','નીચે')],['out',L('Still outside','હજુ બહાર')],['in',L('Back inside','પાછા અંદર')]].map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('');
+$('sh').onclick=e=>{if(e.target.dataset.v){sh=localStorage.plSh=e.target.dataset.v;list()}};
+const COL=()=>[['s',L('Script','સ્ક્રિપ્ટ'),(v,r)=>escH(v)+res(r.g.r),'l'],['n',L('Side','બાજુ'),v=>`<b class="${v>0?'up':'down'}">${v>0?L('Up','ઉપર'):L('Down','નીચે')}</b>`],['at',L('First broke at','પહેલી વાર તૂટી')],
+  ['h',L('9:30 high','9:30 હાઈ'),v=>inr(v)],['l',L('9:30 low','9:30 લો'),v=>inr(v)],['p',L('Price','ભાવ'),v=>inr(v)],
+  ['x',L('Past the range','રેન્જથી આગળ'),v=>v>0?`<b>${v.toFixed(2)}%</b>`:`<span class="mute">${L('back inside','પાછો અંદર')}</span>`],
+  ['w',L('Range / usual day','રેન્જ / સામાન્ય દિવસ'),v=>v.toFixed(0)+'%','',L('Size of the 9:15 to 9:30 range against the usual range of a full day','આખા દિવસની સામાન્ય રેન્જ સામે 9:15 થી 9:30 ની રેન્જ')]];
+function list(){$('sh').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===sh));
+  const A=O?Object.entries(O.b).filter(([s])=>G.q[s]&&O.r[s]).map(([s,[n,at]])=>{const [h,l]=O.r[s],g=G.q[s],x=Q&&Q.t&&Q.t.slice(0,10)===O.day&&Q.q&&Q.q[s],p=x?+x[0]:O.b[s][2];return {s,g,n,at,h,l,p,x:100*(n>0?p/h-1:1-p/l),w:100*(h-l)/(l*g.a/100)}}):[];
+  $('n1').innerHTML=!O?L('The list starts on the next trading day after 9:30.','યાદી આગલા ટ્રેડિંગ દિવસે 9:30 પછી શરૂ થશે.'):`<b>${dmy(O.day)}</b> · `+L(`${A.filter(F.up).length} up, ${A.filter(F.dn).length} down. ${A.filter(F.in).length} are already back inside. Click a stock to plan it.`,`${A.filter(F.up).length} ઉપર, ${A.filter(F.dn).length} નીચે. ${A.filter(F.in).length} પાછા અંદર આવી ગયા છે. પ્લાન કરવા સ્ટોક પર ક્લિક કરો.`);
+  $('sh').style.display=O?'':'none';const R=A.filter(F[sh]);if(t1)t1.set(R);else t1=table($('t1'),COL(),R,{sort:'at',dir:-1,click:s=>{pick(s,O.b[s][0],true);scrollTo({top:0,behavior:'smooth'})}})}
+$('f1').innerHTML=__TESTNOTE__;
+$('upd').textContent='';
+function head(){$('upd').textContent=L('Usual ranges from the close of ','સામાન્ય રેન્જ: ')+dmy(G.asof)+L('',' ના બંધ ભાવ સુધી')+(Q&&Q.t&&Q.t.slice(0,10)>=G.asof?L(' · Price ',' · ભાવ ')+dmy(Q.t)+' '+Q.t.slice(11,16):'')}
+
+$('bs').onclick=e=>{const v=+e.target.dataset.v;if(v&&v!==side){side=v;fill();draw()}};
+$('s').onchange=()=>{const s=$('s').value.trim().toUpperCase();if(G&&G.q[s])pick(s);else $('s').value=cur};
+$('s').onfocus=()=>$('s').select();
+for(const id of ['e','x','t','r','k'])$(id).oninput=()=>{if(id==='r'&&V('r')>0)localStorage.plR=V('r');if(id==='k')localStorage.plK=$('k').value;draw()};
+for(const id of ['ec','xc','tc'])$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;$(b.dataset.i).value=b.dataset.v;draw()};
+$('r').value=localStorage.plR||5000;if(localStorage.plK)$('k').value=localStorage.plK;
+
+// ---- load
+const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.json()}
+  const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return JSON.parse(await data.text())};
+const refresh=async()=>{const [q,o,b]=await Promise.all([netText('data/live_q.json').then(JSON.parse).catch(()=>null),file('orb.json').catch(()=>null),getJSON('data/ban_live.json').catch(()=>null)]);
+  Q=q||Q;O=o||O;if(b&&b.ban)BAN=b.ban.syms||[];head();list()};
+(async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
+  try{G=await file('planner.json')}
+  catch(e){if(SB&&ACCESS&&ACCESS.plan!=='admin'){say(L('You do not have the right to see Trade Planner. Please ask the admin.','તમને ટ્રેડ પ્લાનર જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'));return}}
+  if(!G){say(L('No data yet. Run "Build Trade Planner" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build Trade Planner" રન કરો.'));return}
+  $('sl').innerHTML=Object.keys(G.q).map(s=>`<option value="${escH(s)}">`).join('');$('all').style.display='grid';
+  await refresh();const h=decodeURIComponent(location.hash.slice(1)).toUpperCase(),s=[h,localStorage.plS,'RELIANCE'].find(v=>v&&G.q[v])||Object.keys(G.q)[0];pick(s);
+  setInterval(()=>{if(!document.hidden&&ist().getUTCDay()%6&&mins()>=555&&mins()<=940)refresh().then(()=>{chips();show()})},6e4)})();
+</script></body></html>

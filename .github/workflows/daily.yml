@@ -149,6 +149,14 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/build_trapcheck.py
+      - name: Trade Planner (private, every day)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_planner.py
       - name: Alert the admin if this run failed
         if: ${{ failure() && !inputs.dry_run }}
         env:

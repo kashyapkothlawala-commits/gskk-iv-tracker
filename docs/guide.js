@@ -211,6 +211,17 @@ const GUIDE=[
   ['Option sellers: compare your strikes with the range limits.','ઓપ્શન વેચનાર: તમારી સ્ટ્રાઇક રેન્જની હદ સાથે સરખાવો.']],
  ['It does not tell direction. Trading against the breakout did not make money after costs in our test, so this is a warning, not a buy or sell signal.','આ દિશા કહેતું નથી. બ્રેકઆઉટની સામે ટ્રેડ કરવાથી અમારા ટેસ્ટમાં ખર્ચ પછી નફો ન થયો, એટલે આ ચેતવણી છે, ખરીદ-વેચાણનો સિગ્નલ નથી.']],
 
+['planner','planner.html',['Trade Planner','ટ્રેડ પ્લાનર'],
+ ['How many lots can I take, what can I lose, and what are the chances? A plan for one stock future or same-day share trade. No order is placed. Only the admin and allowed members can see it.','કેટલા લૉટ લઈ શકું, કેટલું નુકસાન થઈ શકે, અને શક્યતા કેટલી? એક સ્ટોક ફ્યુચર કે તે જ દિવસના શેર ટ્રેડનો પ્લાન. કોઈ ઓર્ડર મુકાતો નથી. ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
+ [['<b>Quantity</b>: the most lots (or shares) whose loss at the stop, with charges, stays inside your limit.','<b>ક્વોન્ટિટી</b>: વધુમાં વધુ લૉટ (કે શેર), જેનું સ્ટોપ લૉસ પરનું નુકસાન ખર્ચ સાથે તમારી હદમાં રહે.'],
+  ['<b>Chances</b>: target first, stop loss first, or neither by 3:15, from how much the stock usually moves.','<b>શક્યતા</b>: પહેલા ટાર્ગેટ, પહેલા સ્ટોપ લૉસ, કે 3:15 સુધી બેમાંથી એકેય નહીં; સ્ટોક સામાન્ય રીતે કેટલો હાલે છે તેના પરથી.'],
+  ['<b>Breakout list</b>: F&O stocks that went past their 9:15 to 9:30 high or low today.','<b>બ્રેકઆઉટ લિસ્ટ</b>: આજે 9:15 થી 9:30 ના હાઈ કે લોની બહાર ગયેલા F&O સ્ટોક.']],
+ [['The chances assume that price has no direction. They do not say buy or sell.','શક્યતા એમ માનીને છે કે ભાવની કોઈ દિશા નથી. તે ખરીદો કે વેચો એમ કહેતી નથી.'],
+  ['Prices on this page are up to 2 to 3 minutes old. Check the live price with your broker.','આ પેજના ભાવ 2 થી 3 મિનિટ જૂના હોઈ શકે. લાઇવ ભાવ બ્રોકરમાં જુઓ.']],
+ [['Set "Most I will lose" first and keep it the same for every trade.','પહેલા "વધુમાં વધુ નુકસાન" નક્કી કરો અને દરેક ટ્રેડમાં સરખું રાખો.'],
+  ['Click a stock in the breakout list to fill the plan with its 9:30 range.','બ્રેકઆઉટ લિસ્ટમાં સ્ટોક પર ક્લિક કરો એટલે તેની 9:30 ની રેન્જથી પ્લાન ભરાઈ જશે.']],
+ __WARN__],
+
 ['longshort','longshort.html',['Long-Short Trial','લોંગ-શોર્ટ ટ્રાયલ'],
  ['A 3-month paper test: 10 stocks long, 10 short, chosen by a model every 5 trading days. Only the admin and allowed members can see it.','3 મહિનાનો પેપર ટેસ્ટ: દર 5 ટ્રેડિંગ દિવસે મોડલ 10 શેર લોંગ અને 10 શોર્ટ પસંદ કરે છે. ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
  [['<b>Open now</b>: the stock futures of the present list, with entry price, price now and result.','<b>અત્યારે ચાલુ</b>: હાલની યાદીના સ્ટોક ફ્યુચર, એન્ટ્રી ભાવ, હાલનો ભાવ અને પરિણામ.'],
