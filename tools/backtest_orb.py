@@ -39,7 +39,8 @@ def fetch(folder, minutes):
     api.login()
     spot, fo = load_master()[2], set(bse.fo_names())
     stocks = sorted((n, t) for n, t in spot.items() if t and n in fo and not t.startswith('999'))
-    t0, gap, streak, why, calls = time.time(), 0.6, 0, {}, 0
+    t0, gap, streak, why, calls = time.time(), 0.5, 0, {}, 0
+    gone, log = set(), []          # gone = not listed yet at that time, so no older part either
     edges, b = [], END
     while b >= FROM:
         edges.append((max(FROM, b - dt.timedelta(days=CHUNK)), b))
@@ -50,9 +51,10 @@ def fetch(folder, minutes):
             os.makedirs(part, exist_ok=True)
             for s, token in stocks:
                 path = os.path.join(part, s.replace('&', '_') + '.npz')
-                if os.path.exists(path):
+                if s in gone or os.path.exists(path) and len(np.load(path)['d']):
                     continue
-                for i in range(4):
+                empty = 0
+                for i in range(6):
                     if time.time() - t0 > minutes * 60:
                         return
                     api.pace('candle', gap)
@@ -60,17 +62,26 @@ def fetch(folder, minutes):
                     r = api.post('/rest/secure/angelbroking/historical/v1/getCandleData', {
                         'exchange': 'NSE', 'symboltoken': token, 'interval': 'FIVE_MINUTE',
                         'fromdate': a.strftime('%Y-%m-%d 09:15'), 'todate': b.strftime('%Y-%m-%d 15:30')}, tries=1)
-                    if r.get('status'):
+                    n = len(r.get('data') or [])
+                    log.append('%.1f:%s' % (time.time() - t0, n if r.get('status') else 'x'))
+                    if r.get('status') and (n or empty == 2):
                         streak += 1
-                        if streak >= 50:                     # going well: a little faster again
-                            gap, streak = max(0.4, gap * 0.9), 0
+                        if streak >= 15:                     # going well: a little faster again
+                            gap, streak = max(0.4, gap * 0.8), 0
                         break
+                    if r.get('status'):                      # Angel also answers "no data" when it is busy: ask again
+                        empty += 1
+                        time.sleep(1)
+                        continue
                     m = str(r.get('message') or r)[:70]
                     why[m] = why.get(m, 0) + 1
                     gap, streak = min(4, gap * 1.3), 0
-                    time.sleep(2 * i)
+                    time.sleep(2 + 2 * i)
                 else:
                     continue                                 # asked for again in the next run
+                if not n:
+                    gone.add(s)
+                    continue
                 days = {}
                 for c in r.get('data') or []:
                     i = (int(c[0][11:13]) * 60 + int(c[0][14:16]) - 555) // 5
@@ -80,6 +91,7 @@ def fetch(folder, minutes):
                 np.savez_compressed(path, d=np.array(d, dtype='U10'), x=np.stack([days[i] for i in d]) if d else np.empty((0, BARS, 5), 'f4'))
             print(a, 'to', b, len(os.listdir(part)), 'stocks,', calls, 'calls,', round(time.time() - t0), 's, gap %.2f' % gap, flush=True)
     finally:
+        print('calls (second:candles, x = refused):', ' '.join(log[:150]))
         n = sum(len(f) for _, _, f in os.walk(folder))
         print('%d of %d parts, %d calls in %d s, gap %.2f, refused: %s' % (n, len(edges) * len(stocks), calls, time.time() - t0, gap, why))
 
