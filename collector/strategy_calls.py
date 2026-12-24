@@ -49,6 +49,9 @@ RULES = {'FLY': (0, 5, 0.25, 0.5), 'CON': (0, 10, 0.5, 1.5), 'BECS': (0, 10, OFF
          'EXP2': (1, 1, OFF, OFF), 'STR': (1, 3, OFF, OFF), 'CYC': (1, 1, OFF, OFF), 'GAN': (1, 2, OFF, OFF), 'UPD': (1, 6, OFF, OFF), 'LOW': (1, 2, OFF, OFF), 'BUPS': (1, 10, OFF, OFF), 'PRE': (1, 6, OFF, OFF),
          'BUCS': (1, 10, 0.5, 0.5), 'BEPS': (1, 10, 0.5, 0.5), 'SYNL': (1, 10, 0.5, 0.5), 'SYNS': (1, 10, 0.5, 0.5)}
 PREMIUM = ('FLY', 'CON', 'STR', 'PRE', 'EXPW', 'EXP2', 'CYC', 'GAN', 'UPD', 'LOW', 'BUPS', 'BECS')
+# not sold over a quarterly business update of the stock (data/quarter_updates.csv). FLY, CON and BECS, real prices, 2011-26:
+# held over one 103 calls, average +0.5 %; the others +4.9 %. Few cases, so not certain
+SELL = ('FLY', 'CON', 'BECS', 'BUPS')
 SHORT = {'EXPW': 0.75, 'EXP2': 0.75, 'CYC': 0.9, 'GAN': 0.9, 'LOW': 1.0}  # 1-2 day straddles: premium / (what the stock usually moves till expiry), at most
 LATE = (*SHORT, 'UPD')                         # closed in the last run of their last day
 CYCLE = 2                                       # z-score from which a date counts as a cycle date (cycles.py)
@@ -392,6 +395,20 @@ def follow_updates(book, now):
         c['by'] = min(c['by'], d.isoformat())
 
 
+def updates_due(today):
+    """f(script, exit day) -> [expected day, what] of a quarterly business update (sales, loans) that can come before the exit,
+    or None. The day is the earliest one seen, so an update can come from SAFE days before it until about the 12th."""
+    try:
+        from build_decay import SAFE, next_update, updates
+        known = updates()
+        since = today.replace(day=1) - dt.timedelta(1) if today.month in (1, 4, 7, 10) and today.day <= UPDATE_TILL else today
+        due = {s: (next_update(day, since.isoformat()), what) for s, (day, what) in known.items()}
+    except Exception as e:  # noqa: BLE001         a missing list must not stop the calls
+        print('strategy calls: no business update list', type(e).__name__)
+        return lambda s, by: None
+    return lambda s, by: list(due[s]) if s in due and by >= (dt.date.fromisoformat(due[s][0]) - dt.timedelta(SAFE)).isoformat() else None
+
+
 def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
     today = now.date().isoformat()
     if sig.get('asof') != today:
@@ -401,6 +418,7 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
     if not P.ENTRY_FROM <= now.strftime('%H:%M') <= ENTRY_TILL:       # later nobody can take the trade any more
         return 'early', 0
     book['entry'] = today
+    held_over = updates_due(now.date())
     going = lambda c: c['st'] == 'O' and not (c['k'] in LATE and c['by'] <= today)      # not one that the 3:25 run closes today
     first = {c['s'] for c in book['calls'] if today in (c['t'][:10], (c.get('xt') or '')[:10]) or (c['st'] == 'O' and c['k'] == 'UPD')}
     skip = {c['s'] for c in book['calls'] if c['st'] == 'O' or today in (c['t'][:10], (c.get('xt') or '')[:10])}
@@ -454,6 +472,8 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
         ck['st'] = round(100 * (day[-1] / day[0] - 1), 1) if len(day) > 1 and day[0] else None
         by = dt.date.fromisoformat(ck['upd']) if upd else exit_day(code, now.date(), dt.date.fromisoformat(ch['exp']), tdays, x['nxt'])
         if upd and ck['upd'] > ch['exp']:
+            continue
+        if by and code in SELL and held_over(x['s'], by.isoformat()):
             continue
         legs = build(code, ch, x['iv'] / 100) if by else None
         if not legs:
@@ -549,22 +569,6 @@ def holidays(now):
     return out
 
 
-def mark_updates(book, today):
-    """c['up'] = [expected day, what] on each open call that is held over the stock's quarterly business update (sales, loans).
-    The day is the earliest one seen, so an update can come from SAFE days before it until about the 12th."""
-    from build_decay import SAFE, next_update, updates
-    first = today.replace(day=1)
-    since = first - dt.timedelta(1) if today.month in (1, 4, 7, 10) and today.day <= UPDATE_TILL else today
-    known = updates()
-    for c in book['calls']:
-        c.pop('up', None)
-        if c['st'] == 'O' and c['s'] in known:
-            day, what = known[c['s']]
-            exp = next_update(day, since.isoformat())
-            if c['by'] >= (dt.date.fromisoformat(exp) - dt.timedelta(SAFE)).isoformat():
-                c['up'] = [exp, what]
-
-
 def update(book, now):
     cache = {}
 
@@ -593,10 +597,11 @@ def update(book, now):
         note, new = book['note'], 0
     else:
         note, new = open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now)
-    try:
-        mark_updates(book, now.date())
-    except Exception as e:  # noqa: BLE001         a missing list must not stop the calls
-        print('strategy calls: no business update list', type(e).__name__)
+    held_over = updates_due(now.date())
+    for c in book['calls']:
+        c.pop('up', None)
+        if c['st'] == 'O' and held_over(c['s'], c['by']):
+            c['up'] = held_over(c['s'], c['by'])
     book.update(updated=now.strftime('%Y-%m-%d %H:%M'), note=note, src=ok, bt=BACKTEST, rules={k: list(v) for k, v in RULES.items()})
     return marked, new
 
