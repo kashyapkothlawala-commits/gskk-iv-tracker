@@ -212,52 +212,73 @@ def breakout(D):
 
 
 # ---------------------------------------------------------------- the page's odds
-def vol_path(D):
-    """how much of a day's variance is still to come at each candle, and sigma of a day in units of the usual range"""
-    v, z = [], []
+KNOTS = [570, 600, 660, 720, 780, 840, 870, 900]              # minutes of the day
+NODES = ((-3 ** .5, 1 / 6), (0, 2 / 3), (3 ** .5, 1 / 6))     # three kinds of day (calm, usual, wild): Gauss-Hermite points
+
+
+def odds(a, b, v, w):
+    """a random walk until 15:15 with variance v, which differs from day to day (log spread w):
+    (target b above first, stop a below first), series for two walls. Same as odds() on the page"""
+    n = np.arange(1, 40)[:, None]
+    W, up, dn = a + b, 0, 0
+    sa, sb = (2 / np.pi * (-1.0) ** n / n * np.sin(n * np.pi * k / W) for k in (a, b))
+    for z, p in NODES if w else ((0, 1),):
+        e = np.exp(-(n * np.pi / W) ** 2 * v * np.exp(w * z) / 2)
+        up, dn = up + p * np.clip(a / W + (sa * e).sum(0), 0, 1), dn + p * np.clip(b / W + (sb * e).sum(0), 0, 1)
+    return up, dn
+
+
+def tries(D, old, times):
+    """random trades (stop and target in usual day ranges) and what happened to them"""
+    rng, Q = np.random.default_rng(1), []
     for d, x, atr in D.values():
-        m = np.isfinite(atr) & (d < SPLIT)
-        if not m.any():
-            continue                                         # listed after SPLIT
-        r = np.log(np.c_[x[m, 1:OUT, 0], x[m, OUT - 1, 3]] / x[m, :OUT, 0])       # open to open
-        v.append((r ** 2 * (100 / atr[m, None]) ** 2).mean(0))
-        z.append(m.sum())
-    v = np.average(v, axis=0, weights=z)
-    left = v[::-1].cumsum()[::-1]
-    print('variance still to come (usual range = 1), at 9:15, 9:30, 10:00, 11, 12, 13, 14, 15:00:',
-          [round(float(left[i]), 4) for i in (0, 3, 9, 21, 33, 45, 57, 69)])
-    print('LEFT for the page:', [[555 + 5 * i, round(float(left[i]), 4)] for i in (3, 6, 9, 15, 21, 33, 45, 57, 63, 66, 69)] + [[915, 0]])
-    return left
-
-
-def odds(a, b, s):
-    """a random walk with standard deviation s until 15:15: (target b above first, stop a below first), series for two walls"""
-    w = a + b
-    n = np.arange(1, 60)[:, None]
-    e = np.exp(-(n * np.pi * s / w) ** 2 / 2)
-    up = b * 0 + a / w + (2 / np.pi * (-1.0) ** n / n * np.sin(n * np.pi * a / w) * e).sum(0)
-    dn = b / w + (2 / np.pi * (-1.0) ** n / n * np.sin(n * np.pi * b / w) * e).sum(0)
-    return np.clip(up, 0, 1), np.clip(dn, 0, 1)
-
-
-def calibrate(D, left):
-    rng = np.random.default_rng(1)
-    Q = {k: [] for k in 'pt ps code day'.split()}
-    for d, x, atr in D.values():
-        day = np.flatnonzero(np.isfinite(atr) & (d >= SPLIT))
-        for _ in range(4):
-            i = rng.integers(OR, 63, len(day))
+        day = np.flatnonzero(np.isfinite(atr) & ((d < SPLIT) == old))
+        if not len(day):
+            continue
+        for m in times:
+            i = np.full(len(day), (m - 555) // 5)
             side = rng.choice([1, -1], len(day))
-            a, b = rng.uniform(.1, .8, len(day)), rng.uniform(.1, 1.6, len(day))      # stop, target in usual ranges
+            a, b = rng.uniform(.1, .8, len(day)), rng.uniform(.1, 1.6, len(day))
             px = x[day, i, 0]
             u = px * atr[day] / 100
             _, code = run(x, day, side, i, px, px - side * a * u, px + side * b * u)
-            t, s = odds(a, b, np.sqrt(left[i]))
-            Q['pt'].append(t); Q['ps'].append(s); Q['code'].append(code); Q['day'].append(d[day])
-    pt, ps, code, day = (np.concatenate(Q[k]) for k in Q)
-    for nm, p, k in (('target first', pt, 1), ('stop first', ps, -1)):
-        print(nm, '(page says -> happened):', '  '.join('%.0f%%->%.0f%% (%d)' % (100 * p[m].mean(), 100 * (code[m] == k).mean(), m.sum())
-              for lo in np.arange(0, 1, .1) for m in [(p >= lo) & (p < lo + .1)] if m.sum() > 300))
+            Q.append(np.c_[np.full(len(day), m), a, b, code])
+    return np.concatenate(Q)
+
+
+def fit(D):
+    """on the years before SPLIT: the variance still to come at each time and the day-to-day spread that best explain the results"""
+    T, best = tries(D, True, KNOTS), None
+    for w in (0, .4, .8, 1.2, 1.6):
+        tot, left = 0, []
+        for m in KNOTS:
+            q = T[T[:, 0] == m][::2]
+            f = []
+            grid = np.geomspace(.004, .4, 24)
+            for v in grid:
+                t, s = odds(q[:, 1], q[:, 2], v, w)
+                p = np.where(q[:, 3] == 1, t, np.where(q[:, 3] == -1, s, 1 - t - s))
+                f.append(-np.log(np.clip(p, .002, 1)).mean())
+            k = min(max(int(np.argmin(f)), 1), len(grid) - 2)
+            c = np.polyfit(np.log(grid[k - 1:k + 2]), f[k - 1:k + 2], 2)          # bottom of the curve between grid points
+            left.append([m, round(float(np.exp(-c[1] / 2 / c[0])), 4)])
+            tot += min(f)
+        print('spread %.1f, misfit %.4f' % (w, tot / len(KNOTS)))
+        if best is None or tot < best[0]:
+            best = tot, w, left + [[915, 0]]
+    print('for the page: SPREAD', best[1], 'LEFT', best[2])
+    return best[1:]
+
+
+def calibrate(D, w, left):
+    T = tries(D, False, [575, 590, 615, 645, 690, 750, 810, 855])                 # other times than the fit
+    t, v = zip(*left)
+    pt, ps = odds(T[:, 1], T[:, 2], np.interp(T[:, 0], t, v), w)
+    for nm, p, k in (('target first', pt, 1), ('stop first', ps, -1), ('neither', 1 - pt - ps, 0)):
+        for tag, z in (('all', T[:, 0] > 0), ('till 10:15', T[:, 0] <= 615), ('later', T[:, 0] > 615)):
+            print('%-12s %-10s (page says -> happened):' % (nm, tag), '  '.join(
+                '%.0f%%->%.0f%% (%d)' % (100 * p[m].mean(), 100 * (T[m, 3] == k).mean(), m.sum())
+                for lo in np.arange(0, 1, .1) for m in [z & (p >= lo) & (p < lo + .1)] if m.sum() > 300))
 
 
 def main():
@@ -273,7 +294,7 @@ def main():
     if old < 1000:
         print('odds not checked: only %d stock days before %s' % (old, SPLIT))
         return
-    calibrate(D, vol_path(D))
+    calibrate(D, *fit(D))
 
 
 if __name__ == '__main__':
