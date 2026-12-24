@@ -110,7 +110,8 @@ function bkCount(){const o=bkRead(),n=o.mem.length+o.fresh.length,t=bkTools().le
   $('bkN').style.display=o.fresh.length?'':'none';
   $('bkNt').textContent=L(`${o.fresh.length} not in your members list yet. "Give access" adds them to the website with:`,`${o.fresh.length} હજુ મેમ્બર લિસ્ટમાં નથી. "ઍક્સેસ આપો" દબાવશો એટલે વેબસાઇટમાં આ પ્રમાણે ઉમેરાશે:`);
   delete $('bkR').dataset.sure;$('bkR').textContent=L('Remove access','ઍક્સેસ કાઢો')}
-$('bkQ').oninput=bkList;$('bkE').oninput=bkCount;$('bkP').onchange=bkCount;
+$('bkQ').oninput=bkList;$('bkE').oninput=bkCount;$('bkBox').addEventListener('input',()=>{$('bkM').innerHTML=''});   // a new choice clears the old result
+$('bkP').onchange=bkCount;
 $('bkL').onchange=e=>{bkSel[e.target.checked?'add':'delete'](e.target.value);bkCount()};
 $('bkAll').onclick=()=>{document.querySelectorAll('#bkL input').forEach(i=>bkSel.add(i.value));bkList()};
 $('bkNo').onclick=()=>{bkSel.clear();bkList()};
