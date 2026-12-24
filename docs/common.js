@@ -347,11 +347,13 @@ function table(el,cols,rows,opts={}){
     const row=r=>`<tr data-s="${r.s||''}">`+cols.map(([k,,fn,c])=>`<td class="${c||''}">${fn?fn(r[k],r):r[k]??''}</td>`).join('')+'</tr>';
     // a long list shows its first rows at once and adds the rest right after, so the click answers without a pause
     const first=list.length>400?250:list.length;
-    el.innerHTML='<thead><tr>'+cols.map(([k,l,,c,tip])=>`<th data-k="${k}" class="${c||''}"${tip?` title="${tip}" style="cursor:help"`:''}>${l}${tip?' <span class="mute" style="font-size:10px">ⓘ</span>':''}</th>`).join('')+'</tr></thead><tbody>'+
+    // opts.groups = [[label, number of columns, class], ...]: a band of group names above the column names
+    const tg=opts.groups?'<tr class="tg">'+opts.groups.map(([l,n,c])=>`<th colspan="${n}" class="${c||''}">${l}</th>`).join('')+'</tr>':'';
+    el.innerHTML='<thead>'+tg+'<tr>'+cols.map(([k,l,,c,tip])=>`<th data-k="${k}" class="${c||''}"${tip?` title="${tip}" style="cursor:help"`:''}>${l}${tip?' <span class="mute" style="font-size:10px">ⓘ</span>':''}</th>`).join('')+'</tr></thead><tbody>'+
       list.slice(0,first).map(row).join('')+'</tbody>';
     moreRows(el,list.slice(first),row);
   };
-  el.onclick=e=>{const th=e.target.closest('th');if(th){const k=th.dataset.k;dir=key===k?-dir:-1;key=k;draw();return}
+  el.onclick=e=>{const th=e.target.closest('th');if(th){const k=th.dataset.k;if(!k)return;dir=key===k?-dir:-1;key=k;draw();return}
     const tr=e.target.closest('tbody tr');if(tr&&opts.click)opts.click(tr.dataset.s)};
   draw();return {set(r){rows=r;draw()}};
 }

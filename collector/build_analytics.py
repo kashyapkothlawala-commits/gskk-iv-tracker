@@ -40,6 +40,10 @@ def r2(x):
     return None if x is None or (isinstance(x, float) and math.isnan(x)) else round(x, 2)
 
 
+def load_json_or(path, default):
+    return load_json(path) if os.path.exists(path) else default
+
+
 def load_json(path):
     with open(path) as f:
         return json.load(f)
@@ -374,7 +378,8 @@ def check(nse, bse, manual):
     return 'nse' if nse else 'bse' if bse else 'manual' if manual else ''
 
 
-def results_pages(results, px, iv, tdays, today):
+def results_pages(results, px, iv, tdays, today, gsum=None):
+    gsum = gsum or {}
     upcoming, old_rows, summary = [], [], {}
     ex, on, bs = result_dates('result_history.csv'), result_dates('results_online.csv'), result_dates('results_bse.csv')
     for sym, evs in results.items():
@@ -396,7 +401,7 @@ def results_pages(results, px, iv, tdays, today):
         if fut:
             d, n = fut[0]
             nd, bd = near(on.get(sym, ()), d), near(bs.get(sym, ()), d)
-            upcoming.append({'s': sym, 'd': d.isoformat(), 'days': (d - today).days, 'exp': False, 'n': n, **sm,
+            upcoming.append({'s': sym, 'd': d.isoformat(), 'days': (d - today).days, 'exp': False, 'n': n, **sm, **gsum.get(sym, {}),
                              'nse': nd and nd.isoformat(), 'bse': bd and bd.isoformat(), 'chk': check(nd, bd, n == 'manual'),
                              'prev': [p[0].isoformat() for p in past[-4:]]})
         elif past:
@@ -406,7 +411,7 @@ def results_pages(results, px, iv, tdays, today):
                 ly = cand[0]
                 d = dt.date(ly.year + 1, ly.month, min(ly.day, 28))
                 upcoming.append({'s': sym, 'd': d.isoformat(), 'days': (d - today).days, 'exp': True, 'n': 'expected (last year %s)' % ly.isoformat(),
-                                 'nse': None, 'bse': None, 'chk': 'exp', **sm, 'prev': [p[0].isoformat() for p in past[-4:]]})
+                                 'nse': None, 'bse': None, 'chk': 'exp', **sm, **gsum.get(sym, {}), 'prev': [p[0].isoformat() for p in past[-4:]]})
     # verify Excel dates against NSE: 'ok' same day, '+3'/-2 days apart, 'nse-' not found on NSE, 'nse' from NSE only
     on_start = min((min(v) for v in on.values()), default=today)
     for r in old_rows:
@@ -447,6 +452,10 @@ def result_iv(results, px, iv, tdays, today):
     was announced (data/result_announced.csv) to D+5, the result day marked. The IV keeps filling in
     by itself, since this runs after every IV slot."""
     ann = announced.load()
+    # JODI (straddle % of price) and MOVEMENT (true range %) per day, the same numbers as the JODI / Movement sheets
+    from build_grids import series_jodi  # noqa: E402  (build_grids imports this module)
+    jodi = series_jodi(load_json_or(os.path.join(DATA, 'old', 'jodi.json'), {}), [v['raw'] for v in iv.values()])
+    old_move = load_json_or(os.path.join(DATA, 'old', 'move.json'), {})
     by_sym = defaultdict(list)
     for s2, rd in ann:
         by_sym[s2].append(rd)
@@ -456,7 +465,14 @@ def result_iv(results, px, iv, tdays, today):
     for sym, evs in results.items():
         siv = iv.get(sym) or {}
         daily, am, slots = siv.get('daily', {}), siv.get('am', {}), siv.get('slots', {})
-        close = {r[0]: r[4] for r in px.get(sym) or []}
+        prow = px.get(sym) or []
+        close = {r[0]: r[4] for r in prow}
+        move = dict(old_move.get(sym) or {})
+        for k in range(1, len(prow)):
+            tr = true_range(prow[k][2], prow[k][3], prow[k][4], prow[k - 1][4])
+            if tr is not None:
+                move[prow[k][0]] = round(tr, 2)
+        jd = jodi.get(sym) or {}
         known = by_sym.get(sym, [])
         for rdate, note in evs:
             if not lo <= rdate <= hi:
@@ -482,7 +498,8 @@ def result_iv(results, px, iv, tdays, today):
             row = {'s': sym, 'rd': rdate.isoformat(), 'd0': i - j, 'an': a.isoformat() if a else None, 'src': src,
                    'n': (note or '')[:60], 'days': ds,
                    'iv': [r2(daily.get(d)) for d in ds], 'am': [r2(am.get(d)) for d in ds],
-                   'c': [r2(close.get(d)) for d in ds]}
+                   'c': [r2(close.get(d)) for d in ds],
+                   'mv': [r2(move.get(d)) for d in ds], 'jo': [r2(jd.get(d)) for d in ds]}
             if rdate >= hcut:
                 row['h'] = [[r2(slots.get(sl, {}).get(d)) for sl in SLOTS] for d in ds]
             rows.append(row)
@@ -574,7 +591,19 @@ def gap_scanner(results, px, iv, tdays, today):
     ev.sort(key=lambda e: (e[1], e[0]), reverse=True)
     dump('gaps.json', {'today': today.isoformat(), 'cols': GAP_COLS, 'ev': ev,
                        'timed': sum(1 for e in ev if e[2])})
-    return len(ev)
+    # per script, for the Upcoming list: results with a known time outside market hours, last 5 years
+    since = (today - dt.timedelta(days=5 * 365)).isoformat()
+    by = defaultdict(list)
+    for e in ev:
+        if e[3] in ('amc', 'bmo', 'hol') and e[1] >= since and e[7] is not None:
+            by[e[0]].append(e)
+    summ = {}
+    for sym, lst in by.items():
+        g = [e[7] for e in lst]
+        beat = [abs(e[7]) > e[17] for e in lst if e[17]]
+        summ[sym] = {'gn': len(g), 'gag': r2(mean([abs(x) for x in g])), 'gup': sum(1 for x in g if x > 0),
+                     'gdn': sum(1 for x in g if x < 0), 'gbeat': round(100 * sum(beat) / len(beat)) if beat else None}
+    return len(ev), summ
 
 
 # ---------------------------------------------------------------- scanner
@@ -761,10 +790,11 @@ def main():
     results = {k: v for k, v in load_results(today).items() if k in fo}   # F&O scripts only
     movement(px, today)
     sector_moves(px, today)
-    res_sum = results_pages(results, px, iv, tdays, today)
+    n_gap, gsum = gap_scanner(results, px, iv, tdays, today)
+    res_sum = results_pages(results, px, iv, tdays, today, gsum)
     scanner(iv, px, results, res_sum, tdays, today)
     print('result IV dashboard: %d results' % result_iv(results, px, iv, tdays, today))
-    print('gap scanner: %d past results' % gap_scanner(results, px, iv, tdays, today))
+    print('gap scanner: %d past results' % n_gap)
     print('analytics: iv %d, px %d, result symbols %d' % (len(iv), len(px), len(results)))
     firsts = sorted(r[0][0][:4] for r in px.values() if r)
     if firsts:
