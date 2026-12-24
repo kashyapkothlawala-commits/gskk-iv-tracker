@@ -132,6 +132,12 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Ek vaar setup**: Admin page par "Copy the text" → Supabase SQL Editor ma paste → Run (`docs/setup-pages.sql`, e j `supabase/setup.sql` no bhag 11). Fari chalavo to pan vandho nathi, aapela tick rahe chhe.
 - Navu private page: `setup.sql` bhag 11 ma column, `my_pages()` ma naam, `page_of_file()` ma file; `docs/common.js` ma `PAGE_LINK`, `docs/admin.html` ma `PAGES`. Bhag 11 ane `setup-pages.sql` sarkha rakhva.
 
+## F&O History 2008 thi (`history.html`: admin + jene adhikar aapo e member)
+- Januari 2008 thi F&O ma aaveli **darek** script (nikli gayeli pan): roj ni IV, movement % ane jodi, varsh pramane sarerash, F&O ma kyarthi kya sudhi, juna naam. Script par click = chart ane roj nu table. Download tick hoy to Excel (IV, Movement, Jodi) pan.
+- Source: NSE ni roj ni F&O ane share files (`collector/history_days.py`, `collector/build_history.py`). IV = bandh bhav na ATM call + put ane e j mahina na future parthi; live IV thi thodo farak hoy. Expiry pehla na 5 trading divas ma aavta mahina ni. ≈ = fakt call ke put ma sodo thayo, bijo future parthi ganyo. Khali = najik na option ma sodo j nathi (2008-2012 ma vadhare).
+- Workflow *F&O history since 2008*: roj 21:05 ane bija divase 8:25. Pehla run ma badhu download thay (lagbhag 40 minute). Hathe: *Actions → F&O history since 2008 → Run workflow*.
+- Data khangi bucket `owner` ma: `history/` (page), `history_raw/` (fakt admin). Split, bonus ane demerger na divas no khoto move kadhyo chhe (`data/price_breaks.csv` + `OLD_BREAKS`).
+
 ## AI assistant (`ask.html`, "Ask AI")
 - Member Gujarati, Hindi ke English ma sawal puchhe; Claude AI website na saved data mathi shodhi ne jawab aape. Data na hoy to "nathi" kahe. Kharid-vechan ni salah aapto nathi.
 - **Free bhag (AI vagar, setup vagar)**: "aa tool su batave chhe", "IVP etle su" jeva sawal no jawab `docs/asktool.js` browser ma j aape chhe (Gujarati, Roman Gujarati, Hindi, English). Page ni vigat `docs/guide.js` mathi aave chhe, je Learn page pan vapre chhe. Navu page banavo to `guide.js` ma entry umero; biji bolchal na naam ane tunko jawab `asktool.js` na `P` ma, shabd `W` ma. Menu ma chhupayelu private page (jem ke Strategy Calls) samjavatu nathi.
