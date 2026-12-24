@@ -142,7 +142,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 
 ## Private page na adhikar (darek page no alag tick)
 - Strategy Calls, Time Cycle, W.D. Gann, Breakout Trap Check, Aajno Plan, F&O History, Long-Short Trial, Next Month Decay: Admin page par darek no potano tick. Badha tick sharu ma bandh hoy chhe, etle tick na aapo tya sudhi fakt admin joi shake. History ni Excel (`history/xl/`) mate Download tick pan joie. Ek tick thi biju page ke teno data khulto nathi (Supabase na niyam thi lock).
-- **Ek vaar setup**: Admin page par "Copy the text" → Supabase SQL Editor ma paste → Run (`docs/setup-pages.sql`, e j `supabase/setup.sql` no bhag 11). Fari chalavo to pan vandho nathi, aapela tick rahe chhe.
+- **Ek vaar setup**: Admin page par "Copy the text" → Supabase SQL Editor ma paste → Run (`docs/setup-pages.sql`, e j `supabase/setup.sql` no bhag 11; Ask AI nu SQL pan aama j chhe). Fari chalavo to pan vandho nathi, aapela tick rahe chhe.
 - **Ghana member ne ek sathe**: Admin page → "Give access to many members together": member tick karo ke email paste karo, tool tick karo, "Give access" ke "Remove access". Fakt tick karela tool badlay chhe; list ma na hoy e email nava member tarike umeray. Navu setup nathi joitu.
 - Navu private page: `setup.sql` bhag 11 ma column, `my_pages()` ma naam, `page_of_file()` ma file; `docs/common.js` ma `PAGE_LINK`, `docs/admin.html` ma `PAGES`. Bhag 11 ane `setup-pages.sql` sarkha rakhva.
 
@@ -157,7 +157,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Free bhag (AI vagar, setup vagar)**: "aa tool su batave chhe", "IVP etle su" jeva sawal no jawab `docs/asktool.js` browser ma j aape chhe (Gujarati, Roman Gujarati, Hindi, English). Page ni vigat `docs/guide.js` mathi aave chhe, je Learn page pan vapre chhe. Navu page banavo to `guide.js` ma entry umero; biji bolchal na naam ane tunko jawab `asktool.js` na `P` ma, shabd `W` ma. Menu ma chhupayelu private page (jem ke Strategy Calls) samjavatu nathi.
 - Server code: `supabase/functions/ask/index.ts` (Supabase Edge Function, naam `ask`). AI key fakt tya secret `ANTHROPIC_API_KEY` ma rahe chhe, website ke GitHub ma nahi.
 - Data member na potana login thi, fakt `data` bucket ni nakki files mathi vanchay chhe. **Strategy Calls ane Paper calls (`owner` bucket) aa code kholto j nathi**, etle AI e koi ne kahi shakto nathi.
-- **Setup ek vaar**: Admin page → "AI assistant" → 4 step (SQL part 10, Claude API key, secret, function). Pachhi "On for members" tick karo. Tick vagar badhu bandh rahe chhe.
+- **Setup ek vaar**: Admin page → "AI assistant" → 4 step (SQL = `docs/setup-pages.sql`, bhag 11, Claude API key, secret, function). Pachhi "On for members" tick karo. Tick vagar badhu bandh rahe chhe.
 - **Kharcho**: darek sawal no kharcho `ai_usage` table ma lakhay chhe (sawal pote save thato nathi). Admin page par model, member dith roj na sawal ane mahina ni limit ($) badlay. Limit puri thay to jawab bandh. Claude Console ma auto-reload bandh rakho, to credit thi vadhare kyarey na kapay.
 - Function no code badlay to Supabase → Edge Functions → `ask` → Code ma navo code paste kari Deploy karvo pade (aapo-aap nathi thatu).
 

@@ -30,7 +30,7 @@
     <button id="save" class="on" data-en="Save">સેવ</button><span id="msg" class="sub"></span><span id="mailBox"></span>
   </div>
   <div class="f" style="margin-top:8px"><b class="sub" data-en="Private pages this member may open:">આ મેમ્બર કયા પ્રાઇવેટ પેજ ખોલી શકે:</b><span id="pg" class="f"></span></div>
-  <div class="note" id="pgSql" style="display:none;padding:8px 0 0"><b data-en="One-time setup for the private pages:">પ્રાઇવેટ પેજ માટે એક વારનું સેટઅપ:</b>
+  <div class="note" id="pgSql" style="display:none;padding:8px 0 0"><b data-en="One-time setup for the private pages and Ask AI:">પ્રાઇવેટ પેજ અને Ask AI માટે એક વારનું સેટઅપ:</b>
     <button id="pgCopy" data-en="1. Copy the text">1. લખાણ કૉપી કરો</button> <a id="pgOpen" target="_blank" rel="noopener" data-en="2. Open Supabase SQL Editor, paste, press Run">2. Supabase SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a> · <span data-en="3. Refresh this page">3. આ પેજ રિફ્રેશ કરો</span></div>
   <div class="note" style="padding:8px 0 0" data-en="The member creates a &quot;New account&quot; on the website with this same email. Access starts as soon as you add the email here, and stops automatically at expiry.">મેમ્બર પોતે વેબસાઇટ પર આ જ ઈમેલથી "નવું એકાઉન્ટ" બનાવે. તમે અહીં ઈમેલ ઉમેરો એટલે તરત ઍક્સેસ મળશે. એક્સપાયરી પૂરી થાય એટલે ઍક્સેસ આપોઆપ બંધ.</div>
 </section>
@@ -211,12 +211,12 @@ function accessMail(r){const s=sups.find(x=>x.email===r.email)||{},name=s.name||
   return {to:r.email,sub,body:lines.join('\n')}}
 function mailBtn(r){const m=accessMail(r),q=x=>encodeURIComponent(x);
   $('mailBox').innerHTML=' <a class="helpbtn" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to='+q(m.to)+'&su='+q(m.sub)+'&body='+q(m.body)+'">📧 '+L('Send access mail (Gmail)','ઍક્સેસ મેઇલ મોકલો (Gmail)')+'</a> <a class="sub" href="mailto:'+q(m.to)+'?subject='+q(m.sub)+'&body='+q(m.body)+'">'+L('other mail app','બીજી મેઇલ એપ')+'</a>'}
-// AI assistant: on / off, model, limits and this month's cost (supabase/setup.sql part 10)
+// AI assistant: on / off, model, limits and this month's cost (supabase/setup.sql part 11)
 const AIM={'claude-haiku-5-5':L('Claude Haiku 5.5 (cheapest)','Claude Haiku 5.5 (સૌથી સસ્તું)'),'claude-sonnet-5-6':L('Claude Sonnet 5.6 (better, about 20x cost)','Claude Sonnet 5.6 (વધુ સારું, લગભગ 20 ગણો ખર્ચ)'),'claude-opus-5-6':L('Claude Opus 5.6 (best, about 40x cost)','Claude Opus 5.6 (સૌથી સારું, લગભગ 40 ગણો ખર્ચ)')};
 $('aiM').innerHTML=Object.entries(AIM).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
 (b=>{$('aiL1').href=b+'/sql/new';$('aiL2').href=b+'/functions/secrets';$('aiL3').href=b+'/functions'})($('pgOpen').href.replace(/\/sql\/new$/,''));
 const aiCopy=(id,url)=>$(id).onclick=async()=>{try{const r=await fetch(url+'?v='+Date.now());if(!r.ok)throw 0;await navigator.clipboard.writeText(await r.text());$(id).textContent='✓ '+L('Copied','કૉપી થયું')}catch(e){$(id).textContent=L('Not copied, try again','કૉપી ન થયું, ફરી પ્રયત્ન કરો')}};
-aiCopy('aiSql','setup-ai.sql');aiCopy('aiFn','https://raw.githubusercontent.com/kashyapkothlawala-commits/gskk-iv-tracker/main/supabase/functions/ask/index.ts');
+aiCopy('aiSql','setup-pages.sql');aiCopy('aiFn','https://raw.githubusercontent.com/kashyapkothlawala-commits/gskk-iv-tracker/main/supabase/functions/ask/index.ts');
 async function loadAI(){const {data:s,error}=await SB.from('ai_settings').select('*').maybeSingle();
   if(error||!s){$('aiT').textContent=L('· setup not done','· સેટઅપ બાકી');$('aiD').open=true;return}
   const m=new Date(Date.now()+330*6e4).toISOString().slice(0,7)+'-01T00:00:00+05:30';let n=0,usd=0;
