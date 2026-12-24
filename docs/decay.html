@@ -37,16 +37,21 @@
 // ph = wait / best / late / hold / exit; exp = expiry the window belongs to, end = expiry of the sold month, out = day to close
 // rows: g A ready, B price not calm, X no; no / mv = reasons; rk IV rank, r IV's range / real range; k, j = ATM strike and call + put;
 //   legs [[qty, C/P, strike, close]], cr premium, mx max loss (per share); f = first day it was ready, fc price and fj call + put % of that day
+// lv = {t, q:{script:[[price, kind] or null, ...]}} from collector/decay_live.py, once per IV slot: today's price of each leg
+//   (kind 1 = buyer's price for a sold strike / seller's price for a bought one, 0 = last trade)
 let G=null,Q=null,A=[],tb=null,sh='',cur='';
 const inr=(v,d=2)=>(+v).toLocaleString('en-IN',{maximumFractionDigits:d}),pc=(v,d=1)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d)+'%',d1=v=>dmy(v).slice(0,5);
 const MN=L('JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC','જાન્યુઆરી ફેબ્રુઆરી માર્ચ એપ્રિલ મે જૂન જુલાઈ ઑગસ્ટ સપ્ટેમ્બર ઑક્ટોબર નવેમ્બર ડિસેમ્બર').split(' '),mon=()=>MN[+G.end.slice(5,7)-1];
 const NO={few:L('Hardly traded','ટ્રેડિંગ ઓછું'),res:L('Result in the month','મહિનામાં રિઝલ્ટ'),just:L('Result just came','હમણાં જ રિઝલ્ટ આવ્યું'),ban:L('F&O ban','F&O બેન'),news:L('Bad news','ખરાબ ન્યૂઝ'),cheap:L('Premium not costly','પ્રીમિયમ મોંઘું નથી')},
   MV={trend:L('Trend','ટ્રેન્ડ'),edge:L('At the edge of the range','રેન્જની ધાર પર'),wake:L('Moving more than usual','રોજ કરતાં વધુ મૂવમેન્ટ')};
 const live=s=>{const x=Q&&Q.t&&Q.t.slice(0,10)>=G.asof&&Q.q&&Q.q[s];return x?+x[0]:null};
+const lvOn=()=>G.lv&&G.lv.t.slice(0,10)>G.asof,istDay=()=>new Date(Date.now()+330*6e4).toISOString().slice(0,10),
+  lvAt=()=>(G.lv.t.slice(0,10)===istDay()?'':d1(G.lv.t.slice(0,10))+' ')+G.lv.t.slice(11);
 const held=()=>G.ph==='hold'||G.ph==='exit';
 function calc(){A=G.rows.map(r=>{const v=live(r.s),p=v&&Math.abs(v/r.c-1)<.3?v:r.c,o={...r,p};
   o.jp=r.j?100*r.j/r.c:null;o.pp=Math.max(0,Math.min(1,r.hi>r.lo?(p-r.lo)/(r.hi-r.lo):.5));o.st=r.g==='A'?0:r.g==='B'?1:2;
-  o.ml=r.legs&&r.lot?r.mx*r.lot:null;o.cl=r.legs&&r.lot?r.cr*r.lot:null;
+  o.lv=r.legs&&lvOn()&&G.lv.q[r.s]||null;o.lc=o.lv&&o.lv.every(x=>x)?-r.legs.reduce((t,l,i)=>t+l[0]*o.lv[i][0],0):null;   // lc = premium per share at today's prices
+  o.now=o.lc??r.cr;o.cl=r.legs&&r.lot?o.now*r.lot:null;o.ml=r.legs&&r.lot?(r.mx+r.cr-o.now)*r.lot:null;
   if(r.f){o.mvd=100*(p/r.fc-1);o.in=r.fj?Math.abs(o.mvd)<=r.fj?1:0:null}return o})}
 const chip=r=>r.g==='A'?`<span class="ch" style="--k:var(--up)">${L('Ready','તૈયાર')}</span>`:r.g==='B'?`<span class="ch" style="--k:var(--warn)">${L('Check price','ભાવ ચેક કરો')}</span>`:`<span class="ch" style="--k:var(--mute)">${L('No','નહીં')}</span>`;
 const tag=(t,k,tip)=>`<span class="tg" style="--k:var(${k})"${tip?` title="${escH(tip)}"`:''}>${t}</span>`;
@@ -63,7 +68,7 @@ const COL=()=>{const c={s:['s',L('Script','સ્ક્રિપ્ટ'),v=>`<b>
   iv:['iv',L('Next month IV','આવતા મહિનાની IV'),v=>v?v.toFixed(1):'–'],rk:['rk',L('IV rank','IV રેન્ક'),v=>v==null?'–':`<b class="${v>=.7?'up':'mute'}">${Math.round(100*v)}%</b>`,'',L('On how many of the last 250 days the next-month IV was the same or lower. 70% or more is needed.','છેલ્લા 250 દિવસમાંથી કેટલા દિવસ આવતા મહિનાની IV આટલી કે ઓછી હતી. 70% કે વધુ જોઈએ.')],
   r:['r',L('IV vs real move','IV સામે ખરો મૂવ'),v=>v==null?'–':`<b class="${v>=1.2?'up':'mute'}">${v.toFixed(2)}×</b>`,'',L('Daily range the IV assumes, divided by the average range of the last 60 days. 1.20 or more is needed.','IV એ ધારેલી રોજની રેન્જ ÷ છેલ્લા 60 દિવસની સરેરાશ રેન્જ. 1.20 કે વધુ જોઈએ.')],
   j:['jp',L('ATM jodi','ATM જોડી'),(v,r)=>v==null?'–':two('₹'+inr(r.j),v.toFixed(1)+'%'),'',L('Closing price of the ATM call + put of the sold month','વેચવાના મહિનાના ATM કૉલ + પુટનો બંધ ભાવ')],
-  cl:['cl',L('Hedged, 1 lot','હેજ સાથે, 1 લોટ'),(v,r)=>v==null?'–':two(L('gets ₹','મળે ₹')+inr(v,0),L('risk ₹','જોખમ ₹')+inr(r.ml,0)),'',L('Premium received and the maximum loss with the hedge, before costs','હેજ સાથે મળતું પ્રીમિયમ અને વધુમાં વધુ નુકસાન, ખર્ચ પહેલા')],
+  cl:['cl',L('Hedged, 1 lot','હેજ સાથે, 1 લોટ'),(v,r)=>v==null?'–':two((r.lc==null?'':'<span class="up" title="'+L('today','આજે')+'">●</span> ')+L('gets ₹','મળે ₹')+inr(v,0),L('risk ₹','જોખમ ₹')+inr(r.ml,0)),'',L('Premium received and the maximum loss with the hedge, before costs. ● = today\'s prices, otherwise closing prices','હેજ સાથે મળતું પ્રીમિયમ અને વધુમાં વધુ નુકસાન, ખર્ચ પહેલા. ● = આજના ભાવ, નહીંતર બંધ ભાવ')],
   no:['st',L('Marks','નિશાન'),(v,r)=>marks(r),'l'],
   f:['f',L('Ready since','ક્યારથી તૈયાર'),(v,r)=>v?two(d1(v),'₹'+inr(r.fc)):'–'],mvd:['mvd',L('Move since','ત્યારથી મૂવ'),v=>v==null?'–':pc(v)],fj:['fj',L('Jodi range','જોડીની રેન્જ'),v=>v?'±'+v.toFixed(1)+'%':'–','',L('ATM call + put of that day in % of the price','તે દિવસની ATM કૉલ + પુટ, ભાવના %')],
   in:['in',L('Price now','હાલ ભાવ'),v=>v==null?'–':`<b class="${v?'up':'down'}">${v?L('inside','અંદર'):L('outside','બહાર')}</b>`]};
@@ -84,11 +89,14 @@ function draw(){if(!G)return;calc();if(!F[sh])sh=held()?'run':'fit';const n=k=>A
   $('n1').innerHTML=sh==='run'?L('Each stock from the first day it was ready. <b>Inside</b> = the move since then is smaller than the ATM jodi of that day, so an unhedged jodi held to the end would be in profit at this price.','દરેક સ્ટોક જે દિવસે પહેલી વાર તૈયાર થયો ત્યારથી. <b>અંદર</b> = ત્યારથી મૂવ તે દિવસની ATM જોડી કરતાં ઓછો, એટલે અંત સુધી રાખેલી હેજ વગરની જોડી આ ભાવે નફામાં હોય.')
     :L(`<b>${n('A')}</b> stocks are ready and <b>${n('B')}</b> fit except for the price. Click a stock for the hedged trade and to confirm the price.`,`<b>${n('A')}</b> સ્ટોક તૈયાર છે અને <b>${n('B')}</b> માં ફક્ત ભાવ શાંત નથી. હેજ સાથેનો ટ્રેડ જોવા અને ભાવ કન્ફર્મ કરવા સ્ટોક પર ક્લિક કરો.`);
   const so=sh==='run'?['f',1]:['st',1];tb=table($('t'),COL(),list().sort((a,b)=>a.st-b.st||(b.r||0)-(a.r||0)),{sort:so[0],dir:so[1],click:open1});if(cur)open1(cur,1);
-  $('upd').textContent=L('Option prices: close of ','ઓપ્શનના ભાવ: ')+dmy(G.asof)+L('',' નો બંધ ભાવ')+L(' · made for ',' · દિવસ: ')+dmy(G.day)+(Q&&Q.t&&Q.t.slice(0,10)>=G.asof?L(' · share price ',' · શેરનો ભાવ ')+Q.t.slice(11,16):'')}
+  $('upd').textContent=L('Option prices: close of ','ઓપ્શનના ભાવ: ')+dmy(G.asof)+L('',' નો બંધ ભાવ')+(lvOn()?L(' · trades marked ●: today\'s prices, ',' · ● વાળા ટ્રેડ: આજના ભાવ, ')+lvAt():'')+L(' · made for ',' · દિવસ: ')+dmy(G.day)+(Q&&Q.t&&Q.t.slice(0,10)>=G.asof?L(' · share price ',' · શેરનો ભાવ ')+Q.t.slice(11,16):'')}
+const lvNote=r=>r.lc!=null?L(`Premium and loss are from the live prices of ${lvAt()}: buyer's price for SELL, seller's price for BUY. They change once an hour, so check again before selling.`,`પ્રીમિયમ અને નુકસાન ${lvAt()} ના લાઇવ ભાવ પરથી: વેચવામાં ખરીદનારનો, ખરીદવામાં વેચનારનો ભાવ. કલાકે એક વાર બદલાય છે, વેચતા પહેલા ફરી જુઓ.`)+(r.lv.some(x=>!x[1])?L(' * = last trade of the day.',' * = તે દિવસનો છેલ્લો સોદો.'):'')
+  :r.lv?L('Not all four strikes have a price today, so premium and loss are from closing prices.','ચારેય સ્ટ્રાઇકમાં આજનો ભાવ નથી, એટલે પ્રીમિયમ અને નુકસાન બંધ ભાવ પરથી છે.')+(r.lv.some(x=>x&&!x[1])?L(' * = last trade of the day.',' * = તે દિવસનો છેલ્લો સોદો.'):'')
+  :L('Prices are closing prices. Check the live price of all four strikes before selling.','આ બંધ ભાવ છે. વેચતા પહેલા ચારેય સ્ટ્રાઇકના લાઇવ ભાવ જુઓ.');
 function open1(s,quiet){const r=A.find(x=>x.s===s),e=$('one');if(!r)return;cur=s;e.style.display='';
-  const side=c=>c==='C'?'CE':'PE',bl=r.legs?[r.legs[2][2]-r.cr,r.legs[0][2]+r.cr]:null;
-  e.innerHTML=`<h2 class="sec">${escH(s)} ${chip(r)}</h2><div class="det"><div><h3>${L('Hedged trade, ','હેજ સાથેનો ટ્રેડ, ')+mon()}</h3>${r.legs?`<div class="wrap"><table><thead><tr><th class="l"></th><th>${L('Strike','સ્ટ્રાઇક')}</th><th>${L('Close','બંધ ભાવ')}</th></tr></thead><tbody>${r.legs.map(l=>`<tr><td class="l"><b class="${l[0]<0?'down':'up'}">${l[0]<0?L('SELL','વેચો'):L('BUY (hedge)','ખરીદો (હેજ)')}</b></td><td>${inr(l[2])} ${side(l[1])}</td><td>${inr(l[3])}</td></tr>`).join('')}</tbody></table></div>
-      <ul style="margin-top:8px"><li>${L('Premium: ','પ્રીમિયમ: ')}<b>₹${inr(r.cl,0)}</b> · ${L('maximum loss: ','વધુમાં વધુ નુકસાન: ')}<b>₹${inr(r.ml,0)}</b> (${L('1 lot = ','1 લોટ = ')+r.lot})</li><li>${L('At the end it is in profit between ','અંતે નફો આ ભાવ વચ્ચે: ')}<b>${inr(bl[0])} – ${inr(bl[1])}</b></li><li>${L('Prices are closing prices. Check the live price of all four strikes before selling.','આ બંધ ભાવ છે. વેચતા પહેલા ચારેય સ્ટ્રાઇકના લાઇવ ભાવ જુઓ.')}</li></ul>`
+  const side=c=>c==='C'?'CE':'PE',bl=r.legs?[r.legs[2][2]-r.now,r.legs[0][2]+r.now]:null;
+  e.innerHTML=`<h2 class="sec">${escH(s)} ${chip(r)}</h2><div class="det"><div><h3>${L('Hedged trade, ','હેજ સાથેનો ટ્રેડ, ')+mon()}</h3>${r.legs?`<div class="wrap"><table><thead><tr><th class="l"></th><th>${L('Strike','સ્ટ્રાઇક')}</th><th>${L('Close','બંધ ભાવ')}</th>${r.lv?`<th>${L('Live ','લાઇવ ')+lvAt()}</th>`:''}</tr></thead><tbody>${r.legs.map((l,i)=>`<tr><td class="l"><b class="${l[0]<0?'down':'up'}">${l[0]<0?L('SELL','વેચો'):L('BUY (hedge)','ખરીદો (હેજ)')}</b></td><td>${inr(l[2])} ${side(l[1])}</td><td>${inr(l[3])}</td>${r.lv?`<td>${r.lv[i]?`<b>${inr(r.lv[i][0])}</b>${r.lv[i][1]?'':' *'}`:'–'}</td>`:''}</tr>`).join('')}</tbody></table></div>
+      <ul style="margin-top:8px"><li>${L('Premium: ','પ્રીમિયમ: ')}<b>₹${inr(r.cl,0)}</b> · ${L('maximum loss: ','વધુમાં વધુ નુકસાન: ')}<b>₹${inr(r.ml,0)}</b> (${L('1 lot = ','1 લોટ = ')+r.lot})</li>${r.now>0?`<li>${L('At the end it is in profit between ','અંતે નફો આ ભાવ વચ્ચે: ')}<b>${inr(bl[0])} – ${inr(bl[1])}</b></li>`:`<li><b class="down">${L('No premium is left at these prices. Do not sell.','આ ભાવે પ્રીમિયમ મળતું નથી. વેચશો નહીં.')}</b></li>`}<li>${lvNote(r)}</li></ul>`
       :`<div class="note" style="padding:0">${r.no.length?L('No trade: this stock is left out.','ટ્રેડ નહીં: આ સ્ટોક કાઢી નાખ્યો છે.'):L('No good hedge strikes traded that day.','તે દિવસે હેજ માટે બરાબર સ્ટ્રાઇકમાં ટ્રેડ ન હતો.')}</div>`}</div>
     <div><h3>${L('Checked','શું ચેક કર્યું')}</h3><ul><li>${L('Premium: IV rank ','પ્રીમિયમ: IV રેન્ક ')}<b>${r.rk==null?'–':Math.round(100*r.rk)+'%'}</b>, ${L('IV against real move ','IV સામે ખરો મૂવ ')}<b>${r.r==null?'–':r.r.toFixed(2)+'×'}</b></li><li>${L('Next result: ','આગલું રિઝલ્ટ: ')}<b>${r.res?dmy(r.res):L('not known','ખબર નથી')}</b>${r.guess&&r.res?L(' (expected from last year, not announced)',' (ગયા વર્ષ પરથી અંદાજ, જાહેર નથી થયું)'):''}</li>
       <li>${L('20-day range: ','20 દિવસની રેન્જ: ')}<b>${inr(r.lo)} – ${inr(r.hi)}</b></li>${marks(r)==='–'?'':`<li>${marks(r)}</li>`}${r.bad?`<li>📰 ${escH(r.bad)}</li>`:''}</ul></div>
@@ -109,11 +117,12 @@ $('dl').onclick=()=>{if(!G)return;saveCSV('next_month_decay.csv',[[L('Script','�
 // ---- load
 const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
   const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
+const trades=async()=>{try{G=JSON.parse(await (await file('next_decay.json')).text());when()}catch(e){}};   // the strike prices change once per IV slot
 const prices=()=>netText('data/live_q.json').then(x=>{Q=JSON.parse(x);draw()}).catch(()=>{});
 (async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
   try{G=JSON.parse(await (await file('next_decay.json')).text())}
   catch(e){if(SB&&ACCESS&&ACCESS.plan!=='admin'){say(L('You do not have the right to see Next Month Decay. Please ask the admin.','તમને નેક્સ્ટ મંથ ડીકે જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'));return}}
   if(!G){say(L('No data yet. Run "Build Next Month Decay" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build Next Month Decay" રન કરો.'));return}
   $('all').style.display='grid';when();stats();draw();prices();
-  setInterval(()=>{if(document.hidden)return;const t=new Date(Date.now()+330*6e4),m=t.getUTCHours()*60+t.getUTCMinutes(),d=t.getUTCDay();if(d>0&&d<6&&m>=550&&m<=940)prices()},6e4)})();
+  setInterval(()=>{if(document.hidden)return;const t=new Date(Date.now()+330*6e4),m=t.getUTCHours()*60+t.getUTCMinutes(),d=t.getUTCDay();if(d>0&&d<6&&m>=550&&m<=990){if(m%5===0)trades().then(draw);if(m<=940)prices()}},6e4)})();
 </script></body></html>
