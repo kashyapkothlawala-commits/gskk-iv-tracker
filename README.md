@@ -157,6 +157,14 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Test (2011-2026, `tools/backtest_gann.py`)**: bhav aa level par random level jetli j vaar atkyo (2025-26: 50.6% same 50.4%). Etle level fakt jova mate chhe, buy / sell signal nathi.
 - Data khangi bucket `owner` ma `gann.json`. Adhikar: Admin page par "W.D. Gann Levels" tick. Roj daily run ma bane chhe. Turant: *Actions → Build Time Cycle → Run workflow*.
 
+## MCX Cycle ane Gann dates (`mcx.html`, `timecycle.html?mcx`: fakt admin)
+- NATURALGAS, CRUDEOIL, GOLD, SILVER, COPPER: aagla 60 divas ni Gann tarikh ane aagla 45 divas na e athvadiya je 15 mathi 70 %+ varsh ek j disha ma gaya. "Time Cycle: any date" button thi koi pan tarikh.
+- **Koi bhav kyay nathi**: file ma fakt tarikh ane % move, Actions na log ma pan nahi. File `page_of_file` ma nathi, etle Supabase fakt admin ne vanchva de chhe.
+- Top / bottom US future parthi (2000 thi, Yahoo), karan ke MCX teni pachhal chale chhe. Gann tarikh MCX na bhav parthi pan (Angel One, 5 varsh), page par button chhe. 2021-26 ma MCX na mota top / bottom (20 divas) mathi crude ma 78 %, natural gas ma 69 %, sona ma 61 %, chandi ma 52 % US thi 1 divas ni andar hata.
+- Natural gas ane crude no navo mahino sharu thay te divas no bhav no kudko `rolls()` kadhi nakhe chhe.
+- **Test (US future, `tools/backtest_mcx.py`)**: Gann tarikhe top / bottom 34.7 %, koi pan divase 35.0 %. Ek j disha na athvadiya: pachhina varshe 49.7 %, koi pan athvadiye 51.6 %. Etle signal nathi.
+- `collector/build_mcx.py`, workflow *Build MCX dates* (Mangal thi Shani savare 5:53 ane 7:53). Turant: *Actions → Build MCX dates → Run workflow*.
+
 ## Private page na adhikar (darek page no alag tick)
 - Strategy Calls, Time Cycle, W.D. Gann, Breakout Trap Check, Aajno Plan, F&O History, Long-Short Trial, Next Month Decay: Admin page par darek no potano tick. Badha tick sharu ma bandh hoy chhe, etle tick na aapo tya sudhi fakt admin joi shake. History ni Excel (`history/xl/`) mate Download tick pan joie. Ek tick thi biju page ke teno data khulto nathi (Supabase na niyam thi lock).
 - **Ek vaar setup**: Admin page par "Copy the text" → Supabase SQL Editor ma paste → Run (`docs/setup-pages.sql`, e j `supabase/setup.sql` no bhag 11; Ask AI nu SQL pan aama j chhe). Fari chalavo to pan vandho nathi, aapela tick rahe chhe.

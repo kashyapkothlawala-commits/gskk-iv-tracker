@@ -148,7 +148,8 @@ function cols(P){return [['s',L('Script','સ્ક્રિપ્ટ'),escH,'l'
 let C=null;
 // walk-forward check on NSE daily prices 2011-2026: a period was picked only from the years before (8+ years of data, 5 days,
 // 5 % up or down at the close, half or more of the years), then the next year was looked at (2020-2026, 9,837 cases)
-const TESTED=L('We checked it: scripts that moved 5%+ in half or more of the past years did it again the next year 27% of the time. On other dates they do it 25% of the time. So use this for ideas, not as a signal by itself.','અમે ચેક કર્યું: જે સ્ક્રિપ્ટ અડધા કે વધુ વર્ષમાં 5%+ હાલી હતી, તે પછીના વર્ષે 27% વાર ફરી હાલી. બીજી તારીખે પણ તે 25% વાર હાલે છે. એટલે આને આઇડિયા માટે વાપરો, ફક્ત આના પર ટ્રેડ ન કરો.');
+const TESTED=MCX!==null?L('We checked it (US futures since 2000): a commodity that moved 3%+ in half or more of the past years did it again the next year 49% of the time. On other dates it does so 50% of the time. So use this for ideas, not as a signal by itself.','અમે ચેક કર્યું (2000 થી US ફ્યુચર): જે કોમોડિટી અડધા કે વધુ વર્ષમાં 3%+ હાલી હતી, તે પછીના વર્ષે 49% વાર ફરી હાલી. બીજી તારીખે પણ તે 50% વાર હાલે છે. એટલે આને આઇડિયા માટે વાપરો, ફક્ત આના પર ટ્રેડ ન કરો.'):
+  L('We checked it: scripts that moved 5%+ in half or more of the past years did it again the next year 27% of the time. On other dates they do it 25% of the time. So use this for ideas, not as a signal by itself.','અમે ચેક કર્યું: જે સ્ક્રિપ્ટ અડધા કે વધુ વર્ષમાં 5%+ હાલી હતી, તે પછીના વર્ષે 27% વાર ફરી હાલી. બીજી તારીખે પણ તે 25% વાર હાલે છે. એટલે આને આઇડિયા માટે વાપરો, ફક્ત આના પર ટ્રેડ ન કરો.');
 function go(){if(!D)return;save();show();C=calc();const el=C.all.filter(r=>r.n>=Math.min(st.ny,C.P.length)),pass=el.filter(r=>r.k>=need(r.n));
   const luck=el.reduce((a,r)=>a+tail(need(r.n),r.n,r.p),0);
   let list=pass,extra='';
@@ -161,7 +162,8 @@ function go(){if(!D)return;save();show();C=calc();const el=C.all.filter(r=>r.n>=
     (pass.length?`<div class="lk">${L(`By luck alone about ${luck<.95?luck.toFixed(1):Math.round(luck)} would pass, because there are so many scripts. If the count is close to this or lower, do not trust the date.`,`આટલી બધી સ્ક્રિપ્ટ હોવાથી ફક્ત નસીબથી પણ લગભગ ${luck<.95?luck.toFixed(1):Math.round(luck)} સ્ક્રિપ્ટ આવી જાય. સંખ્યા આની નજીક કે ઓછી હોય તો તારીખ પર ભરોસો ન કરો.`)}</div>`:'')+
     `<div class="lk">${TESTED}</div>`;
   tb=table($('t'),cols(C.P),filt(),{sort:'rate',dir:-1,click:open});
-  $('foot').innerHTML=L('Year columns show the move of that year; the coloured ones reached your limit. If all dates are holidays, the next trading day is counted, together with its opening gap. Splits, bonuses and demergers are taken out. The list has today\'s F&O scripts only, so companies that failed and left are not in it. Past data, not advice.',
+  $('foot').innerHTML=MCX!==null?L('Year columns show the % move of that year in the US future, which MCX follows; the rupee move also has the dollar rate in it. The coloured ones reached your limit. If all dates are holidays, the next trading day is counted. The price jump when natural gas and crude oil change to a new monthly contract is taken out. Past data, not advice.',
+    'વર્ષની કૉલમમાં તે વર્ષનો US ફ્યુચરનો % મૂવ છે, જેને MCX અનુસરે છે; રૂપિયાના મૂવમાં ડોલરનો ભાવ પણ ભળે છે. રંગવાળા ખાનામાં તમારી લિમિટ જેટલો મૂવ આવ્યો. બધી તારીખે રજા હોય તો પછીનો ટ્રેડિંગ દિવસ ગણાય છે. નેચરલ ગેસ અને ક્રૂડમાં નવા મહિનાનો કૉન્ટ્રાક્ટ શરૂ થાય ત્યારનો ભાવનો કૂદકો કાઢી નાખ્યો છે. ભૂતકાળનો ડેટા છે, સલાહ નથી.'):L('Year columns show the move of that year; the coloured ones reached your limit. If all dates are holidays, the next trading day is counted, together with its opening gap. Splits, bonuses and demergers are taken out. The list has today\'s F&O scripts only, so companies that failed and left are not in it. Past data, not advice.',
     'વર્ષની કૉલમમાં તે વર્ષનો મૂવ છે; રંગવાળા ખાનામાં તમારી લિમિટ જેટલો મૂવ આવ્યો. બધી તારીખે રજા હોય તો પછીનો ટ્રેડિંગ દિવસ ગણાય છે, તેના ઓપનિંગ ગેપ સાથે. સ્પ્લિટ, બોનસ અને ડિમર્જર કાઢી નાખ્યા છે. લિસ્ટમાં ફક્ત આજની F&O સ્ક્રિપ્ટ છે, એટલે નિષ્ફળ થઈને નીકળી ગયેલી કંપની તેમાં નથી. ભૂતકાળનો ડેટા છે, સલાહ નથી.');
   if(cur)open(cur);const t=++tok;setTimeout(()=>calendar(t),30)}
 const filt=()=>{const q=$('q').value.trim().toUpperCase();if(!q)return rows;
@@ -211,7 +213,7 @@ async function big(v){const key=dcKey(FILE+'.bin');let c=null;try{c=window.cache
 (async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
   let meta;try{meta=JSON.parse(await (await file(FILE+'.json')).text())}
   catch(e){say(SB&&ACCESS&&ACCESS.plan!=='admin'?L('You do not have the right to see Time Cycle. Please ask the admin.','તમને ટાઇમ સાયકલ જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'):L('No data yet. Run "Build Time Cycle" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build Time Cycle" રન કરો.'));return}
-  say(L('Loading 15 years of data (about 4 MB, only the first time)…','15 વર્ષનો ડેટા લોડ થાય છે (લગભગ 4 MB, ફક્ત પહેલી વાર)…'));busy(1);
+  say(MCX!==null?L('Loading…','લોડ થાય છે…'):L('Loading 15 years of data (about 4 MB, only the first time)…','15 વર્ષનો ડેટા લોડ થાય છે (લગભગ 4 MB, ફક્ત પહેલી વાર)…'));busy(1);
   try{D=unpack(await new Response((await big(meta.v)).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());S=D.s}
   catch(e){say(L('The data could not be opened. Refresh the page; if it stays, use a newer browser.','ડેટા ખુલ્યો નહીં. પેજ રિફ્રેશ કરો; તો પણ ન ખુલે તો નવું બ્રાઉઝર વાપરો.'));return}finally{busy(-1)}
   $('msg').style.display='none';$('all').style.display='grid';

@@ -1,7 +1,8 @@
 """MCX Time Cycle and Gann dates (docs/mcx.html, docs/timecycle.html?mcx): NATURALGAS, CRUDEOIL, GOLD, SILVER, COPPER.
 
 MCX prices follow the US future (in rupees, with the dollar rate in it), so tops, bottoms and past moves are taken from the
-US future (Yahoo daily candles since 2000). No price leaves this program: the files hold dates and % moves only, and
+US future (Yahoo daily candles since 2000). The Gann dates are also made from the MCX candles of Angel One (5 years: the
+contract of the current month comes with the older months joined to it), and the page has a switch. No price leaves this program: the files hold dates and % moves only, and
 nothing here prints a price, because the Actions log is public.
 
 A US candle of date D runs from 3:30 IST of D to about 2:30 IST of D+1. The MCX session of D is inside it, so D is the MCX date.
@@ -55,6 +56,35 @@ def candles(ticker, now=None):
     return [out[d] for d in sorted(out)]
 
 
+def mcx_candles():
+    """{name: [[date, o, h, l, c]]} of the finished MCX days of the last 5 years, from Angel One"""
+    from fetch_iv import IST, SCRIP_MASTER, Angel
+    today = dt.datetime.now(IST).date()
+    near = {}
+    for r in requests.get(SCRIP_MASTER, timeout=120).json():
+        if r.get('exch_seg') == 'MCX' and r.get('instrumenttype') == 'FUTCOM' and r.get('name') in US:
+            e = dt.datetime.strptime(r['expiry'], '%d%b%Y').date()
+            if e >= today:
+                near.setdefault(r['name'], []).append((e, r['token']))
+    api, out = Angel(), {}
+    api.login()
+    for name, toks in near.items():
+        for _, tok in sorted(toks)[:2]:
+            for i in range(4):
+                time.sleep(1 + 2 * i)
+                x = api.post('/rest/secure/angelbroking/historical/v1/getCandleData', {
+                    'exchange': 'MCX', 'symboltoken': tok, 'interval': 'ONE_DAY',
+                    'fromdate': '%s 09:00' % (today - dt.timedelta(days=1900)), 'todate': '%s 23:59' % today}, tries=1)
+                if x.get('data'):
+                    break
+            rows = {c[0][:10]: [c[0][:10], *c[1:5]] for c in x.get('data') or [] if c[4]}
+            rows = [rows[d] for d in sorted(rows) if d < today.isoformat() and dt.date.fromisoformat(d).weekday() < 5]
+            if len(rows) > 800 and (today - dt.date.fromisoformat(rows[-1][0])).days < 8:
+                out[name] = rows
+                break
+    return out
+
+
 def rolls(name, days):
     """days on which the front month changed: the first day after the old contract ended. The jump between two contracts
     is not a move of the market. Metals are left out: their months are only a fraction of a % apart"""
@@ -69,7 +99,7 @@ def rolls(name, days):
         else:                           # crude: three trading days before the 25th (one more when the 25th is not a trading day)
             end = dt.date(y, m, 25).isoformat()
             old = [d for d in days if d < end][-(3 if end in days or end > days[-1] else 4):]
-        if days[-1] < end:              # the month is not over yet: counted from its end when it is
+        if not old or days[-1] < end:   # the month is not over yet: counted from its end when it is
             continue
         out.add(next(d for d in days if d > old[0]))
     return out
@@ -162,6 +192,17 @@ def trade(d):
     return d
 
 
+def dates(rows):
+    """{'p': last tops / bottoms, 'd': [[date, MCX trading day, counts]]} of the next AHEAD days"""
+    days = [r[0] for r in rows]
+    last, tn, piv = dt.date.fromisoformat(days[-1]), turns(rows), {}
+    found = gann(days, tn, last + dt.timedelta(days=1), last + dt.timedelta(days=AHEAD))
+    for w in (BIG, SMALL):
+        for i, who in tn[w]:
+            piv[who if w == BIG else who.lower()] = days[i]
+    return {'asof': days[-1], 'p': piv, 'd': [[d, trade(dt.date.fromisoformat(d)).isoformat(), v] for d, v in sorted(found.items())]}
+
+
 def main():
     from paper_calls import storage
     q, data, asof = {}, {}, {}
@@ -170,29 +211,30 @@ def main():
         days = [r[0] for r in rows]
         if len(rows) < 2000 or (dt.date.today() - dt.date.fromisoformat(days[-1])).days > 7:
             raise RuntimeError('%s: only %d candles, last %s' % (name, len(rows), days[-1]))      # keep the old files
-        last = dt.date.fromisoformat(days[-1])
-        tn = turns(rows)
-        found = gann(days, tn, last + dt.timedelta(days=1), last + dt.timedelta(days=AHEAD))
-        piv = {}
-        for w in (BIG, SMALL):
-            for i, who in tn[w]:
-                piv[who if w == BIG else who.lower()] = days[i]
-        q[name] = {'p': piv, 'd': [[d, trade(dt.date.fromisoformat(d)).isoformat(), v] for d, v in sorted(found.items())]}
+        q[name] = dates(rows)
         data[name] = moves(rows, rolls(name, days))
-        q[name]['c'] = seasons(data[name], last)
+        q[name]['c'] = seasons(data[name], dt.date.fromisoformat(days[-1]))
         asof[name] = days[-1]
-        print('mcx: %s %d days, %s to %s, %d Gann dates' % (name, len(rows), days[0], days[-1], len(found)))
+        print('mcx: %s %d days, %s to %s, %d Gann dates' % (name, len(rows), days[0], days[-1], len(q[name]['d'])))
         time.sleep(1)
     blob, head = pack_moves(data)
     b = storage()
     if not b:
         print('mcx: no Supabase secrets, skipped')
         return
+    try:
+        m = {name: dates(rows) for name, rows in mcx_candles().items()}
+    except Exception as e:  # noqa: BLE001
+        print('mcx: no MCX candles', type(e).__name__)
+        m = {}
+    if len(m) < len(US) and any(f['name'] == 'mcx_dates.json' for f in b.list()):       # one without candles today keeps its dates
+        m = {**(json.loads(b.download('mcx_dates.json')).get('m') or {}), **m}
+    print('mcx: dates from MCX candles', {n: (x['asof'], len(x['d'])) for n, x in m.items()})
     opts = lambda t: {'content-type': t, 'upsert': 'true', 'cache-control': '0'}
     js = lambda x: json.dumps(x, separators=(',', ':')).encode()
     b.upload('mcx_cycle.bin', blob, opts('application/octet-stream'))
     b.upload('mcx_cycle.json', js({'v': int(time.time()), 'asof': head['days'][-1]}), opts('application/json'))
-    b.upload('mcx_dates.json', js({'asof': min(asof.values()), 'q': q}), opts('application/json'))
+    b.upload('mcx_dates.json', js({'asof': min(asof.values()), 'q': q, 'm': m}), opts('application/json'))
     print('mcx: saved, %d KB' % (len(blob) // 1024))
 
 
