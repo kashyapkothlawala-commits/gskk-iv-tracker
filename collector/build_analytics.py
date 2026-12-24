@@ -447,24 +447,94 @@ RIV_EST = 15            # announce day not known: start this many trading days b
 RIV_MAX = 40            # never more than this many trading days before the result
 
 
+def load_bhav(years):
+    """(symbol, day) -> NSE closing-file line (history_days.py: e1/iv1/ce1/pe1 near month, e2/iv2/ce2/pe2 next month)
+    for these years. From HISTORY_DIR (<year>.csv.gz) when set, else the private 'owner' bucket (history_raw/).
+    Empty when neither is there, so the site still builds."""
+    out = {}
+    blobs = []
+    local = os.environ.get('HISTORY_DIR')
+    try:
+        if local:
+            for y in years:
+                path = os.path.join(local, '%d.csv.gz' % y)
+                if os.path.exists(path):
+                    blobs.append(open(path, 'rb').read())
+        elif os.environ.get('SUPABASE_URL') and os.environ.get('SUPABASE_SECRET_KEY'):
+            from supabase import create_client
+            b = create_client(os.environ['SUPABASE_URL'], os.environ['SUPABASE_SECRET_KEY']).storage.from_('owner')
+            have = {f['name'] for f in b.list('history_raw', {'limit': 1000})}
+            for y in years:
+                if '%d.csv.gz' % y in have:
+                    blobs.append(b.download('history_raw/%d.csv.gz' % y))
+        import gzip, io  # noqa: E401
+        for blob in blobs:
+            for r in csv.DictReader(io.StringIO(gzip.decompress(blob).decode())):
+                out[(r['s'], r['d'])] = r
+    except Exception as e:  # noqa: BLE001  the dashboard still builds from the site's own IV
+        print('NSE closing-file history not read:', type(e).__name__, e)
+    return out
+
+
+def bhav_pick(r, month):
+    """IV and jodi % of the expiry in this month (YYYY-MM) from one closing-file line: (iv, jodi) or (None, None)"""
+    if not r:
+        return None, None
+    for n in ('1', '2'):
+        if (r.get('e' + n) or '')[:7] == month and r.get('iv' + n):
+            iv = float(r['iv' + n])
+            try:
+                jo = (float(r['ce' + n]) + float(r['pe' + n])) / float(r['c']) * 100
+            except (TypeError, ValueError, ZeroDivisionError):
+                jo = None
+            return iv, jo
+    return None, None
+
+
 def result_iv(results, px, iv, tdays, today):
     """docs/data/result_iv.json: one row per result, IV of every trading day from the day the result date
     was announced (data/result_announced.csv) to D+5, the result day marked. The IV keeps filling in
-    by itself, since this runs after every IV slot."""
+    by itself, since this runs after every IV slot.
+
+    IV and JODI are always of the result's own expiry month: the first monthly expiry after D+1 (a result on
+    or after that month's expiry, or the day before it, belongs to the next one). The saved main series is the nearest expiry, so on
+    days when that is an earlier month the next-month series ('nx' IV, 'stx' straddle, saved only in the
+    last 15 days before an expiry) is used, and where that does not exist the day is left empty rather
+    than showing the wrong month's IV."""
     ann = announced.load()
     # JODI (straddle % of price) and MOVEMENT (true range %) per day, the same numbers as the JODI / Movement sheets
     from build_grids import series_jodi  # noqa: E402  (build_grids imports this module)
-    jodi = series_jodi(load_json_or(os.path.join(DATA, 'old', 'jodi.json'), {}), [v['raw'] for v in iv.values()])
+    raws = [v['raw'] for v in iv.values()]
+    jodi = series_jodi(load_json_or(os.path.join(DATA, 'old', 'jodi.json'), {}), raws)
+    jodi_nx = series_jodi({}, raws, 'stx')
     old_move = load_json_or(os.path.join(DATA, 'old', 'move.json'), {})
     by_sym = defaultdict(list)
     for s2, rd in ann:
         by_sym[s2].append(rd)
     lo, hi = today - dt.timedelta(days=RIV_BACK), today + dt.timedelta(days=RIV_AHEAD)
     hcut = today - dt.timedelta(days=RIV_HOURLY)
+    exp_cache = {}
+    bh = load_bhav(sorted({lo.year, today.year}))
+    cmp_ = []          # site IV vs closing-file IV on days both have the result month, to see that they match
+
+    def exp_after(d):
+        """first monthly expiry strictly after day d (the series the collector saves as main on day d)"""
+        k = d + dt.timedelta(days=1)
+        if k not in exp_cache:
+            exp_cache[k] = next_expiry(k, tdays)
+        return exp_cache[k]
+
+    stat = defaultdict(int)
     rows = []
     for sym, evs in results.items():
         siv = iv.get(sym) or {}
         daily, am, slots = siv.get('daily', {}), siv.get('am', {}), siv.get('slots', {})
+        nxd, nxam, nxsl = {}, {}, defaultdict(dict)
+        for ts, v in (siv.get('raw') or {}).get('nx', []):
+            nxd[ts[:10]] = v
+            if ts[11:16] == '09:30':
+                nxam[ts[:10]] = v
+            nxsl[ts[11:16]][ts[:10]] = v
         prow = px.get(sym) or []
         close = {r[0]: r[4] for r in prow}
         move = dict(old_move.get(sym) or {})
@@ -472,7 +542,7 @@ def result_iv(results, px, iv, tdays, today):
             tr = true_range(prow[k][2], prow[k][3], prow[k][4], prow[k - 1][4])
             if tr is not None:
                 move[prow[k][0]] = round(tr, 2)
-        jd = jodi.get(sym) or {}
+        jd, jdx = jodi.get(sym) or {}, jodi_nx.get(sym) or {}
         known = by_sym.get(sym, [])
         for rdate, note in evs:
             if not lo <= rdate <= hi:
@@ -493,17 +563,64 @@ def result_iv(results, px, iv, tdays, today):
             j = max(j, i - RIV_MAX, 0)
             days = tdays[j:i + WIN + 1]
             ds = [d.isoformat() for d in days]
-            if not any(daily.get(d) for d in ds) and rdate < today:
+            # the result's own expiry month; a result whose month expires by D+1 (no reaction day left in it)
+            # belongs to the next month
+            target = exp_after(tdays[i + 1] if i + 1 < len(tdays) else tdays[i])
+            # per day: which saved series is that month: 'm' main, 'n' next month, '' none (other month only)
+            ser = []
+            for d in days:
+                if d >= target:
+                    ser.append('')                        # that expiry is over
+                elif exp_after(d) == target:
+                    ser.append('m')
+                elif exp_after(exp_after(d)) == target:
+                    ser.append('n')
+                else:
+                    ser.append('')
+            pick = lambda m, n, d, w: (m.get(d) if w == 'm' else n.get(d) if w == 'n' else None)
+            tm = target.isoformat()[:7]
+            ivs, jos, srcs = [], [], ''
+            for d, w in zip(ds, ser):
+                v, jv = pick(daily, nxd, d, w), pick(jd, jdx, d, w)
+                b_iv, b_jo = bhav_pick(bh.get((sym, d)), tm) if d < target.isoformat() else (None, None)
+                if v is not None and b_iv:
+                    cmp_.append((v, b_iv))
+                sc = 's' if v is not None else ''
+                if v is None and b_iv:
+                    v, sc = b_iv, 'b'
+                if jv is None and b_jo:
+                    jv = b_jo
+                ivs.append(r2(v)); jos.append(r2(jv)); srcs += sc or '-'
+            if not any(ivs) and rdate < today:
                 continue
+            for d, w, v, sc_ in zip(ds, ser, ivs, srcs):
+                if d > today.isoformat():
+                    continue
+                stat['days'] += 1
+                if v is not None:
+                    stat['ok_' + (w if sc_ != 'b' else 'b')] += 1
+                elif w == '' and daily.get(d) is not None:
+                    stat['other_month'] += 1           # only another month's IV is saved for this day
+                elif w == 'n':
+                    stat['no_next'] += 1               # next month not saved (more than 15 days before expiry)
             row = {'s': sym, 'rd': rdate.isoformat(), 'd0': i - j, 'an': a.isoformat() if a else None, 'src': src,
-                   'n': (note or '')[:60], 'days': ds,
-                   'iv': [r2(daily.get(d)) for d in ds], 'am': [r2(am.get(d)) for d in ds],
+                   'n': (note or '')[:60], 'days': ds, 'ex': target.isoformat(), 'ser': ''.join(w or '-' for w in ser), 'iv_src': srcs,
+                   'iv': ivs, 'am': [r2(pick(am, nxam, d, w)) for d, w in zip(ds, ser)],
                    'c': [r2(close.get(d)) for d in ds],
-                   'mv': [r2(move.get(d)) for d in ds], 'jo': [r2(jd.get(d)) for d in ds]}
+                   'mv': [r2(move.get(d)) for d in ds], 'jo': jos}
             if rdate >= hcut:
-                row['h'] = [[r2(slots.get(sl, {}).get(d)) for sl in SLOTS] for d in ds]
+                row['h'] = [[r2(pick(slots.get(sl, {}), nxsl.get(sl, {}), d, w)) for sl in SLOTS] for d, w in zip(ds, ser)]
             rows.append(row)
     rows.sort(key=lambda r: (r['rd'], r['s']))
+    print('result IV month check: %d past days; result month IV %d (site main %d, site next-month %d, NSE closing file %d); '
+          'left empty: %d with only an earlier month saved, %d next month not saved'
+          % (stat['days'], stat['ok_m'] + stat['ok_n'] + stat['ok_b'], stat['ok_m'], stat['ok_n'], stat['ok_b'],
+             stat['other_month'], stat['no_next']))
+    if cmp_:
+        dif = sorted(abs(a - b) for a, b in cmp_)
+        rat = sorted(a / b for a, b in cmp_ if b)
+        print('site IV vs NSE closing-file IV on %d days: median gap %.2f IV points, 90%% within %.2f, median ratio %.3f'
+              % (len(dif), dif[len(dif) // 2], dif[int(len(dif) * .9)], rat[len(rat) // 2]))
     dump('result_iv.json', {'today': today.isoformat(), 'upd': dt.datetime.now(IST).strftime('%Y-%m-%d %H:%M'),
                             'slots': SLOTS, 'win': WIN, 'rows': rows})
     return len(rows)
