@@ -51,6 +51,7 @@ CYCLE = 2                                       # z-score from which a date coun
 PER_DAY, DAY, OPEN = 2, (5, 7), (12, 7)       # new a day per strategy (1-2 day trials: up to DAY); new a day and open: (tested, trial)
 MIN = 5                                       # trial calls kept open: filled up with LOW when the signals give fewer
 ENTRY_TILL = '15:40'                          # new calls once a day: the 2:30 run (on the site at about 2:45), the 3:25 run only if that failed
+UPDATE_TILL = 12                              # business updates of a quarter are out by this day of the month
 LAST_RUN = '15:00'                            # the 1-2 day straddles are closed in the 3:25 run
 BAL = 1 / 3                                   # ATM call / put volume: the smaller at least a third of the bigger
 
@@ -514,6 +515,22 @@ def holidays(now):
     return out
 
 
+def mark_updates(book, today):
+    """c['up'] = [expected day, what] on each open call that is held over the stock's quarterly business update (sales, loans).
+    The day is the earliest one seen, so an update can come from SAFE days before it until about the 12th."""
+    from build_decay import SAFE, next_update, updates
+    first = today.replace(day=1)
+    since = first - dt.timedelta(1) if today.month in (1, 4, 7, 10) and today.day <= UPDATE_TILL else today
+    known = updates()
+    for c in book['calls']:
+        c.pop('up', None)
+        if c['st'] == 'O' and c['s'] in known:
+            day, what = known[c['s']]
+            exp = next_update(day, since.isoformat())
+            if c['by'] >= (dt.date.fromisoformat(exp) - dt.timedelta(SAFE)).isoformat():
+                c['up'] = [exp, what]
+
+
 def update(book, now):
     cache = {}
 
@@ -541,6 +558,10 @@ def update(book, now):
         note, new = book['note'], 0
     else:
         note, new = open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now)
+    try:
+        mark_updates(book, now.date())
+    except Exception as e:  # noqa: BLE001         a missing list must not stop the calls
+        print('strategy calls: no business update list', type(e).__name__)
     book.update(updated=now.strftime('%Y-%m-%d %H:%M'), note=note, src=ok, bt=BACKTEST, rules={k: list(v) for k, v in RULES.items()})
     return marked, new
 
