@@ -2,7 +2,7 @@ name: MCX probe
 on:
   push:
     branches: [claude/project-thread-e7gbir]
-    paths: [tools/mcx_probe.py]
+    paths: [tools/mcx_probe.py, tools/backtest_mcx.py]
 permissions:
   contents: read
 jobs:
@@ -20,4 +20,14 @@ jobs:
           ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
           ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
           ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
-        run: python tools/mcx_probe.py
+        run: python -u tools/mcx_probe.py
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r collector/requirements.txt
+      - run: python -u tools/backtest_mcx.py

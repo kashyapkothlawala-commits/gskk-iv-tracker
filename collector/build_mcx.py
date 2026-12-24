@@ -1,0 +1,167 @@
+"""MCX Time Cycle and Gann dates (docs/mcx.html, docs/timecycle.html?mcx): NATURALGAS, CRUDEOIL, GOLD, SILVER, COPPER.
+
+MCX prices follow the US future (in rupees, with the dollar rate in it), so tops, bottoms and past moves are taken from the
+US future (Yahoo daily candles since 2000). No price leaves this program: the files hold dates and % moves only, and
+nothing here prints a price, because the Actions log is public.
+
+A US candle of date D runs from 3:30 IST of D to about 2:30 IST of D+1. The MCX session of D is inside it, so D is the MCX date.
+A turn made after MCX closes at night shows on MCX the next morning: read a date as "this day, give or take one".
+
+Gann dates: the same rule as the W.D. Gann page (cycles.py): calendar days since the big tops / bottoms (60 trading days on
+both sides), and two or more counts together from the small ones (20 days).
+Files in the private bucket 'owner'. They are not in page_of_file (supabase/setup.sql part 11), so only the admin can read them:
+  mcx_dates.json  the Gann dates          mcx_cycle.json, mcx_cycle.bin  like time_cycle.* (build_timecycle.py)
+"""
+import datetime as dt, json, sys, time
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import requests
+
+from build_timecycle import STOP, pack_moves
+from cycles import COUNTS, MAIN, pivots
+
+US = {'NATURALGAS': 'NG=F', 'CRUDEOIL': 'CL=F', 'GOLD': 'GC=F', 'SILVER': 'SI=F', 'COPPER': 'HG=F'}
+BIG, SMALL = 60, 20
+AHEAD = 60                                           # calendar days of coming dates
+SHUT = {(1, 26), (8, 15), (10, 2), (12, 25)}         # MCX is shut the whole day; on other holidays the evening session runs
+
+
+def candles(ticker, now=None):
+    """[[date, o, h, l, c]] of the finished US sessions, oldest first"""
+    now = now or dt.datetime.now(ZoneInfo('America/New_York'))
+    open_day = (now + dt.timedelta(hours=7)).date().isoformat()      # the session of this date is not over (it ends at 17:00)
+    for i in range(6):
+        try:
+            r = requests.get('https://query%d.finance.yahoo.com/v8/finance/chart/%s' % (1 + i % 2, ticker), timeout=60,
+                             params={'period1': 0, 'period2': int(time.time()), 'interval': '1d'}, headers={'User-Agent': 'Mozilla/5.0'})
+            x = r.json()['chart']['result'][0]
+            break
+        except (requests.RequestException, ValueError, KeyError, TypeError, IndexError):
+            time.sleep(5 * (i + 1))
+    else:
+        raise RuntimeError('no candles for ' + ticker)
+    q, out = x['indicators']['quote'][0], {}
+    zone = ZoneInfo(x['meta'].get('exchangeTimezoneName') or 'America/New_York')
+    for i, t in enumerate(x['timestamp']):
+        d = dt.datetime.fromtimestamp(t, zone).date()
+        v = [q[k][i] for k in ('open', 'high', 'low', 'close')]
+        if None in v or d.weekday() > 4 or d.isoformat() >= open_day:
+            continue
+        o, h, l, c = v
+        out[d.isoformat()] = [d.isoformat(), o, max(v), min(v), c]
+    return [out[d] for d in sorted(out)]
+
+
+def rolls(name, days):
+    """days on which the front month changed: the first day after the old contract ended. The jump between two contracts
+    is not a move of the market. Metals are left out: their months are only a fraction of a % apart"""
+    out = set()
+    if name not in ('NATURALGAS', 'CRUDEOIL'):
+        return out
+    for y, m in sorted({(int(d[:4]), int(d[5:7])) for d in days}):
+        first = dt.date(y, m, 1)
+        if name == 'NATURALGAS':        # three trading days before the 1st of the next month
+            end = (first + dt.timedelta(days=32)).replace(day=1).isoformat()
+            old = [d for d in days if d < end][-3:]
+        else:                           # crude: three trading days before the 25th (one more when the 25th is not a trading day)
+            end = dt.date(y, m, 25).isoformat()
+            old = [d for d in days if d < end][-(3 if end in days or end > days[-1] else 4):]
+        if days[-1] < end:              # the month is not over yet: counted from its end when it is
+            continue
+        out.add(next(d for d in days if d > old[0]))
+    return out
+
+
+def moves(rows, roll=()):
+    """[(day, close, high, low)] in % from the previous close; a new contract or a long stop counts from its open"""
+    out, prev, last = [], None, None
+    for d, o, h, l, c in rows:
+        if min(o, h, l, c) <= 0:        # crude oil below zero, April 2020: no % possible, the next day counts from its open
+            prev, last = None, d
+            continue
+        if last:
+            base = o if not prev or d in roll or (dt.date.fromisoformat(d) - dt.date.fromisoformat(last)).days > STOP else prev
+            out.append((d, *(100 * (x / base - 1) for x in (c, h, l))))
+        prev, last = c, d
+    return out
+
+
+def turns(rows):
+    """{window: [(candle, 'T' or 'B')]}"""
+    h, l = (np.array([r[k] for r in rows]) for k in (2, 3))
+    return {w: [(i, 'T' if h[i] == h[i - w:i + w + 1].max() else 'B') for i, _ in pivots(h, l, w)] for w in (BIG, SMALL)}
+
+
+def gann(days, tn, start, end):
+    """{date: [[days, T/B/t/b, date of the top / bottom], ...]} for start <= date <= end. days = ISO dates of the candles,
+    tn = turns() known by then"""
+    out, big = {}, {i for i, _ in tn[BIG]}
+    add = lambda d, v: out.setdefault(d.isoformat(), []).extend(v)
+    for w, counts in ((BIG, sorted(set(COUNTS + MAIN))), (SMALL, COUNTS)):
+        found = {}
+        for i, who in tn[w]:
+            if w == SMALL and i in big:
+                continue
+            p = dt.date.fromisoformat(days[i])
+            for n in counts:
+                d = p + dt.timedelta(days=n)
+                if start <= d <= end:
+                    found.setdefault(d, []).append([n, who if w == BIG else who.lower(), days[i]])
+        for d, v in found.items():
+            if w == BIG or len(v) + len(out.get(d.isoformat(), [])) >= 2:
+                add(d, v)
+    return out
+
+
+def good_friday(y):
+    a, b, c = y % 19, y // 100, y % 100
+    h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+    k = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    m = (a + 11 * h + 22 * k) // 451
+    n = h + k - 7 * m + 114
+    return dt.date(y, n // 31, n % 31 + 1) - dt.timedelta(days=2)
+
+
+def trade(d):
+    """the MCX trading day of a date: itself, or the next one when MCX is shut"""
+    while d.weekday() > 4 or (d.month, d.day) in SHUT or d == good_friday(d.year):
+        d += dt.timedelta(days=1)
+    return d
+
+
+def main():
+    from paper_calls import storage
+    q, data, asof = {}, {}, {}
+    for name, ticker in US.items():
+        rows = candles(ticker)
+        days = [r[0] for r in rows]
+        if len(rows) < 2000 or (dt.date.today() - dt.date.fromisoformat(days[-1])).days > 7:
+            raise RuntimeError('%s: only %d candles, last %s' % (name, len(rows), days[-1]))      # keep the old files
+        last = dt.date.fromisoformat(days[-1])
+        tn = turns(rows)
+        found = gann(days, tn, last + dt.timedelta(days=1), last + dt.timedelta(days=AHEAD))
+        piv = {}
+        for w in (BIG, SMALL):
+            for i, who in tn[w]:
+                piv[who if w == BIG else who.lower()] = days[i]
+        q[name] = {'p': piv, 'd': [[d, trade(dt.date.fromisoformat(d)).isoformat(), v] for d, v in sorted(found.items())]}
+        data[name] = moves(rows, rolls(name, days))
+        asof[name] = days[-1]
+        print('mcx: %s %d days, %s to %s, %d Gann dates' % (name, len(rows), days[0], days[-1], len(found)))
+        time.sleep(1)
+    blob, head = pack_moves(data)
+    b = storage()
+    if not b:
+        print('mcx: no Supabase secrets, skipped')
+        return
+    opts = lambda t: {'content-type': t, 'upsert': 'true', 'cache-control': '0'}
+    js = lambda x: json.dumps(x, separators=(',', ':')).encode()
+    b.upload('mcx_cycle.bin', blob, opts('application/octet-stream'))
+    b.upload('mcx_cycle.json', js({'v': int(time.time()), 'asof': head['days'][-1]}), opts('application/json'))
+    b.upload('mcx_dates.json', js({'asof': min(asof.values()), 'q': q}), opts('application/json'))
+    print('mcx: saved, %d KB' % (len(blob) // 1024))
+
+
+if __name__ == '__main__':
+    sys.exit(main())
