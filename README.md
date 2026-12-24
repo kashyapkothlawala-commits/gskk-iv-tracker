@@ -76,6 +76,20 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Trial chale tya sudhi model (`long_short_model.npz`) ane niyam badalva nahi**, nahitar parinam no arth nathi.
 - **Test (NSE 2002-2026, `tools/backtest_longshort.py`)**: varshe ₹100 long + ₹100 short par kharch pachhi 2006-19 ma +35 thi +54 %, 2020-23 ma +14 %, 2024-26 ma +17 %. Slippage 0.10 % thay to 2020 pachhi no nafo lagbhag 0.
 
+## Next Month Decay (`decay.html`: admin + jene adhikar aapo e member)
+- Aavta mahina na option hedge sathe vechva kaya stock sara: expiry na 8 thi 4 trading divas pehla vechvu, expiry na 5 trading divas pachhi bandh karvu.
+- **Niyam** (`collector/build_decay.py`): aavta mahina ni IV chhella 250 divas na 70 % karta unchi, IV no dharelo move 60 divas na move na 1.2x ke vadhu, e mahina ni expiry pehla result nahi (chhella 5 trading divas ma hoy to nishan sathe), ATM call ane put ma 5+ contract. Bhav shant hoy to "Ready", nahitar "Check price". Ban, kharab news, bulk deal live joyay chhe.
+- **Test (NSE na sacha option bhav 2012-26, `tools/backtest_decay.py`)**: badha stock ma vechvathi kharch pachhi nafo nathi. "Ready" ma hedge sathe sarerash max loss na +6.4 % (2012-21) ane +5.6 % (2022-26), 71-73 % trade nafa ma. Expiry pachhi na 3 divas ma vechvathi nuksan.
+- **Quarter na business update**: tarikh `data/business_updates.csv` (NSE filings) na chhella 6 quarter mathi, ane je tya nathi e `data/quarter_updates.csv` mathi. Bandh karvani tarikh pehla (2 divas ni salamati sathe) update aavi shake to stock yadi mathi nikli jay, pachhi hoy to nishan dekhay.
+- **Aaj na bhav** (`collector/decay_live.py`): dar IV run pachhi charey strike no live bhav (vechvama kharidnar no, kharidvama vechnar no) samay sathe. IV run ne vadhu ma vadhu 25 second lage, Angel na pade to page par juno bhav rahe.
+- Data khangi bucket `owner` ma `next_decay.json`. *F&O history since 2008* run pachhi roj 21:05 ane 8:25 e bane chhe. Turant: *Actions → Build Next Month Decay → Run workflow*. Adhikar: Admin page par "Next Month Decay" tick (navi column mate bhag 11 fari ek vaar Run karvo).
+
+## Business Update Alert (`updates.html`: admin + jene adhikar aapo e member)
+- Quarter na pehla divaso ma (1 thi 10 Jan, Apr, Jul, Oct) result pehla vechan, loan, utpadan na aankda aapta F&O stock, ane dar mahine auto sales. Aagli tarikh andaj chhe (chhella 6 update parthi), karan ke company pehlethi jaher karti nathi.
+- **Yaadi**: `data/business_updates.csv` (2015 thi, NSE filings mathi, `collector/business_updates.py`). *Live results watch* nava update dar 10 minute e umere ane Telegram mokle. Kai rahi gayu hoy to file ma ek line umero.
+- **Page** (`collector/build_updates.py`): dar quarter na 1 thi 10 divas no move, range, IV ane zigzag, shant mahina sathe sarkhamni. Roj 21:05 ane 8:25 e bane. Turant: *Actions → Build Business Update Alert → Run workflow*. Pehla andajit divas ni aagli rate admin ne Telegram.
+- **Test (NSE na sacha option bhav 2018-26, `tools/backtest_updates.py`)**: update pehla ATM call + put kharidva ma fakt vechan na aankda ma sarerash nafo (+9 % premium na), pan adadha thi vadhu trade ma nuksan. Etle Strategy Calls ma `UPD` fakt trial chhe. Auto sales ma nuksan (-2 thi -4 %).
+
 ## IV vs Movement (`ivmove.html`)
 - IV roj ni ketli movement dhare chhe (IV × 1.596 ÷ √252, lagbhag IV ÷ 10) ane share kharekhar ketlo halyo (True Range %, 20D / 60D, result no divas ane pachhi no divas chhodi ne) e sarkhave chhe.
 - Tag: **Expensive** 1.30× ke vadhu; **Cheap** 20D par 0.90× ke ochhu ane 60D par 1.00× ke ochhu; **Sudden move** fakt 20D par ochhu; **Result near** 10 trading divas ma result; **Check first** ban, liquid strike nathi, IV 1 divas ma 50 %+ vadhi, ke taazi IV nathi.
@@ -143,8 +157,9 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Data khangi bucket `owner` ma `gann.json`. Adhikar: Admin page par "W.D. Gann Levels" tick. Roj daily run ma bane chhe. Turant: *Actions → Build Time Cycle → Run workflow*.
 
 ## Private page na adhikar (darek page no alag tick)
-- Strategy Calls, Time Cycle, W.D. Gann, Breakout Trap Check, Aajno Plan, F&O History, Long-Short Trial: Admin page par darek no potano tick. Badha tick sharu ma bandh hoy chhe, etle tick na aapo tya sudhi fakt admin joi shake. History ni Excel (`history/xl/`) mate Download tick pan joie. Ek tick thi biju page ke teno data khulto nathi (Supabase na niyam thi lock).
-- **Ek vaar setup**: Admin page par "Copy the text" → Supabase SQL Editor ma paste → Run (`docs/setup-pages.sql`, e j `supabase/setup.sql` no bhag 11). Fari chalavo to pan vandho nathi, aapela tick rahe chhe.
+- Strategy Calls, Time Cycle, W.D. Gann, Breakout Trap Check, Aajno Plan, F&O History, Long-Short Trial, Next Month Decay: Admin page par darek no potano tick. Badha tick sharu ma bandh hoy chhe, etle tick na aapo tya sudhi fakt admin joi shake. History ni Excel (`history/xl/`) mate Download tick pan joie. Ek tick thi biju page ke teno data khulto nathi (Supabase na niyam thi lock).
+- **Ek vaar setup**: Admin page par "Copy the text" → Supabase SQL Editor ma paste → Run (`docs/setup-pages.sql`, e j `supabase/setup.sql` no bhag 11; Ask AI nu SQL pan aama j chhe). Fari chalavo to pan vandho nathi, aapela tick rahe chhe.
+- **Ghana member ne ek sathe**: Admin page → "Give access to many members together": member tick karo ke email paste karo, tool tick karo, "Give access" ke "Remove access". Fakt tick karela tool badlay chhe; list ma na hoy e email nava member tarike umeray. Navu setup nathi joitu.
 - Navu private page: `setup.sql` bhag 11 ma column, `my_pages()` ma naam, `page_of_file()` ma file; `docs/common.js` ma `PAGE_LINK`, `docs/admin.html` ma `PAGES`. Bhag 11 ane `setup-pages.sql` sarkha rakhva.
 
 ## F&O History 2008 thi (`history.html`: admin + jene adhikar aapo e member)
@@ -158,7 +173,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Free bhag (AI vagar, setup vagar)**: "aa tool su batave chhe", "IVP etle su" jeva sawal no jawab `docs/asktool.js` browser ma j aape chhe (Gujarati, Roman Gujarati, Hindi, English). Page ni vigat `docs/guide.js` mathi aave chhe, je Learn page pan vapre chhe. Navu page banavo to `guide.js` ma entry umero; biji bolchal na naam ane tunko jawab `asktool.js` na `P` ma, shabd `W` ma. Menu ma chhupayelu private page (jem ke Strategy Calls) samjavatu nathi.
 - Server code: `supabase/functions/ask/index.ts` (Supabase Edge Function, naam `ask`). AI key fakt tya secret `ANTHROPIC_API_KEY` ma rahe chhe, website ke GitHub ma nahi.
 - Data member na potana login thi, fakt `data` bucket ni nakki files mathi vanchay chhe. **Strategy Calls ane Paper calls (`owner` bucket) aa code kholto j nathi**, etle AI e koi ne kahi shakto nathi.
-- **Setup ek vaar**: Admin page → "AI assistant" → 4 step (SQL part 10, Claude API key, secret, function). Pachhi "On for members" tick karo. Tick vagar badhu bandh rahe chhe.
+- **Setup ek vaar**: Admin page → "AI assistant" → 4 step (SQL = `docs/setup-pages.sql`, bhag 11, Claude API key, secret, function). Pachhi "On for members" tick karo. Tick vagar badhu bandh rahe chhe.
 - **Kharcho**: darek sawal no kharcho `ai_usage` table ma lakhay chhe (sawal pote save thato nathi). Admin page par model, member dith roj na sawal ane mahina ni limit ($) badlay. Limit puri thay to jawab bandh. Claude Console ma auto-reload bandh rakho, to credit thi vadhare kyarey na kapay.
 - Function no code badlay to Supabase → Edge Functions → `ask` → Code ma navo code paste kari Deploy karvo pade (aapo-aap nathi thatu).
 

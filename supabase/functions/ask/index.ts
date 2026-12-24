@@ -4,7 +4,7 @@
 // - The AI key is the secret ANTHROPIC_API_KEY of this function. It never reaches the website.
 // - Data is read with the member's OWN login, and only from the 'data' bucket files named in this file. Strategy calls and
 //   paper calls live in the private 'owner' bucket, which nothing here opens, so the assistant cannot reveal them.
-// - Access, on/off, daily limit and monthly money limit: ai_take() in the database (supabase/setup.sql part 10).
+// - Access, on/off, daily limit and monthly money limit: ai_take() in the database (supabase/setup.sql part 11).
 // Setup: README.md → "AI assistant".
 import Anthropic from "npm:@anthropic-ai/sdk@1.23.0";
 import { betaTool } from "npm:@anthropic-ai/sdk@1.23.0/helpers/beta/json-schema";

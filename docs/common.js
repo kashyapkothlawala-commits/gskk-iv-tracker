@@ -57,6 +57,8 @@ function applyLang(root=document){
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tpl${page==='planner'?' on':''}" href="planner.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 6h16" stroke-dasharray="3 3"/><path d="M4 12h16"/><path d="M4 18h16" stroke-dasharray="3 3"/><path d="M12 12V6M9.5 8.5L12 6l2.5 2.5"/></svg>${L('Trade Planner','ટ્રેડ પ્લાનર')}</a>`);
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl trp${page==='trapcheck'?' on':''}" href="trapcheck.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 9h18" stroke-dasharray="3 3"/><path d="M3 18l6-5 4-8 3 8 5 5"/></svg>${L('Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક')}</a>`);
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl lst${page==='longshort'?' on':''}" href="longshort.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M7 20V5M3 9l4-4 4 4M17 4v15M13 15l4 4 4-4"/></svg>${L('Long-Short Trial','લોંગ-શોર્ટ ટ્રાયલ')}</a>`);
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl dcy${page==='decay'?' on':''}" href="decay.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M7 6c2 8 6 10 13 11"/><path d="M16 14l4 3-4 2"/></svg>${L('Next Month Decay','નેક્સ્ટ મંથ ડીકે')}</a>`);
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl bup${page==='updates'?' on':''}" href="updates.html" style="display:none"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M12 12.5v3M12 17.5v.1"/></svg>${L('Business Update Alert','બિઝનેસ અપડેટ એલર્ટ')}</a>`);
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl scl${page==='calls'?' on':''}" href="calls.html" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>${L('Strategy Calls','સ્ટ્રેટેજી કૉલ')}</a>`);
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tcy${page==='timecycle'?' on':''}" href="timecycle.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4M12 8v4l3 2"/></svg>${L('Time Cycle','ટાઇમ સાયકલ')}</a>`+
     `<a class="nl gan${page==='gann'?' on':''}" href="gann.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M4 20L20 4M4 20L12 4M4 20l16-8"/></svg>${L('W.D. Gann Levels','W.D. ગાન લેવલ')}</a>`);
@@ -84,17 +86,21 @@ function applyLang(root=document){
 applyLang();
 // ---- small logo in the page title (shown on phones, where the sidebar is hidden); after applyLang so English text doesn't wipe it
 document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class="mlogo" src="logo.svg?v=5" alt="GSKK">');
-// ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day
+// ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day;
+// 15:45, when stock options close: the same flash with Har Har Mahadev (the words are part of the picture). Preview: ?bappa or ?bappa=mahadev
 (function(){
   const HOLIDAYS=['2026-12-25']; // NSE trading holidays (YYYY-MM-DD); add next year's list when NSE publishes it
-  const EV=[[9*60+15,L('Market open','માર્કેટ ખુલ્યું')],[15*60+30,L('Market close','માર્કેટ બંધ')]];
+  const EV=[[9*60+15,L('Market open','માર્કેટ ખુલ્યું')],[15*60+30,L('Market close','માર્કેટ બંધ')],[15*60+45,L('Stock options close','સ્ટોક ઑપ્શન બંધ'),1]];
   function ist(){const d=new Date(Date.now()+(330+new Date().getTimezoneOffset())*60000);return{day:d.getDay(),min:d.getHours()*60+d.getMinutes(),ymd:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}
-  function show(lbl){const el=document.createElement('div');el.id='bappa';el.setAttribute('aria-live','polite');
-    el.innerHTML='<img src="ganpati.webp?v=4" alt=""><b>ગણપતિ બાપ્પા મોરયા</b><small>'+lbl+'</small>';
-    document.body.appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)},1000)}
+  function show(lbl,hhm){const el=document.createElement('div');el.id='bappa';el.setAttribute('aria-live','polite');
+    el.innerHTML=(hhm?'<img class="hhm" src="mahadev.webp?v=1" alt="હર હર મહાદેવ">':'<img src="ganpati.webp?v=4" alt=""><b>ગણપતિ બાપ્પા મોરયા</b>')+'<small>'+lbl+'</small>';
+    // wait for the picture (4 seconds at most), so a slow connection does not use up the 1 second
+    Promise.race([el.querySelector('img').decode().catch(()=>{}),new Promise(r=>setTimeout(r,4000))]).then(()=>{
+      document.body.appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)},1000)})}
   function tick(){const t=ist();if(t.day===0||t.day===6||HOLIDAYS.includes(t.ymd))return;
-    for(const [m,lbl] of EV){const k='bappa'+t.ymd+m;if(t.min>=m&&t.min<m+2&&!localStorage[k]){localStorage[k]=1;show(lbl)}}}
-  if(new URLSearchParams(location.search).has('bappa'))setTimeout(()=>show(EV[0][1]),1400);
+    for(const [m,lbl,hhm] of EV){const k='bappa'+t.ymd+m;if(t.min>=m&&t.min<m+2&&!localStorage[k]){localStorage[k]=1;show(lbl,hhm)}}}
+  const pv=new URLSearchParams(location.search).get('bappa');
+  if(pv!==null){const e=EV[pv==='mahadev'?2:0];setTimeout(()=>show(e[1],e[2]),1400)}
   setTimeout(tick,1400);setInterval(tick,15000);
 })();
 // ---- opening splash: logo shows briefly, then the site
@@ -281,7 +287,7 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
 // Private pages: each has its own tick on the Admin page and its own link class here. The storage rule (setup.sql part 11)
 // protects the data; this only shows the links. pageRights gives the keys of the pages this user may open.
-const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his',longshort:'lst',planner:'tpl'};
+const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his',longshort:'lst',decay:'dcy',updates:'bup',planner:'tpl'};
 let RIGHTS=null;
 function pageRights(a){return RIGHTS=RIGHTS||(async()=>{
   if(a.plan==='admin')return [...Object.keys(PAGE_LINK),'history_xl'];

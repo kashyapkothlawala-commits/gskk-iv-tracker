@@ -150,33 +150,93 @@ drop policy if exists "owner: admin reads" on storage.objects;
 create policy "owner: admin reads" on storage.objects
   for select to authenticated using (bucket_id = 'owner' and public.is_admin());
 
--- 9) Strategy calls: only for the admin and for the members the admin allows (Admin page → "Strategy Calls" tick).
---    Needs parts 5 and 8. Run this part once, any time. Taking the tick away stops the member at once.
-alter table public.members add column if not exists can_calls boolean not null default false;
+-- (9 and 10 are now inside part 11)
 
-create or replace function public.can_see_calls() returns boolean
+-- 11) Private pages and Ask AI. One text for both: the Admin page copies it from docs/setup-pages.sql (keep the two the same).
+--     Pages: Strategy Calls, Time Cycle, W.D. Gann Levels, Breakout Trap Check, Today's Plan, the 2008-2026
+--     history, the Long-Short Trial and Next Month Decay. Each has its own tick on the Admin page and its own data; one tick never opens another page.
+--     Needs part 1 only. Safe to run again, any time: ticks already given stay. Taking a tick away stops the member at once.
+--     A new private page: add its column, its name in my_pages() and its file in page_of_file().
+alter table public.members
+  add column if not exists can_calls   boolean not null default false,
+  add column if not exists can_cycle   boolean not null default false,
+  add column if not exists can_gann    boolean not null default false,
+  add column if not exists can_trap    boolean not null default false,
+  add column if not exists can_plan    boolean not null default false,
+  add column if not exists can_history boolean not null default false,
+  add column if not exists can_longshort boolean not null default false,
+  add column if not exists can_decay   boolean not null default false,
+  add column if not exists can_updates boolean not null default false,
+  add column if not exists can_planner boolean not null default false,
+  add column if not exists can_download boolean not null default false;   -- Excel files need this tick too (part 5)
+
+-- who may download Excel / CSV (same as part 5)
+create or replace function public.can_download() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from members
     where lower(email) = my_email()
-      and (plan = 'admin' or (plan in ('free','paid') and can_calls
+      and (plan = 'admin' or (plan in ('free','paid') and can_download
            and (expires_on is null or expires_on >= (now() at time zone 'Asia/Kolkata')::date)))
   )
 $$;
+grant execute on function public.can_download() to authenticated;
 
-drop function if exists public.my_access();
-create function public.my_access() returns table(email text, plan text, expires_on date, ok boolean, can_dl boolean, can_calls boolean)
+-- the private bucket (members have no way into it except the rule at the end)
+insert into storage.buckets (id, name, public) values ('owner', 'owner', false)
+  on conflict (id) do update set public = false;
+drop policy if exists "owner: admin reads" on storage.objects;
+create policy "owner: admin reads" on storage.objects
+  for select to authenticated using (bucket_id = 'owner' and public.is_admin());
+
+-- the pages the logged-in user may open. An expired or blocked member gets none.
+create or replace function public.my_pages() returns text[]
 language sql stable security definer set search_path = public as $$
-  select my_email(), m.plan, m.expires_on, public.has_access(), public.can_download(), public.can_see_calls()
-  from (select 1) x left join members m on lower(m.email) = my_email()
+  select coalesce((
+    select case
+      when plan = 'admin' then array['calls','cycle','gann','trap','plan','history','history_xl','longshort','decay','updates','planner']
+      when plan in ('free','paid') and (expires_on is null or expires_on >= (now() at time zone 'Asia/Kolkata')::date)
+        then array_remove(array[case when can_calls then 'calls' end, case when can_cycle then 'cycle' end,
+          case when can_gann then 'gann' end, case when can_trap then 'trap' end,
+          case when can_plan then 'plan' end, case when can_history then 'history' end,
+          case when can_history and can_download then 'history_xl' end,
+          case when can_longshort then 'longshort' end,
+          case when can_decay then 'decay' end, case when can_updates then 'updates' end, case when can_planner then 'planner' end], null)
+    end
+    from members where lower(email) = my_email() limit 1), array[]::text[])
 $$;
-grant execute on function public.my_access(), public.can_see_calls() to authenticated;
 
--- (the storage rule for the calls is in part 11)
+-- which page a private file belongs to. A file that is not listed here stays admin-only (for example the paper calls).
+create or replace function public.page_of_file(p_name text) returns text
+language sql immutable set search_path = public as $$
+  select case
+    when p_name = 'strategy_calls.json' then 'calls'
+    when p_name in ('time_cycle.json','time_cycle.bin') then 'cycle'
+    when p_name = 'gann.json' then 'gann'
+    when p_name = 'trapcheck.json' then 'trap'
+    when p_name = 'plan.json' then 'plan'
+    when p_name = 'long_short.json' then 'longshort'
+    when p_name = 'next_decay.json' then 'decay'
+    when p_name = 'business_updates.json' then 'updates'
+    when p_name in ('planner.json','orb.json') then 'planner'
+    when p_name like 'history/xl/%' then 'history_xl'       -- Excel files: History and Download ticks
+    when p_name like 'history/%' then 'history'
+  end
+$$;
+revoke execute on function public.my_pages(), public.page_of_file(text) from public, anon;
+grant execute on function public.my_pages(), public.page_of_file(text) to authenticated;
 
--- 10) AI assistant (ask.html): on / off switch, limits and cost record. Needs part 9. Run this part once, any time.
---     It stays OFF until the admin switches it on (Admin page → "AI assistant"). The AI key is NOT stored here: it is
---     a secret of the Edge Function "ask" (supabase/functions/ask/index.ts).
+-- one rule for all of them; it replaces the older rule of each page
+drop policy if exists "owner: allowed members read strategy calls" on storage.objects;
+drop policy if exists "owner: allowed members read time cycle" on storage.objects;
+drop policy if exists "owner: allowed members read todays plan" on storage.objects;
+drop policy if exists "owner: members read their pages" on storage.objects;
+create policy "owner: members read their pages" on storage.objects
+  for select to authenticated using (bucket_id = 'owner' and public.page_of_file(name) = any (public.my_pages()));
+
+-- Ask AI (ask.html): on / off switch, limits and cost record. It stays OFF until the admin switches it on
+-- (Admin page → "AI assistant"). The AI key is NOT stored here: it is a secret of the Edge Function "ask"
+-- (supabase/functions/ask/index.ts).
 create table if not exists public.ai_settings (
   id         int primary key default 1 check (id = 1),
   enabled    boolean not null default false,
@@ -243,71 +303,7 @@ grant execute on function public.ai_on() to authenticated;
 drop function if exists public.my_access();
 create function public.my_access() returns table(email text, plan text, expires_on date, ok boolean, can_dl boolean, can_calls boolean, ai boolean)
 language sql stable security definer set search_path = public as $$
-  select my_email(), m.plan, m.expires_on, public.has_access(), public.can_download(), public.can_see_calls(), public.ai_on()
+  select my_email(), m.plan, m.expires_on, public.has_access(), public.can_download(), 'calls' = any (public.my_pages()), public.ai_on()
   from (select 1) x left join members m on lower(m.email) = my_email()
 $$;
 grant execute on function public.my_access() to authenticated;
-
--- 11) Private pages: Strategy Calls, Time Cycle, W.D. Gann Levels, Breakout Trap Check, Today's Plan, the 2008-2026
---     history, the Long-Short Trial and the Trade Planner. Each has its own tick on the Admin page and its own data; one tick never opens another page.
---     Needs part 1 only. Safe to run again, any time: ticks already given stay. Taking a tick away stops the member at once.
---     A new private page: add its column, its name in my_pages() and its file in page_of_file().
-alter table public.members
-  add column if not exists can_calls   boolean not null default false,
-  add column if not exists can_cycle   boolean not null default false,
-  add column if not exists can_gann    boolean not null default false,
-  add column if not exists can_trap    boolean not null default false,
-  add column if not exists can_plan    boolean not null default false,
-  add column if not exists can_history boolean not null default false,
-  add column if not exists can_longshort boolean not null default false,
-  add column if not exists can_planner boolean not null default false,
-  add column if not exists can_download boolean not null default false;   -- Excel files need this tick too (part 5)
-
--- the private bucket (members have no way into it except the rule at the end)
-insert into storage.buckets (id, name, public) values ('owner', 'owner', false)
-  on conflict (id) do update set public = false;
-drop policy if exists "owner: admin reads" on storage.objects;
-create policy "owner: admin reads" on storage.objects
-  for select to authenticated using (bucket_id = 'owner' and public.is_admin());
-
--- the pages the logged-in user may open. An expired or blocked member gets none.
-create or replace function public.my_pages() returns text[]
-language sql stable security definer set search_path = public as $$
-  select coalesce((
-    select case
-      when plan = 'admin' then array['calls','cycle','gann','trap','plan','history','history_xl','longshort','planner']
-      when plan in ('free','paid') and (expires_on is null or expires_on >= (now() at time zone 'Asia/Kolkata')::date)
-        then array_remove(array[case when can_calls then 'calls' end, case when can_cycle then 'cycle' end,
-          case when can_gann then 'gann' end, case when can_trap then 'trap' end,
-          case when can_plan then 'plan' end, case when can_history then 'history' end,
-          case when can_history and can_download then 'history_xl' end,
-          case when can_longshort then 'longshort' end, case when can_planner then 'planner' end], null)
-    end
-    from members where lower(email) = my_email() limit 1), array[]::text[])
-$$;
-
--- which page a private file belongs to. A file that is not listed here stays admin-only (for example the paper calls).
-create or replace function public.page_of_file(p_name text) returns text
-language sql immutable set search_path = public as $$
-  select case
-    when p_name = 'strategy_calls.json' then 'calls'
-    when p_name in ('time_cycle.json','time_cycle.bin') then 'cycle'
-    when p_name = 'gann.json' then 'gann'
-    when p_name = 'trapcheck.json' then 'trap'
-    when p_name = 'plan.json' then 'plan'
-    when p_name = 'long_short.json' then 'longshort'
-    when p_name in ('planner.json','orb.json') then 'planner'
-    when p_name like 'history/xl/%' then 'history_xl'       -- Excel files: History and Download ticks
-    when p_name like 'history/%' then 'history'
-  end
-$$;
-revoke execute on function public.my_pages(), public.page_of_file(text) from public, anon;
-grant execute on function public.my_pages(), public.page_of_file(text) to authenticated;
-
--- one rule for all of them; it replaces the older rule of each page
-drop policy if exists "owner: allowed members read strategy calls" on storage.objects;
-drop policy if exists "owner: allowed members read time cycle" on storage.objects;
-drop policy if exists "owner: allowed members read todays plan" on storage.objects;
-drop policy if exists "owner: members read their pages" on storage.objects;
-create policy "owner: members read their pages" on storage.objects
-  for select to authenticated using (bucket_id = 'owner' and public.page_of_file(name) = any (public.my_pages()));
