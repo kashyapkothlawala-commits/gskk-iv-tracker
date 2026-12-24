@@ -52,7 +52,7 @@
 let G=null,O=null,Q=null,BAN=[],t1=null,side=1,cur='',sh=localStorage.plSh||'all';
 const inr=(v,d=2)=>(+v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d}),rs=v=>(v<0?'−₹':'₹')+inr(Math.abs(v),0),tick=v=>Math.round(v*20)/20,V=id=>$(id).valueAsNumber;
 const ist=()=>new Date(Date.now()+330*6e4),mins=()=>{const t=ist();return t.getUTCHours()*60+t.getUTCMinutes()},today=()=>ist().toISOString().slice(0,10);
-const open=()=>{const d=ist().getUTCDay();return d>0&&d<6&&mins()>=555&&mins()<930&&!!(Q&&Q.t&&Q.t.slice(0,10)===today())};
+const open=()=>{const d=ist().getUTCDay();return d>0&&d<6&&mins()>=555&&mins()<905&&!!(Q&&Q.t&&Q.t.slice(0,10)===today())};
 const live=s=>{const x=Q&&Q.q&&Q.q[s];return x&&Q.t.slice(0,10)>=G.asof?+x[0]:null};
 const price=s=>live(s)??G.q[s].c;
 const orb=s=>O&&O.day===(Q&&Q.t?Q.t.slice(0,10):today())&&O.r[s]||null;

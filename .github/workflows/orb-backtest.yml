@@ -37,7 +37,7 @@ jobs:
           ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
           ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
           PYTHONUNBUFFERED: '1'
-        run: python tools/backtest_orb.py fetch orb5m 1      # minutes
+        run: python tools/backtest_orb.py fetch orb5m 100      # minutes
       - uses: actions/cache/save@v4
         if: always()
         with:

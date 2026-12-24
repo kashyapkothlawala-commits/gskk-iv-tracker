@@ -25,7 +25,8 @@ SAMPLE = 60                # stocks, picked at random (fixed seed): Angel allows
 CHUNK = 95                 # Angel gives at most 100 days of 5-minute candles per call
 BARS = 75                  # 09:15 ... 15:25
 OR = 3                     # candles in the opening range
-OUT = 72                   # the 15:15 candle: its open closes the trade
+OUT = 72                   # candles until 15:15: the close of the last one ends the trade. Since 3 August 2026 normal trading in
+                           # F&O shares stops there (closing auction), so later candles are not used
 COST = 0.065               # % of the price for a round trip in stock futures: STT, exchange fee, stamp duty, GST, brokerage
 SPLIT = '2024-01-01'       # rules are compared on the years before, and checked on the years after
 
@@ -110,11 +111,11 @@ def load(folder):
             gaps.append((~np.isfinite(x[:, :, 3])).mean(0) * 100)
             if len(gaps) == 1:
                 print(f, len(d), 'days, bars per day', list(zip(d[-12:], np.isfinite(x[-12:, :, 3]).sum(1))))
-        ok = np.isfinite(x[:, :OUT + 1, 3]).all(1)
+        ok = np.isfinite(x[:, :OUT, 3]).all(1)
         d, x = d[ok], x[ok]
         if len(d) < 40:
             continue
-        hi, lo, c = np.nanmax(x[:, :, 1], 1), np.nanmin(x[:, :, 2], 1), x[:, OUT, 3]
+        hi, lo, c = np.nanmax(x[:, :, 1], 1), np.nanmin(x[:, :, 2], 1), x[:, OUT - 1, 3]
         pc = np.r_[np.nan, c[:-1]]
         gap = np.abs(x[:, 0, 0] / pc - 1)
         pc = np.where(gap < 0.2, pc, x[:, 0, 0])             # a split between two days is not a move
@@ -158,7 +159,7 @@ def run(x, day, side, i, px, sl, tg):
     code = np.where((a == 999) & (t == 999), 0, np.where(a <= t, -1, 1))
     op = x[day, np.minimum(a, OUT - 1), 0]
     gapped = (a > i) & ((op - sl) * side < 0)                # opened beyond the stop: filled at the open
-    out = np.where(code == 1, tg, np.where(code == -1, np.where(gapped, op, sl), x[day, OUT, 0]))
+    out = np.where(code == 1, tg, np.where(code == -1, np.where(gapped, op, sl), x[day, OUT - 1, 3]))
     return out, code
 
 
@@ -215,7 +216,7 @@ def vol_path(D):
     v, z = [], []
     for d, x, atr in D.values():
         m = np.isfinite(atr) & (d < SPLIT)
-        r = np.log(x[m, 1:OUT + 1, 0] / x[m, :OUT, 0])       # open to open
+        r = np.log(np.c_[x[m, 1:OUT, 0], x[m, OUT - 1, 3]] / x[m, :OUT, 0])       # open to open
         v.append((r ** 2 * (100 / atr[m, None]) ** 2).mean(0))
         z.append(m.sum())
     v = np.average(v, axis=0, weights=z)
