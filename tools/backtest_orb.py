@@ -21,6 +21,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'collector'))
 FROM, END = dt.date(2021, 1, 1), dt.date(2026, 12, 23)
+SAMPLE = 60                # stocks, picked at random (fixed seed): Angel allows only about 25 of these calls a minute
 CHUNK = 95                 # Angel gives at most 100 days of 5-minute candles per call
 BARS = 75                  # 09:15 ... 15:25
 OR = 3                     # candles in the opening range
@@ -39,7 +40,9 @@ def fetch(folder, minutes):
     api.login()
     spot, fo = load_master()[2], set(bse.fo_names())
     stocks = sorted((n, t) for n, t in spot.items() if t and n in fo and not t.startswith('999'))
-    t0, gap, streak, why, calls = time.time(), 0.5, 0, {}, 0
+    np.random.default_rng(7).shuffle(stocks)
+    stocks = stocks[:SAMPLE]
+    t0, gap, streak, why, calls = time.time(), 2.0, 0, {}, 0
     gone, log = set(), []          # gone = not listed yet at that time, so no older part either
     edges, b = [], END
     while b >= FROM:
@@ -67,7 +70,7 @@ def fetch(folder, minutes):
                     if r.get('status') and (n or empty == 2):
                         streak += 1
                         if streak >= 15:                     # going well: a little faster again
-                            gap, streak = max(0.4, gap * 0.8), 0
+                            gap, streak = max(1.2, gap * 0.85), 0
                         break
                     if r.get('status'):                      # Angel also answers "no data" when it is busy: ask again
                         empty += 1
@@ -75,7 +78,7 @@ def fetch(folder, minutes):
                         continue
                     m = str(r.get('message') or r)[:70]
                     why[m] = why.get(m, 0) + 1
-                    gap, streak = min(4, gap * 1.3), 0
+                    gap, streak = min(4, gap * 1.2), 0
                     time.sleep(2 + 2 * i)
                 else:
                     continue                                 # asked for again in the next run
@@ -98,11 +101,15 @@ def fetch(folder, minutes):
 
 def load(folder):
     """{symbol: (days, candles[day, bar, ohlcv], usual daily range % known before the day)}; full days only"""
-    out = {}
+    out, gaps = {}, []
     parts = sorted(p for p in os.listdir(folder) if os.path.isdir(os.path.join(folder, p)))      # by start date
     for f in sorted({f for p in parts for f in os.listdir(os.path.join(folder, p))}):
         z = [np.load(q) for q in (os.path.join(folder, p, f) for p in parts) if os.path.exists(q)]
         d, x = np.concatenate([v['d'] for v in z]), np.concatenate([v['x'] for v in z]).astype('f8')
+        if len(d):
+            gaps.append((~np.isfinite(x[:, :, 3])).mean(0) * 100)
+            if len(gaps) == 1:
+                print(f, len(d), 'days, bars per day', list(zip(d[-12:], np.isfinite(x[-12:, :, 3]).sum(1))))
         ok = np.isfinite(x[:, :OUT + 1, 3]).all(1)
         d, x = d[ok], x[ok]
         if len(d) < 40:
@@ -115,6 +122,7 @@ def load(folder):
         atr = np.full(len(d), np.nan)
         atr[14:] = np.lib.stride_tricks.sliding_window_view(tr, 14).mean(1)[:-1]
         out[f[:-4]] = d, x, atr
+    print('% of days without the candle:', {'%02d:%02d' % divmod(555 + 5 * i, 60): round(float(v), 1) for i, v in enumerate(np.mean(gaps, 0)) if v > 0.5})
     return out
 
 
