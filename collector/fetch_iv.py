@@ -778,6 +778,11 @@ def main():
     print('IV saved %.0f s after the slot fetch started' % (time.monotonic() - t0))
     if os.environ.get('EARLY_PUSH') and not DRY_RUN:
         early_push()
+    try:   # today's prices of the hedged trades on the Next Month Decay page; takes 25 s at most
+        import decay_live
+        decay_live.collect(api, opt_tok, dry=DRY_RUN)
+    except Exception as ex:  # noqa: BLE001
+        print('decay live failed:', type(ex).__name__)
     # next-expiry IV (the 'nx' column), read after the main IV is already on the website
     # far month: ATM IV (nearest liquid strike when the ATM does not trade), and the most traded strike's
     # straddle (CE + PE) for the far-month JODI

@@ -72,6 +72,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Aavta mahina na option hedge sathe vechva kaya stock sara: expiry na 8 thi 4 trading divas pehla vechvu, expiry na 5 trading divas pachhi bandh karvu.
 - **Niyam** (`collector/build_decay.py`): aavta mahina ni IV chhella 250 divas na 70 % karta unchi, IV no dharelo move 60 divas na move na 1.2x ke vadhu, e mahina ni expiry pehla result nahi (chhella 5 trading divas ma hoy to nishan sathe), ATM call ane put ma 5+ contract. Bhav shant hoy to "Ready", nahitar "Check price". Ban, kharab news, bulk deal live joyay chhe.
 - **Test (NSE na sacha option bhav 2012-26, `tools/backtest_decay.py`)**: badha stock ma vechvathi kharch pachhi nafo nathi. "Ready" ma hedge sathe sarerash max loss na +6.4 % (2012-21) ane +5.6 % (2022-26), 71-73 % trade nafa ma. Expiry pachhi na 3 divas ma vechvathi nuksan.
+- **Aaj na bhav** (`collector/decay_live.py`): dar IV run pachhi charey strike no live bhav (vechvama kharidnar no, kharidvama vechnar no) samay sathe. IV run ne vadhu ma vadhu 25 second lage, Angel na pade to page par juno bhav rahe.
 - Data khangi bucket `owner` ma `next_decay.json`. *F&O history since 2008* run pachhi roj 21:05 ane 8:25 e bane chhe. Turant: *Actions → Build Next Month Decay → Run workflow*. Adhikar: Admin page par "Next Month Decay" tick (navi column mate bhag 11 fari ek vaar Run karvo).
 
 ## IV vs Movement (`ivmove.html`)
