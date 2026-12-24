@@ -106,6 +106,16 @@ def study(rows, left, left_next, target):
     return out
 
 
+def gann_next(rows, day):
+    """does a Gann count fall on `day` (the next trading day), or on a holiday / weekend just before it? The W.D. Gann
+    page moves those dates the same way. Only for the list on the pages: 'on' keeps the exact dates of the backtest"""
+    h, l = (np.array([r[k] or r[4] for r in rows], float) for k in (2, 3))
+    ords = np.array([dt.date.fromisoformat(r[0]).toordinal() for r in rows])
+    big, small = ([ords[i] for i, _ in pivots(h, l, w)] for w in (60, 20))
+    return any(any(d - p in MAIN + COUNTS for p in big) or sum(d - p in COUNTS for p in small) >= 2
+               for d in range(ords[-1] + 1, day.toordinal() + 1))
+
+
 NAMES = {'1': 'd', '3': 'w', 'l': 'e', 'y': 'y'}      # day of the month, within a day of it, days to expiry, date of the year
 
 
@@ -125,4 +135,4 @@ def today(rows, tdays):
     v = lambda k: float(st[k][-1])
     k = max(NAMES, key=lambda k: v('z' + k))
     return {'z': round(v('z' + k), 1), 'cyc': [NAMES[k], round(100 * v('p' + k)), int(v('n' + k)), round(100 * v('basey' if k == 'y' else 'base'))],
-            'gann': bool(st['gann'][-1]), 'on': bool(st['on'][-1]), 'conf': bool(st['conf'][-1]), 'a20': float(st['tr'][-20:].mean())}
+            'gann': gann_next(rows, nxt[-1]), 'on': bool(st['on'][-1]), 'conf': bool(st['conf'][-1]), 'a20': float(st['tr'][-20:].mean())}
