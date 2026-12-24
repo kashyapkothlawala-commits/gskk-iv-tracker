@@ -88,7 +88,12 @@ jobs:
           PYTHONUNBUFFERED: '1'
         run: python collector/fetch_iv.py
       # build_analytics: Scanner (and the strategy builder's scanner data) with the new IV after every slot
-      - run: python collector/build_summary.py && (python collector/build_analytics.py || echo "analytics failed") && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_ivmove.py || echo "IV vs movement failed") && (python collector/build_gex.py || echo "GEX failed") && (python collector/build_sheets.py iv || echo "IV sheet failed")
+      # build_analytics reads the NSE closing file (private 'owner' bucket, history_raw/) to fill Result IV
+      # dashboard days the site did not save; only the picked IV/Jodi numbers go into result_iv.json
+      - env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_summary.py && (python collector/build_analytics.py || echo "analytics failed") && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_ivmove.py || echo "IV vs movement failed") && (python collector/build_gex.py || echo "GEX failed") && (python collector/build_sheets.py iv || echo "IV sheet failed")
         if: ${{ !inputs.dry_run }}
       - name: Today's Plan (private)
         if: ${{ !inputs.dry_run }}

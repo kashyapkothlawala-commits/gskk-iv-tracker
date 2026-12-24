@@ -473,6 +473,7 @@ def load_bhav(years):
                 out[(r['s'], r['d'])] = r
     except Exception as e:  # noqa: BLE001  the dashboard still builds from the site's own IV
         print('NSE closing-file history not read:', type(e).__name__, e)
+    print('NSE closing-file history: %d files, %d lines for years %s' % (len(blobs), len(out), list(years)))
     return out
 
 
