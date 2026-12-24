@@ -25,7 +25,7 @@ CHUNK = 95                 # Angel gives at most 100 days of 5-minute candles pe
 BARS = 75                  # 09:15 ... 15:25
 OR = 3                     # candles in the opening range
 OUT = 72                   # the 15:15 candle: its open closes the trade
-COST = 0.06                # % of the price for a round trip in stock futures: STT, exchange fee, stamp duty, GST, brokerage
+COST = 0.065               # % of the price for a round trip in stock futures: STT, exchange fee, stamp duty, GST, brokerage
 SPLIT = '2024-01-01'       # rules are compared on the years before, and checked on the years after
 
 
