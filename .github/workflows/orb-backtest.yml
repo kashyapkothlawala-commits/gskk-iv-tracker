@@ -28,8 +28,8 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: orb5m
-          key: orb5m-${{ github.run_id }}
-          restore-keys: orb5m-
+          key: orbparts-${{ github.run_id }}
+          restore-keys: orbparts-
       - name: 5-minute candles
         env:
           ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
@@ -37,10 +37,10 @@ jobs:
           ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
           ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
           PYTHONUNBUFFERED: '1'
-        run: python tools/backtest_orb.py fetch orb5m
+        run: python tools/backtest_orb.py fetch orb5m 3      # minutes
       - uses: actions/cache/save@v4
         if: always()
         with:
           path: orb5m
-          key: orb5m-${{ github.run_id }}
+          key: orbparts-${{ github.run_id }}
       - run: python tools/backtest_orb.py test orb5m

@@ -1,7 +1,7 @@
 """Test of the Trade Planner (docs/planner.html): does an opening-range breakout pay, and are the page's odds right?
 
-  python tools/backtest_orb.py fetch <folder>     5-minute candles of every F&O stock from Angel One (secrets in the
-                                                  environment, about 45 minutes; a second run only gets what is missing)
+  python tools/backtest_orb.py fetch <folder> [minutes]   5-minute candles of every F&O stock from Angel One (secrets in
+                                                  the environment; a second run only gets what is missing)
   python tools/backtest_orb.py test <folder>      prints totals only
 
 Runs on GitHub too: Actions -> ORB backtest. The candles stay in the Actions cache, never in the public repo.
@@ -20,7 +20,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'collector'))
-FROM = dt.date(2021, 1, 1)
+FROM, END = dt.date(2021, 1, 1), dt.date(2026, 12, 23)
 CHUNK = 95                 # Angel gives at most 100 days of 5-minute candles per call
 BARS = 75                  # 09:15 ... 15:25
 OR = 3                     # candles in the opening range
@@ -30,52 +30,67 @@ SPLIT = '2024-01-01'       # rules are compared on the years before, and checked
 
 
 # ---------------------------------------------------------------- candles
-def fetch(folder):
+def fetch(folder, minutes):
+    """newest months of every stock first, so a run that ends early still has all stocks. Finished parts are kept.
+    Run it after the market closes: Angel refuses many of these calls while the live programs use the same account."""
     from fetch_iv import Angel, load_master
     import bse
-    os.makedirs(folder, exist_ok=True)
     api = Angel()
     api.login()
     spot, fo = load_master()[2], set(bse.fo_names())
-    todo = sorted((n, t) for n, t in spot.items() if t and n in fo and not t.startswith('999'))
-    end, t0 = dt.date.today() - dt.timedelta(days=1), time.time()
-    for k, (s, token) in enumerate(todo):
-        path = os.path.join(folder, s.replace('&', '_') + '.npz')
-        if os.path.exists(path):
-            continue
-        if time.time() - t0 > 100 * 60:
-            print('time is up at', k, 'of', len(todo))
-            break
-        days, bad, a = {}, 0, FROM
-        while a <= end:
-            b = min(end, a + dt.timedelta(days=CHUNK))
-            api.pace('candle', 0.5)
-            r = api.post('/rest/secure/angelbroking/historical/v1/getCandleData', {
-                'exchange': 'NSE', 'symboltoken': token, 'interval': 'FIVE_MINUTE',
-                'fromdate': a.strftime('%Y-%m-%d 09:15'), 'todate': b.strftime('%Y-%m-%d 15:30')})
-            bad += not r.get('status')
-            for c in r.get('data') or []:
-                i = (int(c[0][11:13]) * 60 + int(c[0][14:16]) - 555) // 5
-                if 0 <= i < BARS:
-                    days.setdefault(c[0][:10], np.full((BARS, 5), np.nan, 'f4'))[i] = c[1:6]
-            a = b + dt.timedelta(days=1)
-        if bad:
-            print(s, 'parts not downloaded:', bad)
-        if days and not bad:
-            d = sorted(days)
-            np.savez_compressed(path, d=np.array(d), x=np.stack([days[i] for i in d]))
-        if k % 20 == 0:
-            print(k, s, len(days), 'days', round(time.time() - t0), 's', flush=True)
+    stocks = sorted((n, t) for n, t in spot.items() if t and n in fo and not t.startswith('999'))
+    t0, gap, streak, why, calls = time.time(), 0.6, 0, {}, 0
+    edges, b = [], END
+    while b >= FROM:
+        edges.append((max(FROM, b - dt.timedelta(days=CHUNK)), b))
+        b -= dt.timedelta(days=CHUNK + 1)
+    try:
+        for a, b in edges:
+            part = os.path.join(folder, a.isoformat())
+            os.makedirs(part, exist_ok=True)
+            for s, token in stocks:
+                path = os.path.join(part, s.replace('&', '_') + '.npz')
+                if os.path.exists(path):
+                    continue
+                for i in range(4):
+                    if time.time() - t0 > minutes * 60:
+                        return
+                    api.pace('candle', gap)
+                    calls += 1
+                    r = api.post('/rest/secure/angelbroking/historical/v1/getCandleData', {
+                        'exchange': 'NSE', 'symboltoken': token, 'interval': 'FIVE_MINUTE',
+                        'fromdate': a.strftime('%Y-%m-%d 09:15'), 'todate': b.strftime('%Y-%m-%d 15:30')}, tries=1)
+                    if r.get('status'):
+                        streak += 1
+                        if streak >= 50:                     # going well: a little faster again
+                            gap, streak = max(0.4, gap * 0.9), 0
+                        break
+                    m = str(r.get('message') or r)[:70]
+                    why[m] = why.get(m, 0) + 1
+                    gap, streak = min(4, gap * 1.3), 0
+                    time.sleep(2 * i)
+                else:
+                    continue                                 # asked for again in the next run
+                days = {}
+                for c in r.get('data') or []:
+                    i = (int(c[0][11:13]) * 60 + int(c[0][14:16]) - 555) // 5
+                    if 0 <= i < BARS:
+                        days.setdefault(c[0][:10], np.full((BARS, 5), np.nan, 'f4'))[i] = c[1:6]
+                d = sorted(days)
+                np.savez_compressed(path, d=np.array(d, dtype='U10'), x=np.stack([days[i] for i in d]) if d else np.empty((0, BARS, 5), 'f4'))
+            print(a, 'to', b, len(os.listdir(part)), 'stocks,', calls, 'calls,', round(time.time() - t0), 's, gap %.2f' % gap, flush=True)
+    finally:
+        n = sum(len(f) for _, _, f in os.walk(folder))
+        print('%d of %d parts, %d calls in %d s, gap %.2f, refused: %s' % (n, len(edges) * len(stocks), calls, time.time() - t0, gap, why))
 
 
 def load(folder):
     """{symbol: (days, candles[day, bar, ohlcv], usual daily range % known before the day)}; full days only"""
     out = {}
-    for f in sorted(os.listdir(folder)):
-        if not f.endswith('.npz'):
-            continue
-        z = np.load(os.path.join(folder, f))
-        d, x = z['d'], z['x'].astype('f8')
+    parts = sorted(p for p in os.listdir(folder) if os.path.isdir(os.path.join(folder, p)))      # by start date
+    for f in sorted({f for p in parts for f in os.listdir(os.path.join(folder, p))}):
+        z = [np.load(q) for q in (os.path.join(folder, p, f) for p in parts) if os.path.exists(q)]
+        d, x = np.concatenate([v['d'] for v in z]), np.concatenate([v['x'] for v in z]).astype('f8')
         ok = np.isfinite(x[:, :OUT + 1, 3]).all(1)
         d, x = d[ok], x[ok]
         if len(d) < 40:
@@ -223,8 +238,10 @@ def calibrate(D, left):
 def main():
     what, folder = sys.argv[1:3]
     if what == 'fetch':
-        return fetch(folder)
+        return fetch(folder, float(sys.argv[3]) if len(sys.argv) > 3 else 100)
     D = load(folder)
+    if not D:
+        raise SystemExit('no candles yet')
     print(len(D), 'stocks,', sum(len(v[0]) for v in D.values()), 'stock days,', min(v[0][0] for v in D.values()), 'to', max(v[0][-1] for v in D.values()))
     breakout(D)
     calibrate(D, vol_path(D))
