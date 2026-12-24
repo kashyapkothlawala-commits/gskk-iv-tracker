@@ -54,23 +54,24 @@ ENTRY_TILL = '15:40'                          # new calls once a day: the 2:30 r
 LAST_RUN = '15:00'                            # the 1-2 day straddles are closed in the 3:25 run
 BAL = 1 / 3                                   # ATM call / put volume: the smaller at least a third of the bigger
 
-# printed by tools/backtest_real_prices.py with NSE's daily option prices: [2022-24, 2025-26], % of the maximum loss
+# printed by tools/backtest_real_prices.py with NSE's daily option prices: [2022-24, 2025-26, 2011-21], % of the maximum loss.
+# The rules were chosen on 2022 and later; 2011-21 is a check on years they had never seen
 BACKTEST = {
-    'FLY': [dict(n=252, win=75.0, avg=5.5, worst=-96), dict(n=76, win=69.7, avg=5.1, worst=-62)],
-    'CON': [dict(n=788, win=74.6, avg=5.3, worst=-105), dict(n=422, win=70.9, avg=3.6, worst=-108)],
-    'BECS': [dict(n=335, win=78.5, avg=8.7, worst=-106), dict(n=221, win=77.8, avg=6.9, worst=-106)],
-    'EXPW': [dict(n=708, win=47.7, avg=37.3, worst=-104), dict(n=698, win=46.4, avg=19.6, worst=-104)],
-    'EXP2': [dict(n=667, win=42.3, avg=12.4, worst=-101), dict(n=346, win=41.0, avg=10.4, worst=-70)],
-    'STR': [dict(n=147, win=34.7, avg=4.0, worst=-83), dict(n=92, win=35.9, avg=11.6, worst=-49)],
-    'CYC': [dict(n=1408, win=26.4, avg=-2.1, worst=-102), dict(n=1158, win=29.8, avg=0.4, worst=-102)],
-    'GAN': [dict(n=508, win=29.7, avg=2.6, worst=-100), dict(n=543, win=36.8, avg=6.6, worst=-104)],
-    'LOW': [dict(n=3388, win=30.3, avg=-0.4, worst=-102), dict(n=2263, win=28.9, avg=-0.2, worst=-102)],
-    'BUPS': [dict(n=467, win=66.0, avg=-2.5, worst=-106), dict(n=161, win=62.7, avg=-2.5, worst=-104)],
-    'PRE': [dict(n=470, win=36.8, avg=-0.4, worst=-76), dict(n=342, win=45.3, avg=2.4, worst=-74)],
-    'BUCS': [dict(n=386, win=49.2, avg=4.8, worst=-104), dict(n=306, win=37.3, avg=-10.4, worst=-103)],
-    'BEPS': [dict(n=240, win=46.7, avg=4.0, worst=-105), dict(n=234, win=40.6, avg=-5.9, worst=-90)],
-    'SYNL': [dict(n=954, win=43.2, avg=-5.7, worst=-104), dict(n=627, win=43.2, avg=-6.5, worst=-104)],
-    'SYNS': [dict(n=700, win=48.4, avg=-1.2, worst=-103), dict(n=607, win=51.2, avg=2.6, worst=-91)],
+    'FLY': [dict(n=254, win=74.8, avg=6.1, worst=-96), dict(n=76, win=69.7, avg=5.1, worst=-62), dict(n=429, win=69.7, avg=5.6, worst=-104)],
+    'CON': [dict(n=788, win=74.7, avg=5.4, worst=-105), dict(n=422, win=70.9, avg=3.6, worst=-108), dict(n=1702, win=69.1, avg=2.9, worst=-110)],
+    'BECS': [dict(n=335, win=78.5, avg=8.8, worst=-106), dict(n=221, win=77.8, avg=6.9, worst=-106), dict(n=728, win=70.7, avg=1.8, worst=-116)],
+    'EXPW': [dict(n=729, win=48.0, avg=33.9, worst=-104), dict(n=698, win=46.4, avg=19.6, worst=-104), dict(n=516, win=43.8, avg=17.2, worst=-103)],
+    'EXP2': [dict(n=581, win=40.1, avg=8.4, worst=-72), dict(n=346, win=41.0, avg=10.4, worst=-70), dict(n=420, win=41.9, avg=5.5, worst=-57)],
+    'STR': [dict(n=144, win=33.3, avg=-3.5, worst=-83), dict(n=92, win=35.9, avg=11.6, worst=-49), dict(n=304, win=38.2, avg=11.3, worst=-74)],
+    'CYC': [dict(n=1403, win=26.7, avg=-2.0, worst=-102), dict(n=1167, win=30.0, avg=0.5, worst=-102), dict(n=2512, win=28.5, avg=-1.6, worst=-103)],
+    'GAN': [dict(n=500, win=29.4, avg=-0.6, worst=-100), dict(n=543, win=36.8, avg=6.6, worst=-104), dict(n=948, win=35.7, avg=2.1, worst=-100)],
+    'LOW': [dict(n=3382, win=30.5, avg=-0.7, worst=-102), dict(n=2263, win=28.9, avg=-0.2, worst=-102), dict(n=11542, win=31.0, avg=-1.3, worst=-102)],
+    'BUPS': [dict(n=467, win=65.7, avg=-2.5, worst=-106), dict(n=161, win=62.7, avg=-2.5, worst=-104), dict(n=937, win=71.7, avg=3.3, worst=-108)],
+    'PRE': [dict(n=470, win=36.8, avg=-0.6, worst=-76), dict(n=342, win=45.3, avg=2.4, worst=-74), dict(n=1488, win=38.3, avg=-0.7, worst=-80)],
+    'BUCS': [dict(n=383, win=48.8, avg=4.3, worst=-104), dict(n=306, win=37.3, avg=-10.4, worst=-103), dict(n=904, win=38.2, avg=-10.5, worst=-114)],
+    'BEPS': [dict(n=239, win=46.9, avg=4.3, worst=-105), dict(n=234, win=40.6, avg=-5.9, worst=-90), dict(n=643, win=46.2, avg=2.4, worst=-106)],
+    'SYNL': [dict(n=954, win=43.3, avg=-5.7, worst=-104), dict(n=627, win=43.2, avg=-6.5, worst=-104), dict(n=2794, win=43.8, avg=-4.4, worst=-107)],
+    'SYNS': [dict(n=700, win=48.1, avg=-1.3, worst=-103), dict(n=607, win=51.2, avg=2.6, worst=-91), dict(n=2187, win=46.2, avg=-1.1, worst=-107)],
 }
 
 

@@ -115,7 +115,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 
 ## Strategy Calls (`calls.html`: admin + jene adhikar aapo e member)
 - `collector/strategy_calls.py` (darek IV run ma, `paper_calls.py` pachhi) script pramane strategy pasand kare chhe: hedged straddle, iron condor, bear call / bull put spread, straddle buy, bull call / bear put spread, synthetic + hedge. **Fakt paper, koi order nahi.** Darek call ma vadhuma vadhu nuksan nakki hoy chhe.
-- **Tested** = 2022-24 ane 2025-26 banne ma nafo, NSE na sacha option bhav par (`python tools/backtest_real_prices.py`, potana computer par). **Trial** = nafo sabit nathi; fakt live record jova mate.
+- **Tested** = 2022-24 ane 2025-26 banne ma nafo, NSE na sacha option bhav par (`python tools/backtest_real_prices.py`, potana computer par). 2011-21 par pan tapasyu (`... <folder> 2011 2021`): nafo hato pan ochho. **Trial** = nafo sabit nathi; fakt live record jova mate.
 - **1-2 divas na straddle buy** (expiry week ma pan): expiry ni aagli sanj jo premium samanya move na 0.75x thi ochhu (Tested, expiry e 3:25 sudhi rakhvu); expiry na 2 divas pehla, tarikh ni cycle ane W.D. Gann + confirmation (Trial). Cycle / Gann ganatri: `collector/cycles.py`. Page par aagla trading divas ni cycle / Gann yaadi pan chhe. Trial call 5 thi 7 chalu rakhay chhe: signal ochha hoy to sauthi sasta straddle (premium 1.00x sudhi, 2 divas) thi yaadi puri thay, page par "signal vagar" lakhelu hoy.
 - **Samay**: navi call divas ma ek vaar, 14:30 na run ma (site par aashare 14:45), jethi 15:00 thi 15:30 ma entry thai shake; e run fail thay to j 15:25 no run banave. 15:40 pachhi navi call nahi. 1-2 divas ni call chhella divase 15:25 na run ma bandh thay. `plan.html` par e j data mathi "shu karvanu" bhag (aaje bandh karvani, chalu rakhvani, navi).
 - News, bulk / block deals `live_news.json` mathi; insider = NSE ni jaher PIT disclosure (`insider.py`). NSE ni aa API April-May 2026 pachhi khali aave chhe, etle nava filing fakt news parthi nishani tarike dekhay chhe.
@@ -138,6 +138,12 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Strategy Calls, Time Cycle, W.D. Gann, Breakout Trap Check, Aajno Plan, F&O History, Long-Short Trial: Admin page par darek no potano tick. Badha tick sharu ma bandh hoy chhe, etle tick na aapo tya sudhi fakt admin joi shake. History ni Excel (`history/xl/`) mate Download tick pan joie. Ek tick thi biju page ke teno data khulto nathi (Supabase na niyam thi lock).
 - **Ek vaar setup**: Admin page par "Copy the text" → Supabase SQL Editor ma paste → Run (`docs/setup-pages.sql`, e j `supabase/setup.sql` no bhag 11). Fari chalavo to pan vandho nathi, aapela tick rahe chhe.
 - Navu private page: `setup.sql` bhag 11 ma column, `my_pages()` ma naam, `page_of_file()` ma file; `docs/common.js` ma `PAGE_LINK`, `docs/admin.html` ma `PAGES`. Bhag 11 ane `setup-pages.sql` sarkha rakhva.
+
+## F&O History 2008 thi (`history.html`: admin + jene adhikar aapo e member)
+- Januari 2008 thi F&O ma aaveli **darek** script (nikli gayeli pan): roj ni IV, movement % ane jodi, varsh pramane sarerash, F&O ma kyarthi kya sudhi, juna naam. Script par click = chart ane roj nu table. Download tick hoy to Excel (IV, Movement, Jodi) pan.
+- Source: NSE ni roj ni F&O ane share files (`collector/history_days.py`, `collector/build_history.py`). IV = bandh bhav na ATM call + put ane e j mahina na future parthi; live IV thi thodo farak hoy. Expiry pehla na 5 trading divas ma aavta mahina ni. ≈ = fakt call ke put ma sodo thayo, bijo future parthi ganyo. Khali = najik na option ma sodo j nathi (2008-2012 ma vadhare).
+- Workflow *F&O history since 2008*: roj 21:05 ane bija divase 8:25. Pehla run ma badhu download thay (lagbhag 40 minute). Hathe: *Actions → F&O history since 2008 → Run workflow*.
+- Data khangi bucket `owner` ma: `history/` (page), `history_raw/` (fakt admin). Split, bonus ane demerger na divas no khoto move kadhyo chhe (`data/price_breaks.csv` + `OLD_BREAKS`).
 
 ## AI assistant (`ask.html`, "Ask AI")
 - Member Gujarati, Hindi ke English ma sawal puchhe; Claude AI website na saved data mathi shodhi ne jawab aape. Data na hoy to "nathi" kahe. Kharid-vechan ni salah aapto nathi.
