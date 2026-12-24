@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long-Short Trial · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  h2.sec{font-size:16px;margin:0;padding:12px 14px 0}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px 14px}
+  .kpis div{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;color:var(--mute)}.kpis b{display:block;font-size:20px;color:var(--ink)}
+  .kpis b .up,.up{color:var(--up)}.kpis b .down,.down{color:var(--down)}
+  .edu{padding:10px 14px;border:1.5px solid var(--warn);border-left:6px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 10%,var(--card));font-size:13px}.edu b{color:var(--warn)}
+  .sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:12px;padding:12px 14px}.sides h3{margin:0 0 6px;font-size:14px}.sides>div{min-width:0}
+  #body{display:grid;gap:16px;min-width:0}  .sides th,.sides td{padding-left:7px;padding-right:7px}#ch svg{display:block;width:100%;height:auto}#ch{padding:8px 14px 12px}
+  ul.how{margin:0;padding:8px 14px 14px 32px;display:grid;gap:6px;font-size:13px}
+</style></head>
+<body>
+<header><div><h1 data-en="Long-Short Trial">લોંગ-શોર્ટ ટ્રાયલ</h1><div class="sub" id="upd"></div></div><div class="tools"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main><div id="body"></div></main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// Made by collector/long_short.py (long_short.json in the private 'owner' bucket; its own right on the Admin page).
+// show[] = lists: sig last day known, a entry day, b exit day, wl / ws rupees of the two sides, rs / pc result,
+//   n[] = {s, d: 1 long / -1 short, e expiry, lot, c close when chosen, p0 entry, p1 now or exit, rs rupees for 1 lot, pc %, x: 1 = price stopped}
+// day[] = [day, total rupees of 1 lot each, total % of the 100 + 100 book]
+let D=null;const MON='JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
+const inr=v=>(+v).toLocaleString('en-IN',{maximumFractionDigits:2}),rs=v=>v==null?'–':`<span class="${v>0?'up':v<0?'down':''}">${v<0?'−':v>0?'+':''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</span>`;
+const pc=v=>v==null?'–':`<span class="${v>0?'up':v<0?'down':''}">${v>0?'+':v<0?'−':''}${Math.abs(v).toFixed(2)}%</span>`;
+const dip=k=>{let top=0,w=0;for(const d of D.day){top=Math.max(top,d[k]);w=Math.min(w,d[k]-top)}return w};
+function chart(){const d=D.day;if(d.length<2)return '';const W=900,H=220,l=48,r=12,t=12,b=26,v=[0,...d.map(x=>x[2])],lo=Math.min(...v),hi=Math.max(...v),s=(hi-lo)||1,X=i=>l+(W-l-r)*i/(v.length-1),Y=y=>t+(H-t-b)*(hi-y)/s;
+  const lab=[...new Set([lo,0,hi])].filter((y,i,a)=>y===0||Math.abs(Y(y)-Y(0))>14);
+  return `<div id="ch"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L('Total result by day','રોજનું કુલ પરિણામ')}">${lab.map(y=>`<line x1="${l}" x2="${W-r}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"${y?' stroke-dasharray="3 4"':''}/><text x="${l-6}" y="${Y(y)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${y.toFixed(1)}%</text>`).join('')}
+    <polyline points="${v.map((y,i)=>X(i).toFixed(1)+','+Y(y).toFixed(1)).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>
+    ${d.map((x,i)=>`<circle cx="${X(i+1)}" cy="${Y(x[2])}" r="7" fill="transparent"><title>${dmy(x[0])}: ${x[2]}%</title></circle>`).join('')}
+    <text x="${l}" y="${H-6}" font-size="12" fill="var(--mute)">${dmy(d[0][0])}</text><text x="${W-r}" y="${H-6}" text-anchor="end" font-size="12" fill="var(--mute)">${dmy(d.at(-1)[0])}</text></svg></div>`}
+function side(q,n){const w=q.n.filter(r=>r.d===n),row=r=>`<tr><td class="l"><b>${escH(r.s)}</b>${r.x?' <span title="'+L('No price any more, or a demerger: kept at the last price','હવે ભાવ મળતો નથી, કે ડિમર્જર: છેલ્લા ભાવે ગણ્યું')+'">⚠</span>':''} <small class="mute" title="${dmy(r.e)}">${MON[+r.e.slice(5,7)-1]}</small></td><td>${r.lot}</td><td>${r.p0==null?inr(r.c)+' *':inr(r.p0)}</td><td>${r.p1==null?'–':inr(r.p1)}</td><td>${pc(r.pc)}</td><td>${rs(r.rs)}</td></tr>`;
+  return `<div><h3>${n>0?'🟢 '+L('Long (10 strongest)','લોંગ (10 સૌથી મજબૂત)'):'🔴 '+L('Short (10 weakest)','શોર્ટ (10 સૌથી નબળા)')}</h3><div class="wrap"><table><thead><tr><th class="l">${L('Script','સ્ક્રિપ્ટ')}</th><th>${L('Lot','લોટ')}</th><th>${L('Entry','એન્ટ્રી')}</th><th>${q.b?L('Exit','એક્ઝિટ'):L('Now','હાલ')}</th><th>%</th><th>${L('1 lot','1 લોટ')}</th></tr></thead><tbody>${w.map(row).join('')}</tbody></table></div></div>`}
+const amount=q=>[1,-1].map(n=>q.n.filter(r=>r.d===n).reduce((a,r)=>a+(r.p0||r.c)*r.lot,0));
+const lakh=v=>'₹'+(v/1e5).toFixed(0)+L(' lakh',' લાખ');
+function listing(q,open){const m=amount(q);return `<div class="note" style="padding-bottom:0">${q.a?L(`Entry at the opening price of ${dmy(q.a)}.`,`એન્ટ્રી ${dmy(q.a)} ના ઓપન ભાવે.`)+(q.b?' '+L(`Exit at the opening price of ${dmy(q.b)}.`,`એક્ઝિટ ${dmy(q.b)} ના ઓપન ભાવે.`):''):L(`Made from the close of ${dmy(q.sig)}. Entry will be counted at the opening price of ${dmy(D.next)}. * = last closing price of the future.`,`${dmy(q.sig)} ના બંધ ભાવ પરથી. એન્ટ્રી ${dmy(D.next)} ના ઓપન ભાવે ગણાશે. * = ફ્યુચરનો છેલ્લો બંધ ભાવ.`)}
+    ${L(`Chosen from ${q.of} stocks. 1 lot each = ${lakh(m[0])} long and ${lakh(m[1])} short.`,`${q.of} શેરમાંથી પસંદ. દરેકનો 1 લોટ = ${lakh(m[0])} લોંગ અને ${lakh(m[1])} શોર્ટ.`)}</div><div class="sides">${side(q,1)}${side(q,-1)}</div>`}
+function draw(){const s=D.show,d=D.day,z=d.at(-1),open=s.filter(q=>!q.b),done=s.filter(q=>q.b),S=D.stats,k=(v,l)=>`<div><b>${v}</b>${l}</div>`,rows=done.flatMap(q=>q.n).filter(r=>r.pc!=null),over=s.length>=D.max&&!open.length;
+  $('upd').textContent=L('Prices of ','ભાવ: ')+dmy(D.asof)+L(' · checked ',' · ચેક કર્યું ')+dmy(D.updated)+D.updated.slice(10);
+  $('body').innerHTML=`<div class="edu" role="note"><b>${L('📝 Paper only.','📝 ફક્ત પેપર.')}</b> ${L('No order is placed. The past-data profit was weak in the recent years, so this checks the model on days it has never seen, before any real money.','કોઈ ઓર્ડર મુકાતો નથી. જૂના ડેટામાં છેલ્લા વર્ષોનો નફો નબળો હતો, એટલે સાચા પૈસા પહેલા આ મોડલને એણે ક્યારેય ન જોયેલા દિવસો પર ચેક કરીએ છીએ.')}</div>
+    <section class="card"><h2 class="sec">${over?L('Trial finished','ટ્રાયલ પૂરી થઈ'):L('Result so far','અત્યાર સુધીનું પરિણામ')}</h2><div class="kpis">
+      ${k(z?rs(z[1]):'–',L('1 lot of each, after costs','દરેકનો 1 લોટ, ખર્ચ પછી'))}${k(z?pc(z[2]):'–',L('on ₹100 long + ₹100 short, after costs','₹100 લોંગ + ₹100 શોર્ટ પર, ખર્ચ પછી'))}
+      ${k(z?rs(dip(1)):'–',L('biggest fall from the top (1 lot each)','ટોચથી સૌથી મોટો ઘટાડો (1 લોટ)'))}${k(rows.length?Math.round(100*rows.filter(r=>r.pc>0).length/rows.length)+'%':'–',L('of closed positions in profit','પૂરી થયેલી પોઝિશન નફામાં')+(rows.length?` (${rows.length})`:''))}
+      ${k(`${s.length} / ${D.max}`,L('lists made','યાદી બની'))}${k(d.length,L('trading days counted','ટ્રેડિંગ દિવસ ગણાયા'))}</div>${chart()}</section>
+    ${open.slice().reverse().map(q=>`<section class="card"><h2 class="sec">${q.a?L('Open now','અત્યારે ચાલુ'):L('Next list','હવે પછીની યાદી')}</h2>${listing(q)}</section>`).join('')}
+    ${s.length?'':`<section class="card"><div class="note">${L('The first list comes in the evening, after NSE has published the day\'s files.','પહેલી યાદી સાંજે આવશે, NSE દિવસની ફાઇલ મૂકે પછી.')}</div></section>`}
+    ${done.length?`<section class="card"><h2 class="sec">${L('Closed lists','પૂરી થયેલી યાદી')}</h2><div class="wrap"><table><thead><tr><th class="l">${L('From','થી')}</th><th>${L('To','સુધી')}</th><th>₹100 + ₹100</th><th>${L('1 lot each','દરેકનો 1 લોટ')}</th></tr></thead><tbody>${done.slice().reverse().map(q=>`<tr><td class="l">${dmy(q.a)}</td><td>${dmy(q.b)}</td><td>${pc(q.pc)}</td><td>${rs(q.rs)}</td></tr>`).join('')}</tbody></table></div>
+      ${done.slice().reverse().map(q=>`<details><summary style="cursor:pointer;padding:8px 14px;font-weight:700">${dmy(q.a)} → ${dmy(q.b)}</summary>${listing(q)}</details>`).join('')}</section>`:''}
+    <section class="card"><h2 class="sec">${L('What did past data show?','જૂના ડેટામાં શું થયું હતું?')}</h2><div class="wrap" style="margin-top:10px"><table><thead><tr>${S.y.map(y=>`<th>${y[0]}</th>`).join('')}</tr></thead><tbody><tr>${S.y.map(y=>`<td><b>${y[1]>0?'+':''}${y[1]}%</b></td>`).join('')}</tr></tbody></table></div>
+      <div class="note">${L(`% a year on ₹100 long + ₹100 short, after costs, on years the model had not seen. The profit has shrunk a lot. In the F&O ban, orders were not blocked in this test.<br><b>What to expect from 3 months:</b> since 2020, 65 trading days ended between ${S.lo}% and +${S.hi}% in 8 of 10 cases, middle +${S.mid}%, and above zero in ${S.up}%. So a small loss does not prove the model wrong, and a small profit does not prove it right. A result below ${S.lo}% is a reason to stop.`,
+        `₹100 લોંગ + ₹100 શોર્ટ પર વર્ષે %, ખર્ચ પછી, મોડલે ન જોયેલા વર્ષો પર. નફો ઘણો ઘટી ગયો છે. આ ટેસ્ટમાં F&O બેન વાળા શેર કાઢ્યા ન હતા.<br><b>3 મહિનામાં શું અપેક્ષા રાખવી:</b> 2020 પછી 65 ટ્રેડિંગ દિવસનું પરિણામ 10 માંથી 8 વાર ${S.lo}% અને +${S.hi}% ની વચ્ચે હતું, વચ્ચેનું +${S.mid}%, અને ${S.up}% વાર શૂન્યથી ઉપર. એટલે નાનું નુકસાન મોડલને ખોટું સાબિત કરતું નથી, અને નાનો નફો સાચું સાબિત કરતો નથી. પરિણામ ${S.lo}% થી નીચે જાય તો બંધ કરવાનું કારણ છે.`)}</div></section>
+    <section class="card"><h2 class="sec">${L('Rules, fixed for the whole trial','નિયમ, આખી ટ્રાયલ માટે નક્કી')}</h2><ul class="how">
+      <li>${L('41 weak signals (price, volume, open interest, options) are joined by one model. It ranks every F&O stock for the next 5 trading days.','41 નબળા સંકેત (ભાવ, વોલ્યુમ, ઓપન ઇન્ટરેસ્ટ, ઓપ્શન) એક મોડલમાં ભેગા થાય છે. તે દરેક F&O શેરને આગલા 5 ટ્રેડિંગ દિવસ માટે ક્રમ આપે છે.')}</li>
+      <li>${L('Every 5 trading days: 10 strongest long, 10 weakest short, in stock futures. Stocks in the F&O ban or with little trading are left out.','દર 5 ટ્રેડિંગ દિવસે: 10 સૌથી મજબૂત લોંગ, 10 સૌથી નબળા શોર્ટ, સ્ટોક ફ્યુચરમાં. F&O બેન વાળા કે ઓછા ટ્રેડિંગ વાળા શેર નહીં.')}</li>
+      <li>${L('The list is made before the market opens, and entry and exit are the real opening prices. So a list can never be chosen after seeing the price.','યાદી બજાર ખુલે એ પહેલા બને છે, અને એન્ટ્રી-એક્ઝિટ સાચા ઓપન ભાવે ગણાય છે. એટલે ભાવ જોઈને યાદી ક્યારેય ન બની શકે.')}</li>
+      <li>${L(`Costs: ${(D.cost*100).toFixed(3)}% each time for buying and for selling (taxes, charges and 0.03% slippage). A stock that stays in the next list is held on.`,`ખર્ચ: ખરીદી અને વેચાણ દરેક વખતે ${(D.cost*100).toFixed(3)}% (ટેક્સ, ચાર્જ અને 0.03% સ્લિપેજ). જે શેર આગલી યાદીમાં પણ રહે તે ચાલુ રખાય છે.`)}</li>
+      <li>${L('₹100 + ₹100 makes the market risk of both sides equal, like the past-data test. 1 lot each cannot do that exactly, so the two results differ.','₹100 + ₹100 માં બંને બાજુનું માર્કેટ જોખમ સરખું કરાય છે, જૂના ડેટાના ટેસ્ટની જેમ. 1-1 લોટમાં તે બરાબર ન થઈ શકે, એટલે બંને પરિણામ અલગ આવે.')}</li></ul></section>`}
+$('dl').onclick=()=>{if(D)saveCSV('long_short_trial.csv',[[L('Entry day','એન્ટ્રી દિવસ'),L('Exit day','એક્ઝિટ દિવસ'),L('Side','બાજુ'),L('Script','સ્ક્રિપ્ટ'),L('Future','ફ્યુચર'),L('Lot','લોટ'),L('Entry','એન્ટ્રી'),L('Now / exit','હાલ / એક્ઝિટ'),'%','₹']].concat(D.show.flatMap(q=>q.n.map(r=>[dmy(q.a),dmy(q.b),r.d>0?'LONG':'SHORT',r.s,dmy(r.e),r.lot,r.p0??'',r.p1??'',r.pc??'',r.rs??'']))))};
+(async()=>{await ready;const say=t=>{$('body').innerHTML=`<section class="card"><div class="note" style="font-size:14px">${t}</div></section>`};
+  try{if(!SB){const r=await fetch('data/long_short.json');if(!r.ok)throw 0;D=await r.json()}
+    else{const {data,error}=await SB.storage.from('owner').download('long_short.json',{cacheNonce:Date.now()});if(error)throw error;D=JSON.parse(await data.text())}}
+  catch(e){const ok=!SB||(await pageRights(ACCESS)).includes('longshort');
+    say(ok?L('No data yet. Run "Long-Short Trial" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Long-Short Trial" રન કરો.'):L('You do not have the right to see Long-Short Trial. Please ask the admin.','તમને લોંગ-શોર્ટ ટ્રાયલ જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'));return}
+  draw()})();
+</script></body></html>

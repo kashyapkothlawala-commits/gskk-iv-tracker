@@ -211,6 +211,15 @@ const GUIDE=[
   ['Option sellers: compare your strikes with the range limits.','ઓપ્શન વેચનાર: તમારી સ્ટ્રાઇક રેન્જની હદ સાથે સરખાવો.']],
  ['It does not tell direction. Trading against the breakout did not make money after costs in our test, so this is a warning, not a buy or sell signal.','આ દિશા કહેતું નથી. બ્રેકઆઉટની સામે ટ્રેડ કરવાથી અમારા ટેસ્ટમાં ખર્ચ પછી નફો ન થયો, એટલે આ ચેતવણી છે, ખરીદ-વેચાણનો સિગ્નલ નથી.']],
 
+['longshort','longshort.html',['Long-Short Trial','લોંગ-શોર્ટ ટ્રાયલ'],
+ ['A 3-month paper test: 10 stocks long, 10 short, chosen by a model every 5 trading days. Only the admin and allowed members can see it.','3 મહિનાનો પેપર ટેસ્ટ: દર 5 ટ્રેડિંગ દિવસે મોડલ 10 શેર લોંગ અને 10 શોર્ટ પસંદ કરે છે. ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
+ [['<b>Open now</b>: the stock futures of the present list, with entry price, price now and result.','<b>અત્યારે ચાલુ</b>: હાલની યાદીના સ્ટોક ફ્યુચર, એન્ટ્રી ભાવ, હાલનો ભાવ અને પરિણામ.'],
+  ['<b>1 lot of each</b>: the result in rupees for 1 lot of all 20 futures. <b>₹100 + ₹100</b>: the result in % when both sides carry the same market risk.','<b>દરેકનો 1 લોટ</b>: 20 ફ્યુચરના 1-1 લોટનું રૂપિયામાં પરિણામ. <b>₹100 + ₹100</b>: બંને બાજુ સરખું માર્કેટ જોખમ હોય ત્યારે % માં પરિણામ.']],
+ [['Long earns when the stock rises, short when it falls. Together the aim is that the strong stocks do better than the weak ones, whichever way the market goes.','લોંગમાં શેર વધે તો કમાણી, શોર્ટમાં ઘટે તો. સાથે મળીને હેતુ એ છે કે માર્કેટ ગમે તે બાજુ જાય, મજબૂત શેર નબળા કરતાં સારું કરે.'],
+  ['Results are after costs and use the real opening prices of NSE. The page is updated every evening.','પરિણામ ખર્ચ પછીનું છે અને NSE ના સાચા ઓપન ભાવ વાપરે છે. પેજ રોજ સાંજે અપડેટ થાય છે.']],
+ [['Only watch. Compare the result with the "What to expect" part of the page before thinking of real money.','ફક્ત જુઓ. સાચા પૈસાનો વિચાર કરતા પહેલા પરિણામને પેજના "શું અપેક્ષા રાખવી" ભાગ સાથે સરખાવો.']],
+ ['No order is placed. Three months can show that the model fails, but cannot prove that it works.','કોઈ ઓર્ડર મુકાતો નથી. ત્રણ મહિના મોડલ નિષ્ફળ છે એ બતાવી શકે, પણ એ ચાલે જ છે એવું સાબિત ન કરી શકે.']],
+
 ['history','history.html',['F&O History since 2008','F&O હિસ્ટ્રી 2008 થી'],
  ['IV, movement and jodi of every stock that was ever in F&O since 2008, also those that left. Only the admin and allowed members can see it.','2008 થી F&O માં આવેલી દરેક સ્ક્રિપ્ટની IV, મૂવમેન્ટ અને જોડી, નીકળી ગયેલી સ્ક્રિપ્ટ પણ. ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
  [['One row per script: when it came into F&O, when it left, its old names, and its average of every year.','દરેક સ્ક્રિપ્ટની એક લાઇન: F&O માં ક્યારે આવી, ક્યારે નીકળી, જૂના નામ, અને દરેક વર્ષની સરેરાશ.'],
