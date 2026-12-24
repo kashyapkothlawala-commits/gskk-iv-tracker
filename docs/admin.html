@@ -2,7 +2,11 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
-<style>.f{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.f input{width:auto}</style></head>
+<style>.f{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.f input{width:auto}
+#bkL{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 12px;max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:7px;padding:8px}
+#bkL label{display:flex;gap:6px;align-items:center;min-width:0;padding:3px 0;cursor:pointer}#bkL label>span:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bkE{font:inherit;width:100%;min-height:58px;box-sizing:border-box;padding:6px 11px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+#bkP label{border:1px solid var(--line);border-radius:7px;padding:5px 10px;display:flex;gap:6px;align-items:center;cursor:pointer}</style></head>
 <body>
 <header><div><h1 data-en="Admin: Members">એડમિન: મેમ્બર્સ</h1><div class="sub" id="upd"></div></div>
 <nav><a href="index.html" data-p="index">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
@@ -29,6 +33,19 @@
   <div class="note" id="pgSql" style="display:none;padding:8px 0 0"><b data-en="One-time setup for the private pages:">પ્રાઇવેટ પેજ માટે એક વારનું સેટઅપ:</b>
     <button id="pgCopy" data-en="1. Copy the text">1. લખાણ કૉપી કરો</button> <a id="pgOpen" target="_blank" rel="noopener" data-en="2. Open Supabase SQL Editor, paste, press Run">2. Supabase SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a> · <span data-en="3. Refresh this page">3. આ પેજ રિફ્રેશ કરો</span></div>
   <div class="note" style="padding:8px 0 0" data-en="The member creates a &quot;New account&quot; on the website with this same email. Access starts as soon as you add the email here, and stops automatically at expiry.">મેમ્બર પોતે વેબસાઇટ પર આ જ ઈમેલથી "નવું એકાઉન્ટ" બનાવે. તમે અહીં ઈમેલ ઉમેરો એટલે તરત ઍક્સેસ મળશે. એક્સપાયરી પૂરી થાય એટલે ઍક્સેસ આપોઆપ બંધ.</div>
+</section>
+<section class="card box" id="bkBox">
+  <b data-en="Give access to many members together">ઘણા મેમ્બરને એક સાથે ઍક્સેસ આપો</b>
+  <div class="f" style="margin:10px 0 6px"><b class="sub" data-en="1. Tick the members">1. મેમ્બર ટિક કરો</b><input id="bkQ" placeholder="ઈમેલ કે નામ શોધો…" data-en-ph="Search email or name…"><button id="bkAll" data-en="Tick all shown">દેખાય છે તે બધા ટિક</button><button id="bkNo" data-en="Clear">ટિક કાઢો</button></div>
+  <div id="bkL"></div>
+  <div class="sub" style="margin:8px 0 4px" data-en="Or paste emails here (comma, space or new line between them)">અથવા ઈમેલ અહીં પેસ્ટ કરો (વચ્ચે કોમા, સ્પેસ કે નવી લાઇન)</div>
+  <textarea id="bkE" spellcheck="false" placeholder="a@gmail.com, b@gmail.com"></textarea>
+  <div class="f" style="margin-top:10px"><b class="sub" data-en="2. Tick the tools">2. ટૂલ ટિક કરો</b><span id="bkP" class="f"></span></div>
+  <div class="f" id="bkN" style="margin-top:10px;display:none"><b class="sub" id="bkNt"></b><select id="bkPl"><option value="free">Free</option><option value="paid">Paid</option></select>
+    <label class="sub"><span data-en="Expiry (empty = never ends)">એક્સપાયરી (ખાલી = ક્યારેય પૂરું નહીં)</span> <input id="bkX" type="date"></label></div>
+  <div class="f" style="margin-top:10px"><button id="bkG" class="on" data-en="Give access">ઍક્સેસ આપો</button><button id="bkR" data-en="Remove access">ઍક્સેસ કાઢો</button><span id="bkC" class="sub"></span></div>
+  <div id="bkM" style="margin-top:8px" role="status"></div>
+  <div class="note" style="padding:8px 0 0" data-en="Only the tools you tick here change. The member's other tools, plan and expiry stay as they are.">અહીં ટિક કરેલા ટૂલ જ બદલાય છે. મેમ્બરના બીજા ટૂલ, પ્લાન અને એક્સપાયરી જેમ છે તેમ રહે છે.</div>
 </section>
 <section class="card box" id="aiBox">
   <b data-en="AI assistant (Ask AI)">AI આસિસ્ટન્ટ (AI ને પૂછો)</b> <span class="sub" id="aiT"></span>
@@ -63,7 +80,7 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
-let rows=[];
+let rows=[],sups=[];
 // private pages: members column, name. One tick opens one page only (supabase/setup.sql part 11)
 const PAGES=[['can_calls',L('Strategy Calls','સ્ટ્રેટેજી કૉલ')],['can_cycle',L('Time Cycle','ટાઇમ સાયકલ')],['can_gann',L('W.D. Gann Levels','W.D. ગાન લેવલ')],
   ['can_trap',L('Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક')],['can_plan',L('Today\'s Plan','આજનો પ્લાન')],
@@ -73,6 +90,58 @@ const noCol=()=>rows.length?PAGES.filter(([c])=>!(c in rows[0])):[];      // col
 $('pgOpen').href='https://supabase.com/dashboard/project/'+((CFG.SUPABASE_URL||'').match(/\/\/([^.]+)/)||[])[1]+'/sql/new';
 $('pgCopy').onclick=async()=>{try{const r=await fetch('setup-pages.sql?v='+Date.now());if(!r.ok)throw 0;await navigator.clipboard.writeText(await r.text());$('pgCopy').textContent='✓ '+L('Copied','કૉપી થયું')}
   catch(e){$('pgCopy').textContent=L('Not copied, try again','કૉપી ન થયું, ફરી પ્રયત્ન કરો')}};
+// many members at once: ticked + pasted emails, ticked tools. Uses PAGES, so a new private page shows up here by itself
+const BK=[...PAGES,['can_download',L('Can download','ડાઉનલોડ છૂટ')]],bkSel=new Set();
+$('bkP').innerHTML=BK.map(([c,n])=>`<label><input type="checkbox" value="${c}"><span>${n}</span></label>`).join('');
+const bkTools=()=>[...document.querySelectorAll('#bkP input:checked')].map(i=>i.value);
+const bkPeople=()=>[...rows.filter(r=>r.plan!=='admin').map(r=>({email:r.email,name:r.note||'',st:r.st})),...sups.map(r=>({email:r.email,name:r.name||'',st:'N'}))];
+function bkRead(){const emails=new Set(bkSel),bad=[];
+  $('bkE').value.split(/[\s,;<>"'()]+/).filter(Boolean).forEach(w=>{const e=w.toLowerCase().replace(/^mailto:/,'').replace(/\.+$/,'');
+    if(/^[^@]+@[^@.]+(\.[^@.]+)+$/.test(e))emails.add(e);else if(/[@.]/.test(w))bad.push(w)});   // plain words are names, skip them
+  const by=new Map(rows.map(r=>[r.email.toLowerCase(),r])),o={bad,mem:[],fresh:[],admin:[]};
+  emails.forEach(e=>{const r=by.get(e.toLowerCase());if(!r)o.fresh.push(e);else(r.plan==='admin'?o.admin:o.mem).push(r)});
+  return o}
+function bkList(){const q=$('bkQ').value.toLowerCase(),tag={E:L('expired','પૂરું'),B:L('blocked','બ્લોક'),N:L('new sign-up','નવું સાઇન-અપ')};
+  $('bkL').innerHTML=bkPeople().filter(p=>(p.email+' '+p.name).toLowerCase().includes(q)).map(p=>`<label title="${gEsc(p.name)}"><input type="checkbox" value="${gEsc(p.email)}"${bkSel.has(p.email)?' checked':''}><span>${gEsc(p.email)}</span>${tag[p.st]?`<span class="${p.st==='N'?'sub':'down'}" style="font-size:12px;white-space:nowrap">${tag[p.st]}</span>`:''}</label>`).join('')
+    ||'<span class="sub">'+L('No member found','કોઈ મેમ્બર મળ્યો નહીં')+'</span>';
+  bkCount()}
+function bkCount(){const o=bkRead(),n=o.mem.length+o.fresh.length,t=bkTools().length;
+  $('bkC').innerHTML=L(`${n} members · ${t} tools`,`${n} મેમ્બર · ${t} ટૂલ`)+(o.bad.length?' · <span class="down">'+L('Wrong email: ','ખોટો ઈમેલ: ')+gEsc(o.bad.join(', '))+'</span>':'');
+  $('bkN').style.display=o.fresh.length?'':'none';
+  $('bkNt').textContent=L(`${o.fresh.length} not in your members list yet. "Give access" adds them to the website with:`,`${o.fresh.length} હજુ મેમ્બર લિસ્ટમાં નથી. "ઍક્સેસ આપો" દબાવશો એટલે વેબસાઇટમાં આ પ્રમાણે ઉમેરાશે:`);
+  delete $('bkR').dataset.sure;$('bkR').textContent=L('Remove access','ઍક્સેસ કાઢો')}
+$('bkQ').oninput=bkList;$('bkE').oninput=bkCount;$('bkP').onchange=bkCount;
+$('bkL').onchange=e=>{bkSel[e.target.checked?'add':'delete'](e.target.value);bkCount()};
+$('bkAll').onclick=()=>{document.querySelectorAll('#bkL input').forEach(i=>bkSel.add(i.value));bkList()};
+$('bkNo').onclick=()=>{bkSel.clear();bkList()};
+async function bkRun(on){const o=bkRead(),cols=bkTools(),say=(h,c)=>{$('bkM').innerHTML=`<span class="${c||'down'}">${h}</span>`};
+  if(!rows.length)return;
+  if(o.bad.length)return say(L('Nothing changed. Correct this email first: ','કંઈ બદલાયું નથી. પહેલા આ ઈમેલ સુધારો: ')+gEsc(o.bad.join(', ')));
+  if(!(o.mem.length||(on&&o.fresh.length)))return say(o.admin.length?L('An admin already has every tool.','એડમિન પાસે બધા ટૂલ પહેલેથી છે.'):L('Tick or paste at least one member.','ઓછામાં ઓછો એક મેમ્બર ટિક કે પેસ્ટ કરો.'));
+  if(!cols.length)return say(L('Tick at least one tool.','ઓછામાં ઓછું એક ટૂલ ટિક કરો.'));
+  if(cols.some(c=>!(c in rows[0])))return say(L('Nothing changed. This tool needs the one-time setup first: use the "Copy the text" button in the box above. For download, run part 5 of supabase/setup.sql.','કંઈ બદલાયું નથી. આ ટૂલ માટે એક વારનું સેટઅપ બાકી છે: ઉપરના બોક્સમાં "લખાણ કૉપી કરો" બટન વાપરો. ડાઉનલોડ માટે supabase/setup.sql નો ભાગ 5 Run કરો.'));
+  if(!on&&!$('bkR').dataset.sure){$('bkR').dataset.sure=1;$('bkR').textContent=L('Sure?','પાકું?');return}
+  $('bkG').disabled=$('bkR').disabled=true;
+  const patch=Object.fromEntries(cols.map(c=>[c,on])),done=[];let err=null;
+  try{
+    if(on&&o.fresh.length){const {data,error}=await SB.from('members').insert(o.fresh.map(email=>{const s=sups.find(x=>x.email===email);
+        return {email,plan:$('bkPl').value,expires_on:$('bkX').value||null,note:s?[s.name,s.mobile].filter(Boolean).join(' · ')||null:null,...patch}})).select('email');
+      if(error)throw error;done.push(...data.map(r=>r.email))}
+    for(let i=0;i<o.mem.length;i+=100){   // only the ticked columns are sent, so everything else of the member stays
+      const {data,error}=await SB.from('members').update(patch).in('email',o.mem.slice(i,i+100).map(r=>r.email)).select('email');
+      if(error)throw error;done.push(...data.map(r=>r.email))}
+  }catch(e){err=e.message||String(e)}
+  $('bkG').disabled=$('bkR').disabled=false;
+  if(done.includes($('em').value.trim().toLowerCase()))cols.forEach(c=>$(c==='can_download'?'cd':c).checked=on);   // the form above may hold this member: keep its ticks right
+  const names=BK.filter(([c])=>cols.includes(c)).map(([,n])=>n).join(', '),miss=[...o.mem.map(r=>r.email),...(on?o.fresh:[])].filter(e=>!done.includes(e)),
+    shut=on?o.mem.filter(r=>r.st!=='A'&&done.includes(r.email)).map(r=>r.email):[],li=(t,a)=>a.length?`<div class="down">${t} ${gEsc(a.join(', '))}</div>`:'';
+  $('bkM').innerHTML=(done.length?`<div class="up"><b>✓ ${on?L(`Access given to ${done.length} members`,`${done.length} મેમ્બરને ઍક્સેસ મળી ગઈ`):L(`Access removed from ${done.length} members`,`${done.length} મેમ્બરની ઍક્સેસ નીકળી ગઈ`)}</b>: ${gEsc(names)}</div><div class="sub">${gEsc(done.join(', '))}</div>`:'')
+    +(err?`<div class="down">${L('Error: ','ભૂલ: ')}${gEsc(err)}</div>`:'')+li(L('Not changed:','બદલાયું નથી:'),miss)
+    +li(L('Expired or blocked, so the tools stay closed until you renew them:','એક્સપાયર કે બ્લોક છે, રિન્યૂ કરો ત્યાં સુધી ટૂલ નહીં ખૂલે:'),shut)
+    +(on?'':li(L('Not in the members list:','મેમ્બર લિસ્ટમાં નથી:'),o.fresh));
+  if(!miss.length&&!err){bkSel.clear();$('bkE').value='';$('bkX').value='';$('bkPl').value='free';document.querySelectorAll('#bkP input').forEach(i=>i.checked=false)}
+  load()}
+$('bkG').onclick=()=>bkRun(true);$('bkR').onclick=()=>bkRun(false);
 const today=new Date().toISOString().slice(0,10);
 async function load(){await ready;
   if(!SB){$('upd').textContent=L('Supabase not connected yet (config.js)','Supabase હજુ જોડાયું નથી (config.js)');return}
@@ -83,7 +152,7 @@ async function load(){await ready;
   const act=rows.filter(r=>r.st==='A');
   $('upd').textContent=rows.length+L(' members · active ',' મેમ્બર્સ · ચાલુ ')+act.length+' (paid '+act.filter(r=>r.plan==='paid').length+', free '+act.filter(r=>r.plan==='free').length+')';
   $('pgSql').style.display=noCol().length?'':'none';
-  draw();loadSignups();loadHealth();loadAI()}
+  draw();bkList();loadSignups();loadHealth();loadAI()}
 async function loadHealth(){let j;
   try{j=await getJSON('data/health.json')}catch(e){$('hT').textContent=L('· not run yet: GitHub → Actions → Health check → Run workflow','· હજુ ચાલ્યો નથી: GitHub → Actions → Health check → Run workflow');return}
   const t=new Date(j.t.replace(' ','T')+':00+05:30'),age=(Date.now()-t)/36e5,stale=age>30;
@@ -91,11 +160,10 @@ async function loadHealth(){let j;
     +(stale?' <span class="down">'+L('⚠ last check is '+Math.round(age)+' h old: the Health check is not running (GitHub Actions)','⚠ છેલ્લો ચેક '+Math.round(age)+' કલાક જૂનો: Health check ચાલતો નથી (GitHub Actions)')+'</span>':'');
   const ic=['✅','🟡','🔴'],its=(j.items||[]).slice().sort((a,b)=>b.lvl-a.lvl);
   $('hL').innerHTML=its.map(i=>'<div style="padding:3px 0">'+(i.info?'ℹ️':ic[i.lvl])+' '+gEsc(L(i.en,i.gu))+(i.lvl&&(i.fix_en||i.fix_gu)?'<div class="sub" style="padding-left:22px">👉 '+gEsc(L(i.fix_en,i.fix_gu))+'</div>':'')+'</div>').join('')}
-let sups=[];
 async function loadSignups(){const {data,error}=await SB.rpc('admin_signups');
   if(error){$('suN').textContent=/admin_signups/.test(error.message)?L('(run part 6 of supabase/setup.sql in Supabase → SQL Editor)','(supabase/setup.sql નો ભાગ 6 Supabase → SQL Editor માં Run કરો)'):error.message;return}
   const have=new Set(rows.map(r=>r.email));sups=(data||[]).map(r=>({...r,s:gEsc(r.email)})).filter(r=>!have.has(r.email));
-  $('suN').textContent='· '+sups.length;
+  $('suN').textContent='· '+sups.length;bkList();
   table($('su'),[['email',L('Email','ઈમેલ'),gEsc,'l'],['name',L('Name','નામ'),v=>v?gEsc(v):'—','l'],['mobile',L('Mobile','મોબાઇલ'),v=>/^\d{10}$/.test(v||'')?'<a href="tel:+91'+v+'">'+v+'</a>':'—'],
     ['confirmed',L('Email confirmed','ઈમેલ કન્ફર્મ'),v=>v?'<span class="up">✓</span>':'<span class="down">✗</span>'],['signed_up',L('Signed up','સાઇન-અપ'),dmy],
     ['email','',()=>'<button class="give">'+L('Give access','ઍક્સેસ આપો')+'</button> <button class="deny">'+L('Remove','કાઢો')+'</button>']],sups,{sort:'signed_up',dir:-1})}
