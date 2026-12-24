@@ -71,18 +71,20 @@ const zones=g=>g.z.map(([p,,l])=>{const k=l.filter(x=>st.mt.includes(x[0]));retu
 function price(s,g){const x=Q&&Q.t&&Q.t.slice(0,10)>=G.asof&&Q.q&&Q.q[s];   // a split since the last daily run: keep the old close until the levels are made again
   return x&&x[0]&&Math.abs(x[0]/g.c-1)<.3?{p:+x[0],ch:x[1],live:1}:{p:g.c,ch:null,live:0}}
 function calc(){const T=today();return Object.entries(G.q).map(([s,g])=>{const {p,ch}=price(s,g),z=zones(g),dn=z.filter(x=>x[0]<=p).slice(-2).reverse(),up=z.filter(x=>x[0]>p).slice(0,2);
-  const nx=g.d.find(d=>d[1]>=T),o={s,p,ch,g,line:g.l[0],over:p>=g.l[0]?1:0,nd:nx?nx[1]:null,moved:nx?g.d.filter(d=>d[1]===nx[1]&&d[0]!==d[1]).map(d=>d[0]):[]};
+  const nx=g.d.find(d=>d[1]>=T),o={s,p,ch,g,line:g.l[0],over:p>=g.l[0]?1:0,nd:nx?nx[1]:null,dg:nx?degs(g.d.filter(d=>d[1]===nx[1]).flatMap(d=>d[2])):[],moved:nx?g.d.filter(d=>d[1]===nx[1]&&d[0]!==d[1]).map(d=>d[0]):[]};
   [['s1',dn[0]],['s2',dn[1]],['r1',up[0]],['r2',up[1]]].forEach(([k,x])=>{o[k]=x?Math.abs(x[0]/p-1):null;o['_'+k]=x});
   o.near=Math.min(o.s1??9,o.r1??9)*100;return o})}
 const cell=k=>(v,r)=>{const z=r['_'+k];if(!z)return '<span class="mute">–</span>';
   return `<span class="lv${100*v<=NEARP?' near':''}" title="${escH(z[2].map(x=>why(x,z[0],r.g)).join('\n'))}"><b>${inr(z[0])}</b><small class="${k[0]==='s'?'up':'down'}"><span class="dt">${'●'.repeat(z[1])}</span>${pct(z[0],r.p)}</small></span>`};
 const dm=d=>dmy(d).slice(0,5);
+// 1 calendar day from the top / bottom = 1 degree. Counts from the big ones first, each degree once
+const degs=v=>[...new Set([...v].sort((a,b)=>/[tb]/.test(a[1])-/[tb]/.test(b[1])||a[0]-b[0]).map(c=>c[0]))];
 const dleft=d=>Math.round((Date.parse(d)-Date.parse(today()))/864e5);
 const cols=()=>[['s',L('Script','સ્ક્રિપ્ટ'),escH,'l'],['p',L('Price','ભાવ'),(v,r)=>`<span class="lv"><b>${inr(v)}</b>${r.ch==null?'':`<small>${sgn(r.ch)}%</small>`}</span>`],
   ['s2','S2',cell('s2')],['s1','S1',cell('s1'),'',L('Nearest level below the price','ભાવની નીચે સૌથી નજીકનું લેવલ')],['r1','R1',cell('r1'),'',L('Nearest level above the price','ભાવની ઉપર સૌથી નજીકનું લેવલ')],['r2','R2',cell('r2')],
   ['over',L('1x1 angle','1x1 એંગલ'),(v,r)=>`<span class="lv"><b class="${v?'up':'down'}">${v?L('Above','ઉપર'):L('Below','નીચે')}</b><small class="mute">${inr(r.line)}</small></span>`,'',L('Is the price above or below the 1x1 line of the newest big top or bottom? In our test this did not tell where price goes next.','ભાવ સૌથી નવા મોટા ટોપ કે બોટમની 1x1 લાઇનની ઉપર છે કે નીચે? ટેસ્ટમાં આનાથી આગળની દિશા ખબર પડી નહોતી.')],
-  ['nd',L('Next Gann date','આગલી ગાન તારીખ'),(v,r)=>v?`<span class="lv"><b>${dmy(v)}</b><small class="mute">${dleft(v)<=0?L('today','આજે'):dleft(v)===1?L('tomorrow','કાલે'):L(dleft(v)+' days',dleft(v)+' દિવસ')}</small>${r.moved.length?`<small class="mute">${L(r.moved.map(dm).join(', ')+': market shut',r.moved.map(dm).join(', ')+': બજાર બંધ')}</small>`:''}</span>`:'–',
-    '',L('If the Gann date is a holiday, Saturday or Sunday, the next trading day is shown.','ગાન તારીખે રજા, શનિવાર કે રવિવાર હોય તો પછીનો ટ્રેડિંગ દિવસ બતાવાય છે.')]];
+  ['nd',L('Next Gann date','આગલી ગાન તારીખ'),(v,r)=>v?`<span class="lv"><b>${dmy(v)}</b><small style="color:var(--acc);font-weight:800">${r.dg.slice(0,3).map(x=>x+'°').join(' · ')}${r.dg.length>3?' +'+(r.dg.length-3):''}</small><small class="mute">${dleft(v)<=0?L('today','આજે'):dleft(v)===1?L('tomorrow','કાલે'):L(dleft(v)+' days',dleft(v)+' દિવસ')}</small>${r.moved.length?`<small class="mute">${L(r.moved.map(dm).join(', ')+': market shut',r.moved.map(dm).join(', ')+': બજાર બંધ')}</small>`:''}</span>`:'–',
+    '',L('If the Gann date is a holiday, Saturday or Sunday, the next trading day is shown. The degree under it = calendar days from a top or bottom (1 day = 1°).','ગાન તારીખે રજા, શનિવાર કે રવિવાર હોય તો પછીનો ટ્રેડિંગ દિવસ બતાવાય છે. નીચેની ડિગ્રી = ટોપ કે બોટમથી કેટલા દિવસ (1 દિવસ = 1°).')]];
 const filt=()=>{const q=$('q').value.trim().toUpperCase();return rows.filter(r=>q?r.s.includes(q):st.sh==='near'?r.near<=NEARP:st.sh==='date'?r.nd&&dleft(r.nd)<=SOON:true)};
 function draw(){if(!G)return;localStorage.gann=JSON.stringify(st);rows=calc();
   document.querySelectorAll('#mt button').forEach(b=>b.classList.toggle('on',st.mt.includes(b.dataset.v)));
@@ -116,7 +118,7 @@ function open(s){const g=G.q[s];if(!g)return;const was=$('pop').classList.contai
   const T=today(),D=[];
   // same date as in the list: the trading day; a counted date on which the market is shut is named beside its count
   for(const [d,day,v] of g.d)if(day>=T){let x=D.find(y=>y[0]===day);if(!x)D.push(x=[day,[]]);v.forEach(c=>x[1].push([...c,d!==day?d:'']))}
-  $('dt').innerHTML=D.length?`<thead><tr><th>${L('Date','તારીખ')}</th><th class="l">${L('Days counted','દિવસની ગણતરી')}</th></tr></thead><tbody>`+D.map(([day,v])=>`<tr><td class="n">${dmy(day)}</td><td class="l">${v.map(([n,w,f,off])=>L(`${n} days from the ${w==='T'?'big top':w==='B'?'big bottom':who(w)} of ${dmy(f)}`,`${dmy(f)} ના ${w==='T'?'મોટા ટોપ':w==='B'?'મોટા બોટમ':who(w)}થી ${n} દિવસ`)+(off?` <span class="sub">(${L(`falls on ${dmy(off)}, market shut, so the next trading day`,`${dmy(off)} એ પૂરા થાય, બજાર બંધ, એટલે પછીનો ટ્રેડિંગ દિવસ`)})</span>`:'')).join('<br>')}</td></tr>`).join('')+'</tbody>'
+  $('dt').innerHTML=D.length?`<thead><tr><th>${L('Date','તારીખ')}</th><th class="l">${L('Days counted','દિવસની ગણતરી')}</th></tr></thead><tbody>`+D.map(([day,v])=>`<tr><td class="n">${dmy(day)}<div style="color:var(--acc);font-weight:800;font-size:12.5px">${degs(v).map(x=>x+'°').join(' · ')}</div></td><td class="l">${v.map(([n,w,f,off])=>L(`${n} days from the ${w==='T'?'big top':w==='B'?'big bottom':who(w)} of ${dmy(f)}`,`${dmy(f)} ના ${w==='T'?'મોટા ટોપ':w==='B'?'મોટા બોટમ':who(w)}થી ${n} દિવસ`)+(off?` <span class="sub">(${L(`falls on ${dmy(off)}, market shut, so the next trading day`,`${dmy(off)} એ પૂરા થાય, બજાર બંધ, એટલે પછીનો ટ્રેડિંગ દિવસ`)})</span>`:'')).join('<br>')}</td></tr>`).join('')+'</tbody>'
     :`<tbody><tr><td class="l">${L('No Gann date in the next 45 days.','આગલા 45 દિવસમાં ગાન તારીખ નથી.')}</td></tr></tbody>`;
   if(!was){$('pop').scrollTop=0;$('ch').innerHTML='';$('pclose').focus({preventScroll:true})}
   getJSON('data/px/'+safe(s)+'.json').then(d=>{if(cur===s)chart(d.d.filter(r=>r[4]),g,p,up.slice(0,4),dn.slice(0,4))}).catch(()=>{if(cur===s)$('ch').innerHTML=`<text x="10" y="24" fill="var(--mute)" font-size="13">${L('No chart data','ચાર્ટનો ડેટા નથી')}</text>`})}
@@ -141,7 +143,7 @@ function chart(all,g,p,up,dn){const svg=$('ch'),W=svg.clientWidth||900,H=svg.cli
 function closePop(){$('pop').classList.remove('open');document.body.style.overflow='';cur=null}
 $('pclose').onclick=closePop;$('pop').onclick=e=>{if(e.target===$('pop'))closePop()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur){e.preventDefault();e.stopImmediatePropagation();closePop()}},true);
-$('dl').onclick=()=>{if(!G)return;const v=(r,k)=>r['_'+k]?f(r['_'+k][0]):'';saveCSV('gann_levels.csv',[[L('Script','સ્ક્રિપ્ટ'),L('Price','ભાવ'),'S2','S1','R1','R2','1x1',L('Next Gann date','આગલી ગાન તારીખ')]].concat(filt().map(r=>[r.s,f(r.p),v(r,'s2'),v(r,'s1'),v(r,'r1'),v(r,'r2'),f(r.line),dmy(r.nd)])))};
+$('dl').onclick=()=>{if(!G)return;const v=(r,k)=>r['_'+k]?f(r['_'+k][0]):'';saveCSV('gann_levels.csv',[[L('Script','સ્ક્રિપ્ટ'),L('Price','ભાવ'),'S2','S1','R1','R2','1x1',L('Next Gann date','આગલી ગાન તારીખ'),L('Degree','ડિગ્રી')]].concat(filt().map(r=>[r.s,f(r.p),v(r,'s2'),v(r,'s1'),v(r,'r1'),v(r,'r2'),f(r.line),dmy(r.nd),r.dg.join(' ')])))};
 
 // ---- load
 const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
