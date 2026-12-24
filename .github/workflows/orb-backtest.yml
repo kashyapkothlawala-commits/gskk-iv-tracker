@@ -1,0 +1,46 @@
+name: ORB backtest
+
+# Tests the opening-range breakout and the odds of the Trade Planner page on 5-minute candles. Reads prices from
+# Angel One, saves nothing on the website, prints totals only. The candles stay in the Actions cache.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-6ko3e3]
+    paths: [tools/backtest_orb.py, .github/workflows/orb-backtest.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orb-backtest
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 140
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r collector/requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: orb5m
+          key: orb5m-${{ github.run_id }}
+          restore-keys: orb5m-
+      - name: 5-minute candles
+        env:
+          ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
+          ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
+          ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
+          ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
+          PYTHONUNBUFFERED: '1'
+        run: python tools/backtest_orb.py fetch orb5m
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: orb5m
+          key: orb5m-${{ github.run_id }}
+      - run: python tools/backtest_orb.py test orb5m

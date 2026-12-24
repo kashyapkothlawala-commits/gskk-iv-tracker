@@ -1,0 +1,234 @@
+"""Test of the Trade Planner (docs/planner.html): does an opening-range breakout pay, and are the page's odds right?
+
+  python tools/backtest_orb.py fetch <folder>     5-minute candles of every F&O stock from Angel One (secrets in the
+                                                  environment, about 45 minutes; a second run only gets what is missing)
+  python tools/backtest_orb.py test <folder>      prints totals only
+
+Runs on GitHub too: Actions -> ORB backtest. The candles stay in the Actions cache, never in the public repo.
+
+Opening range = high and low of 09:15-09:30. A trade is taken on the first break of the day only, and closed at 15:15.
+Entry 'touch' = a stop order at the edge of the range; 'close' = the open after the first 5-minute close beyond it.
+When one candle holds both the stop and the target, the stop counts; a day whose first break
+is on both sides within one candle is left out (this flatters 'touch' a little, 'close' not). Result in R (1 R = entry to stop) and in % of the
+price, after costs. Limit of the test: the stocks are today's F&O list, so stocks that left it are missing.
+"""
+import datetime as dt
+import os
+import sys
+import time
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'collector'))
+FROM = dt.date(2021, 1, 1)
+CHUNK = 95                 # Angel gives at most 100 days of 5-minute candles per call
+BARS = 75                  # 09:15 ... 15:25
+OR = 3                     # candles in the opening range
+OUT = 72                   # the 15:15 candle: its open closes the trade
+COST = 0.06                # % of the price for a round trip in stock futures: STT, exchange fee, stamp duty, GST, brokerage
+SPLIT = '2024-01-01'       # rules are compared on the years before, and checked on the years after
+
+
+# ---------------------------------------------------------------- candles
+def fetch(folder):
+    from fetch_iv import Angel, load_master
+    import bse
+    os.makedirs(folder, exist_ok=True)
+    api = Angel()
+    api.login()
+    spot, fo = load_master()[2], set(bse.fo_names())
+    todo = sorted((n, t) for n, t in spot.items() if t and n in fo and not t.startswith('999'))
+    end, t0 = dt.date.today() - dt.timedelta(days=1), time.time()
+    for k, (s, token) in enumerate(todo):
+        path = os.path.join(folder, s.replace('&', '_') + '.npz')
+        if os.path.exists(path):
+            continue
+        if time.time() - t0 > 100 * 60:
+            print('time is up at', k, 'of', len(todo))
+            break
+        days, bad, a = {}, 0, FROM
+        while a <= end:
+            b = min(end, a + dt.timedelta(days=CHUNK))
+            api.pace('candle', 0.5)
+            r = api.post('/rest/secure/angelbroking/historical/v1/getCandleData', {
+                'exchange': 'NSE', 'symboltoken': token, 'interval': 'FIVE_MINUTE',
+                'fromdate': a.strftime('%Y-%m-%d 09:15'), 'todate': b.strftime('%Y-%m-%d 15:30')})
+            bad += not r.get('status')
+            for c in r.get('data') or []:
+                i = (int(c[0][11:13]) * 60 + int(c[0][14:16]) - 555) // 5
+                if 0 <= i < BARS:
+                    days.setdefault(c[0][:10], np.full((BARS, 5), np.nan, 'f4'))[i] = c[1:6]
+            a = b + dt.timedelta(days=1)
+        if bad:
+            print(s, 'parts not downloaded:', bad)
+        if days and not bad:
+            d = sorted(days)
+            np.savez_compressed(path, d=np.array(d), x=np.stack([days[i] for i in d]))
+        if k % 20 == 0:
+            print(k, s, len(days), 'days', round(time.time() - t0), 's', flush=True)
+
+
+def load(folder):
+    """{symbol: (days, candles[day, bar, ohlcv], usual daily range % known before the day)}; full days only"""
+    out = {}
+    for f in sorted(os.listdir(folder)):
+        if not f.endswith('.npz'):
+            continue
+        z = np.load(os.path.join(folder, f))
+        d, x = z['d'], z['x'].astype('f8')
+        ok = np.isfinite(x[:, :OUT + 1, 3]).all(1)
+        d, x = d[ok], x[ok]
+        if len(d) < 40:
+            continue
+        hi, lo, c = np.nanmax(x[:, :, 1], 1), np.nanmin(x[:, :, 2], 1), x[:, OUT, 3]
+        pc = np.r_[np.nan, c[:-1]]
+        gap = np.abs(x[:, 0, 0] / pc - 1)
+        pc = np.where(gap < 0.2, pc, x[:, 0, 0])             # a split between two days is not a move
+        tr = 100 * (np.fmax(hi, pc) - np.fmin(lo, pc)) / c
+        atr = np.full(len(d), np.nan)
+        atr[14:] = np.lib.stride_tricks.sliding_window_view(tr, 14).mean(1)[:-1]
+        out[f[:-4]] = d, x, atr
+    return out
+
+
+# ---------------------------------------------------------------- breakout test
+def trades(x, how):
+    """first break of every day -> day, side, candle of the entry, entry price, opening high and low"""
+    H, Lo = x[:, :OR, 1].max(1), x[:, :OR, 2].min(1)
+    b = x[:, OR:OUT - 6]                                     # no new trade in the last half hour before 15:15
+    up = b[:, :, 1] > H[:, None] if how == 'touch' else b[:, :, 3] > H[:, None]
+    dn = b[:, :, 2] < Lo[:, None] if how == 'touch' else b[:, :, 3] < Lo[:, None]
+    none = b.shape[1]
+    iu, idn = (np.where(v.any(1), v.argmax(1), none) for v in (up, dn))
+    day = np.flatnonzero((np.minimum(iu, idn) < none) & (iu != idn) & (H > Lo))
+    side = np.where(iu[day] < idn[day], 1, -1)
+    i = np.minimum(iu, idn)[day] + OR
+    if how == 'touch':
+        edge, op = np.where(side > 0, H[day], Lo[day]), x[day, i, 0]
+        px = np.where(side > 0, np.maximum(edge, op), np.minimum(edge, op))    # opened beyond the edge: the open
+    else:
+        i = i + 1
+        px = x[day, i, 0]
+    return day, side, i, px, H[day], Lo[day]
+
+
+def run(x, day, side, i, px, sl, tg):
+    """exit price of each trade: stop, target or 15:15. code: -1 stop, 1 target, 0 time"""
+    n = np.arange(OUT)[None]
+    b = x[day, :OUT]
+    live = n >= i[:, None]
+    hs = np.where(side[:, None] > 0, b[:, :, 2] <= sl[:, None], b[:, :, 1] >= sl[:, None]) & live
+    ht = np.where(side[:, None] > 0, b[:, :, 1] >= tg[:, None], b[:, :, 2] <= tg[:, None]) & live
+    a, t = (np.where(v.any(1), v.argmax(1), 999) for v in (hs, ht))
+    code = np.where((a == 999) & (t == 999), 0, np.where(a <= t, -1, 1))
+    op = x[day, np.minimum(a, OUT - 1), 0]
+    gapped = (a > i) & ((op - sl) * side < 0)                # opened beyond the stop: filled at the open
+    out = np.where(code == 1, tg, np.where(code == -1, np.where(gapped, op, sl), x[day, OUT, 0]))
+    return out, code
+
+
+def line(name, r, pct, code, days):
+    old = days < SPLIT
+    s = '%-34s' % name
+    for m in (old, ~old):
+        p = pct[m]
+        if len(p) < 50:
+            s += ' | n %6d' % len(p)
+            continue
+        # days are the unit: trades of one day move together
+        u, k = np.unique(days[m], return_inverse=True)
+        dm = np.bincount(k, p) / np.bincount(k)
+        s += ' | n %6d win %4.1f%% tgt %4.1f%% sl %4.1f%%  before cost %+.3f%%  after %+.3f%% (t %+.1f) %+.3fR' % (
+            m.sum(), 100 * (p > 0).mean(), 100 * (code[m] == 1).mean(), 100 * (code[m] == -1).mean(), p.mean() + COST, p.mean(),
+            dm.mean() / dm.std() * len(dm) ** .5, r[m].mean())
+    print(s)
+
+
+def breakout(D):
+    for how in ('touch', 'close'):
+        T = [(s, *trades(x, how)) for s, (d, x, a) in D.items()]
+        for stop in ('mid', 'far'):
+            for rr in (1, 1.5, 2, 3, 99):
+                P, R, C, Y, W, S = [], [], [], [], [], []
+                for s, day, side, i, px, H, Lo in T:
+                    d, x, atr = D[s]
+                    sl = (H + Lo) / 2 if stop == 'mid' else np.where(side > 0, Lo, H)
+                    risk = np.abs(px - sl)
+                    ok = risk / px > 0.001
+                    day, side, i, px, sl, risk = (v[ok] for v in (day, side, i, px, sl, risk))
+                    out, code = run(x, day, side, i, px, sl, px + side * rr * risk)
+                    p = 100 * side * (out / px - 1) - COST
+                    P.append(p); R.append(p / (100 * risk / px)); C.append(code); Y.append(d[day]); S.append(side)
+                    W.append((100 * (H - Lo) / Lo)[ok] / atr[day])
+                P, R, C, Y, W, S = map(np.concatenate, (P, R, C, Y, W, S))
+                tag = '%s, stop %s, target %s' % (how, stop, 'none' if rr == 99 else '%gR' % rr)
+                line(tag, R, P, C, Y)
+                if rr in (2, 99) and stop == 'far':
+                    line('   up', R[S > 0], P[S > 0], C[S > 0], Y[S > 0])
+                    line('   down', R[S < 0], P[S < 0], C[S < 0], Y[S < 0])
+                    for lo, hi in ((0, .3), (.3, .5), (.5, .8), (.8, 9)):
+                        m = (W >= lo) & (W < hi)
+                        line('   range %.1f-%.1f of usual day' % (lo, hi), R[m], P[m], C[m], Y[m])
+                    for y in sorted({v[:4] for v in np.unique(Y)}):
+                        m = np.char.startswith(Y, y)
+                        print('     ', y, 'after cost %+.3f%%' % P[m].mean(), 'n', m.sum())
+
+
+# ---------------------------------------------------------------- the page's odds
+def vol_path(D):
+    """how much of a day's variance is still to come at each candle, and sigma of a day in units of the usual range"""
+    v, z = [], []
+    for d, x, atr in D.values():
+        m = np.isfinite(atr) & (d < SPLIT)
+        r = np.log(x[m, 1:OUT + 1, 0] / x[m, :OUT, 0])       # open to open
+        v.append((r ** 2 * (100 / atr[m, None]) ** 2).mean(0))
+        z.append(m.sum())
+    v = np.average(v, axis=0, weights=z)
+    left = v[::-1].cumsum()[::-1]
+    print('variance still to come (usual range = 1), at 9:15, 9:30, 10:00, 11, 12, 13, 14, 15:00:',
+          [round(float(left[i]), 4) for i in (0, 3, 9, 21, 33, 45, 57, 69)])
+    return left
+
+
+def odds(a, b, s):
+    """a random walk with standard deviation s until 15:15: (target b above first, stop a below first), series for two walls"""
+    w = a + b
+    n = np.arange(1, 60)[:, None]
+    e = np.exp(-(n * np.pi * s / w) ** 2 / 2)
+    up = b * 0 + a / w + (2 / np.pi * (-1.0) ** n / n * np.sin(n * np.pi * a / w) * e).sum(0)
+    dn = b / w + (2 / np.pi * (-1.0) ** n / n * np.sin(n * np.pi * b / w) * e).sum(0)
+    return np.clip(up, 0, 1), np.clip(dn, 0, 1)
+
+
+def calibrate(D, left):
+    rng = np.random.default_rng(1)
+    Q = {k: [] for k in 'pt ps code day'.split()}
+    for d, x, atr in D.values():
+        day = np.flatnonzero(np.isfinite(atr) & (d >= SPLIT))
+        for _ in range(4):
+            i = rng.integers(OR, 63, len(day))
+            side = rng.choice([1, -1], len(day))
+            a, b = rng.uniform(.1, .8, len(day)), rng.uniform(.1, 1.6, len(day))      # stop, target in usual ranges
+            px = x[day, i, 0]
+            u = px * atr[day] / 100
+            _, code = run(x, day, side, i, px, px - side * a * u, px + side * b * u)
+            t, s = odds(a, b, np.sqrt(left[i]))
+            Q['pt'].append(t); Q['ps'].append(s); Q['code'].append(code); Q['day'].append(d[day])
+    pt, ps, code, day = (np.concatenate(Q[k]) for k in Q)
+    for nm, p, k in (('target first', pt, 1), ('stop first', ps, -1)):
+        print(nm, '(page says -> happened):', '  '.join('%.0f%%->%.0f%% (%d)' % (100 * p[m].mean(), 100 * (code[m] == k).mean(), m.sum())
+              for lo in np.arange(0, 1, .1) for m in [(p >= lo) & (p < lo + .1)] if m.sum() > 300))
+
+
+def main():
+    what, folder = sys.argv[1:3]
+    if what == 'fetch':
+        return fetch(folder)
+    D = load(folder)
+    print(len(D), 'stocks,', sum(len(v[0]) for v in D.values()), 'stock days,', min(v[0][0] for v in D.values()), 'to', max(v[0][-1] for v in D.values()))
+    breakout(D)
+    calibrate(D, vol_path(D))
+
+
+if __name__ == '__main__':
+    sys.exit(main())
