@@ -244,6 +244,10 @@ def main():
         raise SystemExit('no candles yet')
     print(len(D), 'stocks,', sum(len(v[0]) for v in D.values()), 'stock days,', min(v[0][0] for v in D.values()), 'to', max(v[0][-1] for v in D.values()))
     breakout(D)
+    old = sum((v[0] < SPLIT).sum() for v in D.values())
+    if old < 1000:
+        print('odds not checked: only %d stock days before %s' % (old, SPLIT))
+        return
     calibrate(D, vol_path(D))
 
 
