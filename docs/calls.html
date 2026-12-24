@@ -28,7 +28,7 @@
 <script src="common.js"></script>
 <script>
 // Reads strategy_calls.json (collector/strategy_calls.py) from the private 'owner' bucket. The storage rule, not this
-// page, decides who can read it: the admin and members with the "Strategy Calls" tick (supabase/setup.sql part 9).
+// page, decides who can read it: the admin and members with the "Strategy Calls" tick (supabase/setup.sql part 11).
 const K={FLY:[L('Hedged short straddle','હેજ સાથે સ્ટ્રેડલ સેલ'),'sell'],CON:[L('Iron condor','આયર્ન કોન્ડોર'),'sell'],BECS:[L('Bear call spread','બેર કૉલ સ્પ્રેડ'),'sell'],STR:[L('Buy straddle: cheap IV','સ્ટ્રેડલ બાય: સસ્તી IV'),'buy'],
   EXPW:[L('Buy straddle: evening before expiry','સ્ટ્રેડલ બાય: એક્સપાયરીની આગલી સાંજ'),'buy'],EXP2:[L('Buy straddle: 2 days before expiry','સ્ટ્રેડલ બાય: એક્સપાયરીના 2 દિવસ પહેલા'),'buy'],
   CYC:[L('Buy straddle: date cycle','સ્ટ્રેડલ બાય: તારીખની સાયકલ'),'buy'],GAN:[L('Buy straddle: Gann + confirmation','સ્ટ્રેડલ બાય: ગાન + કન્ફર્મેશન'),'buy'],
