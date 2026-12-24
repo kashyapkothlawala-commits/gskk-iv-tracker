@@ -220,7 +220,7 @@ const GUIDE=[
   ['Prices on this page are up to 2 to 3 minutes old. Check the live price with your broker.','આ પેજના ભાવ 2 થી 3 મિનિટ જૂના હોઈ શકે. લાઇવ ભાવ બ્રોકરમાં જુઓ.']],
  [['Set "Most I will lose" first and keep it the same for every trade.','પહેલા "વધુમાં વધુ નુકસાન" નક્કી કરો અને દરેક ટ્રેડમાં સરખું રાખો.'],
   ['Click a stock in the breakout list to fill the plan with its 9:30 range.','બ્રેકઆઉટ લિસ્ટમાં સ્ટોક પર ક્લિક કરો એટલે તેની 9:30 ની રેન્જથી પ્લાન ભરાઈ જશે.']],
- __WARN__],
+ ['The percentages assume that price has no direction. In a test on 2024-26 data they were within 4 points of what really happened. The 9:30 breakout itself made almost nothing after charges, so the list is not advice to buy or sell.','ટકાવારી ભાવની કોઈ દિશા નથી એમ માનીને છે. 2024-26 ના ડેટા પરના ટેસ્ટમાં તે ખરેખર થયું તેનાથી 4 ટકાની અંદર રહી. 9:30 બ્રેકઆઉટમાં ખર્ચ પછી લગભગ કંઈ નફો બચ્યો નથી, એટલે આ યાદી ખરીદવા કે વેચવાની સલાહ નથી.']],
 
 ['longshort','longshort.html',['Long-Short Trial','લોંગ-શોર્ટ ટ્રાયલ'],
  ['A 3-month paper test: 10 stocks long, 10 short, chosen by a model every 5 trading days. Only the admin and allowed members can see it.','3 મહિનાનો પેપર ટેસ્ટ: દર 5 ટ્રેડિંગ દિવસે મોડલ 10 શેર લોંગ અને 10 શોર્ટ પસંદ કરે છે. ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
