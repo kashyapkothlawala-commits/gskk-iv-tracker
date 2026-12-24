@@ -8,8 +8,8 @@ Runs on GitHub too: Actions -> ORB backtest. The candles stay in the Actions cac
 
 Opening range = high and low of 09:15-09:30. A trade is taken on the first break of the day only, and closed at 15:15.
 Entry 'touch' = a stop order at the edge of the range; 'close' = the open after the first 5-minute close beyond it.
-When one candle holds both the stop and the target, the stop counts; a day whose first break
-is on both sides within one candle is left out (this flatters 'touch' a little, 'close' not). Result in R (1 R = entry to stop) and in % of the
+When one candle holds both the stop and the target, the stop counts; when one candle breaks
+both sides of the range, 'touch' books a full loss, because the order was filled and then stopped. Result in R (1 R = entry to stop) and in % of the
 price, after costs. Limit of the test: the stocks are today's F&O list, so stocks that left it are missing.
 """
 import datetime as dt
@@ -28,6 +28,7 @@ OR = 3                     # candles in the opening range
 OUT = 72                   # candles until 15:15: the close of the last one ends the trade. Since 3 August 2026 normal trading in
                            # F&O shares stops there (closing auction), so later candles are not used
 COST = 0.065               # % of the price for a round trip in stock futures: STT, exchange fee, stamp duty, GST, brokerage
+MIN_DAYS = 150             # a stock with fewer days (just listed, or not in the sample) is left out
 SPLIT = '2024-01-01'       # rules are compared on the years before, and checked on the years after
 
 
@@ -113,7 +114,7 @@ def load(folder):
                 print(f, len(d), 'days, bars per day', list(zip(d[-12:], np.isfinite(x[-12:, :, 3]).sum(1))))
         ok = np.isfinite(x[:, :OUT, 3]).all(1)
         d, x = d[ok], x[ok]
-        if len(d) < 40:
+        if len(d) < MIN_DAYS:
             continue
         hi, lo, c = np.nanmax(x[:, :, 1], 1), np.nanmin(x[:, :, 2], 1), x[:, OUT - 1, 3]
         pc = np.r_[np.nan, c[:-1]]
@@ -136,9 +137,9 @@ def trades(x, how):
     dn = b[:, :, 2] < Lo[:, None] if how == 'touch' else b[:, :, 3] < Lo[:, None]
     none = b.shape[1]
     iu, idn = (np.where(v.any(1), v.argmax(1), none) for v in (up, dn))
-    day = np.flatnonzero((np.minimum(iu, idn) < none) & (iu != idn) & (H > Lo))
-    side = np.where(iu[day] < idn[day], 1, -1)
+    day = np.flatnonzero((np.minimum(iu, idn) < none) & (H > Lo))
     i = np.minimum(iu, idn)[day] + OR
+    side = np.where((iu < idn)[day] | (iu == idn)[day] & (x[day, i, 0] >= Lo[day]), 1, -1)    # both in one candle: a loss either way
     if how == 'touch':
         edge, op = np.where(side > 0, H[day], Lo[day]), x[day, i, 0]
         px = np.where(side > 0, np.maximum(edge, op), np.minimum(edge, op))    # opened beyond the edge: the open
@@ -216,6 +217,8 @@ def vol_path(D):
     v, z = [], []
     for d, x, atr in D.values():
         m = np.isfinite(atr) & (d < SPLIT)
+        if not m.any():
+            continue                                         # listed after SPLIT
         r = np.log(np.c_[x[m, 1:OUT, 0], x[m, OUT - 1, 3]] / x[m, :OUT, 0])       # open to open
         v.append((r ** 2 * (100 / atr[m, None]) ** 2).mean(0))
         z.append(m.sum())
@@ -223,6 +226,7 @@ def vol_path(D):
     left = v[::-1].cumsum()[::-1]
     print('variance still to come (usual range = 1), at 9:15, 9:30, 10:00, 11, 12, 13, 14, 15:00:',
           [round(float(left[i]), 4) for i in (0, 3, 9, 21, 33, 45, 57, 69)])
+    print('LEFT for the page:', [[555 + 5 * i, round(float(left[i]), 4)] for i in (3, 6, 9, 15, 21, 33, 45, 57, 63, 66, 69)] + [[915, 0]])
     return left
 
 

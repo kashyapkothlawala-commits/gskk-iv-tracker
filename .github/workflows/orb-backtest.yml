@@ -4,6 +4,8 @@ name: ORB backtest
 # Angel One, saves nothing on the website, prints totals only. The candles stay in the Actions cache.
 on:
   workflow_dispatch:
+    inputs:
+      minutes: {description: 'Most minutes to spend on getting candles', default: '100'}
   push:
     branches: [claude/project-thread-6ko3e3]
     paths: [tools/backtest_orb.py, .github/workflows/orb-backtest.yml]
@@ -37,7 +39,7 @@ jobs:
           ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
           ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
           PYTHONUNBUFFERED: '1'
-        run: python tools/backtest_orb.py fetch orb5m 100      # minutes
+        run: python tools/backtest_orb.py fetch orb5m ${{ inputs.minutes || 4 }}
       - uses: actions/cache/save@v4
         if: always()
         with:
