@@ -57,6 +57,7 @@ function applyLang(root=document){
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl trp${page==='trapcheck'?' on':''}" href="trapcheck.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 9h18" stroke-dasharray="3 3"/><path d="M3 18l6-5 4-8 3 8 5 5"/></svg>${L('Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક')}</a>`);
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl lst${page==='longshort'?' on':''}" href="longshort.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M7 20V5M3 9l4-4 4 4M17 4v15M13 15l4 4 4-4"/></svg>${L('Long-Short Trial','લોંગ-શોર્ટ ટ્રાયલ')}</a>`);
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl dcy${page==='decay'?' on':''}" href="decay.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M7 6c2 8 6 10 13 11"/><path d="M16 14l4 3-4 2"/></svg>${L('Next Month Decay','નેક્સ્ટ મંથ ડીકે')}</a>`);
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl bup${page==='updates'?' on':''}" href="updates.html" style="display:none"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M12 12.5v3M12 17.5v.1"/></svg>${L('Business Update Alert','બિઝનેસ અપડેટ એલર્ટ')}</a>`);
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl scl${page==='calls'?' on':''}" href="calls.html" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>${L('Strategy Calls','સ્ટ્રેટેજી કૉલ')}</a>`);
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tcy${page==='timecycle'?' on':''}" href="timecycle.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4M12 8v4l3 2"/></svg>${L('Time Cycle','ટાઇમ સાયકલ')}</a>`+
     `<a class="nl gan${page==='gann'?' on':''}" href="gann.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M4 20L20 4M4 20L12 4M4 20l16-8"/></svg>${L('W.D. Gann Levels','W.D. ગાન લેવલ')}</a>`);
@@ -281,7 +282,7 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
 // Private pages: each has its own tick on the Admin page and its own link class here. The storage rule (setup.sql part 11)
 // protects the data; this only shows the links. pageRights gives the keys of the pages this user may open.
-const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his',longshort:'lst',decay:'dcy'};
+const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his',longshort:'lst',decay:'dcy',updates:'bup'};
 let RIGHTS=null;
 function pageRights(a){return RIGHTS=RIGHTS||(async()=>{
   if(a.plan==='admin')return [...Object.keys(PAGE_LINK),'history_xl'];

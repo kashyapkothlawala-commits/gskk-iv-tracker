@@ -8,6 +8,7 @@ on:
     paths:
       - collector/build_decay.py
       - data/quarter_updates.csv
+      - collector/business_updates.py
       - .github/workflows/build-decay.yml
   workflow_dispatch:
 

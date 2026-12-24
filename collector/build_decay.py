@@ -33,6 +33,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import business_updates as U  # noqa: E402
 import history_days as H  # noqa: E402
 import paper_calls as P  # noqa: E402
 import strategy_calls as S  # noqa: E402
@@ -164,9 +165,11 @@ def next_results(results, today):
 
 
 def updates():
-    """{script: (day of the month, what)}: companies that publish numbers right after each quarter, before the full result"""
+    """{script: (day of the month, what)}: companies that publish numbers right after each quarter, before the full result.
+    From the NSE filings (business_updates.py); the lines of quarter_updates.csv fill in the others, like ANGELONE and CANBK"""
     with open(os.path.join(os.path.dirname(DATA), '..', 'data', 'quarter_updates.csv')) as f:
-        return {r['script']: (int(r['day']), r['what']) for r in csv.DictReader(f)}
+        out = {r['script']: (int(r['day']), r['what']) for r in csv.DictReader(f)}
+    return {**out, **U.quarterly(dt.date.today())}
 
 
 def next_update(day, asof):

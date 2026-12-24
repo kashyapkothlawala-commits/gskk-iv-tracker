@@ -72,9 +72,15 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Aavta mahina na option hedge sathe vechva kaya stock sara: expiry na 8 thi 4 trading divas pehla vechvu, expiry na 5 trading divas pachhi bandh karvu.
 - **Niyam** (`collector/build_decay.py`): aavta mahina ni IV chhella 250 divas na 70 % karta unchi, IV no dharelo move 60 divas na move na 1.2x ke vadhu, e mahina ni expiry pehla result nahi (chhella 5 trading divas ma hoy to nishan sathe), ATM call ane put ma 5+ contract. Bhav shant hoy to "Ready", nahitar "Check price". Ban, kharab news, bulk deal live joyay chhe.
 - **Test (NSE na sacha option bhav 2012-26, `tools/backtest_decay.py`)**: badha stock ma vechvathi kharch pachhi nafo nathi. "Ready" ma hedge sathe sarerash max loss na +6.4 % (2012-21) ane +5.6 % (2022-26), 71-73 % trade nafa ma. Expiry pachhi na 3 divas ma vechvathi nuksan.
-- **Quarter na business update**: `data/quarter_updates.csv` ma je stock quarter pachhi na pehla divaso ma aankda aape chhe eni vahela ma vaheli tarikh chhe. Bandh karvani tarikh pehla (2 divas ni salamati sathe) update aavi shake to stock yadi mathi nikli jay, pachhi hoy to nishan dekhay.
+- **Quarter na business update**: tarikh `data/business_updates.csv` (NSE filings) na chhella 6 quarter mathi, ane je tya nathi e `data/quarter_updates.csv` mathi. Bandh karvani tarikh pehla (2 divas ni salamati sathe) update aavi shake to stock yadi mathi nikli jay, pachhi hoy to nishan dekhay.
 - **Aaj na bhav** (`collector/decay_live.py`): dar IV run pachhi charey strike no live bhav (vechvama kharidnar no, kharidvama vechnar no) samay sathe. IV run ne vadhu ma vadhu 25 second lage, Angel na pade to page par juno bhav rahe.
 - Data khangi bucket `owner` ma `next_decay.json`. *F&O history since 2008* run pachhi roj 21:05 ane 8:25 e bane chhe. Turant: *Actions → Build Next Month Decay → Run workflow*. Adhikar: Admin page par "Next Month Decay" tick (navi column mate bhag 11 fari ek vaar Run karvo).
+
+## Business Update Alert (`updates.html`: admin + jene adhikar aapo e member)
+- Quarter na pehla divaso ma (1 thi 10 Jan, Apr, Jul, Oct) result pehla vechan, loan, utpadan na aankda aapta F&O stock, ane dar mahine auto sales. Aagli tarikh andaj chhe (chhella 6 update parthi), karan ke company pehlethi jaher karti nathi.
+- **Yaadi**: `data/business_updates.csv` (2015 thi, NSE filings mathi, `collector/business_updates.py`). *Live results watch* nava update dar 10 minute e umere ane Telegram mokle. Kai rahi gayu hoy to file ma ek line umero.
+- **Page** (`collector/build_updates.py`): dar quarter na 1 thi 10 divas no move, range, IV ane zigzag, shant mahina sathe sarkhamni. Roj 21:05 ane 8:25 e bane. Turant: *Actions → Build Business Update Alert → Run workflow*. Pehla andajit divas ni aagli rate admin ne Telegram.
+- **Test (NSE na sacha option bhav 2018-26, `tools/backtest_updates.py`)**: update pehla ATM call + put kharidva ma fakt vechan na aankda ma sarerash nafo (+9 % premium na), pan adadha thi vadhu trade ma nuksan. Etle Strategy Calls ma `UPD` fakt trial chhe. Auto sales ma nuksan (-2 thi -4 %).
 
 ## IV vs Movement (`ivmove.html`)
 - IV roj ni ketli movement dhare chhe (IV × 1.596 ÷ √252, lagbhag IV ÷ 10) ane share kharekhar ketlo halyo (True Range %, 20D / 60D, result no divas ane pachhi no divas chhodi ne) e sarkhave chhe.
