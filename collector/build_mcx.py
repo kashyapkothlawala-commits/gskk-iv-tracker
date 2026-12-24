@@ -10,7 +10,8 @@ A turn made after MCX closes at night shows on MCX the next morning: read a date
 Gann dates: the same rule as the W.D. Gann page (cycles.py): calendar days since the big tops / bottoms (60 trading days on
 both sides), and two or more counts together from the small ones (20 days).
 Files in the private bucket 'owner'. They are not in page_of_file (supabase/setup.sql part 11), so only the admin can read them:
-  mcx_dates.json  the Gann dates          mcx_cycle.json, mcx_cycle.bin  like time_cycle.* (build_timecycle.py)
+  mcx_dates.json  the Gann dates and the seasonal weeks
+  mcx_cycle.json, mcx_cycle.bin  like time_cycle.* (build_timecycle.py)
 """
 import datetime as dt, json, sys, time
 from zoneinfo import ZoneInfo
@@ -24,6 +25,7 @@ from cycles import COUNTS, MAIN, pivots
 US = {'NATURALGAS': 'NG=F', 'CRUDEOIL': 'CL=F', 'GOLD': 'GC=F', 'SILVER': 'SI=F', 'COPPER': 'HG=F'}
 BIG, SMALL = 60, 20
 AHEAD = 60                                           # calendar days of coming dates
+SEASON, YEARS, SAME = 45, 15, 0.7                    # seasonal weeks: days ahead, past years, share in one direction
 SHUT = {(1, 26), (8, 15), (10, 2), (12, 25)}         # MCX is shut the whole day; on other holidays the evening session runs
 
 
@@ -114,6 +116,36 @@ def gann(days, tn, start, end):
     return out
 
 
+def seasons(mv, today):
+    """the weeks (7 calendar days, starting within SEASON days) that closed in the same direction in 70 %+ of the last
+    15 years: [[first day, last day, years up, years down, average move %, usual share of up weeks %]], none overlapping"""
+    ords = np.array([dt.date.fromisoformat(m[0]).toordinal() for m in mv])
+    P = np.cumprod(np.r_[1, [1 + m[1] / 100 for m in mv]])
+    all_up = np.mean(P[5:] > P[:-5])
+    out = []
+    for k in range(1, SEASON + 1):
+        d, v = today + dt.timedelta(days=k), []
+        for y in range(1, YEARS + 1):
+            a = week(ords, P, d, d.year - y)
+            if a is not None:
+                v.append(a)
+        up, dn = sum(x > 0 for x in v), sum(x < 0 for x in v)
+        if len(v) >= 8 and max(up, dn) >= SAME * len(v):
+            out.append([d, d + dt.timedelta(days=6), up, dn, round(float(np.mean(v)), 1), round(100 * float(all_up))])
+    pick = []
+    for x in sorted(out, key=lambda x: (-max(x[2], x[3]) / (x[2] + x[3]), -abs(x[4]))):
+        if all(abs((x[0] - z[0]).days) >= 7 for z in pick):
+            pick.append(x)
+    return [[x[0].isoformat(), x[1].isoformat(), *x[2:]] for x in sorted(pick)]
+
+
+def week(ords, P, d, y):
+    """% move of the 7 calendar days from the date of d in year y, or None without data"""
+    a = (d.replace(year=y) if (d.month, d.day) != (2, 29) else dt.date(y, 2, 28)).toordinal()
+    i, j = np.searchsorted(ords, a), np.searchsorted(ords, a + 7)
+    return 100 * float(P[j] / P[i] - 1) if ords[0] < a and a + 7 <= ords[-1] + 1 and j > i else None
+
+
 def good_friday(y):
     a, b, c = y % 19, y // 100, y % 100
     h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
@@ -147,6 +179,7 @@ def main():
                 piv[who if w == BIG else who.lower()] = days[i]
         q[name] = {'p': piv, 'd': [[d, trade(dt.date.fromisoformat(d)).isoformat(), v] for d, v in sorted(found.items())]}
         data[name] = moves(rows, rolls(name, days))
+        q[name]['c'] = seasons(data[name], last)
         asof[name] = days[-1]
         print('mcx: %s %d days, %s to %s, %d Gann dates' % (name, len(rows), days[0], days[-1], len(found)))
         time.sleep(1)

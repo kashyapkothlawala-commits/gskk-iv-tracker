@@ -5,7 +5,8 @@
 1 Gann: on a Gann date, is there a turn (highest / lowest of 5 or 10 days on both sides) within a day, or a big day (range
   1.75x usual), more often than on all days?
 2 Time cycle: a period of 5 days that moved 3 %+ in half or more of the earlier years (8+): how often does it again the next year?
-3 Contract change: is the opening gap larger on the days rolls() names?
+3 Seasonal weeks: a week that closed in one direction in 70 %+ of the last 15 years: the same again the next year?
+4 Contract change: is the opening gap larger on the days rolls() names?
 """
 import datetime as dt, os, sys
 
@@ -77,6 +78,28 @@ def cycle_test(name, rows, tot):
     tot.setdefault('cycle', []).append((again, k, usual))
 
 
+def week_test(name, rows, tot):
+    """weeks picked like seasons() from the 15 years before: did the next year close in the same direction?"""
+    mv = M.moves(rows, M.rolls(name, [r[0] for r in rows]))
+    P = np.cumprod(np.r_[1, [1 + m[1] / 100 for m in mv]])
+    ords = np.array([dt.date.fromisoformat(m[0]).toordinal() for m in mv])
+    first, last = int(mv[0][0][:4]), int(mv[-1][0][:4])
+    ok = usual = k = 0
+    for doy in range(0, 364, 7):
+        d = dt.date(2023, 1, 1) + dt.timedelta(days=doy)
+        v = {y: M.week(ords, P, d, y) for y in range(first, last + 1)}
+        for y in range(first + 8, last + 1):
+            old = [v[z] for z in range(y - M.YEARS, y) if v.get(z) is not None]
+            up, dn = sum(x > 0 for x in old), sum(x < 0 for x in old)
+            if v[y] is None or len(old) < 8 or max(up, dn) < M.SAME * len(old):
+                continue
+            i = np.searchsorted(ords, dt.date(y, 1, 1).toordinal())
+            base = np.mean(P[i + 5:i + 255] > P[i:i + 250][:len(P[i + 5:i + 255])])
+            ok, usual, k = ok + (v[y] > 0 if up > dn else v[y] < 0), usual + (base if up > dn else 1 - base), k + 1
+    print('%-10s week in the same direction 70%%+: %d cases, again %.0f%%, any week of that year %.0f%%' % (name, k, 100 * ok / max(k, 1), 100 * usual / max(k, 1)))
+    tot.setdefault('week', []).append((ok, k, usual))
+
+
 def main():
     tot = {}
     for name, ticker in M.US.items():
@@ -95,6 +118,7 @@ def main():
         print('   gap by trading days left in the month:', ' '.join('%d:%.2f' % (k, 100 * np.median(v)) for k, v in sorted(by.items()) if len(v) > 50))
         gann_test(name, rows, tot)
         cycle_test(name, rows, tot)
+        week_test(name, rows, tot)
     for k, v in tot.items():
         a, n, b = (sum(x[i] for x in v) for i in range(3))
         p = b / n
