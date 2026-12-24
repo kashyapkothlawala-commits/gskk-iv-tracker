@@ -8,6 +8,7 @@
   .ctl .r{display:flex;gap:6px;flex-wrap:wrap}
   .sum{padding:12px 14px;font-size:14.5px;border-top:1px solid var(--line)}
   .lv{display:inline-grid;justify-items:end;line-height:1.25}.lv small{font-size:11.5px;font-weight:600}
+  .lg{display:flex;gap:14px;align-items:center;padding:0 14px 14px;font-size:13px}.lg .near{margin:0;flex:none}
   .dt{letter-spacing:1px;font-size:9px;vertical-align:middle;color:var(--acc);margin-right:4px}
   .near{background:color-mix(in srgb,var(--warn) 22%,transparent);border-radius:6px;padding:1px 6px;margin-right:-6px}
   #pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
@@ -39,6 +40,7 @@
     <div><span class="lb" data-en="Show">બતાવો</span><div class="r" id="sh"></div></div>
   </div>
   <div class="sum" id="sum"></div>
+  <div class="lg"><span class="lv near"><b>378.07</b><small class="down"><span class="dt">●</span>+0.02%</small></span><div id="lg"></div></div>
 </section>
 <section class="card"><div class="wrap"><table id="t"></table></div><div class="note" id="foot"></div></section>
 </div>
@@ -88,6 +90,8 @@ function draw(){if(!G)return;localStorage.gann=JSON.stringify(st);rows=calc();
   if(tb)tb.set(filt());else tb=table($('t'),cols(),filt(),{sort:'s',click:open});
   $('upd').textContent=L('Levels from the close of ','લેવલ: ')+dmy(G.asof)+L('',' ના બંધ ભાવ પરથી')+(Q&&Q.t&&Q.t.slice(0,10)>=G.asof?L(' · Price ',' · ભાવ ')+dmy(Q.t)+' '+Q.t.slice(11,16):'');
   if(cur)open(cur)}
+$('lg').innerHTML=L('<b>How to read a box:</b> the big number is the level. <b>%</b> = how far it is from the price now. Red = above the price (R, resistance), green = below it (S, support). Each <b>dot</b> = one Gann method that gives this level. <b>Coloured box</b> = the price is very near, within 0.25%.',
+  '<b>બોક્સ કેવી રીતે વાંચવું:</b> મોટો આંકડો = લેવલ. <b>%</b> = હાલના ભાવથી લેવલ કેટલું દૂર છે. લાલ = ભાવની ઉપર (R, રેઝિસ્ટન્સ), લીલું = ભાવની નીચે (S, સપોર્ટ). દરેક <b>ટપકું</b> = આ લેવલ આપતી એક ગાન મેથડ. <b>રંગવાળું બોક્સ</b> = ભાવ લેવલની એકદમ નજીક, 0.25% ની અંદર.');
 $('mt').innerHTML=Object.entries(M).map(([k,n])=>`<button data-v="${k}">${n}</button>`).join('');
 $('mt').onclick=e=>{const v=e.target.dataset.v;if(!v)return;const s=st.mt.includes(v)?st.mt.replace(v,''):st.mt+v;if(s){st.mt=s;draw()}};
 $('mn').innerHTML=[[1,L('any','ગમે તે')],[2,L('2+ methods','2+ મેથડ')],[3,L('3+ methods','3+ મેથડ')]].map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('');
@@ -96,8 +100,8 @@ $('sh').innerHTML=[['all',L('All scripts','બધી સ્ક્રિપ્ટ
 $('sh').onclick=e=>{if(e.target.dataset.v){st.sh=e.target.dataset.v;draw()}};
 $('q').oninput=()=>tb&&tb.set(filt());
 // numbers: tools/backtest_gann.py, NSE daily prices 2011-2026, the same levels as on this page
-$('foot').innerHTML=L('<b>Our test:</b> in 2025-26 price turned back at these levels 50.6% of the time, and at random levels 50.4%. 2011-2024 was the same. No method was better, also not when several gave the same level. So use them to mark places on the chart, not as a buy or sell signal. The levels are made new every evening. Yellow = the price is within 0.25% of the level. Dots = how many methods give that level. Not advice.',
-  '<b>અમારો ટેસ્ટ:</b> 2025-26 માં ભાવ આ લેવલ પરથી 50.6% વાર પાછો ફર્યો, અને રેન્ડમ લેવલ પરથી 50.4% વાર. 2011-2024 માં પણ એવું જ. કોઈ મેથડ વધારે સારી નહોતી, ઘણી મેથડ એક જ લેવલ આપે ત્યારે પણ નહીં. એટલે ચાર્ટ પર જગ્યા નક્કી કરવા વાપરો, ખરીદ-વેચાણના સિગ્નલ તરીકે નહીં. લેવલ રોજ સાંજે નવા બને છે. પીળું = ભાવ લેવલથી 0.25% ની અંદર. ટપકાં = કેટલી મેથડ એ લેવલ આપે છે. સલાહ નથી.');
+$('foot').innerHTML=L('<b>Our test:</b> in 2025-26 price turned back at these levels 50.6% of the time, and at random levels 50.4%. 2011-2024 was the same. No method was better, also not when several gave the same level. So use them to mark places on the chart, not as a buy or sell signal. The levels are made new every evening. Not advice.',
+  '<b>અમારો ટેસ્ટ:</b> 2025-26 માં ભાવ આ લેવલ પરથી 50.6% વાર પાછો ફર્યો, અને રેન્ડમ લેવલ પરથી 50.4% વાર. 2011-2024 માં પણ એવું જ. કોઈ મેથડ વધારે સારી નહોતી, ઘણી મેથડ એક જ લેવલ આપે ત્યારે પણ નહીં. એટલે ચાર્ટ પર જગ્યા નક્કી કરવા વાપરો, ખરીદ-વેચાણના સિગ્નલ તરીકે નહીં. લેવલ રોજ સાંજે નવા બને છે. સલાહ નથી.');
 
 // ---- one script
 function open(s){const g=G.q[s];if(!g)return;const was=$('pop').classList.contains('open');cur=s;$('pop').classList.add('open');document.body.style.overflow='hidden';
