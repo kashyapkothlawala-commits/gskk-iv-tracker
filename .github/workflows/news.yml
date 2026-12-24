@@ -14,15 +14,41 @@ on:
         description: 'Test only: print, save nothing'
         type: boolean
         default: false
+      show:
+        description: 'Test only: print what happened to the news of this script / word (e.g. ANGEL)'
+        default: ''
 
 permissions:
   contents: write
+  actions: write     # the watchdog below starts the Market Eye run when GitHub skipped its schedule
 
 concurrency:
   group: news
   cancel-in-progress: true
 
 jobs:
+  # GitHub often starts scheduled runs late or not at all (on 22 Dec none of the Market Eye times ran).
+  # This run comes every 15 minutes in market hours: if no Market Eye run is going, it starts one.
+  live-watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Start Market Eye if it is not running
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          d=$(TZ=Asia/Kolkata date +%u); m=$((10#$(TZ=Asia/Kolkata date +%H) * 60 + 10#$(TZ=Asia/Kolkata date +%M)))
+          if [ "$d" -gt 5 ] || [ "$m" -lt 540 ] || [ "$m" -gt 920 ]; then echo "outside market hours"; exit 0; fi
+          n=0
+          for s in in_progress queued; do
+            c=$(gh api "repos/$REPO/actions/workflows/live.yml/runs?status=$s&per_page=1" --jq .total_count)
+            n=$((n + c))
+          done
+          if [ "$n" -gt 0 ]; then echo "Market Eye is running"; exit 0; fi
+          echo "no Market Eye run going: starting one"
+          gh api -X POST "repos/$REPO/actions/workflows/live.yml/dispatches" -f ref=main
+
   news:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -37,6 +63,7 @@ jobs:
       - name: Fetch news, global markets, ban list
         env:
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          SHOW: ${{ inputs.show }}
         run: python collector/fetch_news.py
       # live corporate news (NSE + BSE announcements, bulk / block deals) outside market hours too;
       # in market hours the Live workflow updates it every minute
@@ -46,7 +73,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
-          LIVE_TEST: ${{ inputs.dry_run && '2' || '' }}
+          SHOW: ${{ inputs.show }}
+          LIVE_TEST: ${{ inputs.dry_run && '5' || '' }}
           EYE_GAP: '15'
           # Market Eye falls back to Angel One when NSE does not answer (test run only here)
           ANGEL_API_KEY: ${{ inputs.dry_run && secrets.ANGEL_API_KEY || '' }}

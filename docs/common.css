@@ -84,6 +84,19 @@
   .side .grow{flex:1}
   .side .foot{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px;font-size:12.5px;color:var(--mute);font-weight:500}
   .side .foot button,.side .foot select{width:100%;text-align:left}
+  /* folded menu: icons only (the « / » button at the top, or the [ key) */
+  #navTog{margin-left:auto;padding:3px 8px;font-size:15px;line-height:1;flex:none}
+  @media (min-width:861px){
+    html.navmini body.app{grid-template-columns:58px 1fr}
+    html.navmini .side{padding:12px 6px;overflow-x:hidden}
+    html.navmini .brand{flex-direction:column;padding:2px 0 10px;gap:6px}
+    html.navmini .brand>div{display:none}
+    html.navmini .brand img{width:30px;height:30px}
+    html.navmini #navTog{margin:0}
+    html.navmini .side a.nl{font-size:0;justify-content:center;gap:0;padding:9px 0}
+    html.navmini .side a.nl svg{width:19px;height:19px}
+    html.navmini .side a.nl kbd,html.navmini .side .foot{display:none}
+  }
   .menu{display:none}
   .mlogo{display:none;width:32px;height:32px;vertical-align:middle;margin:-4px 8px 0 0}
   @media (max-width:860px){
@@ -119,18 +132,28 @@
   /* "? How to use" button in each page header (links to learn.html) */
   .helpbtn{display:inline-flex;align-items:center;padding:6px 11px;border:1px solid color-mix(in srgb,var(--acc) 40%,var(--line));border-radius:7px;color:var(--acc);text-decoration:none;font-weight:700;font-size:13px;background:color-mix(in srgb,var(--acc) 7%,var(--card))}
   .helpbtn:hover{background:color-mix(in srgb,var(--acc) 14%,var(--card))}
-  /* live result pop-up (result_live.json), shown on every page */
-  #rlPop{position:fixed;right:16px;bottom:16px;z-index:40;width:min(380px,calc(100vw - 32px));background:var(--card);border:2px solid var(--warn);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);overflow:hidden}
-  #rlPop .rlh{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:color-mix(in srgb,var(--warn) 14%,var(--card));font-weight:800}
-  #rlPop .rli{padding:8px 12px;border-top:1px solid var(--line);font-size:13px}
-  #rlPop .rli b{font-size:14px} #rlPop .rli a{color:var(--acc)}
-  #rlPop .rlf{display:flex;gap:8px;justify-content:flex-end;padding:8px 12px;border-top:1px solid var(--line)}
+  /* alert panel (NTF in common.js): small, bottom right, folds into the bell button by itself */
+  #ntfBtn{position:fixed;right:16px;bottom:16px;z-index:42;border-radius:20px;padding:7px 13px;font-size:15px;line-height:1.2;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.2)}
+  #ntfBtn.un{border:2px solid var(--warn)} #ntfBtn b{margin-left:5px;padding:1px 7px;border-radius:9px;background:var(--down);color:#fff;font-size:12px}
+  #ntf{position:fixed;right:16px;bottom:16px;z-index:42;display:none;flex-direction:column;width:min(340px,calc(100vw - 24px));max-height:min(300px,45vh);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.28);overflow:hidden}
+  #ntf.open{display:flex}
+  #ntf .nh{display:flex;align-items:center;justify-content:space-between;padding:5px 6px 5px 12px;font-size:13px;border-bottom:1px solid var(--line);background:var(--soft)}
+  #ntf .nx{padding:4px 11px;font-size:12.5px;font-weight:800}
+  #ntf .nl2{overflow:auto}
+  #ntf .ni{color:var(--ink);display:flex;gap:8px;padding:7px 12px 7px 9px;border-left:4px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;font-size:12.5px}
+  #ntf .ni:last-child{border-bottom:0} #ntf .ni:hover{background:var(--soft)} #ntf .ni.rd{opacity:.6}
+  #ntf .ni.up{border-left-color:var(--up)} #ntf .ni.down{border-left-color:var(--down)} #ntf .ni.warn{border-left-color:var(--warn)}
+  #ntf .ni i{font-style:normal} #ntf .ni>div{flex:1;min-width:0}
+  #ntf .nt{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:13px} #ntf .nt small{color:var(--mute);font-weight:600}
+  #ntf .nb{margin-top:1px;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden} #ntf .nb a{color:var(--acc)}
+  @media (max-width:860px){#ntfBtn,#ntf{right:12px;bottom:12px}}
   .nl .rlb{margin-left:auto;background:var(--warn);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;font-weight:800}
   tr.rnew td{background:color-mix(in srgb,var(--warn) 16%,var(--card))!important}
   .chk{font-size:12px;font-weight:700}
-  /* ---- market open / close flash: Ganpati Bappa Morya (1 second) ---- */
+  /* ---- market open / close flash: Ganpati Bappa Morya, 15:45 Har Har Mahadev (1 second) ---- */
   #bappa{position:fixed;inset:0;z-index:1001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(3px);pointer-events:none;animation:bpIn .15s ease-out both}
   #bappa img{width:min(190px,46vw);height:auto;filter:drop-shadow(0 6px 18px rgba(240,127,42,.45))}
+  #bappa img.hhm{width:min(340px,78vw)}
   #bappa b{font-size:clamp(26px,6vw,40px);font-weight:800;color:#e8660f;text-shadow:0 2px 0 #fff3,0 3px 12px rgba(240,127,42,.35)}
   #bappa small{font-size:14px;font-weight:700;color:var(--mute)}
   #bappa.out{opacity:0;transition:opacity .2s}

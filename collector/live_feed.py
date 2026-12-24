@@ -14,7 +14,11 @@ Runs in a loop during market hours (.github/workflows/live.yml), and once per ne
   minutes NSE bulk / block deals. The last 3 days are kept.
   -> docs/data/live_news.json
 
-Both files go to the private Supabase storage after every update (or stay in docs/data without Supabase).
+  F&O ban: every BAN_GAP seconds (default 180) the ban list and the live ban % of the stocks near the limit
+  (the 15-minute news run also makes them, but GitHub often starts that run only once an hour).
+  -> docs/data/ban_live.json
+
+All files go to the private Supabase storage after every update (or stay in docs/data without Supabase).
 When the always-on live server (live_stream.py) is running, it writes the Market Eye files (prices every second)
 and this run only does the news; if that server goes quiet for over a minute, this run takes the prices again.
 Env: SUPABASE_URL, SUPABASE_SECRET_KEY and the Angel One secrets.
@@ -23,6 +27,7 @@ Env: SUPABASE_URL, SUPABASE_SECRET_KEY and the Angel One secrets.
 """
 import datetime as dt
 import json
+import math
 import os
 import re
 import sys
@@ -34,6 +39,7 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bse  # noqa: E402
 import store  # noqa: E402
+from vol_spike import VolSpike  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
@@ -42,9 +48,12 @@ DATA = os.path.join(ROOT, 'docs', 'data')
 EYE = os.path.join(DATA, 'live_eye.json')          # today's events (written every 2 min)
 EYE_D = os.path.join(DATA, 'live_eye_d.json')      # events of the last 90 seconds (every check)
 EYE_Q = os.path.join(DATA, 'live_q.json')          # price + % change of every F&O stock (every 2 min)
+VOL = os.path.join(DATA, 'live_vol.json')          # Volume Spiker: volume pace of every F&O stock (every 2 min)
 EYE_ST = os.path.join(DATA, 'live_eye_st.json')    # day high / low seen so far, for a restarted run (not read by the site)
 NEWS = os.path.join(DATA, 'live_news.json')        # news of the last days (written every 5 min)
 NEWS_D = os.path.join(DATA, 'live_news_d.json')    # news first seen in the last 5 minutes (every minute)
+NEWS_CRIT = os.path.join(DATA, 'live_crit.json')   # today's critical F&O news (split, bonus, buyback ...): a pop-up that stays
+BAN = os.path.join(DATA, 'ban_live.json')          # F&O ban list + live ban % (every 3 min)
 FULL_GAP = 120                 # full event file + price list
 NEWS_FULL_GAP = 300
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -52,6 +61,13 @@ DRY_RUN = bool(os.environ.get('DRY_RUN'))
 EYE_GAP = float(os.environ.get('EYE_GAP', '20'))
 NEWS_GAP = float(os.environ.get('NEWS_GAP', '60'))
 DEALS_GAP = 300
+SHOW_CA = bool(os.environ.get('LIVE_TEST') or os.environ.get('SHOW'))
+CA_GAP = 1800        # NSE corporate actions with ex-date today (split, bonus, buyback ...): every 30 minutes
+RSS_GAP = float(os.environ.get('RSS_GAP', '120'))   # newspaper / web headlines (ET, Moneycontrol, Mint, BS, Google News)
+SPIKE_PCT = 2.0          # a move this big within SPIKE_MIN minutes makes the run search the news for that stock at once
+SPIKE_MIN = 5
+SPIKE_AGAIN = 30 * 60    # the same stock is searched again after 30 minutes at most
+BAN_GAP = float(os.environ.get('BAN_GAP', '180'))
 NEWS_DAYS = 3
 MAX_EVENTS = 2500
 SAME_EVENT_GAP = 15           # a new day high / low of a stock is logged at every check where it goes further
@@ -131,12 +147,40 @@ def nse_quotes(nse):
     return out
 
 
+IX_NAMES = ('NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX')
+
+
+def index_quotes(api):
+    """index level and % change of NIFTY / BANKNIFTY (NSE) and SENSEX / BANKEX (BSE) -> {name: [ltp, pct]}.
+    Uses the spot index, not the futures. Never raises: an empty dict when Angel does not answer."""
+    try:
+        from fetch_iv import INDEX_TOKENS, load_master
+        bse = (getattr(load_master, 'bfo', None) or {}).get('spot') or {}
+        toks = {('NSE', INDEX_TOKENS[n]): n for n in ('NIFTY', 'BANKNIFTY')}
+        toks.update({('BSE', bse[n]): n for n in ('SENSEX', 'BANKEX') if bse.get(n)})
+        req = {}
+        for ex, t in toks:
+            req.setdefault(ex, []).append(t)
+        fq = api.full(req)
+        out = {}
+        for (ex, t), n in toks.items():
+            r = fq.get(t) or {}
+            ltp, close = num(r.get('ltp')), num(r.get('close'))
+            if ltp and ltp > 0:
+                out[n] = [round(ltp, 2), round((ltp / close - 1) * 100, 2) if close else None]
+        return out
+    except Exception as ex:  # noqa: BLE001
+        log('index quotes failed:', repr(ex)[:200])
+        return {}
+
+
 class AngelQuotes:
     """Angel One FULL quotes of every F&O stock (one login per run)"""
     def __init__(self):
         self.api = None
         self.tok = None
         self.tried = 0
+        self.vol = {}       # symbol -> running volume today (Volume Spiker)
 
     def quotes(self):
         if not os.environ.get('ANGEL_API_KEY'):
@@ -158,6 +202,9 @@ class AngelQuotes:
                 q = [num(r.get(k)) for k in ('ltp', 'open', 'high', 'low', 'close')]
                 if None not in q and q[0] > 0:
                     out[self.tok[t]] = tuple(q)
+                    v = num(r.get('tradeVolume'))
+                    if v:
+                        self.vol[self.tok[t]] = v
             return out
         except Exception as ex:  # noqa: BLE001
             log('angel quotes failed:', repr(ex)[:200])
@@ -201,6 +248,20 @@ def load_px(symbols, today):
     return {s: d for s, d in got.items() if d}
 
 
+ADJ_RATIOS = (1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 16, 20, 25, 30, 40, 50, 100)
+
+
+def adj_factor(pc, ref):
+    """split / bonus on its ex-date: the quote's previous close (and the price history) are still the old,
+    unadjusted price. A fall of more than 37 % at the open is taken as that, and the nearest usual ratio returned
+    (Bosch, Dec 2026: 1 share -> 5 by split and x4 by 3:1 bonus = 20). 1 = nothing to adjust."""
+    if not pc or not ref or pc / ref < 1.6:
+        return 1
+    r = pc / ref
+    f = min(ADJ_RATIOS, key=lambda x: abs(math.log(r / x)))
+    return f if abs(math.log(r / f)) < math.log(1.25) else 1
+
+
 def levels(rows, today):
     """yesterday's pivots and the highs / lows of the days before today"""
     rows = [r for r in rows if r[0] < today]
@@ -225,7 +286,9 @@ class Eye:
         self.last = {}          # (symbol, code) -> unix time of the last event
         self.done = set()       # (symbol, code) once-a-day events already logged
         self.lv = {}
+        self.adj = {}           # symbol -> split / bonus factor on its ex-date (old prices / factor)
         self.q = {}
+        self.ix = {}            # NIFTY / BANKNIFTY / SENSEX / BANKEX -> [ltp, pct] (index box on the IV dashboard)
         self.src = ''
         self.n = 0              # events logged today (index of the next event); the site asks for events after its own count
         old = read_json(EYE)
@@ -260,6 +323,16 @@ class Eye:
             ltp, op, hi, lo, pc = q
             if hi <= 0 or lo <= 0:
                 continue
+            f = self.adj.get(s)
+            if f is None:
+                f = self.adj[s] = adj_factor(pc, op if op > 0 else ltp)
+                if f != 1:
+                    log('eye: %s looks like a split / bonus ex-date, old prices / %s' % (s, f))
+                    if s in self.lv:
+                        self.lv[s] = {k: round(v / f, 2) for k, v in self.lv[s].items()}
+            if f != 1:
+                pc = pc / f
+                q = (ltp, op, hi, lo, pc)
             prev = self.st.get(s)
             lv = self.lv.get(s) or {}
             if prev:
@@ -308,7 +381,10 @@ class Eye:
         return dict(self.head(now), ev=self.ev[k:])
 
     def prices(self, now):
-        return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'q': self.q}
+        out = {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'q': self.q}
+        if self.ix:
+            out['ix'] = self.ix
+        return out
 
 
 # ---------------------------------------------------------------- news
@@ -430,11 +506,60 @@ def deals(nse, fo):
     return out
 
 
+def corp_actions(nse, day, fo):
+    """F&O stocks whose split / bonus / buyback / rights / demerger has its ex-date on this day (price and option
+    strikes get adjusted that morning): one item per stock"""
+    d = day.strftime('%d-%m-%Y')
+    j = nse.json('https://www.nseindia.com/api/corporates-corporateActions?index=equities&from_date=%s&to_date=%s' % (d, d))
+    if j is None:
+        return None
+    by = {}
+    for x in j if isinstance(j, list) else (j.get('data') or []):
+        sym = (x.get('symbol') or '').strip().upper()
+        subj = ' '.join((x.get('subject') or '').split())
+        if sym not in fo or not subj or not any(rx.search(subj) for k, rx in CRIT if k in ('split', 'bonus', 'buyback', 'rights', 'demerger')):
+            continue
+        b = by.setdefault(sym, {'n': (x.get('comp') or '').strip(), 'subj': [], 'rec': (x.get('recDate') or '').strip()})
+        if subj not in b['subj']:
+            b['subj'].append(subj)
+    out = []
+    for sym, b in by.items():
+        h = 'Ex-date today: %s%s' % (' + '.join(b['subj']), ' (record date %s)' % b['rec'] if b['rec'] and b['rec'] != '-' else '')
+        out.append({'id': 'X%s%s' % (sym, day.strftime('%Y%m%d')), 't': day.isoformat() + ' 09:00:00', 's': sym, 'n': b['n'],
+                    'sub': 'Corporate action', 'h': h, 'c': 'ca', 'z': 0, 'src': 'NSE', 'u': '', 'fo': 1})
+    return out
+
+
 def same_story(a, b):
     """NSE and BSE copies of one filing: same company, within 45 minutes, similar category"""
     if abs((dt.datetime.fromisoformat(a['t']) - dt.datetime.fromisoformat(b['t'])).total_seconds()) > 45 * 60:
         return False
     return a['c'] == b['c']
+
+
+# critical news: kind, words. Shown in a pop-up that stays on every page until the member presses OK.
+CRIT = [(k, re.compile(w, re.I)) for k, w in [
+    ('split', r'\b(stock|share|equity|face value) split|split of (equity )?shares|sub-?division|\bsplit\b.{0,25}\bbonus\b|\bbonus\b.{0,25}\bsplit\b'),
+    ('bonus', r'\bbonus (issue|shares?|equity|\d+ ?: ?\d+)|issue of bonus|\bsplit\b.{0,25}\bbonus\b|\bbonus\b.{0,25}\bsplit\b'),
+    ('buyback', r'buy.?back'),
+    ('demerger', r'de-?merger|spin.?off|hive.?off'),
+    ('merger', r'\bmerger\b|amalgamation|scheme of arrangement'),
+    ('offer', r'open offer|takeover|delist'),
+    ('rights', r'rights issue|issue of (equity )?shares on rights|\brights \d+ ?: ?\d+'),
+    ('fraud', r'\bfraud|forensic audit|\bdefault(ed)? (on|in)|insolvency|\bcirp\b|\bnclt\b.{0,40}admit'),
+    ('auditor', r'(resignation|cessation) of (the )?(statutory )?auditor|auditor.{0,20}resign'),
+]]
+NOT_CRIT = re.compile(r'newspaper|trading window|clarification sought|record date.{0,30}(dividend|agm)|postal ballot results?|esop|esos', re.I)
+
+
+def critical_kind(x):
+    if not x.get('fo') or x.get('z') or not x.get('s'):
+        return None
+    t = (x.get('h') or '') + ' ' + (x.get('sub') or '')
+    if NOT_CRIT.search(t):
+        return None
+    kinds = [k for k, rx in CRIT if rx.search(t)]
+    return '+'.join(kinds) if kinds else None
 
 
 class News:
@@ -448,6 +573,7 @@ class News:
         self.name2sym = {}
         self.fo = set(bse.fo_names())
         self.deals_at = 0
+        self.ca_at = 0
 
     def update(self, nse, now, pages=3):
         today = now.date()
@@ -489,6 +615,19 @@ class News:
                     else:
                         x['t'] = self.items[x['id']]['t'] if x['id'] in self.items else now.strftime('%Y-%m-%d %H:%M:%S')
                     self.put(x, now)
+        if time.time() - self.ca_at > CA_GAP:
+            self.ca_at = time.time()
+            try:
+                ca = corp_actions(nse, today, self.fo)
+            except Exception as ex:  # noqa: BLE001
+                log('corporate actions failed', repr(ex)[:160])
+                ca = None
+            if ca is not None:
+                self.ok['ca'] = now.strftime('%Y-%m-%d %H:%M')
+                for x in ca:
+                    self.put(x, now)
+                if SHOW_CA:
+                    log('corporate actions with ex-date today (F&O):', len(ca), [(x['s'], x['h'][:120]) for x in ca])
         cut = (today - dt.timedelta(days=NEWS_DAYS)).isoformat()
         cut_z = today.isoformat()      # routine filings only for today
         self.items = {k: v for k, v in self.items.items() if v['t'] >= (cut_z if v.get('z') else cut)}
@@ -501,13 +640,24 @@ class News:
         self.items[x['id']] = x
 
     def dump(self, now):
-        items = sorted(self.items.values(), key=lambda x: x['t'], reverse=True)[:900]
+        items = sorted(self.items.values(), key=lambda x: x['t'], reverse=True)[:1300]
         return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'ok': self.ok, 'items': items}
 
     def delta(self, now):
         since = (now - dt.timedelta(minutes=5)).strftime('%Y-%m-%d %H:%M:%S')
         items = sorted((x for x in self.items.values() if x.get('a', '') >= since), key=lambda x: x['t'], reverse=True)[:300]
         return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'ok': self.ok, 'items': items}
+
+    def critical(self, now):
+        """critical F&O news of the last 24 hours (small file for the pop-up on every page)"""
+        since = (now - dt.timedelta(hours=24)).strftime('%Y-%m-%d %H:%M:%S')
+        out = []
+        for x in sorted(self.items.values(), key=lambda x: x['t'], reverse=True):
+            if x['t'] >= since:
+                k = critical_kind(x)
+                if k:
+                    out.append(dict(x, k=k))
+        return {'t': now.strftime('%Y-%m-%d %H:%M:%S'), 'items': out[:40]}
 
 
 # ---------------------------------------------------------------- files
@@ -561,6 +711,20 @@ def server_live():
     return ok
 
 
+def ban_update():
+    """F&O ban list and live ban % -> ban_live.json. Runs in its own thread, so a slow NSE never holds up the prices."""
+    try:
+        import fetch_news
+        d = fetch_news.ban_now(now_ist())
+        if not d:
+            log('ban: no list or no live OI from NSE this time')
+            return
+        save(BAN, d)
+        log('ban: %d in ban, %d watched, NSE OI of %s' % (len(d['ban']['syms']), len(d['mwpl']['rows']), d['mwpl']['live_t']))
+    except Exception as ex:  # noqa: BLE001
+        log('ban failed:', repr(ex)[:200])
+
+
 def market_day(d):
     return d.weekday() < 5
 
@@ -574,15 +738,103 @@ def end_time(now):
     return now.replace(hour=h, minute=m, second=0, microsecond=0)
 
 
+_ALIAS = None
+
+
+def alias_map():
+    """F&O symbol -> names it goes by in headlines (same as the news run)"""
+    global _ALIAS
+    if _ALIAS is None:
+        import csv
+        import fetch_news
+        extra = {}
+        with open(os.path.join(ROOT, 'data', 'news_aliases.csv')) as f:
+            for r in csv.DictReader(f):
+                extra[r['symbol']] = r['aliases'].split('|')
+        _ALIAS = {s: fetch_news.name_aliases(s, n, extra.get(s, ())) for s, n in bse.fo_names().items()}
+        for s in fetch_news.INDEXES:
+            _ALIAS[s] = fetch_news.name_aliases(s, '', extra.get(s, ()))
+    return _ALIAS
+
+
+def rss_item(n, fo):
+    """one headline of fetch_news.news() -> a Live News item (category 'mkt')"""
+    import hashlib
+    import fetch_news
+    syms = n.get('syms') or []
+    return {'id': 'M' + hashlib.md5(fetch_news.norm_key(n['t']).encode()).hexdigest()[:12], 't': n['ts'] + ':00',
+            's': syms[0] if syms else '', 'ss': syms, 'n': '', 'sub': '', 'h': n['t'], 'c': 'mkt', 'z': 0,
+            'src': n['src'], 'u': n['link'], 'fo': 1 if any(x in fo for x in syms) else 0, 'lvl': n.get('lvl', 1)}
+
+
+def rss_update(fo):
+    """newspaper and web headlines that name an F&O stock or can move the market (runs in its own thread)"""
+    import fetch_news
+    try:
+        got = fetch_news.news(alias_map(), now_ist())
+        return [rss_item(n, fo) for n in got if n.get('ts')]
+    except Exception as ex:  # noqa: BLE001
+        log('headlines failed:', repr(ex)[:200])
+        return None
+
+
+def spike_search(sym, fo):
+    """a stock just jumped or fell: look for its news on Google News and BSE right away"""
+    import fetch_news
+    from urllib.parse import quote
+    names = [a for a in alias_map().get(sym, []) if len(a) > 3][:2] or [sym]
+    q = ' OR '.join('"%s"' % a for a in names) + ' when:1d'
+    out = []
+    try:
+        now = now_ist()
+        for it in fetch_news.read_feed('Google News', fetch_news.GN % quote(q)):
+            if it['when'] and (now - it['when']).total_seconds() > 24 * 3600:
+                continue
+            syms = fetch_news.match_symbols(it['t'], alias_map())
+            if sym not in syms:
+                continue
+            tags, _ = fetch_news.classify(it['t'])
+            out.append(rss_item({'t': it['t'], 'link': it['link'], 'src': it['src'], 'syms': syms, 'lvl': 2,
+                                 'ts': it['when'].strftime('%Y-%m-%d %H:%M') if it['when'] else now.strftime('%Y-%m-%d %H:%M')}, fo))
+        log('spike %s: %d headlines' % (sym, len(out)))
+    except Exception as ex:  # noqa: BLE001
+        log('spike search failed', sym, repr(ex)[:160])
+    return out
+
+
+class Spikes:
+    """stocks that moved SPIKE_PCT % or more within SPIKE_MIN minutes"""
+    def __init__(self):
+        self.hist = {}     # symbol -> [(unix time, price)]
+        self.done = {}
+
+    def check(self, q):
+        t = time.time()
+        out = []
+        for s, v in q.items():
+            h = self.hist.setdefault(s, [])
+            h.append((t, v[0]))
+            while h and t - h[0][0] > SPIKE_MIN * 60:
+                h.pop(0)
+            lo, hi = min(p for _, p in h), max(p for _, p in h)
+            if lo > 0 and (hi / lo - 1) * 100 >= SPIKE_PCT and t - self.done.get(s, 0) > SPIKE_AGAIN:
+                self.done[s] = t
+                out.append(s)
+        return out
+
+
 def main():
     now = now_ist()
     nse = Nse()
     if '--news-only' in sys.argv:
         n = News()
         added = n.update(nse, now, pages=6)
+        for x in rss_update(n.fo) or []:
+            n.put(x, now)
         log('news: +%d, %d kept' % (added, len(n.items)), n.ok)
         save(NEWS, n.dump(now_ist()))
         save(NEWS_D, n.delta(now_ist()))
+        save(NEWS_CRIT, n.critical(now_ist()))
         return
     test = int(os.environ.get('LIVE_TEST') or 0)
     end = end_time(now)
@@ -596,9 +848,15 @@ def main():
     log('levels for %d of %d F&O stocks' % (len(eye.lv), len(fo)))
     news = News()
     angel = AngelQuotes()
+    vspike = VolSpike(px, now.date())
     next_eye = next_news = 0
     full_at = news_full_at = 0
     rounds = 0
+    ban_at, ban_job = 0, None
+    ban_pool = ThreadPoolExecutor(1)
+    rss_at, rss_job = 0, None
+    rss_pool = ThreadPoolExecutor(2)
+    spikes, spike_jobs = Spikes(), []
     writer = True       # False while the live server writes the Market Eye files
     while True:
         now = now_ist()
@@ -618,9 +876,9 @@ def main():
                 if not writer and rounds:
                     # the live server stopped: carry on from the events it saved
                     log('eye: the live server is quiet, this run takes the prices again')
-                    lv = eye.lv
+                    lv, adj = eye.lv, eye.adj
                     eye = Eye(now.date())
-                    eye.lv = lv
+                    eye.lv, eye.adj = lv, adj
                 writer = True
                 # Angel One first (NSE's price list answers 404 to GitHub's servers); NSE when Angel fails
                 q, src = angel.quotes(), 'Angel'
@@ -629,12 +887,26 @@ def main():
                 if q:
                     eye.src = src
                     added = eye.update(q, now)
+                    if src == 'Angel':
+                        try:        # Volume Spiker never holds up the Market Eye
+                            vspike.add(angel.vol, {k: v[0] for k, v in q.items()})
+                        except Exception as ex:  # noqa: BLE001
+                            log('volume spiker:', repr(ex)[:120])
+                    for sym in spikes.check(q):
+                        spike_jobs.append(rss_pool.submit(spike_search, sym, news.fo))
                     save(EYE_D, eye.delta(now))
                     if time.time() - full_at >= FULL_GAP:
                         full_at = time.time()
                         save(EYE, eye.dump(now))
+                        if angel.api is not None:
+                            eye.ix = index_quotes(angel.api) or eye.ix
                         save(EYE_Q, eye.prices(now))
                         save(EYE_ST, {'day': eye.day, 'st': eye.st})
+                        try:
+                            if vspike.h:
+                                save(VOL, vspike.dump(now, eye.adj))
+                        except Exception as ex:  # noqa: BLE001
+                            log('volume spiker:', repr(ex)[:120])
                     log('eye %s: %d stocks, +%d events (%d today)' % (src, len(q), added, len(eye.ev)))
                     if test:
                         for e in eye.ev[-8:]:
@@ -644,15 +916,50 @@ def main():
                 else:
                     log('eye: no prices this round')
             rounds += 1
+        if (9 * 60 + 15 <= mins or test) and time.time() - ban_at >= BAN_GAP and (ban_job is None or ban_job.done()):
+            ban_at = time.time()
+            ban_job = ban_pool.submit(ban_update)
+        # headlines: every RSS_GAP seconds in their own thread; results join the news at the next news round
+        if time.time() - rss_at >= RSS_GAP and (rss_job is None or rss_job.done()):
+            rss_at = time.time()
+            rss_job = rss_pool.submit(rss_update, news.fo)
+        ready_items = []
+        if rss_job is not None and rss_job.done() and not getattr(rss_job, 'taken', False):
+            rss_job.taken = True
+            got = rss_job.result()
+            if got is not None:
+                news.ok['web'] = now.strftime('%Y-%m-%d %H:%M')
+                ready_items += got
+        for j in [j for j in spike_jobs if j.done()]:
+            spike_jobs.remove(j)
+            ready_items += j.result()
+        if ready_items:
+            n0 = len(news.items)
+            for x in ready_items:
+                news.put(x, now)
+            if len(news.items) > n0:
+                next_news = 0          # show new headlines at once
         if time.time() >= next_news:
             next_news = time.time() + NEWS_GAP
             try:
                 added = news.update(nse, now)
                 save(NEWS_D, news.delta(now))
+                save(NEWS_CRIT, news.critical(now))
                 if time.time() - news_full_at >= NEWS_FULL_GAP:
                     news_full_at = time.time()
                     save(NEWS, news.dump(now))
                 log('news: +%d (%d kept)' % (added, len(news.items)), news.ok)
+                if test:
+                    web = [x for x in news.items.values() if x['c'] == 'mkt']
+                    log('web headlines kept: %d, newest %s' % (len(web), max((x['t'] for x in web), default='-')))
+                show = os.environ.get('SHOW', '').strip().upper()
+                if test and show:     # find one script's news and Market Eye events (testing)
+                    for x in sorted(news.items.values(), key=lambda x: x['t']):
+                        if show in (x['s'] + ' ' + x['n'] + ' ' + x['h']).upper():
+                            print('  SHOW news', x['t'], 'seen', x.get('a'), x['src'], x['s'] or '-', x['n'][:30], x['c'], 'routine' if x['z'] else '', x['h'][:160])
+                    for e in eye.ev:
+                        if show in e[1]:
+                            print('  SHOW eye', e)
                 if test:
                     for x in sorted(news.items.values(), key=lambda x: x['t'], reverse=True)[:6]:
                         print('   ', x['t'], x['src'], x['s'] or x['n'][:20], x['c'], x['z'], x['h'][:110])

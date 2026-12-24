@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FII / DII Activity · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .kpis>div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:12.5px;color:var(--mute)}
+  .kpis b.v{display:block;font-size:22px;margin:2px 0}
+  .rd{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;padding:12px 14px}
+  .rd>div{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--soft)}
+  .rd h3{margin:0 0 6px;font-size:15px}.rd ul{margin:0;padding-left:18px;display:grid;gap:6px;line-height:1.45;font-size:13.5px}.rd .mute{font-size:12px}
+  .rd p{margin:6px 0 0;font-size:13.5px;line-height:1.45}
+  .fbar{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 8px}.fbar button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .hd{padding:12px 14px 6px;margin:0;font-size:16px}
+  #ch{display:block;width:100%;height:330px}#ch text{font-size:11px;fill:var(--mute)}
+  #tip{position:fixed;z-index:80;pointer-events:none;display:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  tr.few td{opacity:.55}
+  #nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px}#nav input{min-width:140px}#nav .nf{margin-left:auto;color:var(--mute)}
+  .tp{display:none;gap:16px}.tp.on{display:grid}.tp>*{min-width:0}
+  #bt td{vertical-align:middle;padding-top:7px;padding-bottom:7px}#bt .bc{padding:4px 0;min-width:230px;width:46%}
+  .bb{position:relative;height:24px;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--mute) calc(50% - 1px),var(--mute) 50%,transparent 50%)}
+  .bb i{position:absolute;top:2px;bottom:2px;border-radius:4px;font-style:normal;font-size:11.5px;font-weight:700;color:#fff;display:flex;align-items:center;padding:0 7px;white-space:nowrap;box-sizing:border-box}
+  .bb i.dn{right:50%;background:#b42318;justify-content:flex-end}.bb i.uu{left:50%;background:#15803d}
+  .bb em{position:absolute;inset:3px 0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;color:var(--mute)}.bb em span{background:var(--card);padding:0 8px}
+  #bt tr.g0 td{border-top:2px solid var(--line)}
+  .est{padding:10px 14px;border-radius:10px;border:1px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--card));font-size:13px;line-height:1.5}
+</style></head>
+<body>
+<header><div><h1 data-en="FII / DII Activity">FII / DII એક્ટિવિટી</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<div class="est" data-en="⚠ <b>Positions are facts, strategies are a reading.</b> NSE publishes how many contracts each group holds. No fund publishes its strategy, and the same position can be a hedge or a bet. This is information, not buy / sell advice.">⚠ <b>પોઝિશન હકીકત છે, સ્ટ્રેટેજી અંદાજ છે.</b> કયા ગ્રુપ પાસે કેટલા કોન્ટ્રાક્ટ છે તે NSE જણાવે છે. કોઈ ફંડ પોતાની સ્ટ્રેટેજી જણાવતું નથી, અને એક જ પોઝિશન હેજ પણ હોય અને દાવ પણ. આ માહિતી છે, ખરીદ-વેચાણની સલાહ નથી.</div>
+<div class="tabs card" id="tabs"></div>
+<div id="nav"><button id="pd" title="Previous day" data-en-title="Previous day">‹</button><input type="date" id="day" aria-label="Date"><button id="nd" title="Next day" data-en-title="Next day">›</button><button id="ld" data-en="Latest">છેલ્લો</button><span class="nf" id="nf"></span></div>
+<div class="tp" data-p="sum"><section class="kpis" id="k"></section>
+<section class="card"><h2 class="hd" data-en="Bearish or bullish?">મંદી કે તેજી?</h2><div class="fbar" id="fg"></div><div class="fbar" id="fs"></div><div class="wrap"><table id="bt"></table></div>
+<div class="note" data-en="Bar = net ÷ total contracts of that group. Futures: under 30% indecisive, 30–45% mild, 45–70% medium, above 70% strong. Options (calls net − puts net): 10%, 18% and 30%, because option books are always more balanced. These limits are ours. DII short stock futures are mostly arbitrage, not a bearish view.">પટ્ટી = તે ગ્રુપના નેટ ÷ કુલ કોન્ટ્રાક્ટ. ફ્યુચર્સ: 30% થી ઓછું અનિશ્ચિત, 30–45% હળવું, 45–70% મધ્યમ, 70% થી વધુ મજબૂત. ઓપ્શન (કૉલ નેટ − પુટ નેટ): 10%, 18% અને 30%, કારણ કે ઓપ્શન હંમેશા વધુ બેલેન્સ હોય છે. આ મર્યાદા અમે નક્કી કરી છે. DII ના સ્ટોક ફ્યુચર્સના શોર્ટ મોટે ભાગે આર્બિટ્રેજ છે, મંદીનો મત નથી.</div></section>
+<section class="card"><h2 class="hd" data-en="What these positions look like">આ પોઝિશન શું બતાવે છે</h2><div class="rd" id="rd"></div></section></div>
+<div class="tp" data-p="fo"><section class="card"><h2 class="hd" data-en="Who holds what (contracts)">કોની પાસે શું છે (કોન્ટ્રાક્ટ)</h2><div class="wrap"><table id="pt"></table></div>
+<div class="note" data-en="Big number = net (long − short). Then the change from the previous trading day, and long / short. On and after an expiry day the change also contains contracts that simply expired.">મોટો આંકડો = નેટ (લોંગ − શોર્ટ). પછી આગલા ટ્રેડિંગ દિવસથી ફેરફાર, અને લોંગ / શોર્ટ. એક્સપાયરીના દિવસે અને પછી ફેરફારમાં ફક્ત એક્સપાયર થયેલા કોન્ટ્રાક્ટ પણ આવે છે.</div></section>
+<section class="card"><h2 class="hd" data-en="Long share in index futures, with NIFTY">ઇન્ડેક્સ ફ્યુચર્સમાં લોંગનો હિસ્સો, NIFTY સાથે</h2><div class="fbar" id="grp"></div><div class="fbar" id="per"></div><svg id="ch"></svg>
+<div class="note" data-en="Long share = long ÷ (long + short). 50% = equal. Below 50% the group is mostly short.">લોંગ હિસ્સો = લોંગ ÷ (લોંગ + શોર્ટ). 50% = સરખું. 50% થી નીચે એટલે ગ્રુપ મોટે ભાગે શોર્ટ છે.</div></section></div>
+<div class="tp" data-p="cash"><section class="card"><h2 class="hd" data-en="FII and DII in shares (cash market), ₹ Cr">FII અને DII શેરમાં (કેશ માર્કેટ), ₹ કરોડ</h2><div class="wrap"><table id="ct"></table></div><div class="note" id="cn"></div></section></div>
+<div class="tp" data-p="hist"><section class="card"><h2 class="hd" data-en="What NIFTY did after FII positions like these">FII ની આવી પોઝિશન પછી NIFTY એ શું કર્યું</h2><div class="wrap"><table id="af"></table></div><div class="note" id="afn"></div></section>
+<section class="card"><h2 class="hd" data-en="FII, day by day">FII, દિવસ પ્રમાણે</h2><div class="wrap" style="max-height:560px"><table id="dt"></table></div>
+<div class="note" data-en="Contracts, not rupees: lot sizes change over time, so compare the long share over long periods, not the contract count. Click a day to open it.">આ કોન્ટ્રાક્ટ છે, રૂપિયા નહીં: લૉટ સાઇઝ બદલાતી રહે છે, એટલે લાંબા ગાળામાં કોન્ટ્રાક્ટ નહીં પણ લોંગ હિસ્સો સરખાવો. કોઈ દિવસ ખોલવા તેના પર ક્લિક કરો.</div></section></div>
+<div class="tp" data-p="strat"><section class="card"><h2 class="hd" data-en="Strategies big funds are known to use">મોટા ફંડ કઈ સ્ટ્રેટેજી વાપરવા માટે જાણીતા છે</h2><div class="rd" id="st"></div><div class="note" id="src"></div></section></div>
+</main>
+<div id="tip"></div>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// data/fii.json (collector/fii_dii.py): days = [date, FII, DII, Pro, Client], each group = long, short of the 6 segments below
+const SEG=[L('Index futures','ઇન્ડેક્સ ફ્યુચર્સ'),L('Stock futures','સ્ટોક ફ્યુચર્સ'),L('Index calls','ઇન્ડેક્સ કૉલ'),L('Index puts','ઇન્ડેક્સ પુટ'),L('Stock calls','સ્ટોક કૉલ'),L('Stock puts','સ્ટોક પુટ')];
+const G=['FII','DII','Pro',L('Client','ક્લાયન્ટ')];
+const GN=[L('FII (foreign funds)','FII (વિદેશી ફંડ)'),L('DII (mutual funds, insurance)','DII (મ્યુચ્યુઅલ ફંડ, વીમા કંપની)'),L('Pro (brokers\' own trading)','Pro (બ્રોકરનું પોતાનું ટ્રેડિંગ)'),L('Client (retail, HNI and others)','ક્લાયન્ટ (રિટેલ, HNI અને બીજા)')];
+const net=(p,i)=>p[2*i]-p[2*i+1],share=p=>p[0]+p[1]?100*p[0]/(p[0]+p[1]):null;
+const n0=v=>v==null?'–':Math.abs(v)>=1e5?(v/1e5).toFixed(2)+L(' lakh',' લાખ'):Math.round(v).toLocaleString('en-IN');
+const col=(v,t)=>`<span class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${t}</span>`;
+const nt=v=>v==null?'–':col(v,n0(v)),cr=v=>v==null?'–':col(v,Math.round(v).toLocaleString('en-IN'));
+// what changed in index futures: the bigger of the two legs names the day
+const ACT={nl:[L('New longs','નવા લોંગ'),'up'],sc:[L('Shorts closed','શોર્ટ બંધ કર્યા'),'up'],ns:[L('New shorts','નવા શોર્ટ'),'down'],lc:[L('Longs closed','લોંગ બંધ કર્યા'),'down']};
+function act(p,q){const l=p[0]-q[0],s=p[1]-q[1];if(l===s)return null;return l>s?(l>=-s?'nl':'sc'):(s>=-l?'ns':'lc')}
+let D=null,NF=null,who=0,per=250,di=0,tab='sum';
+
+Promise.all([getJSON('data/fii.json'),getJSON('data/px/NIFTY.json').catch(()=>null)]).then(([d,px])=>{
+  if(!d.days.length)throw 0;D=d;di=d.days.length-1;NF=px?new Map(px.d.map((r,i)=>[r[0],i])):null;if(px)NF.d=px.d;draw()})
+  .catch(()=>{$('upd').textContent=L('No data yet. It comes after the first evening run.','હજુ ડેટા નથી. સાંજના પહેલા રન પછી આવશે.')});
+
+const TABS=[['sum',L('Summary','સારાંશ')],['fo',L('Futures and options','ફ્યુચર્સ અને ઓપ્શન')],['cash',L('Cash market','કેશ માર્કેટ')],['hist',L('FII history','FII ઇતિહાસ')],['strat',L('Fund strategies','ફંડની સ્ટ્રેટેજી')]];
+$('tabs').innerHTML=TABS.map(([k,n])=>`<button data-t="${k}">${n}</button>`).join('');
+function show(t){tab=TABS.some(x=>x[0]===t)?t:'sum';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  document.querySelectorAll('.tp').forEach(e=>e.classList.toggle('on',e.dataset.p===tab));$('nav').style.display=tab==='sum'||tab==='fo'?'':'none';
+  history.replaceState(null,'','#'+tab);if(D&&tab==='fo')chart()}
+$('tabs').onclick=e=>{if(e.target.dataset.t)show(e.target.dataset.t)};show(location.hash.slice(1));
+const go=i=>{if(D){di=Math.max(0,Math.min(D.days.length-1,i));draw()}};
+$('pd').onclick=()=>go(di-1);$('nd').onclick=()=>go(di+1);$('ld').onclick=()=>go(1e9);
+// a holiday or weekend opens the trading day before it
+$('day').onchange=e=>{const v=e.target.value;if(!D||!v)return;let i=D.days.length-1;while(i>0&&D.days[i][0]>v)i--;go(i)};
+const nif=d=>{const i=NF?NF.get(d):null;return i==null?null:{c:NF.d[i][4],p:i?100*(NF.d[i][4]/NF.d[i-1][4]-1):null}};
+
+function draw(){
+  const t=D.days[di],y=D.days[di-1],all=Object.keys(D.cash).sort(),cd=all.filter(k=>k<=t[0]||di===D.days.length-1),lc=cd.at(-1),
+    c=lc&&(lc===t[0]||di===D.days.length-1)?D.cash[lc]:null,N=nif(t[0]);
+  $('upd').textContent=L('Positions: ','પોઝિશન: ')+dmy(D.days.at(-1)[0])+(all.length?' · '+L('Cash: ','કેશ: ')+dmy(all.at(-1)):'')+' · '+L('Updates every evening after NSE publishes','દરરોજ સાંજે NSE આપે પછી અપડેટ');
+  $('day').value=t[0];$('day').min=D.days[0][0];$('day').max=D.days.at(-1)[0];$('pd').disabled=!di;$('nd').disabled=$('ld').disabled=di===D.days.length-1;
+  $('nf').innerHTML=N?`NIFTY <b style="color:var(--ink)">${f(N.c)}</b> ${N.p==null?'':sgn(N.p)+'%'}`:'';
+  const F=t[1],dn=y?net(F,0)-net(y[1],0):null,a=y&&act(F,y[1]);
+  const k=(l,v,s)=>`<div>${l}<b class="v">${v}</b>${s}</div>`;
+  $('k').innerHTML=(c?k(L('FII in shares (cash), ₹ Cr','FII શેરમાં (કેશ), ₹ કરોડ'),cr(c[0]-c[1]),dmy(cd.at(-1))+' · '+L('provisional','પ્રોવિઝનલ'))+k(L('DII in shares (cash), ₹ Cr','DII શેરમાં (કેશ), ₹ કરોડ'),cr(c[2]-c[3]),dmy(cd.at(-1))+' · '+L('provisional','પ્રોવિઝનલ')):'')+
+    k(L('FII index futures, net contracts','FII ઇન્ડેક્સ ફ્યુચર્સ, નેટ કોન્ટ્રાક્ટ'),nt(net(F,0)),L('change ','ફેરફાર ')+nt(dn))+
+    k(L('FII long share, index futures','FII લોંગ હિસ્સો, ઇન્ડેક્સ ફ્યુચર્સ'),share(F)==null?'–':share(F).toFixed(1)+'%',a?`<b class="${ACT[a][1]}">${ACT[a][0]}</b>`:'');
+  read(t,y,cd);bias();
+  const cell=(p,q,i)=>`<b>${nt(net(p,i))}</b><div style="font-size:11.5px">${q?nt(net(p,i)-net(q,i)):''}</div><div class="mute" style="font-size:11px">${n0(p[2*i])} / ${n0(p[2*i+1])}</div>`;
+  $('pt').innerHTML='<thead><tr><th class="l">'+L('Group','ગ્રુપ')+'</th>'+SEG.map(s=>`<th>${s}</th>`).join('')+'</tr></thead><tbody>'+
+    [1,2,3,4].map(g=>`<tr><td class="l"><b>${GN[g-1]}</b></td>`+SEG.map((_,i)=>`<td>${cell(t[g],y&&y[g],i)}</td>`).join('')+'</tr>').join('')+'</tbody>';
+  $('grp').innerHTML=G.map((n,i)=>`<button data-g="${i}" class="${i===who?'on':''}">${n}</button>`).join('');
+  $('per').innerHTML=[[63,L('3 months','3 મહિના')],[125,L('6 months','6 મહિના')],[250,L('1 year','1 વર્ષ')],[9999,L('All','બધું')]].map(([n,l])=>`<button data-n="${n}" class="${n===per?'on':''}">${l}</button>`).join('');
+  if(tab==='fo')chart();after();daily();cashT()}
+
+// plain rules on the latest numbers; every line shows the number it comes from
+function read(t,y,cd){
+  const opt=p=>{const c=net(p,2),u=net(p,3),e=`<div class="mute">${L('calls','કૉલ')} ${nt(c)} · ${L('puts','પુટ')} ${nt(u)}</div>`;
+    return (c<0&&u>0?L('Index options: calls sold, puts bought. Gains if the market falls, or protects shares already held.','ઇન્ડેક્સ ઓપ્શન: કૉલ વેચેલા, પુટ ખરીદેલા. બજાર ઘટે તો ફાયદો, અથવા પાસેના શેરનું રક્ષણ.')
+      :c>0&&u<0?L('Index options: calls bought, puts sold. Gains if the market rises.','ઇન્ડેક્સ ઓપ્શન: કૉલ ખરીદેલા, પુટ વેચેલા. બજાર વધે તો ફાયદો.')
+      :c<0&&u<0?L('Index options: both sold. Earns premium if the market stays in a range.','ઇન્ડેક્સ ઓપ્શન: બંને વેચેલા. બજાર રેન્જમાં રહે તો પ્રીમિયમ કમાય.')
+      :L('Index options: both bought. Gains from a big move or from higher IV.','ઇન્ડેક્સ ઓપ્શન: બંને ખરીદેલા. મોટી મૂવ કે IV વધે તો ફાયદો.'))+e};
+  const fut=(p,q)=>{const s=share(p),a=q&&act(p,q);if(s==null)return L('Index futures: no position.','ઇન્ડેક્સ ફ્યુચર્સ: પોઝિશન નથી.');
+    return (s<40?L('Index futures: mostly short.','ઇન્ડેક્સ ફ્યુચર્સ: મોટે ભાગે શોર્ટ.'):s>60?L('Index futures: mostly long.','ઇન્ડેક્સ ફ્યુચર્સ: મોટે ભાગે લોંગ.'):L('Index futures: long and short are close.','ઇન્ડેક્સ ફ્યુચર્સ: લોંગ અને શોર્ટ લગભગ સરખા.'))+
+      `<div class="mute">${s.toFixed(1)}% ${L('long','લોંગ')}${a?' · '+L('last day: ','છેલ્લો દિવસ: ')+ACT[a][0]:''}</div>`};
+  const last=cd.slice(-5),sum=i=>last.reduce((x,k)=>x+D.cash[k][i]-D.cash[k][i+1],0);
+  const cash=i=>last.length?`<li>${sum(i)>0?L('Shares (cash): net buyer.','શેર (કેશ): નેટ ખરીદનાર.'):L('Shares (cash): net seller.','શેર (કેશ): નેટ વેચનાર.')}<div class="mute">₹ ${cr(sum(i))} ${L('Cr, last','કરોડ, છેલ્લા')} ${last.length} ${L('saved day(s)','સેવ થયેલા દિવસ')}</div></li>`:'';
+  const [F,DI,P,C]=t.slice(1),sf=net(DI,1),out=[];
+  let s='';
+  if(net(F,0)<0&&net(F,1)>0)s=L('Long stock futures and short index futures together: looks like stock picking with the market risk hedged.','સ્ટોક ફ્યુચર્સ લોંગ અને ઇન્ડેક્સ ફ્યુચર્સ શોર્ટ એક સાથે: પસંદ કરેલા શેર રાખીને બજારનું જોખમ હેજ કર્યું હોય એવું લાગે છે.');
+  else if(net(F,0)<0&&net(F,1)<0)s=L('Short in both index and stock futures: a bearish or strongly hedged book.','ઇન્ડેક્સ અને સ્ટોક ફ્યુચર્સ બંનેમાં શોર્ટ: મંદી તરફ અથવા ભારે હેજ.');
+  else if(net(F,0)>0&&net(F,1)>0)s=L('Long in both index and stock futures: a bullish book.','ઇન્ડેક્સ અને સ્ટોક ફ્યુચર્સ બંનેમાં લોંગ: તેજી તરફ.');
+  out.push([GN[0],[fut(F,y&&y[1]),opt(F)],cash(0),s]);
+  out.push([GN[1],[fut(DI,y&&y[2]),(sf<0?L('Stock futures: large short.','સ્ટોક ફ્યુચર્સ: મોટા શોર્ટ.'):L('Stock futures: net long.','સ્ટોક ફ્યુચર્સ: નેટ લોંગ.'))+`<div class="mute">${nt(sf)}</div>`],cash(2),
+    sf<0?L('This is mostly not a bearish view. Arbitrage funds buy the share and sell its future to lock the price gap.','આ મોટે ભાગે મંદીનો મત નથી. આર્બિટ્રેજ ફંડ શેર ખરીદીને તેનો ફ્યુચર વેચે છે અને ભાવનો ફરક કમાય છે.'):'']);
+  const gr=P[4]+P[5]+P[6]+P[7],bal=gr?100*(Math.abs(net(P,2))+Math.abs(net(P,3)))/gr:null;
+  out.push([GN[2],[fut(P,y&&y[3]),opt(P)],'',bal!=null&&bal<15?L(`Bought and sold options are almost equal (net only ${bal.toFixed(1)}% of the total). That fits market making and spreads, not a view on direction.`,`ખરીદેલા અને વેચેલા ઓપ્શન લગભગ સરખા છે (નેટ કુલના ફક્ત ${bal.toFixed(1)}%). આ માર્કેટ મેકિંગ અને સ્પ્રેડ જેવું છે, દિશાનો મત નહીં.`):'']);
+  out.push([GN[3],[fut(C,y&&y[4]),opt(C)],'',net(C,0)*net(F,0)<0?L('Clients stand on the other side of FII in index futures.','ઇન્ડેક્સ ફ્યુચર્સમાં ક્લાયન્ટ FII ની સામેની બાજુ છે.'):'']);
+  $('rd').innerHTML=out.map(([n,li,c,p])=>`<div><h3>${n}</h3><ul>${c}${li.map(x=>`<li>${x}</li>`).join('')}</ul>${p?`<p><b>${L('Looks like: ','આવું લાગે છે: ')}</b>${p}</p>`:''}</div>`).join('')}
+
+// one line per group and segment: direction = net ÷ total, the limits are written under the table
+const BS=[[L('Index futures','ઇન્ડેક્સ ફ્યુચર્સ'),p=>[net(p,0),p[0]+p[1]],[30,45,70]],[L('Index options','ઇન્ડેક્સ ઓપ્શન'),p=>[net(p,2)-net(p,3),p[4]+p[5]+p[6]+p[7]],[10,18,30]],
+  [L('Stock futures','સ્ટોક ફ્યુચર્સ'),p=>[net(p,1),p[2]+p[3]],[30,45,70]],[L('Stock options','સ્ટોક ઓપ્શન'),p=>[net(p,4)-net(p,5),p[8]+p[9]+p[10]+p[11]],[10,18,30]]];
+const LV=[[L('Mild bearish','હળવી મંદી'),L('Mild bullish','હળવી તેજી')],[L('Medium bearish','મધ્યમ મંદી'),L('Medium bullish','મધ્યમ તેજી')],[L('Strong bearish','મજબૂત મંદી'),L('Strong bullish','મજબૂત તેજી')]];
+const fG=new Set([0,1,2,3]),fS=new Set([0,1]);
+function bias(){const t=D.days[di],y=D.days[di-1],btn=(id,l,set)=>$(id).innerHTML=l.map((n,i)=>`<button data-i="${i}" class="${set.has(i)?'on':''}">${n}</button>`).join('');
+  btn('fg',G,fG);btn('fs',BS.map(b=>b[0]),fS);
+  $('bt').innerHTML=`<thead><tr><th class="l">${L('Group','ગ્રુપ')}</th><th class="l">${L('Segment','સેગમેન્ટ')}</th><th style="text-align:center">${L('Bearish','મંદી')} ◂ ▸ ${L('Bullish','તેજી')}</th><th>${L('Net','નેટ')}</th><th>${L('Change','ફેરફાર')}</th></tr></thead><tbody>`+
+    [...fG].sort().map(g=>[...fS].sort().map((k,z)=>{const [nm,fn,lim]=BS[k],[v,tot]=fn(t[g+1]),q=y?fn(y[g+1])[0]:null,x=tot?100*Math.abs(v)/tot:0,lv=lim.filter(m=>x>=m).length;
+      const bar=lv?`<i class="${v<0?'dn':'uu'}" style="width:${[24,34,46][lv-1]}%;min-width:max-content">${LV[lv-1][v<0?0:1]}</i>`:`<em><span>${L('Indecisive','અનિશ્ચિત')}</span></em>`;
+      return `<tr class="${z?'':'g0'}"><td class="l">${z?'':`<b>${G[g]}</b>`}</td><td class="l">${nm}${g===1&&k===2&&v<0?` <span class="mute" style="font-size:11px">(${L('arbitrage','આર્બિટ્રેજ')})</span>`:''}</td><td class="bc"><div class="bb" title="${x.toFixed(0)}%">${bar}</div></td><td><b>${nt(v)}</b></td><td>${q==null?'–':nt(v-q)}</td></tr>`}).join('')).join('')+'</tbody>'}
+[['fg',fG],['fs',fS]].forEach(([id,set])=>$(id).onclick=e=>{const i=e.target.dataset.i;if(i==null||!D)return;set.has(+i)&&set.size>1?set.delete(+i):set.add(+i);bias()});
+
+function cashT(){const ks=Object.keys(D.cash).sort(),rs=ks.map(k=>{const c=D.cash[k],N=nif(k);return {d:k,fb:c[0],fs:c[1],fn:c[0]-c[1],db:c[2],ds:c[3],dn:c[2]-c[3],tt:c[0]-c[1]+c[2]-c[3],np:N&&N.p}});
+  const v=x=>Math.round(x).toLocaleString('en-IN');
+  if(rs.length)table($('ct'),[['d',L('Date','તારીખ'),dmy,'l'],['fb',L('FII bought','FII ખરીદી'),v],['fs',L('FII sold','FII વેચાણ'),v],['fn',L('FII net','FII નેટ'),x=>`<b>${cr(x)}</b>`],['db',L('DII bought','DII ખરીદી'),v],['ds',L('DII sold','DII વેચાણ'),v],['dn',L('DII net','DII નેટ'),x=>`<b>${cr(x)}</b>`],['tt',L('Both together','બંને મળીને'),cr],['np','NIFTY %',x=>x==null?'–':sgn(x)+'%']],rs,{sort:'d',dir:-1});
+  $('cn').textContent=ks.length?L('Provisional numbers from NSE. Saved from ','NSE ના પ્રોવિઝનલ આંકડા. આ તારીખથી સેવ થાય છે: ')+dmy(ks[0])+L(', because NSE gives only the latest day; one more line is added every trading day.',', કારણ કે NSE ફક્ત છેલ્લો દિવસ આપે છે; દરેક ટ્રેડિંગ દિવસે એક લાઇન ઉમેરાય છે.'):L('No cash numbers have come from NSE yet.','NSE તરફથી કેશના આંકડા હજુ આવ્યા નથી.')}
+
+function chart(){
+  const el=$('ch'),W=el.clientWidth||900,H=330,PL=52,PR=10,ds=D.days.slice(-per),n=ds.length,x=i=>PL+(W-PL-PR)*(n<2?0.5:i/(n-1));
+  const nf=ds.map(r=>NF&&NF.has(r[0])?NF.d[NF.get(r[0])][4]:null),sh=ds.map(r=>share(r[who+1])),ok=nf.filter(v=>v!=null);
+  const line=(v,y,c)=>{let p='',on=0;v.forEach((q,i)=>{if(q==null){on=0;return}p+=(on?'L':'M')+x(i).toFixed(1)+' '+y(q).toFixed(1);on=1});return `<path d="${p}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`};
+  let g='';const A=[18,140],B=[178,300],Y=(b,lo,hi)=>v=>b[1]-(b[1]-b[0])*(v-lo)/((hi-lo)||1);
+  if(ok.length){const lo=Math.min(...ok),hi=Math.max(...ok),ya=Y(A,lo,hi);
+    g+=[lo,(lo+hi)/2,hi].map(v=>`<line x1="${PL}" x2="${W-PR}" y1="${ya(v)}" y2="${ya(v)}" stroke="var(--line)"/><text x="${PL-6}" y="${ya(v)+4}" text-anchor="end">${Math.round(v)}</text>`).join('')+line(nf,ya,'var(--mute)')}
+  const yb=Y(B,0,100);
+  g+=[0,50,100].map(v=>`<line x1="${PL}" x2="${W-PR}" y1="${yb(v)}" y2="${yb(v)}" stroke="var(--line)"${v===50?' stroke-dasharray="4 4" style="stroke:var(--mute)"':''}/><text x="${PL-6}" y="${yb(v)+4}" text-anchor="end">${v}%</text>`).join('')+line(sh,yb,'var(--acc)');
+  g+=`<text x="${PL}" y="11">NIFTY</text><text x="${PL}" y="171">${G[who]}: ${L('long share','લોંગ હિસ્સો')}</text>`;
+  const st=Math.max(1,Math.ceil(n/Math.max(2,Math.floor(W/110))));for(let i=0;i<n;i+=st)g+=`<text x="${x(i)}" y="${H-8}" text-anchor="${i?'middle':'start'}">${dmy(ds[i][0]).slice(0,6)+ds[i][0].slice(2,4)}</text>`;
+  g+=`<line id="cx" y1="14" y2="300" stroke="var(--mute)" style="display:none"/>`;
+  el.setAttribute('viewBox',`0 0 ${W} ${H}`);el.innerHTML=g;
+  el.onpointermove=e=>{const b=el.getBoundingClientRect(),i=Math.max(0,Math.min(n-1,Math.round(((e.clientX-b.left)*W/b.width-PL)/(W-PL-PR)*(n-1)))),c=$('cx'),T=$('tip');
+    c.style.display='';c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));
+    T.innerHTML=`<b>${dmy(ds[i][0])}</b><br>NIFTY ${nf[i]==null?'–':f(nf[i])}<br>${G[who]} ${L('long','લોંગ')} ${sh[i]==null?'–':sh[i].toFixed(1)+'%'}<br>${L('net','નેટ')} ${n0(net(ds[i][who+1],0))}`;
+    T.style.display='block';T.style.left=Math.min(innerWidth-T.offsetWidth-8,e.clientX+14)+'px';T.style.top=(e.clientY+14)+'px'};
+  el.onpointerleave=()=>{$('tip').style.display='none';$('cx').style.display='none'}}
+$('grp').onclick=e=>{const g=e.target.dataset.g;if(g){who=+g;draw()}};
+$('per').onclick=e=>{const n=e.target.dataset.n;if(n){per=+n;draw()}};
+addEventListener('resize',()=>D&&chart());
+
+// NIFTY from the open of the next trading day (the numbers come out in the evening) to the close of the 5th trading day
+function after(){
+  if(!NF){$('af').innerHTML='';$('afn').textContent=L('NIFTY prices are not available.','NIFTY ના ભાવ ઉપલબ્ધ નથી.');return}
+  const R=[];D.days.forEach((r,i)=>{const j=NF.get(r[0]);if(j==null||j+5>=NF.d.length)return;
+    R.push({s:share(r[1]),a:i?act(r[1],D.days[i-1][1]):null,m:100*(NF.d[j+5][4]/NF.d[j+1][1]-1)})});
+  const now=share(D.days[di][1]),y=D.days[di-1],na=y&&act(D.days[di][1],y[1]);
+  const B=[[0,15],[15,30],[30,50],[50,101]],LB=[L('below 15%','15% થી ઓછો'),'15–30%','30–50%',L('50% or more','50% કે વધુ')];
+  const row=(l,q,on)=>{const m=q.map(r=>r.m),n=m.length;return `<tr class="${n<20?'few':''}"><td class="l">${l}${on?` <span class="pill">${L('this day','આ દિવસ')}</span>`:''}</td><td>${n}</td>`+
+    (n?`<td><b>${Math.round(100*m.filter(v=>v>0).length/n)}%</b></td><td>${sgn(m.reduce((a,b)=>a+b,0)/n)}%</td><td>${sgn(Math.max(...m))}%</td><td>${sgn(Math.min(...m))}%</td>`:'<td>–</td>'.repeat(4))+'</tr>'};
+  $('af').innerHTML=`<thead><tr><th class="l">${L('FII in index futures','ઇન્ડેક્સ ફ્યુચર્સમાં FII')}</th><th>${L('Days','દિવસ')}</th><th>${L('NIFTY up after 5 days','5 દિવસ પછી NIFTY ઉપર')}</th><th>${L('Average','સરેરાશ')}</th><th>${L('Best','સૌથી સારું')}</th><th>${L('Worst','સૌથી ખરાબ')}</th></tr></thead><tbody>`+
+    row(`<b>${L('All days (compare with this)','બધા દિવસ (આની સાથે સરખાવો)')}</b>`,R)+B.map(([a,b],i)=>row(L('Long share ','લોંગ હિસ્સો ')+LB[i],R.filter(r=>r.s!=null&&r.s>=a&&r.s<b),now!=null&&now>=a&&now<b)).join('')+
+    Object.keys(ACT).map(k=>row(L('Day of: ','દિવસ: ')+ACT[k][0],R.filter(r=>r.a===k),na===k)).join('')+'</tbody>';
+  $('afn').innerHTML=(R.length?dmy(D.days[0][0])+' → '+dmy(D.days.at(-1)[0])+'. ':'')+L('Counted from the next morning\'s open to the close of the 5th trading day. A row is useful only if it is clearly different from "All days". The 5-day windows overlap and this is one market period, so treat small differences as noise. Grey = fewer than 20 days.','બીજા દિવસના ઓપનથી 5મા ટ્રેડિંગ દિવસના ક્લોઝ સુધી ગણ્યું છે. કોઈ લાઇન "બધા દિવસ" થી સ્પષ્ટ અલગ હોય તો જ કામની. 5 દિવસના ગાળા એકબીજા પર આવે છે અને આ એક જ સમયગાળો છે, એટલે નાના ફરકને મહત્વ ન આપો. ઝાંખી લાઇન = 20 થી ઓછા દિવસ.')}
+
+function rowsD(){return D.days.map((r,i)=>{const q=i?D.days[i-1][1]:null,c=D.cash[r[0]],F=r[1];return {d:r[0],fc:c?c[0]-c[1]:null,dc:c?c[2]-c[3]:null,sh:share(F),n:net(F,0),ch:q?net(F,0)-net(q,0):null,a:q?act(F,q):null,
+  ic:net(F,2),ip:net(F,3),sf:net(F,1),ds:net(r[2],1),s:r[0],np:(nif(r[0])||{}).p}})}
+function daily(){
+  table($('dt'),[['d',L('Date','તારીખ'),dmy,'l'],['np','NIFTY %',v=>v==null?'–':sgn(v)+'%'],['fc',L('FII cash ₹Cr','FII કેશ ₹કરોડ'),cr],['dc',L('DII cash ₹Cr','DII કેશ ₹કરોડ'),cr],['sh',L('FII long share','FII લોંગ હિસ્સો'),v=>v==null?'–':v.toFixed(1)+'%'],
+    ['n',L('FII index fut net','FII ઇન્ડેક્સ ફ્યુ. નેટ'),nt],['ch',L('Change','ફેરફાર'),nt],['a',L('What FII did','FII એ શું કર્યું'),v=>v?`<b class="${ACT[v][1]}">${ACT[v][0]}</b>`:'–','l'],
+    ['ic',L('FII index calls net','FII ઇન્ડેક્સ કૉલ નેટ'),nt],['ip',L('FII index puts net','FII ઇન્ડેક્સ પુટ નેટ'),nt],['sf',L('FII stock fut net','FII સ્ટોક ફ્યુ. નેટ'),nt]],rowsD(),{sort:'d',dir:-1,click:d=>{go(D.days.findIndex(r=>r[0]===d));show('sum');scrollTo(0,0)}})}
+$('dl').onclick=()=>D&&saveCSV('fii-dii.csv',[['Date'].concat(...['FII','DII','PRO','CLIENT'].map(g=>D.cols.map(c=>g+' '+c)),['FII cash buy','FII cash sell','DII cash buy','DII cash sell'])].concat(D.days.map(r=>[r[0]].concat(...r.slice(1),D.cash[r[0]]||['','','','']))));
+
+// general, published knowledge about fund strategies; not something the data proves for a named fund
+const ST=[
+ [L('Cash-futures arbitrage','કેશ-ફ્યુચર્સ આર્બિટ્રેજ'),L('Buy the share, sell its future when the future is costlier. The gap is the profit, whichever way the share goes. Arbitrage mutual funds do this.','ફ્યુચર મોંઘો હોય ત્યારે શેર ખરીદીને ફ્યુચર વેચવો. શેર ગમે ત્યાં જાય, ફરક એ નફો. આર્બિટ્રેજ મ્યુચ્યુઅલ ફંડ આ કરે છે.'),L('DII with large short stock futures.','DII ના સ્ટોક ફ્યુચર્સમાં મોટા શોર્ટ.')],
+ [L('Hedged buying','હેજ સાથે ખરીદી'),L('Hold good shares and sell index futures or buy index puts, so a market fall hurts less.','સારા શેર રાખવા અને ઇન્ડેક્સ ફ્યુચર્સ વેચવા કે ઇન્ડેક્સ પુટ ખરીદવા, જેથી બજાર ઘટે તો નુકસાન ઓછું થાય.'),L('FII buying in cash while short in index futures.','FII કેશમાં ખરીદે અને ઇન્ડેક્સ ફ્યુચર્સમાં શોર્ટ હોય.')],
+ [L('Long / short','લોંગ / શોર્ટ'),L('Buy the stronger share and sell the weaker one, often in the same sector. Earns from the difference.','મજબૂત શેર ખરીદવો અને નબળો વેચવો, ઘણી વાર એક જ સેક્ટરમાં. બંનેના ફરકથી કમાણી.'),L('Large longs and large shorts together in stock futures.','સ્ટોક ફ્યુચર્સમાં મોટા લોંગ અને મોટા શોર્ટ એક સાથે.')],
+ [L('Option selling (volatility premium)','ઓપ્શન વેચાણ (વોલેટિલિટી પ્રીમિયમ)'),L('Sell options when IV is higher than the real movement, hedge the direction again and again. Many small gains, sometimes one big loss.','IV ખરી મૂવમેન્ટ કરતાં વધુ હોય ત્યારે ઓપ્શન વેચવા અને દિશા વારંવાર હેજ કરવી. ઘણા નાના નફા, ક્યારેક એક મોટું નુકસાન.'),L('Calls and puts both net sold. Compare with IV vs Movement on this site.','કૉલ અને પુટ બંને નેટ વેચેલા. આ સાઇટના IV સામે મૂવમેન્ટ પેજ સાથે સરખાવો.')],
+ [L('Dispersion','ડિસ્પર્શન'),L('Sell index options and buy options of its big shares. Earns when shares move separately and the index stays calm.','ઇન્ડેક્સના ઓપ્શન વેચવા અને તેના મોટા શેરના ઓપ્શન ખરીદવા. શેર અલગ અલગ ચાલે અને ઇન્ડેક્સ શાંત રહે તો કમાણી.'),L('Index options net sold, stock options net bought.','ઇન્ડેક્સ ઓપ્શન નેટ વેચેલા, સ્ટોક ઓપ્શન નેટ ખરીદેલા.')],
+ [L('Covered call','કવર્ડ કૉલ'),L('Own the share and sell a call on it for extra income. Mutual funds in India may do this since 2019, within SEBI limits.','શેર પાસે રાખીને તેના પર કૉલ વેચવો, વધારાની આવક માટે. ભારતમાં મ્યુચ્યુઅલ ફંડ 2019 થી SEBI ની મર્યાદામાં આ કરી શકે છે.'),L('DII with stock calls net sold.','DII ના સ્ટોક કૉલ નેટ વેચેલા.')],
+ [L('Trend following','ટ્રેન્ડ ફોલોઇંગ'),L('Computer rules buy what is rising and sell what is falling, and cut losses quickly.','કમ્પ્યુટરના નિયમ વધતું ખરીદે અને ઘટતું વેચે, અને નુકસાન જલ્દી કાપે.'),L('Long share moving the same way for many days.','લોંગ હિસ્સો ઘણા દિવસ એક જ દિશામાં ચાલે.')],
+ [L('Market making (very fast)','માર્કેટ મેકિંગ (ખૂબ ઝડપી)'),L('Computers buy and sell all day and earn the small price gap. In 2023-24, 96-97% of the F&O profits of Pro and FPI came from such computer-run (algo) traders, says SEBI. A person cannot copy this by hand.','કમ્પ્યુટર આખો દિવસ ખરીદ-વેચાણ કરે અને ભાવનો નાનો ફરક કમાય. SEBI પ્રમાણે 2023-24 માં Pro અને FPI ના F&O નફાના 96-97% આવા કમ્પ્યુટર (algo) ટ્રેડરના હતા. હાથથી આની નકલ ન થઈ શકે.'),L('Pro with nearly equal bought and sold options.','Pro ના ખરીદેલા અને વેચેલા ઓપ્શન લગભગ સરખા.')]];
+$('st').innerHTML=ST.map(([a,b,c])=>`<div><h3>${a}</h3><p style="margin-top:0">${b}</p><p><b>${L('Possible sign in the data: ','ડેટામાં સંભવિત નિશાની: ')}</b>${c}</p></div>`).join('');
+const S=(u,n)=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`;
+$('src').innerHTML=L('General published knowledge, not the disclosed plan of any fund. Sources: ','આ સામાન્ય જાહેર માહિતી છે, કોઈ ફંડનો જાહેર કરેલો પ્લાન નથી. સ્રોત: ')+[S('https://www.nseindia.com/reports/fii-dii','NSE FII / DII'),S('https://www.nseindia.com/all-reports-derivatives','NSE derivatives reports'),
+  S('https://zerodha.com/varsity/chapter/arbitrage-funds/','Zerodha Varsity: arbitrage'),S('https://www.business-standard.com/markets/mutual-fund/mfs-turn-to-covered-call-strategy-to-squeeze-out-gains-in-flat-market-125110702109_1.html','Business Standard: covered calls'),
+  S('https://taxguru.in/sebi/sebi-study-shows-93-percent-individual-fo-traders-incur-losses.html',L('SEBI F&O study','SEBI F&O અભ્યાસ'))].join(' · ');
+</script></body></html>

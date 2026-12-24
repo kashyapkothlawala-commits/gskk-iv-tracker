@@ -99,14 +99,37 @@ jobs:
         env:
           BACKFILL: ${{ inputs.results_backfill && '1' || '' }}
         run: python collector/fetch_results_bse.py
-      - run: python collector/build_summary.py && python collector/build_analytics.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_sheets.py || echo "sheets failed")
+      - run: python collector/build_summary.py && python collector/build_analytics.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_ivmove.py || echo "IV vs movement failed") && (python collector/build_gex.py || echo "GEX failed") && (python collector/build_sheets.py || echo "sheets failed")
         if: ${{ !inputs.dry_run }}
+      - name: Today's Plan (private)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_plan.py
       - name: Upload data to private storage
         if: ${{ !inputs.dry_run }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py push
+      - name: Time Cycle data (private, once a week)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_timecycle.py
+      - name: W.D. Gann levels (private, every day)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_gann.py
       - name: Save data
         if: ${{ !inputs.dry_run }}
         run: |
@@ -118,6 +141,14 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "Daily data $(TZ=Asia/Kolkata date '+%Y-%m-%d')"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+      - name: Breakout Trap Check (private, every day)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_trapcheck.py
       - name: Alert the admin if this run failed
         if: ${{ failure() && !inputs.dry_run }}
         env:

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy Wizard · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+  .fld{display:grid;gap:3px;font-size:11px;color:var(--mute)}
+  .fld input{width:100%}
+  .views{display:flex;gap:8px;flex-wrap:wrap}
+  .views button{padding:8px 14px;font-weight:600}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+  .sc h3{margin:0;font-size:15px}
+  .sc .legs{font-size:12px;margin:6px 0}
+  .sc .legs span{display:inline-block;margin:2px 4px 2px 0}
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12.5px;margin-top:6px}
+  .kv span{color:var(--mute)}
+  .sc svg{height:120px;margin-top:8px}
+  .rank{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;font-weight:700;margin-right:6px}
+</style></head>
+<body>
+<header><div><h1 data-en="Strategy Wizard">સ્ટ્રેટેજી વિઝાર્ડ</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" list="syms" placeholder="સ્ક્રિપ્ટ પસંદ કરો…" data-en-ph="Pick a script…" autocomplete="off"><datalist id="syms"></datalist></div></header>
+<main>
+<section class="card box">
+  <b data-en="1. What do you expect?">1. તમને શું લાગે છે?</b>
+  <div class="views" id="views" style="margin-top:8px"></div>
+  <div class="form">
+    <label class="fld"><span data-en="2. Target price">2. ટાર્ગેટ ભાવ</span><input id="tp" type="number" step="any"></label>
+    <label class="fld"><span data-en="3. By date">3. તારીખ સુધી</span><input id="td" type="date"></label>
+    <label class="fld"><span data-en="Price now">હમણાંનો ભાવ</span><input id="spot" type="number" step="any"></label>
+    <label class="fld"><span>IV %</span><input id="iv" type="number" step="0.1"></label>
+    <label class="fld"><span data-en="Expiry">એક્સપાયરી</span><input id="exp" type="date"></label>
+    <label class="fld"><span data-en="Lot size">લોટ સાઇઝ</span><input id="lot" type="number" min="1"></label>
+  </div>
+  <div class="sub" id="meta" style="margin-top:8px"></div>
+</section>
+<section class="cards" id="cards"></section>
+<div class="note" data-en="Only limited-risk strategies (the most you can lose is known). They are ranked by profit at your target ÷ max loss, using Black-Scholes from today's IV. The IV chance is what option prices imply, not a backtest or a win rate: in our own backtests, simple trend trades with spreads lost money after costs. Check the trade in the strategy builder before you take it. This is a calculator, not advice.">ફક્ત મર્યાદિત જોખમ વાળી સ્ટ્રેટેજી (વધુમાં વધુ નુકસાન નક્કી). ક્રમ = તમારા ટાર્ગેટ પર નફો ÷ મહત્તમ નુકસાન, આજની IV થી Black-Scholes. IV ચાન્સ ઓપ્શનના ભાવ પરથી અંદાજ છે, બેકટેસ્ટ કે જીતનો દર નથી: આપણા બેકટેસ્ટમાં સાદા ટ્રેન્ડ ટ્રેડ સ્પ્રેડ સાથે ખર્ચ પછી નુકસાનમાં ગયા. ટ્રેડ લેતા પહેલા સ્ટ્રેટેજી બિલ્ડરમાં ચેક કરો. આ કેલ્ક્યુલેટર છે, સલાહ નથી.</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="optmath.js"></script>
+<script>
+let C={},c=null,view='bull';
+const today=()=>new Date(Date.now()+5.5*36e5).toISOString().slice(0,10);
+const VIEWS=[['bull',L('▲ Price up','▲ ભાવ વધશે')],['bear',L('▼ Price down','▼ ભાવ ઘટશે')],['flat',L('↔ Stays in range','↔ રેન્જમાં રહેશે')],['move',L('⇅ Big move, any side','⇅ મોટો મૂવ, કોઈ પણ બાજુ')]];
+// legs: [buy 1 / sell -1, type, strike offset in strike gaps from ATM]
+const CAND={bull:[[L('Bull Call Spread','બુલ કોલ સ્પ્રેડ'),[[1,'CE',0],[-1,'CE',2]]],[L('Bull Call Spread (wide)','બુલ કોલ સ્પ્રેડ (પહોળો)'),[[1,'CE',0],[-1,'CE',4]]],[L('Bull Call Spread (OTM)','બુલ કોલ સ્પ્રેડ (OTM)'),[[1,'CE',1],[-1,'CE',3]]],
+    [L('Bull Put Spread','બુલ પુટ સ્પ્રેડ'),[[-1,'PE',0],[1,'PE',-2]]],[L('Bull Put Spread (OTM)','બુલ પુટ સ્પ્રેડ (OTM)'),[[-1,'PE',-1],[1,'PE',-3]]],[L('Long Call','લોંગ કોલ'),[[1,'CE',0]]]],
+  bear:[[L('Bear Put Spread','બેર પુટ સ્પ્રેડ'),[[1,'PE',0],[-1,'PE',-2]]],[L('Bear Put Spread (wide)','બેર પુટ સ્પ્રેડ (પહોળો)'),[[1,'PE',0],[-1,'PE',-4]]],[L('Bear Put Spread (OTM)','બેર પુટ સ્પ્રેડ (OTM)'),[[1,'PE',-1],[-1,'PE',-3]]],
+    [L('Bear Call Spread','બેર કોલ સ્પ્રેડ'),[[-1,'CE',0],[1,'CE',2]]],[L('Bear Call Spread (OTM)','બેર કોલ સ્પ્રેડ (OTM)'),[[-1,'CE',1],[1,'CE',3]]],[L('Long Put','લોંગ પુટ'),[[1,'PE',0]]]],
+  flat:[[L('Iron Condor','આયર્ન કોન્ડોર'),[[-1,'CE',2],[1,'CE',4],[-1,'PE',-2],[1,'PE',-4]]],[L('Iron Condor (wide)','આયર્ન કોન્ડોર (પહોળો)'),[[-1,'CE',3],[1,'CE',6],[-1,'PE',-3],[1,'PE',-6]]],
+    [L('Iron Fly','આયર્ન ફ્લાય'),[[-1,'CE',0],[-1,'PE',0],[1,'CE',3],[1,'PE',-3]]],[L('Call Butterfly','કોલ બટરફ્લાય'),[[1,'CE',-2],[-1,'CE',0],[-1,'CE',0],[1,'CE',2]]],[L('Put Butterfly','પુટ બટરફ્લાય'),[[1,'PE',2],[-1,'PE',0],[-1,'PE',0],[1,'PE',-2]]]],
+  move:[[L('Long Straddle','લોંગ સ્ટ્રેડલ'),[[1,'CE',0],[1,'PE',0]]],[L('Long Strangle','લોંગ સ્ટ્રેંગલ'),[[1,'CE',2],[1,'PE',-2]]],[L('Long Strangle (far)','લોંગ સ્ટ્રેંગલ (દૂર)'),[[1,'CE',3],[1,'PE',-3]]],
+    [L('Reverse Iron Condor','રિવર્સ આયર્ન કોન્ડોર'),[[1,'CE',1],[-1,'CE',4],[1,'PE',-1],[-1,'PE',-4]]]]};
+$('views').innerHTML=VIEWS.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+$('views').onclick=e=>{const k=e.target.dataset.k;if(k){view=k;setTarget();run()}};
+OM.load().then(d=>{C=d.ctx;const names=Object.keys(C).sort();$('syms').innerHTML=names.map(n=>`<option value="${n}">`).join('');
+  $('upd').textContent=L('Data: ','ડેટા: ')+dmy(d.updated)+' '+(d.updated||'').slice(11);
+  const h=decodeURIComponent(location.hash.slice(1));pick(C[h]?h:C.NIFTY?'NIFTY':names[0])});
+function pick(s){c=C[s];if(!c)return;location.hash=s;$('q').value=s;
+  $('spot').value=Math.round(c.spot*100)/100;$('iv').value=c.iv;$('exp').value=c.exp;$('lot').value=c.lot||1;$('td').value=c.exp;$('td').max=c.exp;
+  $('meta').innerHTML=(c.lot?'':'<b class="down">'+L('Lot size not known yet, type it.','લોટ સાઇઝ હજુ ખબર નથી, ટાઇપ કરો.')+'</b> ')+(c.res?L('Result ','રિઝલ્ટ ')+dmy(c.res)+' · ':'')+(c.ivp!=null?'IVP '+f(c.ivp)+'%':'');
+  setTarget();run()}
+$('q').onchange=()=>pick($('q').value.trim().toUpperCase());
+document.querySelectorAll('.form input').forEach(e=>e.oninput=run);
+function setTarget(){if(!c)return;const S=+$('spot').value,sd=S*(+$('iv').value/100)*Math.sqrt(Math.max(OM.years($('exp').value),1/365));
+  $('tp').value=Math.round((view==='bull'?S+sd:view==='bear'?S-sd:view==='move'?S+1.3*sd:S)*10)/10}
+function run(){if(!c)return;[...$('views').children].forEach(b=>b.classList.toggle('on',b.dataset.k===view));
+  const S=+$('spot').value,v=+$('iv').value/100,exp=$('exp').value,lot=+$('lot').value||1,TP=+$('tp').value||S,td=$('td').value||exp,g=c.gap;
+  if(!S||!exp)return;const T0=OM.years(exp),T1=Math.min(T0,OM.years(exp,td)),atm=Math.round(S/g)*g,sd=v*Math.sqrt(Math.max(T0,1/365));
+  const res=CAND[view].map(([name,lg])=>{
+    const legs=lg.map(([b,t,o])=>({b,t,k:Math.round((atm+o*g)*100)/100,p:OM.bs(t,S,atm+o*g,T0,v).p}));
+    const payE=x=>legs.reduce((a,l)=>a+l.b*(Math.max(0,l.t==='CE'?x-l.k:l.k-x)-l.p),0)*lot;
+    const payT=x=>legs.reduce((a,l)=>a+l.b*(OM.bs(l.t,x,l.k,T1,v).p-l.p),0)*lot;
+    const ks=[...new Set(legs.map(l=>l.k))].sort((a,b)=>a-b),slope=legs.reduce((a,l)=>a+(l.t==='CE'?l.b:0),0);
+    const pts=[0,...ks,ks.at(-1)*2].map(x=>[x,payE(x)]),vals=pts.map(p=>p[1]);
+    const mx=slope>0?Infinity:Math.max(...vals),mn=slope<0?-Infinity:Math.min(...vals);
+    const be=[];for(let i=1;i<pts.length;i++){const [x0,y0]=pts[i-1],[x1,y1]=pts[i];if((y0<0)!==(y1<0)&&y1!==y0)be.push(x0+(x1-x0)*(-y0)/(y1-y0))}
+    let pop=0;for(let i=0;i<400;i++){const z0=-5+i/40,z1=z0+1/40,x=S*Math.exp(sd*(z0+z1)/2-sd*sd/2);if(payE(x)>0)pop+=OM.ncdf(z1)-OM.ncdf(z0)}
+    const atT=payT(TP),net=-legs.reduce((a,l)=>a+l.b*l.p,0)*lot;
+    return {name,legs,mx,mn,be,pop,atT,net,payE,score:mn===-Infinity?-1e9:atT/Math.max(1,-mn)}}).sort((a,b)=>b.score-a.score).slice(0,3);
+  $('cards').innerHTML=res.map((r,i)=>`<section class="card box sc"><h3><span class="rank">${i+1}</span>${r.name}</h3>
+    <div class="legs">${r.legs.map(l=>`<span class="pill ${l.b>0?'buy':'sell'}">${l.b>0?'BUY':'SELL'} ${f(l.k)} ${l.t} @ ${l.p.toFixed(1)}</span>`).join('')}</div>
+    <div class="kv"><span>${L('At your target','તમારા ટાર્ગેટ પર')} (${f(TP)})</span><b class="${r.atT>=0?'up':'down'}">${OM.money(r.atT)}</b>
+      <span>${r.net>=0?L('Premium received','મળતું પ્રીમિયમ'):L('Premium paid','ચૂકવેલું પ્રીમિયમ')}</span><b>${OM.money(Math.abs(r.net))}</b>
+      <span>${L('Max profit','મહત્તમ નફો')}</span><b class="up">${OM.money(r.mx)}</b><span>${L('Max loss','મહત્તમ નુકસાન')}</span><b class="down">${OM.money(r.mn)}</b>
+      <span>${L('Breakeven','બ્રેકઇવન')}</span><b>${r.be.map(x=>f(Math.round(x*10)/10)).join(' / ')||'-'}</b>
+      <span title="${L('From option prices, not a backtest','ઓપ્શન ભાવ પરથી, બેકટેસ્ટ નહીં')}">${L('IV chance of profit','IV પ્રમાણે નફાનો ચાન્સ')} ⓘ</span><b>${Math.round(r.pop*100)}%</b></div>
+    ${mini(r,S,sd,TP)}
+    <a href="strategy.html#${encodeURIComponent(c.s)}/${r.legs.map(l=>[l.b,l.t,l.k,1].join(':')).join(',')}">${L('Open in strategy builder →','સ્ટ્રેટેજી બિલ્ડરમાં ખોલો →')}</a></section>`).join('')}
+function mini(r,S,sd,TP){const W=320,H=120,x0=S*(1-2.6*sd),x1=S*(1+2.6*sd),N=80,xs=[...Array(N+1)].map((_,i)=>x0+(x1-x0)*i/N),ys=xs.map(r.payE);
+  let lo=Math.min(0,...ys),hi=Math.max(0,...ys);const p=(hi-lo)*.1||1;lo-=p;hi+=p;const X=x=>4+(x-x0)/(x1-x0)*(W-8),Y=y=>4+(hi-y)/(hi-lo)*(H-8);
+  const cs=getComputedStyle(document.body),up=cs.getPropertyValue('--up'),dn=cs.getPropertyValue('--down'),mu=cs.getPropertyValue('--mute'),ac=cs.getPropertyValue('--acc');
+  const area=(sg,col)=>`<path fill="${col}" opacity=".16" d="M${X(x0)},${Y(0)} `+xs.map((x,i)=>`L${X(x).toFixed(1)},${Y(sg>0?Math.max(0,ys[i]):Math.min(0,ys[i])).toFixed(1)}`).join(' ')+` L${X(x1)},${Y(0)} Z"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${area(1,up)}${area(-1,dn)}<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="${mu}" stroke-width=".6"/>
+    <line x1="${X(S)}" x2="${X(S)}" y1="0" y2="${H}" stroke="${mu}" stroke-dasharray="2 3"/>${TP>x0&&TP<x1?`<line x1="${X(TP)}" x2="${X(TP)}" y1="0" y2="${H}" stroke="${ac}" stroke-width="1.5"/>`:''}
+    <polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${xs.map((x,i)=>X(x).toFixed(1)+','+Y(ys[i]).toFixed(1)).join(' ')}"/></svg>`}
+window.onTheme=run;
+</script></body></html>

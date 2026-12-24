@@ -4,7 +4,8 @@ name: Live news and Market Eye
 # 09:00-12:20 IST and 12:20-15:40 IST. Prices every 20 s, NSE + BSE announcements every minute.
 # Extra cron times are backups, because GitHub starts scheduled runs late or skips them. A backup that
 # starts while a run is going waits in the queue and then takes the next window; a run that starts after
-# 15:40 stops at once. After hours, the news run (news.yml) keeps the news fresh.
+# 15:40 stops at once. Each run also starts the next one when it ends (last step), and the news and health
+# runs start one when none is going, so one late or skipped schedule does not stop Market Eye. After hours, the news run (news.yml) keeps the news fresh.
 on:
   schedule:
     # Times are UTC (IST = UTC + 5:30)
@@ -24,6 +25,7 @@ on:
 
 permissions:
   contents: read
+  actions: write     # to start the next run (last step)
 
 concurrency:
   group: live-feed
@@ -32,8 +34,10 @@ concurrency:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 215
+    timeout-minutes: 225
     steps:
+      - name: Note the start time
+        run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -52,6 +56,8 @@ jobs:
           key: data-${{ github.run_id }}
           restore-keys: data-
       - name: Watch prices and announcements
+        # a run that started early is stopped here (GitHub ends a job after 6 hours); the next step starts a new one
+        timeout-minutes: 210
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -65,3 +71,15 @@ jobs:
           FORCE: ${{ inputs.force && '1' || '' }}
           PYTHONUNBUFFERED: '1'
         run: python collector/live_feed.py
+      - name: Start the next run
+        # in market hours only, and only after a real run (not one that stopped at once), so it never loops fast
+        if: ${{ !cancelled() && (inputs.test_rounds == '' || inputs.test_rounds == '0') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          d=$(TZ=Asia/Kolkata date +%u); m=$((10#$(TZ=Asia/Kolkata date +%H) * 60 + 10#$(TZ=Asia/Kolkata date +%M)))
+          ran=$(( ($(date +%s) - ${STARTED:-0}) / 60 ))
+          if [ "$d" -gt 5 ] || [ "$m" -ge 920 ] || [ "$ran" -lt 10 ]; then echo "no next run (day $d, $m min, ran $ran min)"; exit 0; fi
+          echo "starting the next Market Eye run"
+          gh api -X POST "repos/$REPO/actions/workflows/live.yml/dispatches" -f ref=main

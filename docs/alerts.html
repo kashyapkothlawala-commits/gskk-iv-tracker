@@ -92,7 +92,7 @@ const ago=ts=>{if(!ts)return'';const m=Math.round((Date.now()-new Date(ts.replac
   return m<60?m+L(' min ago',' મિનિટ પહેલા'):m<1440?Math.round(m/60)+L(' h ago',' કલાક પહેલા'):Math.round(m/1440)+L(' d ago',' દિવસ પહેલા')};
 const link=u=>/^https?:\/\//.test(u||'')?u:'#';
 const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let N=null,T=null,kind='',tag='';
+let N=null,T=null,B=null,kind='',tag='';
 
 function drawRisk(){const r=N&&N.risk;const m=(T&&T.market)||[];
   if(!r){$('risk').innerHTML='<div class="empty">'+L('Risk data not ready yet.','રિસ્ક ડેટા હજુ તૈયાર નથી.')+'</div>';return}
@@ -107,12 +107,15 @@ function drawMarkets(){const mk=(N&&N.markets)||[];
     return `<div class="tile${bad?' bad':''}" title="${x.t}"><div class="n">${W(x.n)}</div><div class="v">${(+x.last).toLocaleString('en-IN',{maximumFractionDigits:2})}</div><div class="c">${pc(x.chg,x.k==='US10Y'?'':'%')} <span class="mute">${L('5d','5 દિ')} ${pc(x.wk)}</span></div></div>`}).join('')||'<div class="empty">'+L('No data yet','હજુ ડેટા નથી')+'</div>';
   $('mkn').textContent=L('Change vs previous close. US futures trade almost 24 hours, so they show tonight\'s mood before Nifty opens. Hover a tile for its time (IST).','આગલા બંધ ભાવ સામે ફેરફાર. US ફ્યુચર લગભગ 24 કલાક ચાલે છે, એટલે નિફ્ટી ખુલે તે પહેલા રાતનો મૂડ બતાવે છે. ટાઇલ પર કર્સર રાખો તો સમય (IST) દેખાશે.')}
 
+// ban list + live ban %: ban_live.json comes every 3 minutes from the Market Eye run, news.json has the same from the news run. The newer one is shown.
+const banData=()=>B&&B.ban&&(!N||!N.ban||!N.mwpl||B.updated>=N.updated)?B:N;
 function drawEvents(){const ev=(N&&N.events)||[];const td=new Date().toISOString().slice(0,10);
   $('ev').innerHTML=ev.map(e=>{const d=Math.round((new Date(e.date)-new Date(td))/864e5);
     return `<div class="ev lv${e.imp}"><div><b>${dmy(e.date).slice(0,5)}</b><div class="sub">${d===0?L('today','આજે'):d===1?L('tomorrow','કાલે'):d+L(' days',' દિવસ')}</div></div><div>${lvTag(e.imp)} ${esc(W(e.ev))}<div class="sub">${esc(W(e.note))}</div></div></div>`}).join('')||'<div class="empty">'+L('No big events listed.','કોઈ મોટી ઇવેન્ટ નથી.')+'</div>';
-  const b=N&&N.ban,mw=N&&N.mwpl;
+  const X=banData(),b=X&&X.ban,mw=X&&X.mwpl;
   let h=!b?'<div class="empty">'+L('Could not read the ban list from NSE this time.','આ વખતે NSE બેન લિસ્ટ મળ્યું નહીં.')+'</div>':
-    '<div class="sub" style="padding:8px 14px 0">'+L('In ban for ','')+dmy(b.date)+L('',' માટે બેનમાં')+'</div><div class="ban">'+(b.syms.length?b.syms.map(s=>'<span class="pill sell">'+s+'</span>').join(''):'<span class="mute">'+L('No stock in ban today.','આજે કોઈ સ્ટોક બેનમાં નથી.')+'</span>')+'</div>';
+    '<div class="sub" style="padding:8px 14px 0">'+L('In ban for ','')+dmy(b.date)+L('',' માટે બેનમાં')+'</div><div class="ban">'+(b.syms.length?b.syms.map(s=>'<span class="pill sell">'+s+'</span>').join(''):'<span class="mute">'+L('No stock in ban today.','આજે કોઈ સ્ટોક બેનમાં નથી.')+'</span>')+'</div>'+
+    (b.out&&b.out.length?'<div class="sub" style="padding:0 14px">'+L('Came out of the ban (was in on ','બેનમાંથી બહાર આવ્યા (')+dmy(b.prev)+L(')',' ના રોજ બેનમાં હતા)')+'</div><div class="ban">'+b.out.map(s=>'<span class="pill buy">'+s+'</span>').join('')+'</div>':'');
   if(mw){const IN=mw.in,OUT=mw.out,live=!!mw.live_t,rows=mw.rows.map(r=>({...r,e:r.lu!=null?r.lu:r.u}));
     const bar=u=>`<span class="mw"><i style="width:${Math.min(u,120)/1.2}%;background:${u>=IN?'var(--down)':u>=90?'var(--warn)':u>=OUT+5?'var(--acc)':'var(--up)'}"></i><s style="left:${OUT/1.2}%"></s><s style="left:${IN/1.2}%"></s></span>`;
     const ch=r=>r.chg==null?'':' <span class="'+(r.chg>0?'down':'up')+'" title="'+L('change on ','ફેરફાર ')+dmy(mw.date)+L(' vs ',' vs ')+dmy(mw.prev)+'">'+(r.chg>0?'▲':'▼')+Math.abs(r.chg).toFixed(1)+'</span>';
@@ -121,7 +124,7 @@ function drawEvents(){const ev=(N&&N.events)||[];const td=new Date().toISOString
     const inb=rows.filter(r=>r.ban),exitS=inb.filter(r=>r.e<OUT+5),stay=inb.filter(r=>r.e>=OUT+5);
     const enter=rows.filter(r=>!r.ban&&r.e>=90);
     const blk=(lv,title,sub,list,tag,empty)=>`<div class="mwb lv${lv}"><div class="t">${title} · ${list.length}</div><div class="sub">${sub}</div>${list.length?list.map(r=>line(r,tag&&tag(r))).join(''):'<div class="sub" style="padding:4px 0">'+empty+'</div>'}</div>`;
-    h+=`<div class="sub" style="padding:4px 14px">${L('Ban % = future-equivalent OI ÷ MWPL (NSE formula). Close = NSE end-of-day file of ','બેન % = ફ્યુચર-ઇક્વિવેલન્ટ OI ÷ MWPL (NSE ની ફોર્મ્યુલા). બંધ = NSE ની ')}${dmy(mw.date)}${L('.',' ની દિવસ-અંતની ફાઇલ.')} ${live?L('Live = estimate from NSE live OI at ','લાઇવ = NSE ના લાઇવ OI પરથી અંદાજ, ')+mw.live_t.slice(11)+L(' (updates every 15 min in market hours).',' વાગ્યે (માર્કેટ ટાઇમમાં દર 15 મિનિટે).'):L('Live % shows in market hours.','માર્કેટ ટાઇમમાં લાઇવ % પણ દેખાશે.')} ${L('Ban starts at '+IN+'%+, ends when below '+OUT+'% at the end of the day.','બેન '+IN+'% કે વધુ થાય ત્યારે આવે, અને દિવસના અંતે '+OUT+'% થી નીચે આવે ત્યારે નીકળે.')}</div>`+
+    h+=`<div class="sub" style="padding:4px 14px">${L('Ban % = future-equivalent OI ÷ MWPL (NSE formula). Close = NSE end-of-day file of ','બેન % = ફ્યુચર-ઇક્વિવેલન્ટ OI ÷ MWPL (NSE ની ફોર્મ્યુલા). બંધ = NSE ની ')}${dmy(mw.date)}${L('.',' ની દિવસ-અંતની ફાઇલ.')} ${live?L('Live = estimate from NSE live OI at ','લાઇવ = NSE ના લાઇવ OI પરથી અંદાજ, ')+mw.live_t.slice(11)+L(' (updates about every 3 min in market hours).',' વાગ્યે (માર્કેટ ટાઇમમાં લગભગ દર 3 મિનિટે).'):L('Live % shows in market hours.','માર્કેટ ટાઇમમાં લાઇવ % પણ દેખાશે.')} ${L('Ban starts at '+IN+'%+, ends when below '+OUT+'% at the end of the day.','બેન '+IN+'% કે વધુ થાય ત્યારે આવે, અને દિવસના અંતે '+OUT+'% થી નીચે આવે ત્યારે નીકળે.')}</div>`+
       blk(0,L('Possible exit from ban (below '+(OUT+5)+'%)','બેનમાંથી નીકળવાની શક્યતા ('+(OUT+5)+'% થી નીચે)'),
         L('In ban now and close to the '+OUT+'% exit line. If it ends the day below '+OUT+'%, the ban is lifted from the next trading day.','હમણાં બેનમાં, અને '+OUT+'% ની લાઇન નજીક. દિવસના અંતે '+OUT+'% થી નીચે રહે તો બીજા ટ્રેડિંગ દિવસથી બેન ઉઠી જાય.'),
         exitS,r=>r.e<OUT?'<span class="pill buy">'+L('below '+OUT+'%: exit likely','80% નીચે: બહાર આવશે')+'</span>':'<span class="pill">'+L((r.e-OUT).toFixed(1)+'% to go',(r.e-OUT).toFixed(1)+'% બાકી')+'</span>',
@@ -171,12 +174,14 @@ function counts(){const lv=+$('lv').value;
   $('cT').textContent=trapRows().filter(r=>r.alerts.some(a=>a.lvl>=lv)).length;
   $('cN').textContent=((N&&N.news)||[]).filter(n=>n.lvl>=Math.max(lv,2)).length;
   $('cE').textContent=((N&&N.events)||[]).length;
-  $('cB').textContent=((N&&N.ban&&N.ban.syms.length)||0)+((N&&N.mwpl&&N.mwpl.rows.filter(r=>!r.ban&&(r.lu!=null?r.lu:r.u)>=90).length)||0)}
+  const X=banData();$('cB').textContent=((X&&X.ban&&X.ban.syms.length)||0)+((X&&X.mwpl&&X.mwpl.rows.filter(r=>!r.ban&&(r.lu!=null?r.lu:r.u)>=90).length)||0)}
 function drawAll(){counts();drawRisk();drawMarkets();drawEvents();drawTraps();drawNews();
   $('upd').textContent=N?L('News & world markets updated ','ન્યૂઝ અને દુનિયાના માર્કેટ અપડેટ: ')+dmy(N.updated)+' '+N.updated.slice(11)+' IST':''}
 async function load(){
-  const [n,t]=await Promise.all([getJSON('data/news.json').catch(()=>null),getJSON('data/traps.json').catch(()=>null)]);
-  N=n;T=t;drawAll();notifyNew()}
+  const [n,b,t]=await Promise.all([getJSON('data/news.json').catch(()=>null),getJSON('data/ban_live.json').catch(()=>null),getJSON('data/traps.json').catch(()=>null)]);
+  N=n;B=b||B;T=t;drawAll();notifyNew()}
+// the ban tab follows the live run while the page is open (a small file, about 2 KB)
+async function loadBan(){if(document.hidden)return;const b=await getJSON('data/ban_live.json').catch(()=>null);if(b&&(!B||b.updated!==B.updated)){B=b;counts();drawEvents()}}
 $('q').oninput=()=>{drawTraps();drawNews()};$('lv').onchange=()=>{counts();drawTraps();drawNews()};
 $('tk').onclick=e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;drawTraps()}};
 $('nk').onclick=e=>{const b=e.target.closest('button');if(b){tag=b.dataset.t;drawNews()}};
@@ -195,5 +200,5 @@ $('nt').onclick=async()=>{if(!('Notification' in window)){alert(L('This browser 
   if(localStorage.alNotify==='1'&&Notification.permission==='granted'){localStorage.alNotify='0';ntBtn();return}
   const p=await Notification.requestPermission();localStorage.alNotify=p==='granted'?'1':'0';
   if(p==='granted'){((N&&N.news)||[]).forEach(x=>seen.add('n'+x.link));localStorage.alSeen=JSON.stringify([...seen].slice(-500))}ntBtn()};
-ntBtn();load();setInterval(load,5*60*1000);
+ntBtn();load();setInterval(load,5*60*1000);setInterval(loadBan,65e3);document.addEventListener('visibilitychange',loadBan);
 </script></body></html>

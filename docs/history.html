@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F&amp;O History since 2008 · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .ctl{display:flex;flex-wrap:wrap;gap:12px 22px;padding:14px;align-items:flex-end}
+  .ctl>div{display:grid;gap:5px}.ctl .lb{font-size:12px;font-weight:700;color:var(--mute)}.ctl .r{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  #sum{padding:0 14px 12px;font-size:13.5px;color:var(--mute)}
+  .tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:12px;font-weight:700}
+  .tag.in{background:color-mix(in srgb,var(--up) 18%,var(--card));color:var(--up)}.tag.out{background:color-mix(in srgb,var(--down) 15%,var(--card));color:var(--down)}
+  td .old{display:block;font-size:11px;font-weight:500;color:var(--mute)}
+  #pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
+  #pop.open{display:flex}
+  #pop #panel{display:block;width:min(1080px,100%);margin:0;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  #pop .px{float:right;font-size:18px;line-height:1;padding:6px 11px;margin-left:10px}
+  #pop .r{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  #ch{height:260px;margin-top:10px;touch-action:pan-y}#rd{min-height:20px;margin-top:6px;font-size:13px}
+  @media(max-width:600px){#pop{padding:10px 6px}.ctl{gap:12px 16px}#ch{height:210px}}
+</style></head>
+<body>
+<header><div><h1 data-en="F&amp;O History since 2008">F&amp;O હિસ્ટ્રી 2008 થી</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો (જૂનું નામ પણ)…" data-en-ph="Search script (old name too)…" autocomplete="off"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<div id="pop"><section class="card" id="panel"><button class="px" id="pclose" title="Close (Esc)" aria-label="Close">✕</button><h2 id="pt"></h2><div class="sub" id="pi"></div>
+  <div class="r"><span id="pk" class="r" style="margin:0"></span><select id="py" aria-label="Year"></select><button id="dlS" data-en="CSV of this script">આ સ્ક્રિપ્ટની CSV</button></div>
+  <svg id="ch" role="img" aria-label="chart"></svg><div id="rd" class="sub"></div>
+  <div class="wrap" style="max-height:52vh;margin-top:8px"><table id="pd"></table></div></section></div>
+<section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
+<div id="all" style="display:none;gap:16px;min-width:0">
+<section class="card">
+  <div class="ctl">
+    <div><span class="lb" data-en="Show">શું જોવું છે</span><div class="r" id="kind"></div></div>
+    <div><span class="lb" data-en="Scripts">સ્ક્રિપ્ટ</span><div class="r" id="who2"></div></div>
+    <div id="xlb"><span class="lb" data-en="Excel, every day since 2008">Excel, 2008 થી દરેક દિવસ</span><div class="r" id="xls"></div></div>
+  </div>
+  <div id="sum" aria-live="polite"></div>
+  <div class="wrap"><table id="t"></table></div><div class="note" id="foot"></div>
+</section>
+</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// Made by collector/build_history.py from NSE's daily files. All files are in the private 'owner' bucket: the storage
+// rule decides who can read them. index = list and yearly averages, s/<script> = all days up to 'base', now = the days after it.
+const KIND={iv:[L('IV','IV'),2,'iv'],mv:[L('Movement %','મૂવમેન્ટ %'),3,'mv'],jp:[L('Jodi %','જોડી %'),4,'jp'],mx:[L('Biggest move %','સૌથી મોટો મૂવ %'),5,'mv']};
+const st=Object.assign({k:'iv',w:'all'},JSON.parse(localStorage.fhist||'{}'));
+let I=null,N=null,list=[],tb=null,cur=null,D=null,yr='';
+const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
+  const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
+const open_=async b=>JSON.parse(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text());
+// a script's file changes only when everything is packed again ('base'), so the browser keeps it until then
+async function kept(n,v){const key=dcKey(n);let c=null;try{c=window.caches&&await caches.open(DC.box);const r=c&&await c.match(key);if(r&&r.headers.get('x-v')===String(v))return r.blob()}catch(e){}
+  const b=await file(n);try{if(c)await c.put(key,new Response(b,{headers:{'x-v':String(v)}}))}catch(e){}return b}
+const seg=(id,k,l)=>{$(id).innerHTML=l.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('');$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;st[k]=b.dataset.v;localStorage.fhist=JSON.stringify(st);go();if(cur&&k==='k')one()}};
+seg('kind','k',Object.entries(KIND).map(([k,x])=>[k,x[0]]));
+seg('who2','w',[['all',L('All','બધી')],['in',L('In F&O now','હાલ F&O માં')],['out',L('Left F&O','નીકળી ગયેલી')],['back',L('Left and came back','નીકળીને પાછી આવી')]]);
+$('pk').innerHTML=$('kind').innerHTML.replace(/<button data-v="mx".*?<\/button>/,'');$('pk').onclick=e=>{const b=e.target.closest('button');if(b)$('kind').querySelector(`[data-v="${b.dataset.v}"]`).click()};
+const n2=v=>v==null?'<span class="mute">–</span>':f(v);
+const years=()=>{const s=new Set();Object.values(I.s).forEach(x=>Object.keys(x.y).forEach(y=>s.add(y)));return [...s].sort().reverse()};
+function go(){
+  for(const [id,k] of [['kind','k'],['pk','k'],['who2','w']])$(id).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===st[k]));
+  const j=KIND[st.k][1],Y=years();
+  const rows=Object.entries(I.s).map(([s,x])=>{const r={s,old:x.old,a:x.in[0][0],z:x.in.at(-1)[1],n:0,back:x.in.length>1};r.live=r.z===I.to;let sum=0,w=0,mx=null;
+    for(const [y,v] of Object.entries(x.y)){r['y'+y]=v[j];r.n+=v[0];if(v[j]!=null){const g=j===3||j===5?v[0]:v[1];sum+=v[j]*g;w+=g;mx=Math.max(mx??0,v[j])}}
+    r.av=st.k==='mx'?mx:w?sum/w:null;return r});
+  list=rows.filter(r=>st.w==='all'||(st.w==='in'?r.live:st.w==='out'?!r.live:r.back));
+  $('sum').innerHTML=L(`<b>${rows.length} stocks</b> were in F&O since 2008: ${rows.filter(r=>r.live).length} are in it now, ${rows.filter(r=>!r.live).length} left.`,`2008 થી <b>${rows.length} સ્ક્રિપ્ટ</b> F&O માં આવી: ${rows.filter(r=>r.live).length} હાલ છે, ${rows.filter(r=>!r.live).length} નીકળી ગઈ.`);
+  const first=I.from;
+  tb=table($('t'),[['s',L('Script','સ્ક્રિપ્ટ'),(v,r)=>escH(v)+(r.old.length?`<span class="old">${L('old: ','જૂનું: ')}${r.old.map(escH).join(', ')}</span>`:''),'l'],
+    ['live',L('Now','હાલ'),v=>v?`<span class="tag in">${L('In F&O','F&O માં')}</span>`:`<span class="tag out">${L('Left','નીકળી')}</span>`],
+    ['a',L('F&O from','F&O માં ક્યારથી'),v=>v===first?L('before 2008','2008 પહેલાથી'):dmy(v)],['z',L('Till','ક્યાં સુધી'),(v,r)=>r.live?L('today','આજ સુધી'):dmy(v)],
+    ['n',L('Days','દિવસ')],['av',st.k==='mx'?L('Biggest','સૌથી મોટો'):L('Average','સરેરાશ'),v=>`<b>${n2(v)}</b>`],...Y.map(y=>['y'+y,y,n2])],filt(),{sort:'s',click:pick});
+  $('foot').innerHTML=(st.k==='mx'?L('Biggest movement of a single day in that year.','તે વર્ષનો એક દિવસનો સૌથી મોટો મૂવ.'):L('Year columns are the average of that year.','વર્ષની કૉલમમાં તે વર્ષની સરેરાશ છે.'))+' '+
+    L('IV and jodi are worked out from NSE closing prices of the ATM call and put, so they can differ a little from the live IV of this site. – = no trade in options near the price (common in 2008 to 2012). In the script table, ≈ = only the call or the put traded, the other is worked out from the future. Splits and bonuses are taken out of the movement.','IV અને જોડી NSE ના ATM કૉલ અને પુટના બંધ ભાવ પરથી ગણેલા છે, એટલે સાઇટની લાઇવ IV થી થોડો ફરક હોઈ શકે. – = ભાવની નજીકના ઓપ્શનમાં સોદો થયો નથી (2008 થી 2012 માં આવું વધારે છે). સ્ક્રિપ્ટના ટેબલમાં ≈ = ફક્ત કૉલ કે પુટમાં સોદો થયો, બીજો ફ્યુચરના ભાવ પરથી ગણ્યો છે. મૂવમેન્ટમાંથી સ્પ્લિટ અને બોનસ કાઢી નાખ્યા છે.')}
+const filt=()=>{const q=$('q').value.trim().toUpperCase();return q?list.filter(r=>r.s.includes(q)||r.old.some(o=>o.includes(q))):list};
+$('q').oninput=()=>tb&&tb.set(filt());
+
+// ---- one script
+async function pick(s){cur=s;D=null;yr='';$('pop').classList.add('open');document.body.style.overflow='hidden';$('pop').scrollTop=0;
+  const x=I.s[s];$('pt').textContent=s;$('ch').innerHTML='';$('pd').innerHTML='';$('rd').textContent=L('Loading…','લોડ થાય છે…');
+  $('pi').textContent=(x.old.length?L('Old names: ','જૂના નામ: ')+x.old.join(', ')+' · ':'')+L('In F&O: ','F&O માં: ')+x.in.map(([a,z])=>(a===I.from?L('before 2008','2008 પહેલાથી'):dmy(a))+' → '+(z===I.to?L('today','આજ સુધી'):dmy(z))).join(' · ');
+  $('pclose').focus({preventScroll:true});busy(1);
+  try{const a=x.f?await open_(await kept('history/s/'+safe(s)+'.json.gz',I.base)):null;
+    N=N||await open_(await file('history/now.json.gz'));const b=N.s[s];if(cur!==s)return;
+    const o={};for(const k of Object.keys(a||b||{}))o[k]=[...(a?a[k]:[]),...(b?b[k]:[])];D=o}
+  catch(e){if(cur===s)$('rd').textContent=L('The data could not be opened. Refresh the page.','ડેટા ખુલ્યો નહીં. પેજ રિફ્રેશ કરો.');return}finally{busy(-1)}
+  const Y=[...new Set(D.d.map(d=>d.slice(0,4)))].reverse();$('py').innerHTML=`<option value="">${L('All years','બધા વર્ષ')}</option>`+Y.map(y=>`<option>${y}</option>`).join('');one()}
+$('py').onchange=()=>{yr=$('py').value;one()};
+const key=()=>KIND[st.k][2];
+function one(){if(!D)return;const ix=[];D.d.forEach((d,i)=>{if(!yr||d.startsWith(yr))ix.push(i)});chart(ix);
+  const r=ix.map(i=>{const o={};for(const k in D)o[k]=D[k][i];return o});
+  table($('pd'),[['d',L('Date','તારીખ'),dmy],['c',L('Price','ભાવ'),n2],['ch',L('Change %','ફેરફાર %'),v=>v==null?n2(v):sgn(v)],['mv',L('Movement %','મૂવમેન્ટ %'),n2],['iv','IV',(v,r)=>`${ap(r)}<b>${n2(v)}</b>`],['jp',L('Jodi %','જોડી %'),(v,r)=>ap(r)+n2(v)],
+    ['e',L('Month expiry','મહિનાની એક્સપાયરી'),dmy],['k1',L('ATM strike','ATM સ્ટ્રાઇક'),n2],['j1',L('Jodi ₹','જોડી ₹'),n2],['iv1',L('IV this month','ચાલુ મહિનો IV'),n2],['k2',L('Next strike','આવતા મહિનાની સ્ટ્રાઇક'),n2],['j2',L('Next jodi ₹','આવતો મહિનો જોડી ₹'),n2],['iv2',L('IV next month','આવતો મહિનો IV'),n2]],r,{sort:'d',dir:-1})}
+const ap=r=>r.x&&r.iv!=null?`<span class="mute" title="${L('Only the call or the put traded; the other is worked out from the future','ફક્ત કૉલ કે પુટમાં સોદો થયો; બીજો ફ્યુચરના ભાવ પરથી ગણ્યો છે')}">≈ </span>`:'';
+let CH=null;
+function chart(ix){const svg=$('ch'),k=key(),W=svg.clientWidth||900,H=svg.clientHeight||260,PL=40,B=20,T=8,v=D[k];
+  const t=ix.map(i=>Date.parse(D.d[i])),a=t[0],z=Math.max(t.at(-1),a+864e5),xs=ix.map(i=>v[i]).filter(x=>x!=null);
+  if(!xs.length){svg.innerHTML='';$('rd').textContent=L('No option trades near the price in this period.','આ સમયમાં ભાવની નજીકના ઓપ્શનમાં સોદા નથી.');CH=null;return}
+  const mx=Math.max(...xs)*1.05,X=q=>PL+(W-PL-6)*(q-a)/(z-a),Yy=q=>T+(H-T-B)*(1-q/mx);let p='',last=0,g='';
+  ix.forEach((i,j)=>{if(v[i]==null)return;p+=(last&&t[j]-last<16*864e5?'L':'M')+X(t[j]).toFixed(1)+' '+Yy(v[i]).toFixed(1);last=t[j]});
+  const step=[.5,1,2,5,10,20,50,100].find(q=>mx/q<=5)||200;for(let q=0;q<=mx;q+=step)g+=`<line x1="${PL}" x2="${W-6}" y1="${Yy(q)}" y2="${Yy(q)}" stroke="var(--line)"/><text x="${PL-6}" y="${Yy(q)+4}" font-size="11" text-anchor="end" fill="var(--mute)">${q}</text>`;
+  const y0=+D.d[ix[0]].slice(0,4),y1=+D.d[ix.at(-1)].slice(0,4),marks=y1>y0?Array.from({length:y1-y0},(_,n)=>[y0+n+1+'-01-01',String(y0+n+1)]):Array.from({length:12},(_,m)=>[y0+'-'+String(m+1).padStart(2,'0')+'-01',String(m+1).padStart(2,'0')+'-'+y0]);
+  let lx=-99;for(const [d,l] of marks){const x=X(Date.parse(d));if(x<PL||x>W-20||x-lx<48)continue;lx=x;g+=`<text x="${x}" y="${H-5}" font-size="11" text-anchor="middle" fill="var(--mute)">${l}</text>`}
+  const m=xs.reduce((q,w)=>q+w,0)/xs.length;
+  svg.innerHTML=g+`<line x1="${PL}" x2="${W-6}" y1="${Yy(m)}" y2="${Yy(m)}" stroke="var(--warn)" stroke-dasharray="4 4"/><path d="${p}" fill="none" stroke="var(--acc)" stroke-width="1.3" stroke-linejoin="round"/><circle id="dot" r="4" fill="var(--acc)" style="display:none"/>`;
+  const base=L(`Average ${f(m)} · lowest ${f(Math.min(...xs))} · highest ${f(Math.max(...xs))} · ${xs.length} of ${ix.length} days have data`,`સરેરાશ ${f(m)} · સૌથી ઓછું ${f(Math.min(...xs))} · સૌથી વધુ ${f(Math.max(...xs))} · ${ix.length} માંથી ${xs.length} દિવસનો ડેટા`);
+  $('rd').textContent=base;CH={ix,t,a,z,X,Yy,v,base,W,PL}}
+$('ch').onpointermove=e=>{if(!CH)return;const q=CH.a+(e.offsetX-CH.PL)/(CH.W-CH.PL-6)*(CH.z-CH.a);let b=-1,g=1e18;CH.ix.forEach((i,j)=>{const w=Math.abs(CH.t[j]-q);if(CH.v[i]!=null&&w<g){g=w;b=j}});if(b<0)return;const i=CH.ix[b],o=$('dot');
+  o.style.display='';o.setAttribute('cx',CH.X(CH.t[b]));o.setAttribute('cy',CH.Yy(CH.v[i]));$('rd').innerHTML=`<b>${dmy(D.d[i])}</b> · ${KIND[st.k==='mx'?'mv':st.k][0]} <b>${f(CH.v[i])}</b> · ${L('price','ભાવ')} ${f(D.c[i])}`};
+$('ch').onpointerleave=()=>{if(CH){$('rd').textContent=CH.base;$('dot').style.display='none'}};
+function closePop(){$('pop').classList.remove('open');document.body.style.overflow='';cur=null}
+$('pclose').onclick=closePop;$('pop').onclick=e=>{if(e.target===$('pop'))closePop()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur){e.preventDefault();e.stopImmediatePropagation();closePop()}},true);
+addEventListener('resize',()=>cur&&one());
+
+// ---- downloads (only with the download right; the Excel files are locked in the storage too)
+$('dl').onclick=()=>{if(!I)return;const Y=years(),r=[...filt()].sort((a,b)=>a.s<b.s?-1:1);saveCSV('fo_history_'+st.k+'.csv',[['Script','Old names','In F&O from','Till','Now','Days',KIND[st.k][0],...Y]].concat(r.map(x=>[x.s,x.old.join(' '),x.a,x.z,x.live?'In F&O':'Left',x.n,f(x.av),...Y.map(y=>f(x['y'+y]))])))};
+$('dlS').onclick=()=>{if(!D)return;saveCSV(safe(cur)+'_since_2008.csv',[['Date','Price','Change %','Movement %','IV','Jodi %','Month expiry','ATM strike','Jodi Rs','IV this month','Next month strike','Next month jodi Rs','IV next month','Estimated']].concat(D.d.map((d,i)=>[d,...['c','ch','mv','iv','jp','e','k1','j1','iv1','k2','j2','iv2','x'].map(k=>D[k][i]??'')])))};
+$('xls').innerHTML=[['IV','IV'],['MOVEMENT',L('Movement','મૂવમેન્ટ')],['JODI',L('Jodi','જોડી')]].map(([k,l])=>`<button data-x="${k}">⬇ ${l}</button>`).join('');
+$('xls').onclick=async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const n='FO_'+b.dataset.x+'_SINCE_2008.xlsx',was=b.textContent;b.disabled=true;b.textContent=L('Please wait…','રાહ જુઓ…');
+  try{const u=URL.createObjectURL(await file('history/xl/'+n)),a=document.createElement('a');a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4);b.textContent=was}
+  catch(err){b.textContent=L('Not available','મળ્યું નહીં')}b.disabled=false};
+
+(async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};$('xlb').style.display=CANDL?'':'none';busy(1);
+  try{I=await open_(await file('history/index.json.gz'))}
+  catch(e){say(SB&&ACCESS&&ACCESS.plan!=='admin'?L('You do not have the right to see F&O History. Please ask the admin.','તમને F&O હિસ્ટ્રી જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'):L('No data yet. Run "F&O history since 2008" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "F&O history since 2008" રન કરો.'));return}finally{busy(-1)}
+  $('all').style.display='grid';$('upd').textContent=L('NSE closing data ','NSE નો બંધ ભાવનો ડેટા ')+dmy(I.from)+L(' to ',' થી ')+dmy(I.to);go()})();
+</script></body></html>

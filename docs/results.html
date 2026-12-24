@@ -2,14 +2,14 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Results · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
-<style>.ev td{font-size:12px;padding:4px 6px}.ssw{position:relative;display:inline-block;margin-right:8px}#sq{width:230px;font-weight:600;text-transform:uppercase}.sdd{display:none;position:fixed;z-index:20;min-width:230px;max-height:300px;overflow:auto;background:var(--card);border:1px solid var(--line,#ccc);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15)}.sdd div{padding:6px 10px;cursor:pointer;font-size:13px}.sdd div.on,.sdd div:hover{background:color-mix(in srgb,var(--acc) 15%,var(--card))}.ev td.d0,.ev th.d0{background:color-mix(in srgb,var(--acc) 12%,var(--card))}</style></head>
+<style>.ev td{font-size:12px;padding:4px 6px}.ssw{position:relative;display:inline-block;margin-right:8px}#sq{width:230px;font-weight:600;text-transform:uppercase}.sdd{display:none;position:fixed;z-index:20;min-width:230px;max-height:300px;overflow:auto;background:var(--card);border:1px solid var(--line,#ccc);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15)}.sdd div{padding:6px 10px;cursor:pointer;font-size:13px}.sdd div.on,.sdd div:hover{background:color-mix(in srgb,var(--acc) 15%,var(--card))}.ev td.d0,.ev th.d0{background:color-mix(in srgb,var(--acc) 12%,var(--card))}#triv td,#triv th{font-size:12px;padding:4px 6px;white-space:nowrap}#triv th.dc{font-size:10.5px}.rv{display:inline-block;min-width:34px;padding:1px 4px;border-radius:5px}.rv.r0{background:var(--acc);color:var(--card);font-weight:800;box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}.rv.rp{background:color-mix(in srgb,var(--acc) 14%,var(--card))}.rv.ra{outline:1.5px dashed var(--warn);outline-offset:-1px}.rv.rf{color:var(--mute);opacity:.55}#rivd{display:none;margin-top:12px;border-top:1px solid var(--line);padding-top:10px}#trivh td,#trivh th{font-size:12px;padding:4px 6px}#trivh tr.d0row td{background:color-mix(in srgb,var(--acc) 18%,var(--card));font-weight:700}#trivh tr.post td{background:color-mix(in srgb,var(--acc) 6%,var(--card))}#rivsvg{width:100%;height:170px;display:block}</style></head>
 <body>
 <header><div><h1 data-en="Results">રિઝલ્ટ</h1><div class="sub" id="upd"></div></div>
 <nav><a href="index.html" data-p="index">IV</a><a href="movement.html" data-p="movement">Movement</a><a href="results.html" class="on">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
 <div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
 <main>
 <section class="card">
-  <div class="tabs"><button data-t="up" class="on" data-en="Upcoming results">આવનારા રિઝલ્ટ</button><button data-t="old" data-en="Past results">જૂના રિઝલ્ટ</button><button data-t="scan" data-en="Result scanner">રિઝલ્ટ સ્કેનર</button><button data-t="gap" data-en="Gap scanner (results after market)">ગેપ સ્કેનર (માર્કેટ પછીના રિઝલ્ટ)</button><button data-t="live" data-en="🔔 Live: new results">🔔 Live: નવા રિઝલ્ટ</button>
+  <div class="tabs"><button data-t="up" class="on" data-en="Upcoming results">આવનારા રિઝલ્ટ</button><button data-t="old" data-en="Past results">જૂના રિઝલ્ટ</button><button data-t="scan" data-en="Result scanner">રિઝલ્ટ સ્કેનર</button><button data-t="riv" data-en="📊 Result IV dashboard">📊 રિઝલ્ટ IV ડેશબોર્ડ</button><button data-t="gap" data-en="Gap scanner (results after market)">ગેપ સ્કેનર (માર્કેટ પછીના રિઝલ્ટ)</button><button data-t="live" data-en="🔔 Live: new results">🔔 Live: નવા રિઝલ્ટ</button>
   <select id="win"><option value="30" data-en="Next 30 days">આવતા 30 દિવસ</option><option value="75" selected data-en="This season (75 days)">આ સીઝન (75 દિવસ)</option><option value="400" data-en="All">બધા</option></select></div>
   <div id="vup"><div class="box"><select id="vchk"><option value="" data-en="All dates">બધી તારીખ</option><option value="exp" data-en="Only Expected (not yet on NSE / BSE)">ફક્ત Expected (હજુ NSE / BSE પર નથી)</option><option value="bse" data-en="Only on BSE (not on NSE)">ફક્ત BSE પર (NSE પર નથી)</option><option value="diff" data-en="NSE and BSE dates differ">NSE અને BSE ની તારીખ જુદી</option><option value="ok" data-en="Confirmed on NSE or BSE">NSE કે BSE પર કન્ફર્મ</option></select> <span class="sub" id="csum"></span></div><div class="wrap"><table id="tup"></table></div>
     
@@ -23,6 +23,15 @@
     <div class="box" id="ssum"></div>
     <div class="wrap"><table id="tev" class="ev"></table></div>
     <div class="note" data-en="D0 = result day. D-5..D-1 = trading days before the result, D+1..D+5 = after. Price % = total % change from the D-1 close (so D-1 is always 0, and D+1 is the change over D0 and D+1 together). Move % = the move of the reaction day alone (bigger of D0 or D+1 single-day change). IV crush = IV at D+2 − IV at D-1. Hover a column name for details.">D0 = રિઝલ્ટનો દિવસ. D-5..D-1 = રિઝલ્ટ પહેલાના ટ્રેડિંગ દિવસ, D+1..D+5 = પછીના. ભાવ % = D-1 ના ક્લોઝથી કુલ % ફેરફાર (એટલે D-1 હંમેશા 0, અને D+1 = D0 અને D+1 બંનેનો સાથે ફેરફાર). મૂવ % = ફક્ત રિએક્શન દિવસની મૂવ (D0 કે D+1 ના એક દિવસના ફેરફારમાંથી મોટો). IV ક્રશ = D+2 ની IV − D-1 ની IV. વધુ માટે કૉલમના નામ પર કર્સર રાખો.</div>
+  </div>
+  <div id="vriv" style="display:none">
+    <div class="box"><select id="rr"><option value="now" selected data-en="Upcoming + last 15 days">આવનારા + છેલ્લા 15 દિવસ</option><option value="up" data-en="Only upcoming (IV running now)">ફક્ત આવનારા (અત્યારે IV ચાલુ)</option><option value="90" data-en="Last 3 months">છેલ્લા 3 મહિના</option><option value="400" data-en="Last 1 year">છેલ્લું 1 વર્ષ</option></select>
+      <button id="rvD" class="on" data-en="Date wise">તારીખ પ્રમાણે</button><button id="rvK" data-en="D-day wise (D-5 … D0 … D+5)">D-દિવસ પ્રમાણે (D-5 … D0 … D+5)</button>
+      <select id="rk"><option value="c" data-en="IV: last of the day (3:25)">IV: દિવસની છેલ્લી (3:25)</option><option value="am" data-en="IV: 9:30">IV: 9:30</option></select></div>
+    <div class="box sub" id="rivsum"></div>
+    <div class="wrap"><table id="triv"></table></div>
+    <div id="rivd"><div class="box" id="rivdh"></div><svg id="rivsvg"></svg><div class="wrap"><table id="trivh"></table></div></div>
+    <div class="note" data-en="Each row = one result of one script. IV is saved every trading day from the day the result date was announced (NSE board-meeting intimation, or the first time the live watch saw the date) to 5 trading days after the result, and fills in by itself after every IV slot (9:30 … 3:25). The result day (D0) is the dark box; the 5 days after it are shaded; the announce day has a dashed border. Announced ≈ = announce day not known yet, so the IV is shown from 15 trading days before. If the result date is a holiday, D0 = the next trading day. Ramp = IV on D-1 − IV on the first day. Crush = IV on D+1 − IV on D-1. Click a row to see every hourly IV of every day.">દરેક લાઇન = એક સ્ક્રિપ્ટનું એક રિઝલ્ટ. રિઝલ્ટની તારીખ જાહેર થઈ એ દિવસથી (NSE બોર્ડ મીટિંગની જાણ, કે લાઇવ ચેકમાં તારીખ પહેલી વાર દેખાઈ એ દિવસ) રિઝલ્ટ પછીના 5 ટ્રેડિંગ દિવસ સુધી દરરોજની IV સેવ થાય છે, અને દરેક IV સ્લોટ (9:30 … 3:25) પછી આપોઆપ ભરાય છે. રિઝલ્ટનો દિવસ (D0) = ઘાટું ખાનું; પછીના 5 દિવસ = આછો રંગ; તારીખ જાહેર થઈ એ દિવસ = ડેશ વાળી બોર્ડર. જાહેર ≈ = જાહેર થયાનો દિવસ હજુ ખબર નથી, એટલે 15 ટ્રેડિંગ દિવસ પહેલાથી IV બતાવી છે. રિઝલ્ટની તારીખે રજા હોય તો D0 = પછીનો ટ્રેડિંગ દિવસ. Ramp = D-1 ની IV − પહેલા દિવસની IV. Crush = D+1 ની IV − D-1 ની IV. દરેક દિવસની કલાકે કલાકની IV જોવા લાઇન પર ક્લિક કરો.</div>
   </div>
   <div id="vgap" style="display:none">
     <div class="box"><button id="gS" class="on" data-en="By script">સ્ક્રિપ્ટ પ્રમાણે</button><button id="gE" data-en="Every result">દરેક રિઝલ્ટ</button>
@@ -45,7 +54,7 @@ const D=['D-5','D-4','D-3','D-2','D-1','D0','D+1','D+2','D+3','D+4','D+5'];
 getJSON('data/results.json').then(d=>{R=d;$('upd').textContent=L('Today: ','આજ: ')+dmy(d.today)+' · '+d.upcoming.length+L(' upcoming',' આવનારા')+' · '+d.old.length+L(' past results',' જૂના રિઝલ્ટ');const vc={};d.old.forEach(r=>{const k=vkind(r[3]);vc[k]=(vc[k]||0)+1});
   $('vsum').textContent=L('Check: ','ચેક: ')+(vc.ok||0)+L(' same, ',' સરખી, ')+(vc.diff||0)+L(' different, ',' ફરક, ')+(vc.ex||0)+L(' only in Excel, ',' ફક્ત Excel, ')+(vc.nse||0)+L(' only NSE',' ફક્ત NSE');
   draw();
-  const h=decodeURIComponent(location.hash.slice(1));if(h==='live'||h==='gap')setTab(h);else if(h){setTab('scan');scan(h)}});
+  const h=decodeURIComponent(location.hash.slice(1));if(h==='live'||h==='gap'||h==='riv')setTab(h);else if(h){setTab('scan');scan(h)}});
 // live NSE/BSE check (common.js polls it): newer dates replace "Expected", results already announced are highlighted
 let LV=null;window.onLive=d=>{LV=d;draw()};
 function liveRows(){if(!R)return [];const today=new Date().toISOString().slice(0,10);
@@ -71,7 +80,7 @@ function chkCell(v,r){const lk=`<a href="${NSEQ(r.s)}" target="_blank" rel="noop
   return '<span class="chk down">'+L('Not on NSE / BSE yet: check','હજુ NSE / BSE પર નથી: ચેક કરો')+'</span> '+lk}
 document.querySelector('.tabs').onclick=e=>{const t=e.target.dataset.t;if(t)setTab(t)};
 function setTab(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  ['up','old','scan','live','gap'].forEach(x=>$('v'+x).style.display=x===t?'block':'none');draw();if(t==='scan'&&!scanSym)setTimeout(()=>$('sq').focus(),0)}
+  ['up','old','scan','riv','live','gap'].forEach(x=>$('v'+x).style.display=x===t?'block':'none');$('win').style.display=t==='up'?'':'none';draw();if(t==='scan'&&!scanSym)setTimeout(()=>$('sq').focus(),0)}
 $('q').oninput=draw;['gk','gy','gn','gmin'].forEach(id=>$(id).onchange=draw);$('win').onchange=draw;$('vf').onchange=draw;$('vchk').onchange=draw;
 function draw(){if(!R)return;const q=$('q').value.trim().toUpperCase();
   if(tab==='up'){const w=+$('win').value,ck=$('vchk').value;const all=liveRows().filter(r=>r.days>=-1&&r.days<=w);
@@ -86,11 +95,12 @@ function draw(){if(!R)return;const q=$('q').value.trim().toUpperCase();
     $('lsum').textContent=LV?L('Last check: ','છેલ્લું ચેક: ')+dmy(LV.t.slice(0,10))+' '+LV.t.slice(11)+' IST · '+(LV.season?L('result season: every 10 minutes','રિઝલ્ટ સીઝન: દર 10 મિનિટે'):L('off season: every 2 hours','સીઝન નથી: દર 2 કલાકે')):L('No live check yet (it starts after the first run).','હજુ લાઇવ ચેક નથી થયું (પહેલા રન પછી શરૂ થશે).');
     table($('tlive'),[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['t',L('Time','સમય'),v=>dmy(v.slice(0,10))+' '+v.slice(11),'l'],
       ['k',L('What','શું'),(v,r)=>v==='date'?'📅 '+L('Result date','રિઝલ્ટ તારીખ')+': <b>'+dmy(r.rd)+'</b>':'🔔 <b>'+L('Result announced','રિઝલ્ટ આવ્યું')+'</b>','l'],
-      ['src','NSE / BSE',v=>v.join(' + '),'l'],['head',L('Details','વિગત'),(v,r)=>'<span class="mute">'+(v||'').slice(0,90)+'</span> '+Object.entries(r.url||{}).filter(([,u])=>u).map(([s,u])=>`<a href="${u}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${s} PDF</a>`).join(' · '),'l']],
+      ['src','NSE / BSE',v=>v.join(' + '),'l'],['head',L('Details','વિગત'),(v,r)=>'<span class="mute">'+escH((v||'').slice(0,90))+'</span> '+Object.entries(r.url||{}).filter(([,u])=>u).map(([s,u])=>`<a href="${safeU(u)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${s} PDF</a>`).join(' · '),'l']],
       it,{sort:'t',dir:-1,click:s=>{setTab('scan');scan(s)}})}
   if(tab==='old'){const rows=R.old.filter(r=>(!q||r[0].includes(q))&&(!$('vf')||!$('vf').value||vkind(r[3])===$('vf').value)).slice(0,3000).map(r=>({s:r[0],d:r[1],n:r[2],v:r[3],ex:r[4],b:r[5]||''}));
     table($('told'),[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['d',L('Result date','રિઝલ્ટ તારીખ'),dmy,'l'],['v',L('Excel vs NSE check','Excel vs NSE ચેક'),vcell,'l',L('Your Excel date compared with the NSE board-meeting date','તમારી Excel ની તારીખ NSE ની બોર્ડ મીટિંગ તારીખ સાથે સરખાવી')],['b','BSE',(v,r)=>v?(v===r.d?'<span class="up">✓</span>':'<b class="down">'+dmy(v)+'</b>'):'<span class="mute">-</span>','',L('BSE date of the same result (✓ = same day)','BSE પર એ જ રિઝલ્ટની તારીખ (✓ = એ જ દિવસ)')],['n',L('Note','નોંધ'),null,'l']],rows,{sort:'d',dir:-1,click:s=>{setTab('scan');scan(s)}})}
   if(tab==='gap')drawGap(q);
+  if(tab==='riv')drawRiv(q);
   if(tab==='scan'){if(q&&q!==scanSym&&allSyms().includes(q))return scan(q);
     if(!scanSym){$('ssum').innerHTML='<span class="mute">'+L('Type a script name in the box above (e.g. TCS) and pick it.','ઉપરના બોક્સમાં સ્ક્રિપ્ટનું નામ લખો (દા.ત. TCS) અને પસંદ કરો.')+'</span>';$('tev').innerHTML=''}}}
 
@@ -135,6 +145,62 @@ function drawGap(q){if(!G){$('gsum').textContent=L('Loading…','લોડ થ�
     ['oc','Open→Close %',sgn,'',L('Same sign as the gap = it ran further; opposite = it filled','ગેપ જેવી જ દિશા = આગળ વધ્યો; ઊલટી = ભરાયો')],['pre',L('Before 5D %','પહેલા 5D %'),sgn],['d3','D+3 %',sgn],
     ['ivb',L('IV base','Base IV'),f],['ivo','IV 9:30',f],['em',L('IV 1-day ±%','IV 1 દિવસ ±%'),f,'',L('IV ÷ √252 at the base close','Base ક્લોઝ પર IV ÷ √252')],
     ['rt',L('Gap ÷ IV','ગેપ ÷ IV'),v=>v==null?'':`<b class="${v>1?'up':'mute'}">${f(v)}×</b>`]],ev,{sort:'d',dir:-1,click:s=>{setTab('scan');scan(s)}})}
+// ---- result IV dashboard: IV of every day from the day the result date was announced to D+5, result day marked
+let RV=null,rview='d';
+['rvD','rvK'].forEach(id=>$(id).onclick=()=>{rview=id==='rvD'?'d':'k';$('rvD').classList.toggle('on',rview==='d');$('rvK').classList.toggle('on',rview==='k');draw()});
+['rr','rk'].forEach(id=>$(id).onchange=draw);
+const dlab=k=>k===0?'D0':'D'+(k>0?'+':'')+k;
+const SRC={nse:'NSE',live:'Live',manual:L('manual','જાતે'),est:'≈'};
+function rivRows(q){const rr=$('rr').value,t=RV.today,from=rr==='now'?addDays(t,-15):rr==='up'?t:addDays(t,-(+rr));
+  return RV.rows.filter(r=>r.rd>=from&&(!q||r.s.includes(q)))}
+function addDays(d,n){const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
+const rvv=(r,i)=>i<0||i>=r.days.length?null:($('rk').value==='am'?r.am:r.iv)[i];
+function rcell(v,k){if(!k)return '';const fut=k.includes('rf');
+  return `<span class="rv ${k}">${v!=null?f(v):k.includes('r0')?'◆':fut?'·':'–'}</span>`}
+function rclass(r,i){const t=RV.today,d=r.days[i];if(d==null)return '';
+  return ['', i===r.d0?'r0':i>r.d0?'rp':'', r.an&&d===r.days.find(x=>x>=r.an)&&i<r.d0?'ra':'', d>t?'rf':''].join(' ').trim()||'rv0'}
+function drawRiv(q){if(!RV){$('rivsum').textContent=L('Loading…','લોડ થાય છે…');
+    getJSON('data/result_iv.json').then(d=>{RV=d;draw()}).catch(()=>{$('rivsum').textContent=L('No Result IV data yet: it is made after the next IV run.','હજુ રિઝલ્ટ IV ડેટા નથી: આગલા IV રન પછી બનશે.')});return}
+  const list=rivRows(q),t=RV.today;
+  const up=list.filter(r=>r.rd>=t),wk=up.filter(r=>r.rd<=addDays(t,7)).length,kn=list.filter(r=>r.src!=='est').length;
+  $('rivsum').innerHTML=list.length+L(' results',' રિઝલ્ટ')+' · '+up.length+L(' upcoming',' આવનારા')+' ('+wk+L(' in next 7 days',' આવતા 7 દિવસમાં')+') · '+L('announce day known: ','જાહેર થયાનો દિવસ ખબર: ')+kn+'/'+list.length+' · '+L('updated ','અપડેટ ')+dmy(RV.upd.slice(0,10))+' '+RV.upd.slice(11);
+  const rows=list.map(r=>{const o={s:r.s+'|'+r.rd,sym:r.s,rd:r.rd,an:r.an,src:r.src,left:Math.round((new Date(r.rd)-new Date(t))/864e5),
+      pre:rvv(r,r.d0-1),dz:rvv(r,r.d0),p1:rvv(r,r.d0+1),p5:rvv(r,r.d0+5)};
+    o.st=rvv(r,r.iv.findIndex(v=>v!=null));o.ramp=o.st!=null&&o.pre!=null?+(o.pre-o.st).toFixed(2):null;o.crush=o.pre!=null&&o.p1!=null?+(o.p1-o.pre).toFixed(2):null;o.r=r;return o});
+  const base=[['sym',L('Script','સ્ક્રિપ્ટ'),null,'l'],
+    ['rd',L('Result (D0)','રિઝલ્ટ (D0)'),(v,o)=>'<b>'+dmy(v)+'</b>'+(o.left>=0?` <span class="pill">${o.left===0?L('today','આજે'):o.left+L('d','દિ')}</span>`:''),'l'],
+    ['an',L('Announced','જાહેર થયું'),(v,o)=>v?dmy(v)+' <span class="mute">'+SRC[o.src]+'</span>':'<span class="mute">≈ '+L('not known','ખબર નથી')+'</span>','l',L('Day the result date was announced: NSE = NSE board-meeting intimation, Live = first seen by the live NSE / BSE watch, ≈ = not known (IV from 15 trading days before)','રિઝલ્ટની તારીખ જાહેર થઈ એ દિવસ: NSE = NSE બોર્ડ મીટિંગની જાણ, Live = લાઇવ NSE / BSE ચેકમાં પહેલી વાર દેખાઈ, ≈ = ખબર નથી (15 ટ્રેડિંગ દિવસ પહેલાથી IV)')],
+    ['st',L('First IV','પહેલી IV'),f,'',L('IV on the first day shown (announce day)','પહેલા દિવસની IV (જાહેર થયાનો દિવસ)')],['pre','D-1',f],['ramp','Ramp',sgn,'',L('IV on D-1 − first IV','D-1 ની IV − પહેલી IV')],
+    ['dz','D0',f,'d0'],['p1','D+1',f],['crush','Crush',sgn,'',L('IV on D+1 − IV on D-1','D+1 ની IV − D-1 ની IV')],['p5','D+5',f]];
+  let cols;
+  if(rview==='d'){const ds=[...new Set(list.flatMap(r=>r.days))].sort();
+    rows.forEach(o=>{const ix={};o.r.days.forEach((d,i)=>ix[d]=i);ds.forEach((d,j)=>{const i=ix[d];o['x'+j]=i==null?null:rvv(o.r,i);o['k'+j]=i==null?'':rclass(o.r,i)})});
+    cols=ds.map((d,j)=>['x'+j,d.slice(8,10)+'-'+d.slice(5,7)+(d===t?' •':''),(v,o)=>rcell(v,o['k'+j]),'dc'])}
+  else{const K=Math.min(40,Math.max(5,...list.map(r=>r.d0)));const ks=[];for(let k=-K;k<=RV.win;k++)ks.push(k);
+    rows.forEach(o=>ks.forEach(k=>{const i=o.r.d0+k;o['y'+k]=rvv(o.r,i);o['q'+k]=i>=0&&i<o.r.days.length?rclass(o.r,i):''}));
+    cols=ks.map(k=>['y'+k,dlab(k),(v,o)=>rcell(v,o['q'+k]),k===0?'d0 dc':'dc'])}
+  table($('triv'),base.concat(cols),rows,{sort:'rd',dir:1,click:rivShow});
+  if(rivSel&&!rows.some(o=>o.s===rivSel))$('rivd').style.display='none'}
+let rivSel=null;
+function rivShow(key){const r=RV&&RV.rows.find(x=>x.s+'|'+x.rd===key);if(!r)return;rivSel=key;$('rivd').style.display='block';
+  $('rivdh').innerHTML='<b>'+r.s+'</b> · '+L('Result','રિઝલ્ટ')+' <b>'+dmy(r.rd)+'</b> (D0 '+dmy(r.days[r.d0])+') · '+L('Announced ','જાહેર ')+(r.an?dmy(r.an)+' ('+SRC[r.src]+')':'≈')+(r.n?' · <span class="mute">'+escH(r.n)+'</span>':'')+
+    ` <a href="#" onclick="setTab('scan');scan('${r.s}');return false">${L('past results','જૂના રિઝલ્ટ')}</a>`;
+  // daily IV line, result day marked
+  const svg=$('rivsvg'),W=svg.clientWidth||800,H=170,PL=40,PB=20,PT=10,vals=r.days.map((_,i)=>rvv(r,i)),ok=vals.filter(v=>v!=null);
+  if(ok.length){const mn=Math.min(...ok),mx=Math.max(...ok),sp=(mx-mn)||1,n=r.days.length,X=i=>PL+(W-PL-8)*(n>1?i/(n-1):.5),Y=v=>PT+(H-PT-PB)*(1-(v-mn)/sp);
+    let g=`<rect x="${X(r.d0)}" y="${PT}" width="${X(Math.min(r.d0+RV.win,n-1))-X(r.d0)}" height="${H-PT-PB}" fill="var(--acc)" opacity=".07"/><line x1="${X(r.d0)}" x2="${X(r.d0)}" y1="${PT}" y2="${H-PB}" stroke="var(--acc)" stroke-width="2"/>`;
+    g+=`<text x="${PL-4}" y="${PT+8}" font-size="10" text-anchor="end" fill="gray">${f(mx)}</text><text x="${PL-4}" y="${H-PB}" font-size="10" text-anchor="end" fill="gray">${f(mn)}</text>`;
+    const pts=vals.map((v,i)=>v==null?null:X(i)+','+Y(v)).filter(Boolean);g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;
+    vals.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${i===r.d0?5:2.6}" fill="${i===r.d0?'var(--acc)':'var(--ink)'}"><title>${dmy(r.days[i])} ${dlab(i-r.d0)}: IV ${f(v)}</title></circle>`;
+      const step=Math.ceil(n/14);if(i%step===0||i===r.d0)g+=`<text x="${X(i)}" y="${H-5}" font-size="10" text-anchor="middle" fill="${i===r.d0?'var(--acc)':'gray'}" font-weight="${i===r.d0?700:400}">${i===r.d0?'D0':r.days[i].slice(8,10)+'-'+r.days[i].slice(5,7)}</text>`});
+    svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g}else svg.innerHTML='';
+  const sl=RV.slots,t=RV.today,c0=r.c.find(v=>v!=null);
+  const hd='<thead><tr><th>'+L('Date','તારીખ')+'</th><th>'+L('Day','દિવસ')+'</th>'+(r.h?sl.map(x=>'<th>'+x+'</th>').join(''):'<th>9:30</th>')+'<th>'+L('Last IV','છેલ્લી IV')+'</th><th>'+L('Price','ભાવ')+'</th><th>'+L('Price % from first day','પહેલા દિવસથી ભાવ %')+'</th></tr></thead>';
+  const body=r.days.map((d,i)=>{const k=i-r.d0,cls=k===0?'d0row':k>0?'post':'';
+    const lab=dlab(k)+(r.an&&d===r.days.find(x=>x>=r.an)&&k<0?' · '+L('announced','જાહેર'):'')+(d>t?' <span class="mute">('+L('coming','આવશે')+')</span>':'');
+    return `<tr class="${cls}"><td class="l">${dmy(d)}</td><td class="l">${lab}</td>`+(r.h?r.h[i].map(v=>'<td>'+f(v)+'</td>').join(''):'<td>'+f(r.am[i])+'</td>')+
+      `<td><b>${f(r.iv[i])}</b></td><td>${f(r.c[i])}</td><td>${r.c[i]!=null&&c0?sgn(+((r.c[i]/c0-1)*100).toFixed(2)):''}</td></tr>`}).join('');
+  $('trivh').innerHTML=hd+'<tbody>'+body+'</tbody>';$('rivd').scrollIntoView({behavior:'smooth',block:'nearest'})}
 let SYMS=null;const allSyms=()=>SYMS||(SYMS=[...new Set(R.upcoming.map(r=>r.s).concat(R.old.map(r=>r[0])))].sort());
 // scanner search box: suggestions while typing, arrow keys + Enter, or click
 let sdi=0;const sq=$('sq'),sdd=$('sdd');
@@ -180,6 +246,7 @@ function show(){if(!ev)return;
 $('dl').onclick=()=>{if(tab==='up')saveCSV('upcoming_results.csv',[['Script','Date','Expected','Days','Check','NSE','BSE','Prev','AvgMove','IVramp','IVcrush']].concat(liveRows().map(r=>[r.s,r.d,r.exp,r.days,r.chk,r.nse,r.bse,(r.prev||[]).at(-1),r.mv,r.ramp,r.crush])));
   else if(tab==='live')saveCSV('live_results.csv',[['Script','Time','What','Source','ResultDate','Details']].concat((LV&&LV.items||[]).map(r=>[r.s,r.t,r.k,r.src.join('+'),r.rd||r.d,(r.head||'').replace(/,/g,' ')])));
   else if(tab==='gap'&&G)saveCSV('result_gaps.csv',[['Script','Result','FiledAt','When','BaseDate','NextDate','BaseClose','Gap%','High%','Low%','Close%','OpenToClose%','Before5D%','D+3%','IVbase','IV930','IVdayMove%']].concat(gapRows($('q').value.trim().toUpperCase()).map(e=>G.cols.map(c=>e[c]))));
+  else if(tab==='riv'&&RV)saveCSV('result_iv.csv',[['Script','Result','Announced','Source','Date','Day','IV_last','IV_0930',...RV.slots.map(x=>'IV_'+x.replace(':','')),'Close']].concat(rivRows($('q').value.trim().toUpperCase()).flatMap(r=>r.days.map((d,i)=>[r.s,r.rd,r.an||'',r.src,d,dlab(i-r.d0),r.iv[i],r.am[i],...(r.h?r.h[i]:RV.slots.map(()=>'')),r.c[i]]))));
   else if(tab==='old')saveCSV('old_results.csv',[['Script','Date','Note','Check','ExcelDate','BSEDate']].concat(R.old));
   else if(ev)saveCSV(scanSym+'_results.csv',[['Result',...D.map(x=>'IV '+x),...D.map(x=>'% '+x),'Move','Crush']].concat(ev.map(e=>[e.d,...e.iv,...e.p,e.mv,e.crush])))};
 </script></body></html>

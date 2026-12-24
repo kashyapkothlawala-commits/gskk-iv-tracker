@@ -5,7 +5,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 WINDOW = 90          # Min / Avg / Max over the 9:30 / 3:25 readings of the last 90 trading days (also 30)
 EXCEL_SLOTS = ('09:30', '15:25')
-WINDOWS = (30, 60, 90, 120, 360)
+WINDOWS = (30, 60, 90, 120, 252)   # 252 trading days = 1 year (same year as IVP / IV Rank)
 # Sector page: IV high / low over these periods (days back), all days and only days within 15 days of expiry
 IV_PERIODS = (('1M', 31), ('3M', 92), ('6M', 183), ('1Y', 366), ('3Y', 1096), ('5Y', 1827), ('10Y', 3653), ('ALL', 100000))
 EXP_DAYS = 15
@@ -26,6 +26,34 @@ def days_to_expiry(day):
     if e < day:
         e = monthly_expiry(day.year + (day.month == 12), day.month % 12 + 1)
     return (e - day).days
+
+
+MON = 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split()
+FIXED_OFF = {(1, 26), (5, 1), (8, 15), (10, 2), (12, 25)}   # NSE is always shut on these days
+
+
+def nse_holidays():
+    """NSE trading holidays (FIXED_OFF days plus NSE's holiday list when it can be read)"""
+    try:
+        from strategy_calls import holidays
+        return set(holidays(dt.datetime.now(IST)))
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def switch_day(expiry, off):
+    """day the main IV moves to the next month: the last Friday before the monthly expiry; when
+    that Friday is a holiday, the trading day before it (Thursday, ...)."""
+    d = expiry - dt.timedelta(days=1)
+    while d.weekday() != 4:
+        d -= dt.timedelta(days=1)
+    while d.weekday() >= 5 or d in off or (d.month, d.day) in FIXED_OFF:
+        d -= dt.timedelta(days=1)
+    return d
+
+
+def month_of(e):
+    return MON[e.month - 1]
 
 
 def iv_ranges(good, today):
@@ -116,6 +144,25 @@ def main():
         print('summary: result dates only from results.csv', type(e).__name__)
         all_res = {}
     rows, last_ts = [], ''
+    roll_cache, off = {}, None
+
+    def roll_for(day_s):
+        """(main IV is the next month on this day: True / False / None on expiry day, this month, next month) for a 'YYYY-MM-DD' day"""
+        nonlocal off
+        if day_s not in roll_cache:
+            day = dt.date.fromisoformat(day_s)
+            e = monthly_expiry(day.year, day.month)
+            if e < day:
+                e = monthly_expiry(day.year + (day.month == 12), day.month % 12 + 1)
+            if off is None and (e - day).days <= 10:
+                off = nse_holidays()
+            nxm = MON[e.month % 12]
+            if day == e:     # expiry day: the main IV is already the next month (fetch_iv)
+                roll_cache[day_s] = (None, nxm, nxm)
+            else:
+                on = (e - day).days <= 10 and switch_day(e, off or set()) <= day
+                roll_cache[day_s] = (on, month_of(e), nxm)
+        return roll_cache[day_s]
     ivday = {}   # sym -> today's IV numbers for live.json
     for path in sorted(glob.glob(os.path.join(ROOT, 'docs', 'data', 'sym', '*.json'))):
         with open(path) as f:
@@ -136,7 +183,7 @@ def main():
         days = sorted({t[:10] for t, _ in slot_rd})
         base = [v for t, v in slot_rd if t[:10] >= days[-min(WINDOW, len(days))]] if days else []
         b30 = [v for t, v in slot_rd if t[:10] >= days[-min(30, len(days))]] if days else []
-        # the page can switch 30 / 60 / 90 / 120 / 360 days: [min, avg, max] for each
+        # the page can switch 30 / 60 / 90 / 120 days and 1 year (252 trading days): [min, avg, max] for each
         wins = {}
         for w in WINDOWS:
             bw = [v for t, v in slot_rd if t[:10] >= days[-min(w, len(days))]] if days else []
@@ -151,11 +198,44 @@ def main():
             prev_close = pv[-1]
         tv = [v for t, v in clean if t[:10] == last_day]
         ivg = tv[-1] if tv else iv[-1][1]   # every reading today was bad: the last one (the ⚠ below flags a big move)
-        nx = [v for t, v in d.get('nx', []) if t[:10] == last_day]
+        # next-month readings left out: no liquid strike near ATM ('L', the IV is not real), or more than 2x /
+        # less than half the current-month IV at the same time (a stale far-month quote)
+        nxl = {t for t, v in d.get('nxq', []) if isinstance(v, list) and len(v) > 1 and v[1] == 'L'}
+        ivat = dict(iv)
+        nxok = [(t, v) for t, v in d.get('nx', []) if t not in nxl and v and
+                not (ivat.get(t) and (v > 2 * ivat[t] or v < 0.5 * ivat[t]))]
+        nx = [v for t, v in nxok if t[:10] == last_day]
+        # next month IV of the most traded strike (beside the ATM one): [iv, strike] of today's last reading
+        nxv = [v for t, v in d.get('nxv', []) if t[:10] == last_day and isinstance(v, list)]
+        # previous trading day's last next-month IV (Next Month IV: previous day / today / difference)
+        nxprev = [v for t, v in nxok if prev_days and t[:10] == prev_days[-1]]
+        # from the last Friday before the monthly expiry (Thursday when that Friday is a holiday) the main
+        # IV is the next month: today's readings, Prev day and Change come from the saved next-month IV,
+        # so the switch does not show as an IV jump. Without next-month readings today the current month stays.
+        roll, mon, nx_mon = roll_for(last_day)
+        qd = {t[11:]: [k, fl] for t, (k, fl) in qf.items() if t[:10] == last_day and fl != 'A'}
+        q_now = qf.get(iv[-1][0], (None, ''))
+        iv_now, t_now = iv[-1][1], iv[-1][0]
+        if roll and nx:
+            nxqf = {t: v for t, v in d.get('nxq', []) if isinstance(v, list) and len(v) > 1}
+            nxt_today = [(t, v) for t, v in nxok if t[:10] == last_day]
+            day = {t[11:]: v for t, v in nxt_today}
+            qd = {t[11:]: nxqf[t] for t, _ in nxt_today if t in nxqf and nxqf[t][1] != 'A'}
+            iv_now, t_now = nxt_today[-1][1], nxt_today[-1][0]
+            q_now = tuple(nxqf.get(t_now, (None, '')))
+            ivg = iv_now
+            mon = nx_mon
+            prev_close = nxprev[-1] if nxprev else None   # yesterday's next-month IV: like with like
+        else:
+            if roll is None and nxprev:
+                prev_close = nxprev[-1]   # expiry day: yesterday's next-month IV is this month's IV
+            roll = False
         # IVP / IV Rank over the last 1 year (252 trading days, one closing reading per day)
         daily = {}
         for t, v in good:
             daily[t[:10]] = v
+        if roll:
+            daily[last_day] = ivg
         yr = [daily[k] for k in sorted(daily)[-252:]]
         cur = ivg
         ivp = round(100.0 * sum(1 for x in yr[:-1] if x < cur) / max(1, len(yr) - 1), 1) if len(yr) > 20 else None
@@ -182,19 +262,22 @@ def main():
         # previous trading day's last price (spot saved with each IV reading, else the daily close), for Price %
         px_prev = [v for t, v in d.get('px', []) if t[:10] < last_day]
         pxp = px_prev[-1] if px_prev else prev_close_px(sym, last_day)
+        if pxp and px_today:      # split / bonus today: yesterday's price in new shares
+            from build_analytics import split_factor
+            pxp = round(pxp / split_factor(pxp, px_today[min(px_today)]), 2)
         rows.append({
             's': sym, 'sec': ((sectors.get(sym) or {}).get('sector') or '').strip(),
             'seg': (segments.get(sym) or {}).get('segment') or ((sectors.get(sym) or {}).get('sector') or '').strip(),
             'ord': int((segments.get(sym) or {}).get('order') or 9999),
-            'iv': iv[-1][1], 'ivg': ivg, 'dbt': dbt, 'nx': nx[-1] if nx else None, 't': iv[-1][0], 'day': day, 'prev': prev_close,
+            'iv': iv_now, 'ivg': ivg, 'mon': mon, 'roll': 1 if roll else 0, 'dbt': dbt, 'nx': nx[-1] if nx else None, 'nxp': nxprev[-1] if nxprev else None,
+            'nxv': nxv[-1][0] if nxv else None, 'nxvk': nxv[-1][1] if nxv else None, 't': t_now, 'day': day, 'prev': prev_close,
             'min': min(base) if base else None, 'avg': round(sum(base) / len(base), 2) if base else None,
             'max': max(base) if base else None, 'n': len(iv),
             'res': res, 'dor': dor,
             'ivp': ivp, 'ivrk': ivrank, 'lo1y': lo, 'hi1y': hi,
             'st': st_today, 'stp': st_prev[-1] if st_prev else None, 'px': px_today, 'pxp': pxp,
             'mv': mv, 'skip': len(bad),
-            'q': qf.get(iv[-1][0], (None, ''))[1], 'qk': qf.get(iv[-1][0], (None, ''))[0],
-            'qd': {t[11:]: [k, fl] for t, (k, fl) in qf.items() if t[:10] == last_day and fl != 'A'},
+            'q': q_now[1], 'qk': q_now[0], 'qd': qd,
             'min30': min(b30) if b30 else None, 'avg30': round(sum(b30) / len(b30), 2) if b30 else None,
             'max30': max(b30) if b30 else None, 'w': wins,
         })

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Option Price Calculator · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .fld{display:grid;gap:3px;font-size:11px;color:var(--mute)}
+  .fld input,.fld select{width:100%}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+  .kpis div{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .kpis b{display:block;font-size:17px}
+  .kpis div>span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
+  #grid td,#grid th{text-align:center}
+  #grid td:first-child,#grid th:first-child{position:static}
+  #grid tbody tr{cursor:default}
+  #grid td.me{outline:2px solid var(--acc);outline-offset:-2px;font-weight:700}
+</style></head>
+<body>
+<header><div><h1 data-en="Option Price Calculator">ઓપ્શન પ્રાઇસ કેલ્ક્યુલેટર</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" list="syms" placeholder="સ્ક્રિપ્ટ પસંદ કરો…" data-en-ph="Pick a script…" autocomplete="off"><datalist id="syms"></datalist></div></header>
+<main>
+<section class="card box">
+  <div class="form">
+    <label class="fld"><span data-en="Option">ઓપ્શન</span><select id="t"><option value="CE">CE (Call)</option><option value="PE">PE (Put)</option></select></label>
+    <label class="fld"><span data-en="Strike">સ્ટ્રાઇક</span><input id="k" type="number" step="any"></label>
+    <label class="fld"><span data-en="Expiry">એક્સપાયરી</span><input id="exp" type="date"></label>
+    <label class="fld"><span data-en="Price now">હમણાંનો ભાવ</span><input id="spot" type="number" step="any"></label>
+    <label class="fld"><span data-en="IV now %">હમણાંની IV %</span><input id="iv" type="number" step="0.1"></label>
+    <label class="fld"><span data-en="Lot size">લોટ સાઇઝ</span><input id="lot" type="number" min="1"></label>
+  </div>
+  <div class="form" style="margin-top:10px">
+    <label class="fld"><span data-en="Target price">ટાર્ગેટ ભાવ</span><input id="tp" type="number" step="any"></label>
+    <label class="fld"><span data-en="Target date">ટાર્ગેટ તારીખ</span><input id="td" type="date"></label>
+    <label class="fld"><span data-en="IV on that date %">તે દિવસે IV %</span><input id="tiv" type="number" step="0.1"></label>
+    <label class="fld"><span data-en="Premium you pay / get (optional)">તમે ચૂકવો / મેળવો તે પ્રીમિયમ (વૈકલ્પિક)</span><input id="prem" type="number" step="0.05" placeholder="auto"></label>
+  </div>
+</section>
+<section class="card box"><div class="kpis" id="kp"></div><div class="sub" id="note" style="margin-top:8px"></div></section>
+<section class="card"><div class="box" style="padding-bottom:0"><b data-en="Option price by price and date">ભાવ અને તારીખ પ્રમાણે ઓપ્શનનો ભાવ</b> <span class="sub" data-en="(outlined cell = your target)">(બોર્ડરવાળું ખાનું = તમારો ટાર્ગેટ)</span></div>
+  <div class="wrap" style="max-height:none"><table id="grid"></table></div></section>
+<div class="note" data-en="Prices use Black-Scholes with the IV you type (no skew, no interest). Real prices can differ, most of all far from ATM, near results and near expiry. This is a calculator, not advice.">ભાવ Black-Scholes થી તમે લખેલી IV પરથી ગણાય છે (સ્ક્યુ અને વ્યાજ વગર). ખરા ભાવ અલગ હોઈ શકે, ખાસ કરીને ATM થી દૂર, રિઝલ્ટ પાસે અને એક્સપાયરી પાસે. આ કેલ્ક્યુલેટર છે, સલાહ નથી.</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="optmath.js"></script>
+<script>
+let C={};const today=()=>new Date(Date.now()+5.5*36e5).toISOString().slice(0,10);
+OM.load().then(d=>{C=d.ctx;const names=Object.keys(C).sort();$('syms').innerHTML=names.map(n=>`<option value="${n}">`).join('');
+  $('upd').textContent=L('Data: ','ડેટા: ')+dmy(d.updated)+' '+(d.updated||'').slice(11);
+  const h=decodeURIComponent(location.hash.slice(1));pick(C[h]?h:C.NIFTY?'NIFTY':names[0])});
+function pick(s){const c=C[s];if(!c)return;location.hash=s;$('q').value=s;
+  const atm=Math.round(c.spot/c.gap)*c.gap;
+  $('k').value=atm;$('k').step=c.gap;$('exp').value=c.exp;$('spot').value=Math.round(c.spot*100)/100;$('iv').value=c.iv;$('tiv').value=c.iv;$('lot').value=c.lot||1;
+  $('tp').value=Math.round(c.spot*100)/100;$('td').value=today()<c.exp?today():c.exp;$('td').max=c.exp;$('prem').value='';calc()}
+$('q').onchange=()=>pick($('q').value.trim().toUpperCase());
+document.querySelectorAll('main input,main select').forEach(e=>e.oninput=calc);
+function calc(){const t=$('t').value,K=+$('k').value,S=+$('spot').value,v=+$('iv').value/100,exp=$('exp').value,lot=+$('lot').value||1;
+  const TP=+$('tp').value||S,td=$('td').value||today(),tv=(+$('tiv').value||+$('iv').value)/100;
+  if(!K||!S||!exp)return;
+  const T0=OM.years(exp),T1=Math.min(T0,OM.years(exp,td)),now=OM.bs(t,S,K,T0,v),then=OM.bs(t,TP,K,T1,tv);
+  const paid=+$('prem').value||now.p,ch=then.p-paid,days=Math.round(T0*365),left=Math.round(T1*365);
+  const tile=(a,b)=>`<div><span>${a}</span><b>${b}</b></div>`;
+  $('kp').innerHTML=[tile(L('Value now','હમણાં કિંમત'),f(now.p.toFixed(2))),tile(L('Value on target','ટાર્ગેટ પર કિંમત'),f(then.p.toFixed(2))),
+    tile(L('Change','ફેરફાર'),sgn(Math.round(ch*100)/100)+' ('+(paid?sgn(Math.round(ch/paid*1000)/10)+'%':'-')+')'),
+    tile(L('Buyer P/L per lot','બાયરનો નફો/નુકસાન પ્રતિ લોટ'),'<span class="'+(ch>=0?'up':'down')+'">'+OM.money(ch*lot)+'</span>'),
+    tile(L('Seller P/L per lot','સેલરનો નફો/નુકસાન પ્રતિ લોટ'),'<span class="'+(ch<=0?'up':'down')+'">'+OM.money(-ch*lot)+'</span>'),
+    tile('Delta',now.d.toFixed(2)),tile('Theta / '+L('day','દિવસ'),f(now.th.toFixed(2))),tile('Vega / 1% IV',f(now.ve.toFixed(2))),tile('Gamma',now.g.toFixed(4))].join('');
+  $('note').textContent=L(days+' days to expiry now, '+left+' days left on the target date.','હમણાં એક્સપાયરીના '+days+' દિવસ, ટાર્ગેટ તારીખે '+left+' દિવસ બાકી.');
+  // grid: price moves (rows) × dates (columns)
+  const dates=[...new Set([today(),td,...[.25,.5,.75].map(x=>{const d=new Date(Date.now()+x*T0*365*864e5+5.5*36e5);return d.toISOString().slice(0,10)}),exp])].filter(d=>d<=exp).sort();
+  const mv=[-10,-7,-5,-3,-2,-1,0,1,2,3,5,7,10],prices=[...new Set([...mv.map(m=>Math.round(S*(1+m/100)*100)/100),TP])].sort((a,b)=>b-a);
+  $('grid').innerHTML='<thead><tr><th>'+L('Price','ભાવ')+'</th>'+dates.map(d=>`<th>${dmy(d).slice(0,5)}${d===exp?' (exp)':''}</th>`).join('')+'</tr></thead><tbody>'+
+    prices.map(p=>`<tr><td><b>${f(p)}</b> <span class="sub">${sgn(Math.round((p/S-1)*1000)/10)}%</span></td>`+dates.map(d=>{const T=Math.min(T0,OM.years(exp,d)),val=OM.bs(t,p,K,T,d===td?tv:v).p;
+      return `<td class="${val>=paid?'up':'down'}${p===TP&&d===td?' me':''}">${val.toFixed(2)}</td>`}).join('')+'</tr>').join('')+'</tbody>'}
+</script></body></html>

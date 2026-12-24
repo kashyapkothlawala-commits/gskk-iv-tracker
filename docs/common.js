@@ -1,7 +1,11 @@
+if(localStorage.navMini==='1')document.documentElement.classList.add('navmini');
 // Shared helpers for all pages
 // ---- language: English (default) / Gujarati. Static HTML: Gujarati text inside, English in data-en / data-en-ph / data-en-title
 const LANG=localStorage.lang||'en';
 const L=(en,gu)=>LANG==='en'?en:gu;
+// outside text (NSE / BSE / news) is escaped before it goes into the page; links only http(s)
+const escH=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const safeU=u=>/^https?:\/\//i.test(u||'')?escH(u):'#';
 function applyLang(root=document){
   document.documentElement.lang=LANG;
   if(LANG!=='en')return;
@@ -11,28 +15,56 @@ function applyLang(root=document){
 }
 // ---- layout: sidebar navigation + theme picker
 (function(){
-  const ICON={index:'<path d="M3 17l5-6 4 4 7-9"/><path d="M3 21h18"/>',movement:'<path d="M6 4v16M12 7v10M18 3v18"/>',sector:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  const ICON={plan:'<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 2v4M15 2v4M8 13l3 3 5-6"/>',index:'<path d="M3 17l5-6 4 4 7-9"/><path d="M3 21h18"/>',movement:'<path d="M6 4v16M12 7v10M18 3v18"/>',sector:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     results:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',scanner:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',signals:'<path d="M4 18l5-5 3 3 8-8"/><path d="M15 8h5v5"/>',
     alerts:'<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.5"/>',live:'<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>',
     sheets:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
     vsheet:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16M13 9v11M18 9v11"/>',
     admin:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>'};
-  const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),movement:L('Movement','મૂવમેન્ટ'),sector:L('Sector Movement','સેક્ટર મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),signals:L('IV Signals','IV સિગ્નલ'),alerts:L('Trap, News & Ban Alerts','ટ્રેપ, ન્યૂઝ અને બેન એલર્ટ'),live:L('Live News & Market Eye','લાઇવ ન્યૂઝ અને માર્કેટ આઈ'),sheets:L('Excel Sheets','એક્સેલ શીટ'),'vol-sheet':L('VOL Sheet','VOL શીટ'),'jodi-sheet':L('JODI Sheet','જોડી શીટ'),'move-sheet':L('Movement Sheet','મૂવમેન્ટ શીટ'),admin:L('Admin','એડમિન')};
+  const NAMES={index:L('IV Dashboard','IV ડેશબોર્ડ'),plan:L('Today\'s Plan','આજનો પ્લાન'),movement:L('Movement','મૂવમેન્ટ'),sector:L('Sector Movement','સેક્ટર મૂવમેન્ટ'),results:L('Results','રિઝલ્ટ'),scanner:L('Option Scanner','ઓપ્શન સ્કેનર'),signals:L('IV Signals','IV સિગ્નલ'),alerts:L('Trap, News & Ban Alerts','ટ્રેપ, ન્યૂઝ અને બેન એલર્ટ'),live:L('Live News & Market Eye','લાઇવ ન્યૂઝ અને માર્કેટ આઈ'),sheets:L('Excel Sheets','એક્સેલ શીટ'),'vol-sheet':L('VOL Sheet','VOL શીટ'),'jodi-sheet':L('JODI Sheet','જોડી શીટ'),'move-sheet':L('Movement Sheet','મૂવમેન્ટ શીટ'),admin:L('Admin','એડમિન')};
   const page=(location.pathname.split('/').pop()||'index.html').replace('.html','')||'index';
   const side=document.createElement('aside');side.className='side';
   side.innerHTML='<div class="brand"><img src="logo.svg?v=5" alt="GSKK"><div>GSKK VolEdge<small>'+L('NSE F&amp;O volatility','NSE F&amp;O વોલેટિલિટી')+'</small></div></div>'+
-    ['index','live','alerts','movement','sector','results','scanner','signals','vol-sheet','jodi-sheet','move-sheet','sheets'].map(p=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]||ICON.vsheet}</svg>${NAMES[p]}</a>`).join('')+
+    ['index','plan','live','alerts','movement','sector','results','scanner','signals','vol-sheet','jodi-sheet','move-sheet','sheets'].map(p=>`<a class="nl${p===page?' on':''}${p==='plan'?' pln" style="display:none':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ICON[p]||ICON.vsheet}</svg>${NAMES[p]}</a>`).join('')+
     '<a class="nl adm" href="admin.html" style="display:none"><svg viewBox="0 0 24 24">'+ICON.admin+'</svg>'+NAMES.admin+'</a>'+
     '<div class="grow"></div><div class="foot"><div id="who"></div><button id="langBtn">'+L('ગુજરાતી માં જુઓ','View in English')+'</button><button id="themeBtn"></button></div>';
   document.body.prepend(side);document.body.classList.add('app');
+  // « button / [ key: the menu folds to a thin icon strip so the page gets the whole width (remembered on every page)
+  side.querySelectorAll('a.nl').forEach(a=>a.title=a.textContent.trim());
+  const tog=document.createElement('button');tog.id='navTog';tog.title=L('Hide / show the menu names (key: [ )','મેનુના નામ છુપાવો / બતાવો (કી: [ )');
+  const setMini=on=>{document.documentElement.classList.toggle('navmini',on);localStorage.navMini=on?'1':'0';tog.textContent=on?'»':'«'};
+  tog.onclick=()=>setMini(!document.documentElement.classList.contains('navmini'));
+  side.querySelector('.brand').append(tog);setMini(localStorage.navMini==='1');
+  document.addEventListener('keydown',e=>{if(e.key==='['&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]'))){e.preventDefault();tog.click()}});
   if(page==='admin')side.querySelector('.adm').style.display='flex',side.querySelector('.adm').classList.add('on');
-  // option tools: straddle chart, strategy builder, option chain, OI buildup (listed just above Admin)
-  const TOOLS=[['zigzag',L('Zigzag Scanner','ઝિગઝેગ સ્કેનર'),'<path d="M3 16l4-8 4 8 4-8 4 8"/>'],
+  // option tools: IV vs movement, zigzag, straddle chart, strategy builder, option chain, OI buildup, FII / DII (listed just above Admin)
+  const TOOLS=[['ivmove',L('IV vs Movement','IV સામે મૂવમેન્ટ'),'<path d="M5 20V8M10 20v-6M15 20V6M20 20v-9"/><path d="M3 10h18"/>'],
+    ['zigzag',L('Zigzag Scanner','ઝિગઝેગ સ્કેનર'),'<path d="M3 16l4-8 4 8 4-8 4 8"/>'],
     ['straddle',L('Straddle Chart','સ્ટ્રેડલ ચાર્ટ'),'<path d="M3 12c2.5-7 5.5-7 9 0s6.5 7 9 0"/>'],
     ['strategy',L('Strategy Builder','સ્ટ્રેટેજી બિલ્ડર'),'<path d="M3 15h7l11-10"/><path d="M3 20h18"/>'],
+    ['wizard',L('Strategy Wizard','સ્ટ્રેટેજી વિઝાર્ડ'),'<path d="M5 19L15 9M14 4v3M19 9h-3M17.5 5.5l-2 2"/>'],
+    ['calc',L('Option Calculator','ઓપ્શન કેલ્ક્યુલેટર'),'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2M16 12v4"/>'],
     ['chain',L('Option Chain','ઓપ્શન ચેઇન'),'<path d="M4 6h16M4 12h16M4 18h16M12 3v18"/>'],
-    ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>']];
+    ['oichange',L('OI Analysis','OI એનાલિસિસ'),'<path d="M4 20V12M8 20V7M12 20v-5M16 20V9M20 20v-3"/><path d="M3 4l5 3 4-2 5 3 4-2"/>'],
+    ['screener',L('Options Screener','ઓપ્શન સ્ક્રીનર'),'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>'],
+    ['spikes',L('Spike Scanner','સ્પાઇક સ્કેનર'),'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'],
+    ['pulse',L('Market Pulse','માર્કેટ પલ્સ'),'<path d="M3 12h4l2-6 4 12 2-6h6"/>'],
+    ['gex',L('GEX / VEX','GEX / VEX'),'<path d="M3 12h18M6 12V5M10 12V8M14 12v7M18 12v4"/>'],
+    ['oi',L('OI Buildup','OI બિલ્ડઅપ'),'<path d="M5 20V10M10 20V4M15 20v-7M20 20v-11"/>'],
+    ['fii',L('FII / DII Activity','FII / DII એક્ટિવિટી'),'<path d="M3 20h18M6 17v-6M10 17v-6M14 17v-6M18 17v-6M3 9l9-5 9 5z"/>']];
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',TOOLS.map(([p,n,ic])=>`<a class="nl${p===page?' on':''}" href="${p}.html"><svg viewBox="0 0 24 24">${ic}</svg>${n}</a>`).join(''));
+  // Private pages (this one to W.D. Gann, and Today's Plan above): hidden until showPages finds the user's right to each
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl trp${page==='trapcheck'?' on':''}" href="trapcheck.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 9h18" stroke-dasharray="3 3"/><path d="M3 18l6-5 4-8 3 8 5 5"/></svg>${L('Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક')}</a>`);
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl lst${page==='longshort'?' on':''}" href="longshort.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M7 20V5M3 9l4-4 4 4M17 4v15M13 15l4 4 4-4"/></svg>${L('Long-Short Trial','લોંગ-શોર્ટ ટ્રાયલ')}</a>`);
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl dcy${page==='decay'?' on':''}" href="decay.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M7 6c2 8 6 10 13 11"/><path d="M16 14l4 3-4 2"/></svg>${L('Next Month Decay','નેક્સ્ટ મંથ ડીકે')}</a>`);
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl bup${page==='updates'?' on':''}" href="updates.html" style="display:none"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M12 12.5v3M12 17.5v.1"/></svg>${L('Business Update Alert','બિઝનેસ અપડેટ એલર્ટ')}</a>`);
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl scl${page==='calls'?' on':''}" href="calls.html" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>${L('Strategy Calls','સ્ટ્રેટેજી કૉલ')}</a>`);
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tcy${page==='timecycle'?' on':''}" href="timecycle.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4M12 8v4l3 2"/></svg>${L('Time Cycle','ટાઇમ સાયકલ')}</a>`+
+    `<a class="nl gan${page==='gann'?' on':''}" href="gann.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M4 20L20 4M4 20L12 4M4 20l16-8"/></svg>${L('W.D. Gann Levels','W.D. ગાન લેવલ')}</a>`);
+  // F&O History since 2008: private, with its own tick on the Admin page
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl his${page==='history'?' on':''}" href="history.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 5v14h16"/><path d="M7 15l3-5 3 3 6-8"/></svg>${L('F&O History 2008+','F&O હિસ્ટ્રી 2008+')}</a>`);
+  // Ask AI: shown to members only while the admin has it switched on (addUserBar); the server checks again on every question
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl aia${page==='ask'?' on':''}" href="ask.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M12 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>${L('Ask AI','AI ને પૂછો')}</a>`);
   // My Profile: account, subscription and login details of the logged-in user (just above Admin)
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl${page==='profile'?' on':''}" href="profile.html"><svg viewBox="0 0 24 24">${ICON.admin}</svg>${L('My Profile','મારી પ્રોફાઇલ')}</a>`);
   // Learn / how-to-use guide: menu link, plus a "? How to use" button on every page that opens its part of the guide
@@ -53,22 +85,32 @@ function applyLang(root=document){
 applyLang();
 // ---- small logo in the page title (shown on phones, where the sidebar is hidden); after applyLang so English text doesn't wipe it
 document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class="mlogo" src="logo.svg?v=5" alt="GSKK">');
-// ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day
+// ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day;
+// 15:45, when stock options close: the same flash with Har Har Mahadev (the words are part of the picture). Preview: ?bappa or ?bappa=mahadev
 (function(){
   const HOLIDAYS=['2026-12-25']; // NSE trading holidays (YYYY-MM-DD); add next year's list when NSE publishes it
-  const EV=[[9*60+15,L('Market open','માર્કેટ ખુલ્યું')],[15*60+30,L('Market close','માર્કેટ બંધ')]];
+  const EV=[[9*60+15,L('Market open','માર્કેટ ખુલ્યું')],[15*60+30,L('Market close','માર્કેટ બંધ')],[15*60+45,L('Stock options close','સ્ટોક ઑપ્શન બંધ'),1]];
   function ist(){const d=new Date(Date.now()+(330+new Date().getTimezoneOffset())*60000);return{day:d.getDay(),min:d.getHours()*60+d.getMinutes(),ymd:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}
-  function show(lbl){const el=document.createElement('div');el.id='bappa';el.setAttribute('aria-live','polite');
-    el.innerHTML='<img src="ganpati.webp?v=4" alt=""><b>ગણપતિ બાપ્પા મોરયા</b><small>'+lbl+'</small>';
-    document.body.appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)},1000)}
+  function show(lbl,hhm){const el=document.createElement('div');el.id='bappa';el.setAttribute('aria-live','polite');
+    el.innerHTML=(hhm?'<img class="hhm" src="mahadev.webp?v=1" alt="હર હર મહાદેવ">':'<img src="ganpati.webp?v=4" alt=""><b>ગણપતિ બાપ્પા મોરયા</b>')+'<small>'+lbl+'</small>';
+    // wait for the picture (4 seconds at most), so a slow connection does not use up the 1 second
+    Promise.race([el.querySelector('img').decode().catch(()=>{}),new Promise(r=>setTimeout(r,4000))]).then(()=>{
+      document.body.appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)},1000)})}
   function tick(){const t=ist();if(t.day===0||t.day===6||HOLIDAYS.includes(t.ymd))return;
-    for(const [m,lbl] of EV){const k='bappa'+t.ymd+m;if(t.min>=m&&t.min<m+2&&!localStorage[k]){localStorage[k]=1;show(lbl)}}}
-  if(new URLSearchParams(location.search).has('bappa'))setTimeout(()=>show(EV[0][1]),1400);
+    for(const [m,lbl,hhm] of EV){const k='bappa'+t.ymd+m;if(t.min>=m&&t.min<m+2&&!localStorage[k]){localStorage[k]=1;show(lbl,hhm)}}}
+  const pv=new URLSearchParams(location.search).get('bappa');
+  if(pv!==null){const e=EV[pv==='mahadev'?2:0];setTimeout(()=>show(e[1],e[2]),1400)}
   setTimeout(tick,1400);setInterval(tick,15000);
 })();
 // ---- opening splash: logo shows briefly, then the site
 if(document.documentElement.classList.contains('splash')){sessionStorage.sp=1;setTimeout(()=>{document.documentElement.classList.add('out');setTimeout(()=>document.documentElement.classList.remove('splash','out'),400)},900)}
 const $=id=>document.getElementById(id);
+// hover help for GEX and VEX: how to use them (same words on the IV dashboard and the GEX / VEX page)
+const GXTIP={
+  gex:L('How to use GEX:\n• Plus (+): price may stay in a range. Look here for option selling (straddle, strangle).\n• Minus (−): moves can be fast and big. Look here for option buying; sellers be careful.\n• Do not trust it around results, news or an F&O ban.\nEstimate only: check IVP and the chart too.',
+    'GEX કેવી રીતે વાપરવું:\n• પ્લસ (+): ભાવ રેન્જમાં રહી શકે. ઓપ્શન વેચવા (સ્ટ્રેડલ, સ્ટ્રેંગલ) માટે સ્ક્રિપ્ટ અહીં શોધો.\n• માઇનસ (−): મૂવ ઝડપી અને મોટો થઈ શકે. ઓપ્શન ખરીદવા માટે જુઓ; વેચનાર સાવચેત રહે.\n• રિઝલ્ટ, ન્યૂઝ કે F&O બેન વખતે આના પર ભરોસો ન કરો.\nઆ ફક્ત અંદાજ છે: IVP અને ચાર્ટ પણ જુઓ.'),
+  vex:L('How to use VEX:\n• Big number (+ or −): a change in IV matters more in this script.\n• Before a result: if IV rises, option buyers gain.\n• After a result: IV usually falls, so sellers gain and buyers lose.\nEstimate only: check IVP too, to see if IV is high or low.',
+    'VEX કેવી રીતે વાપરવું:\n• મોટો આંકડો (+ કે −): આ સ્ક્રિપ્ટમાં IV બદલાય તેની અસર વધુ.\n• રિઝલ્ટ પહેલા: IV વધે તો ઓપ્શન ખરીદનારને ફાયદો.\n• રિઝલ્ટ પછી: IV સામાન્ય રીતે ઘટે, એટલે વેચનારને ફાયદો અને ખરીદનારને નુકસાન.\nઆ ફક્ત અંદાજ છે: IV ઊંચી છે કે નીચી તે IVP માં જુઓ.')};
 const f=v=>v==null||v===''?'':(+v).toFixed(2).replace(/\.?0+$/,'');
 const dmy=d=>d?d.slice(0,10).split('-').reverse().join('-'):'';
 const sgn=v=>v==null?'':`<span class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${f(v)}</span>`;
@@ -90,7 +132,7 @@ const ready=SB?gate():Promise.resolve();
 // ---- data cache: a file already downloaded is reused on the next page or click instead of waiting for the network.
 // It is reused while the data stamp (changed by every collector push) is the same; files sent on their own
 // (news, live results, backtest, old sheets) and everything else are reused for 60 seconds at most without a check.
-const DC={mem:new Map(),box:'gskk-data-1',fresh:60e3,solo:/^data\/(news|live_news|live_news_d|live_eye|live_eye_d|live_q|result_live|zigzag_bt|stamp)\.json|^data\/old\//};
+const DC={mem:new Map(),box:'gskk-data-1',fresh:60e3,solo:/^data\/(news|live_news|live_news_d|live_crit|live_eye|live_eye_d|live_q|live_vol|ban_live|fii|result_live|zigzag_bt|stamp|health)\.json|^data\/old\//};
 function netText(u){
   if(!SB)return fetch(u+(u.includes('?')?'&':'?')+'v='+Date.now()).then(r=>{if(!r.ok)throw new Error(u);return r.text()});
   return SB.storage.from('data').download(u.replace(/^data\//,''),{cacheNonce:Date.now()}).then(({data,error})=>{if(error)throw error;return data.text()})}
@@ -98,7 +140,7 @@ const dcKey=u=>new URL('/__data_cache__/'+u,location.origin).href;
 async function dcGet(u){try{if(!window.caches)return null;const r=await (await caches.open(DC.box)).match(dcKey(u));
   return r?{t:+r.headers.get('x-t')||0,s:r.headers.get('x-s')||'',text:await r.text()}:null}catch(e){return null}}
 function dcPut(u,text,s){try{if(window.caches)caches.open(DC.box).then(c=>c.put(dcKey(u),new Response(text,{headers:{'content-type':'application/json','x-t':String(Date.now()),'x-s':s||''}}))).catch(()=>{})}catch(e){}}
-function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});sessionStorage.removeItem('dstamp')}
+function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});sessionStorage.removeItem('dstamp');RIGHTS=null}
 // the data stamp: checked at most every 30 seconds, shared by all pages of the tab
 let _stamp=null;
 function stampNow(){if(_stamp&&_stamp.v!=null&&Date.now()-_stamp.t<30e3)return _stamp.v;
@@ -148,7 +190,7 @@ function busy(n){_busy+=n;let b=document.getElementById('ldbar');
   document.documentElement.classList.toggle('busy',_busy>0)}
 // warm the cache for a page when its menu link is pointed at, so the page opens with its data already here
 const PREF={index:['latest'],live:['news'],alerts:['news','traps'],movement:['movement'],sector:['sectors'],results:['results'],scanner:['scanner'],signals:['signals'],
-  zigzag:['zigzag'],straddle:['latest'],strategy:['contracts','latest','scanner'],chain:['oi'],oi:['oi'],
+  ivmove:['ivmove'],zigzag:['zigzag'],straddle:['latest'],strategy:['contracts','latest','scanner'],chain:['oi'],gex:['gex'],oi:['oi'],oichange:['oi'],calc:['contracts','latest','scanner'],wizard:['contracts','latest','scanner'],screener:['opt_screen','oi'],spikes:['live_vol','opt_spike'],pulse:['live_q','latest'],
   'vol-sheet':['grid/vol'],'jodi-sheet':['grid/jodi'],'move-sheet':['grid/move']};
 (function(){const side=document.querySelector('.side');if(!side)return;let tm=0;
   const warm=a=>{const pg=(a.getAttribute('href')||'').replace('.html','');(PREF[pg]||[]).forEach(f=>ready.then(()=>getText('data/'+f+'.json')).catch(()=>{}))};
@@ -184,7 +226,7 @@ async function gate(){
       const ck='gacc_'+session.user.id,today=new Date().toISOString().slice(0,10);let a=null;
       try{const c=JSON.parse(localStorage[ck]||'null');if(c&&Date.now()-c.t<6*36e5&&c.a&&c.a.ok&&(!c.a.expires_on||c.a.expires_on>=today))a=c.a}catch(e){}
       if(a){const was=JSON.stringify(a);SB.rpc('my_access').then(({data,error})=>{if(error)return;const b=data&&data[0];
-          if(b&&b.ok){localStorage[ck]=JSON.stringify({t:Date.now(),a:b});if(JSON.stringify(b)!==was){ACCESS=b;CANDL=b.plan==='admin'||b.can_dl===true;dlUI();addUserBar(b)}}
+          if(b&&b.ok){localStorage[ck]=JSON.stringify({t:Date.now(),a:b});if(JSON.stringify(b)!==was){ACCESS=b;RIGHTS=null;CANDL=b.plan==='admin'||b.can_dl===true;dlUI();addUserBar(b)}}
           else{localStorage.removeItem(ck);location.reload()}}).catch(()=>{})}
       else{const {data}=await SB.rpc('my_access');a=data&&data[0];if(a&&a.ok)localStorage[ck]=JSON.stringify({t:Date.now(),a});else localStorage.removeItem(ck)}
       ACCESS=a;
@@ -239,7 +281,23 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   w.innerHTML='<a href="profile.html" title="'+L('My Profile','મારી પ્રોફાઇલ')+'" style="display:block;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;text-decoration:none">👤 '+a.email+'</a>'+a.plan.toUpperCase()+
     (a.expires_on?' · '+L('till ','')+dmy(a.expires_on)+L('',' સુધી')+(left!=null&&left<=5?' <b class="down">('+left+L(' days left',' દિવસ બાકી')+')</b>':''):'')+' · <a href="#" id="logout">'+L('Logout','લૉગઆઉટ')+'</a>';
   if(a.plan==='admin')document.querySelector('.side .adm').style.display='flex';
+  pageRights(a).then(showPages);
+  document.querySelector('.side .aia').style.display='flex';   // every member: words and tools are explained free (asktool.js); the AI itself has its own switch
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
+// Private pages: each has its own tick on the Admin page and its own link class here. The storage rule (setup.sql part 11)
+// protects the data; this only shows the links. pageRights gives the keys of the pages this user may open.
+const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his',longshort:'lst',decay:'dcy',updates:'bup'};
+let RIGHTS=null;
+function pageRights(a){return RIGHTS=RIGHTS||(async()=>{
+  if(a.plan==='admin')return [...Object.keys(PAGE_LINK),'history_xl'];
+  const {data,error}=await SB.rpc('my_pages');if(!error)return data||[];
+  if(error.code!=='PGRST202')throw error;                    // no answer: not the same as no right (RIGHTS stays null)
+  // part 11 not run yet: the older rights, each with its own function
+  const has=fn=>SB.rpc(fn).then(r=>!r.error&&r.data===true),[c,p]=await Promise.all([has('can_see_cycle'),has('can_see_plan')]);
+  return [a.can_calls===true&&'calls',c&&'cycle',p&&'plan'].filter(Boolean)})().catch(()=>{RIGHTS=null;return []})}
+function showPages(list){for(const [k,cls] of Object.entries(PAGE_LINK)){const v=list.includes(k);
+  document.querySelectorAll('.side .'+cls).forEach(e=>e.style.display=v?'flex':'none');document.documentElement.classList.toggle('may-'+cls,v)}}
+if(!SB)showPages(['plan']);
 // password reset link lands here: let the user set a new password
 if(SB)SB.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')RECOVERY=true});
 // "Set a new password" screen, opened from the reset email link
@@ -325,24 +383,64 @@ function bars(svg,obj,opts={}){
     if(moved)addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault()},{capture:true,once:true});
     w=null});
 })();
-// ---- live results (NSE + BSE, checked every 10 minutes in result season): pop-up on every page for new results / result dates
+// ---- alerts: every alert of the site (results, critical news, news flash, ban exit, next-month IV) goes into one small panel at
+// the bottom right. A new alert opens it for 10 seconds, then it folds by itself into the 🔔 button, which keeps the unread count,
+// so nothing has to be clicked and nothing is missed. One click on ✕ (or Esc) marks everything seen. The list is kept on this device, so an
+// alert that was shown once does not open again on the next page.
+// NTF.put({id, ic, c, t, b, go, quiet}): id = same id replaces the old one; c = up / down / warn (colour); t / b = title and text (safe HTML);
+// go = page to open, or the name of a handler in NTF.on; quiet = only update the text, do not open the panel or count it as new
+const NTF=(function(){const KEY='ntf',SHOW=10e3,KEEP=36*36e5;let timer=0,opened='',hover=false;const on={};
+  const load=()=>{try{return JSON.parse(localStorage[KEY]||'[]').filter(x=>Date.now()-x.at<KEEP)}catch(e){return []}};
+  const store=l=>{try{localStorage[KEY]=JSON.stringify(l.slice(0,60))}catch(e){}};
+  const hm=at=>new Date(at).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});
+  let btn=null,box=null;
+  function build(){if(btn)return;
+    btn=document.createElement('button');btn.id='ntfBtn';btn.type='button';btn.title=L('Alerts: click to see them all','એલર્ટ: બધા જોવા ક્લિક કરો');
+    box=document.createElement('div');box.id='ntf';box.setAttribute('role','status');document.body.append(btn,box);
+    btn.onclick=()=>show('all');
+    // the timer waits while the mouse is on the panel, so it never folds while it is being read
+    box.onpointerenter=()=>hover=true;box.onpointerleave=()=>hover=false;
+    box.onclick=e=>{if(e.target.closest('.nx')){seenAll();return}
+      if(e.target.closest('a'))return;const r=e.target.closest('.ni');if(!r)return;
+      const l=load(),x=l.find(i=>i.id===r.dataset.id);if(!x)return;x.r=1;store(l);fold();
+      if(on[x.go])on[x.go]();else if(x.go)location.href=x.go}}
+  function draw(){if(!btn)return;const l=load(),n=l.filter(x=>!x.r).length;
+    btn.innerHTML='🔔'+(n?`<b>${n}</b>`:'');btn.classList.toggle('un',n>0);btn.style.display=l.length&&!opened?'':'none';
+    box.classList.toggle('open',!!opened);if(!opened)return;
+    const v=opened==='all'?l:l.filter(x=>!x.r);
+    box.innerHTML=`<div class="nh"><b>🔔 ${L('Alerts','એલર્ટ')}${n?' ('+n+')':''}</b><button type="button" class="nx" title="${L('Mark all seen and close (Esc)','બધા જોયા, બંધ કરો (Esc)')}">${n?L('All seen','બધું જોયું')+' ':''}✕</button></div><div class="nl2">`+
+      v.map(x=>`<div class="ni ${x.c||''}${x.r?' rd':''}" data-id="${gEsc(x.id)}"><i>${x.ic}</i><div><div class="nt"><span>${x.t}</span><small>${hm(x.at)}</small></div>${x.b?`<div class="nb">${x.b}</div>`:''}</div></div>`).join('')+'</div>'}
+  function fold(){opened='';hover=false;clearTimeout(timer);draw()}
+  function seenAll(){store(load().map(x=>({...x,r:1})));fold()}
+  function show(how){opened=how;clearTimeout(timer);draw();
+    if(how==='new'){const end=()=>{if(document.hidden||hover){timer=setTimeout(end,2e3);return}fold()};timer=setTimeout(end,SHOW)}}
+  ready.then(()=>{build();draw()});
+  // Esc = the ✕ button. A big pop-up or the shortcuts list on top closes first, the next Esc closes this panel
+  document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!opened||e.defaultPrevented||document.querySelector('.kbhelp'))return;e.preventDefault();seenAll()});
+  addEventListener('storage',e=>{if(e.key!==KEY)return;if(opened==='new'&&!load().some(x=>!x.r))fold();else draw()});   // seen in one tab = seen in the others
+  return {on,put(x){const l=load(),old=l.find(i=>i.id===x.id);
+    if(x.quiet){if(!old)return;Object.assign(old,{t:x.t,b:x.b});store(l);draw();return}
+    store([{id:x.id,ic:x.ic,c:x.c,t:x.t,b:x.b,go:x.go,at:Date.now()},...l.filter(i=>i.id!==x.id)]);
+    ready.then(()=>{build();if(opened==='all')draw();else show('new')})}}})();
+
+// ---- live results (NSE + BSE, checked every 10 minutes in result season): alert on every page for new results / result dates
 const RL_SEEN='rlSeen';
 function rlText(it){const src=it.src.join(' + ');
-  if(it.k==='date')return `📅 <b>${it.s}</b> ${L('result date','રિઝલ્ટ તારીખ')}: <b>${dmy(it.rd)}</b> <span class="mute">(${src})</span>`;
-  const links=Object.entries(it.url||{}).filter(([,u])=>u).map(([s,u])=>`<a href="${u}" target="_blank" rel="noopener">${s} PDF</a>`).join(' · ');
-  return `🔔 <b>${it.s}</b> ${L('result announced','રિઝલ્ટ આવ્યું')} <span class="mute">${src} · ${dmy(it.t.slice(0,10))} ${it.t.slice(11)}</span><br><span class="mute">${(it.head||'').slice(0,110)}</span>${links?'<br>'+links:''}`}
+  if(it.k==='date')return {t:`${escH(it.s)} · ${L('result date','રિઝલ્ટ તારીખ')} ${dmy(it.rd)}`,b:src};
+  const links=Object.entries(it.url||{}).filter(([,u])=>u).map(([s,u])=>`<a href="${safeU(u)}" target="_blank" rel="noopener">${escH(s)} PDF</a>`).join(' · ');
+  return {t:`${escH(it.s)} · ${L('result announced','રિઝલ્ટ આવ્યું')}`,b:`${links?links+' · ':''}${src} ${dmy(it.t.slice(0,10))} ${it.t.slice(11)} · ${escH((it.head||'').slice(0,110))}`}}
 function rlShow(d){if(!d||!d.items)return;
   const now=Date.now(),seen=new Set(JSON.parse(localStorage[RL_SEEN]||'[]'));
   const recent=d.items.filter(it=>now-new Date(it.t.replace(' ','T')+':00+05:30')<36*36e5);
   const nav=document.querySelector('.side a[href="results.html"]');
   if(nav){nav.querySelector('.rlb')?.remove();const n=recent.filter(it=>it.k==='result').length;if(n)nav.insertAdjacentHTML('beforeend',`<span class="rlb" title="${L('Results announced in the last 36 hours','છેલ્લા 36 કલાકમાં આવેલા રિઝલ્ટ')}">${n}</span>`)}
-  const fresh=recent.filter(it=>!seen.has(it.id));document.getElementById('rlPop')?.remove();if(!fresh.length)return;
-  const box=document.createElement('div');box.id='rlPop';
-  box.innerHTML=`<div class="rlh"><span>${L('New on NSE / BSE','NSE / BSE પર નવું')} (${fresh.length})</span><span class="mute" style="font-size:11px">${L('checked','ચેક')} ${d.t.slice(11)}</span></div>`+
-    fresh.slice(0,5).map(it=>`<div class="rli">${rlText(it)}</div>`).join('')+
-    `<div class="rlf">${fresh.length>5?`<span class="mute" style="margin-right:auto">+${fresh.length-5} ${L('more','વધુ')}</span>`:''}<a href="results.html#live"><button>${L('Open list','લિસ્ટ જુઓ')}</button></a><button class="on" id="rlOk">${L('OK, seen','બરાબર, જોયું')}</button></div>`;
-  document.body.appendChild(box);
-  box.querySelector('#rlOk').onclick=()=>{d.items.forEach(it=>seen.add(it.id));localStorage[RL_SEEN]=JSON.stringify([...seen].slice(-1500));box.remove()}}
+  const fresh=recent.filter(it=>!seen.has(it.id));if(!fresh.length)return;
+  // many at once (first visit of the day in result season): one line with all the names
+  if(fresh.length>3){const nm=k=>[...new Set(fresh.filter(it=>it.k===k).map(it=>escH(it.s)))],r=nm('result'),t=nm('date');
+    NTF.put({id:'rl'+fresh[0].id,ic:'📊',c:'warn',go:'results.html#live',t:L('New on NSE / BSE','NSE / BSE પર નવું')+' ('+fresh.length+')',
+      b:[r.length&&L('Results','રિઝલ્ટ')+': <b>'+r.join(', ')+'</b>',t.length&&L('Result dates','રિઝલ્ટ તારીખ')+': <b>'+t.join(', ')+'</b>'].filter(Boolean).join('<br>')})}
+  else fresh.forEach(it=>NTF.put({id:'rl'+it.id,ic:it.k==='date'?'📅':'📊',c:'warn',go:'results.html#live',...rlText(it)}));
+  d.items.forEach(it=>seen.add(it.id));localStorage[RL_SEEN]=JSON.stringify([...seen].slice(-1500))}
 function rlPoll(){if(document.hidden)return;getJSON('data/result_live.json').then(d=>{window.RLIVE=d;rlShow(d);if(window.onLive)window.onLive(d)}).catch(()=>{})}
 ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)rlPoll()})});
 
@@ -376,7 +474,7 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   function pick(w,i){const r=rowsOf(w);if(!r.length)return;i=Math.max(0,Math.min(r.length-1,i));
     w.querySelectorAll('tr.kbsel').forEach(x=>x.classList.remove('kbsel'));r[i].classList.add('kbsel');r[i].scrollIntoView({block:'nearest'})}
   zones().forEach(w=>w.tabIndex=0);setTimeout(()=>zones().forEach(w=>{if(!w.hasAttribute('tabindex'))w.tabIndex=0}),1500);
-  document.addEventListener('focusin',e=>{const w=e.target;if(w.matches&&w.matches('main .wrap')&&!w.querySelector('tr.kbsel'))pick(w,0)});
+  document.addEventListener('focusin',e=>{const w=e.target;if(w.matches&&w.matches('main .wrap')&&w.matches(':focus-visible')&&!w.querySelector('tr.kbsel'))pick(w,0)});
   document.addEventListener('keydown',e=>{const z=e.target;if(!z.matches||!z.matches('main .wrap, main')||e.altKey||e.ctrlKey||e.metaKey)return;
     if(e.key==='Tab'&&e.shiftKey){e.preventDefault();const l=links();(l[cur()]||l[0]).focus();return}
     if(!z.matches('.wrap'))return;const r=rowsOf(z);if(!r.length)return;
@@ -393,7 +491,7 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
     help.innerHTML=`<div class="card"><div class="row" style="padding:12px 16px 4px"><h2 style="margin:0;font-size:16px">⌨ ${L('Keyboard shortcuts','કીબોર્ડ શોર્ટકટ')}</h2><button class="x">✕</button></div><table>`+
       l.slice(0,KEYS.length).map((a,i)=>row('Alt '+KEYS[i],a.textContent.replace(/\d$/,''))).join('')+
       row('Alt ↓',L('Next page','આગલું પેજ'))+row('Alt ↑',L('Previous page','પાછલું પેજ'))+
-      row('M',L('Go to the menu, then ↑ ↓ to move and Enter to open','મેનુ પર જાઓ, પછી ↑ ↓ થી ફરો અને Enter થી ખોલો'))+row('Tab',L('From the menu, go into the page: ↑ ↓ move through table rows, Enter opens','મેનુમાંથી પેજમાં જાઓ: ↑ ↓ થી ટેબલની લાઇનમાં ફરો, Enter થી ખોલો'))+row('Shift Tab',L('Back to the menu','પાછા મેનુમાં'))+
+      row('[',L('Fold the menu to icons / open it again (more room for the page)','મેનુને ફક્ત આઇકન બનાવો / ફરી ખોલો (પેજ માટે વધુ જગ્યા)'))+row('M',L('Go to the menu, then ↑ ↓ to move and Enter to open','મેનુ પર જાઓ, પછી ↑ ↓ થી ફરો અને Enter થી ખોલો'))+row('Tab',L('From the menu, go into the page: ↑ ↓ move through table rows, Enter opens','મેનુમાંથી પેજમાં જાઓ: ↑ ↓ થી ટેબલની લાઇનમાં ફરો, Enter થી ખોલો'))+row('Shift Tab',L('Back to the menu','પાછા મેનુમાં'))+
       row('/',L('Search script','સ્ક્રિપ્ટ શોધો'))+row('?',L('Show / hide this list','આ લિસ્ટ બતાવો / છુપાવો'))+row('Esc',L('Close','બંધ કરો'))+'</table></div>';
     help.onclick=e=>{if(e.target===help||e.target.closest('.x'))showHelp()};document.body.append(help)}
   document.addEventListener('keydown',e=>{
@@ -431,6 +529,26 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&!n.classList.contains('bantag'))))later()})
     .observe(document.body,{childList:true,subtree:true});
   load();setInterval(load,10*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+})();
+
+// ---- out of the F&O ban: an alert on every page, twice on a trading morning (9:00 to 9:07 and 9:08 to 9:15 IST), with the
+// stocks that were in the ban list of the trading day before and are not in today's (news.json: ban.out).
+// The second one replaces the first in the alert panel and opens it again.
+(function(){const KEY='banOutSeen';let day='',out=null,askAt=0;
+  const now=()=>{const d=new Date(Date.now()+(330+new Date().getTimezoneOffset())*6e4),z=n=>String(n).padStart(2,'0');
+    return {day:d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()),m:d.getHours()*60+d.getMinutes()}};
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+  function show(id){localStorage[KEY]=id;
+    NTF.put({id:'ban'+day,ic:'✅',c:'up',go:'alerts.html#ban',t:L('Out of F&O ban today','આજે F&O બેનમાંથી બહાર')+' · '+out.length,
+      b:'<b>'+out.map(esc).join(', ')+'</b><br>'+L('New F&O positions are allowed again.','હવે નવી F&O પોઝિશન લઈ શકાય.')})}
+  async function tick(){const t=now();
+    if(t.m<540||t.m>555)return;
+    if(day!==t.day){                       // today's list not read yet: ask at most every 2 minutes
+      if(Date.now()-askAt<115e3)return;askAt=Date.now();
+      try{const b=((await getJSON('data/news.json'))||{}).ban;if(!b||b.date!==t.day||!b.out)return;out=b.out;day=t.day}catch(e){return}}
+    const id=t.day+(t.m<548?'-1':'-2');
+    if(!out.length||(localStorage[KEY]||'')>=id)return;show(id)}
+  ready.then(()=>{tick();setInterval(tick,10e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})});
 })();
 
 // ---- Live News + Market Eye: floating LIVE window on every page, and the live.html page

@@ -53,13 +53,15 @@ def mins(now):
 # ---------------------------------------------------------------- Angel WebSocket
 
 def parse_tick(b):
-    """Angel SmartStream binary packet (little endian, prices in paise) -> (token, exchange ms, ltp, open, high, low, close)"""
+    """Angel SmartStream binary packet (little endian, prices in paise) -> (token, exchange ms, ltp, open, high, low, close, volume)
+    Quote mode (2): last traded qty @51, average price @59, volume traded today @67, open / high / low / close @91."""
     if len(b) < 123 or b[0] not in (2, 3):
         return None
     token = b[2:27].split(b'\x00', 1)[0].decode('ascii', 'ignore')
     ts, ltp = struct.unpack_from('<qq', b, 35)
     o, h, l, c = struct.unpack_from('<qqqq', b, 91)
-    return token, ts, ltp / 100, o / 100, h / 100, l / 100, c / 100
+    vol = struct.unpack_from('<q', b, 67)[0]
+    return token, ts, ltp / 100, o / 100, h / 100, l / 100, c / 100, vol
 
 
 class Feed:
@@ -68,6 +70,7 @@ class Feed:
         self.api = api
         self.tok2sym = tok2sym
         self.q = {}             # symbol -> (ltp, open, high, low, prev close)
+        self.vol = {}           # symbol -> volume traded today (Volume Spiker)
         self.changed = set()
         self.last_tick = 0
         self.last_ts = 0        # exchange time (ms) of the newest tick
@@ -124,7 +127,9 @@ class Feed:
                         sym = self.tok2sym.get(t[0])
                         if not sym or t[2] <= 0:
                             continue
-                        self.q[sym] = t[2:]
+                        self.q[sym] = t[2:7]
+                        if t[7] > 0:
+                            self.vol[sym] = t[7]
                         self.changed.add(sym)
                         self.last_tick = time.time()
                         self.last_ts = max(self.last_ts, t[1])
@@ -247,7 +252,7 @@ def prepare(today):
     eye = lf.Eye(today)
     eye.lv = {s: v for s, v in ((s, lf.levels(rows, eye.day)) for s, rows in px.items()) if v}
     log('ready: %d stocks on the feed, levels for %d' % (len(tok2sym), len(eye.lv)))
-    return api, tok2sym, eye
+    return api, tok2sym, eye, lf.VolSpike(px, today)
 
 
 async def market_day(app):
@@ -262,7 +267,7 @@ async def market_day(app):
         busy['f'] = saver.submit(lambda: [lf.save(p, o) for p, o in pairs])
 
     now = lf.now_ist()
-    api, tok2sym, eye = await loop.run_in_executor(None, prepare, now.date())
+    api, tok2sym, eye, vspike = await loop.run_in_executor(None, prepare, now.date())
     feed = Feed(api, tok2sym)
     stop = asyncio.Event()
     reader = asyncio.create_task(feed.run(stop))
@@ -304,9 +309,19 @@ async def market_day(app):
                 if state.get('ws'):
                     d['ws'] = state['ws']       # the website connects here; the GitHub run leaves the prices to this server
                 pairs = [(lf.EYE_D, d)]
+                try:        # Volume Spiker never holds up the Market Eye
+                    vspike.add(feed.vol, {s: q[0] for s, q in feed.q.items()})
+                except Exception as ex:  # noqa: BLE001
+                    log('volume spiker:', repr(ex)[:120])
                 if time.time() - full_at >= lf.FULL_GAP and eye.q:
                     full_at = time.time()
+                    eye.ix = await loop.run_in_executor(None, lf.index_quotes, api) or eye.ix
                     pairs += [(lf.EYE, eye.dump(now)), (lf.EYE_Q, eye.prices(now)), (lf.EYE_ST, {'day': eye.day, 'st': eye.st})]
+                    try:
+                        if vspike.h:
+                            pairs.append((lf.VOL, vspike.dump(now, eye.adj)))
+                    except Exception as ex:  # noqa: BLE001
+                        log('volume spiker:', repr(ex)[:120])
                 save_bg(*pairs)
                 log('eye: %d ticks, %d stocks, %d events today, %d websites' % (feed.ticks, len(feed.q), eye.n, len(hub.clients)))
     finally:

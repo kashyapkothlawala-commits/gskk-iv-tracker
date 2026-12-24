@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 .store_mark.json
 docs/data/
+.long_short_cache/

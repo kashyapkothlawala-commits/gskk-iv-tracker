@@ -5,6 +5,7 @@ Inputs : docs/data/sym/*.json (IV history, plus spot 'px' / straddle 'st' from l
          data/result_history.csv (Excel, 2016+), data/results_online.csv (NSE)
          data/result_times.csv, data/results_live.csv (time of the result filing, for the gap scanner)
 Outputs: docs/data/movement.json, docs/data/results.json, docs/data/res/<S>.json, docs/data/gaps.json,
+         docs/data/result_iv.json (Result IV dashboard: IV from the announce day to 5 days after the result),
          docs/data/scanner.json, docs/data/sectors.json, docs/data/sec/<SECTOR>.json,
          data/sector_moves.csv (sector-wise daily average movement, full history, opens in Excel)
 All numbers are historical statistics. They are not predictions or advice.
@@ -19,6 +20,8 @@ import os
 import re
 import statistics as st
 from collections import defaultdict
+
+import announced
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
@@ -67,6 +70,34 @@ def true_range(h, l, c, prev):
     if prev and abs(c / prev - 1) < 0.30:
         return max(h - l, h - prev, prev - l) / c * 100
     return (h - l) / c * 100
+
+
+SPLIT_RATIOS = (1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100)
+
+
+def split_factor(prev, op):
+    """how many new shares one old share became, from the last close before and the first price after:
+    20 for BOSCHLTD on 23-12-2026 (1:5 split and 3:1 bonus). 1 = no split / bonus. Only a fall of 30 % or more
+    that is close to a usual ratio counts, so a real crash or a demerger normally stays as it is."""
+    if not prev or not op or prev / op < 1 / 0.7:
+        return 1
+    f = min(SPLIT_RATIOS, key=lambda x: abs(math.log(prev / op / x)))
+    return f if abs(math.log(prev / op / f)) < 0.09 else 1
+
+
+def rescale(row, f):
+    """a daily candle [date, o, h, l, c, volume] in new shares"""
+    return [row[0]] + [round(x / f, 2) if x else x for x in row[1:5]] + [int(v * f) if v else v for v in row[5:]]
+
+
+def split_adjust(rows):
+    """candles before a split / bonus in new shares, so the day has no false fall"""
+    out, f = [], 1
+    for i in range(len(rows) - 1, -1, -1):
+        out.append(rescale(rows[i], f) if f != 1 else rows[i])
+        if i:
+            f *= split_factor(rows[i - 1][4], rows[i][1])
+    return out[::-1]
 
 
 def mean(xs):
@@ -402,6 +433,65 @@ def results_pages(results, px, iv, tdays, today):
     return summary
 
 
+# ---------------------------------------------------------------- result IV dashboard
+
+RIV_BACK = 400          # past results shown (calendar days)
+RIV_AHEAD = 60          # upcoming results shown (calendar days)
+RIV_HOURLY = 75         # results this recent (or upcoming) carry every IV slot of every day
+RIV_EST = 15            # announce day not known: start this many trading days before the result
+RIV_MAX = 40            # never more than this many trading days before the result
+
+
+def result_iv(results, px, iv, tdays, today):
+    """docs/data/result_iv.json: one row per result, IV of every trading day from the day the result date
+    was announced (data/result_announced.csv) to D+5, the result day marked. The IV keeps filling in
+    by itself, since this runs after every IV slot."""
+    ann = announced.load()
+    by_sym = defaultdict(list)
+    for s2, rd in ann:
+        by_sym[s2].append(rd)
+    lo, hi = today - dt.timedelta(days=RIV_BACK), today + dt.timedelta(days=RIV_AHEAD)
+    hcut = today - dt.timedelta(days=RIV_HOURLY)
+    rows = []
+    for sym, evs in results.items():
+        siv = iv.get(sym) or {}
+        daily, am, slots = siv.get('daily', {}), siv.get('am', {}), siv.get('slots', {})
+        close = {r[0]: r[4] for r in px.get(sym) or []}
+        known = by_sym.get(sym, [])
+        for rdate, note in evs:
+            if not lo <= rdate <= hi:
+                continue
+            i = bisect.bisect_left(tdays, rdate)          # D0: the result day, or the next trading day
+            if i >= len(tdays) or rdate < tdays[0]:
+                continue
+            # announce day of this result (the same meeting can sit a few days off between NSE / BSE / Excel)
+            a, src = None, 'est'
+            near_rd = [k for k in known if abs((dt.date.fromisoformat(k) - rdate).days) <= 7]
+            if near_rd:
+                k = min(near_rd, key=lambda k: abs((dt.date.fromisoformat(k) - rdate).days))
+                a, src = dt.date.fromisoformat(ann[(sym, k)][0]), ann[(sym, k)][1]
+            if a is not None and a <= rdate:
+                j = bisect.bisect_left(tdays, a)
+            else:
+                a, src, j = None, 'est', i - RIV_EST
+            j = max(j, i - RIV_MAX, 0)
+            days = tdays[j:i + WIN + 1]
+            ds = [d.isoformat() for d in days]
+            if not any(daily.get(d) for d in ds) and rdate < today:
+                continue
+            row = {'s': sym, 'rd': rdate.isoformat(), 'd0': i - j, 'an': a.isoformat() if a else None, 'src': src,
+                   'n': (note or '')[:60], 'days': ds,
+                   'iv': [r2(daily.get(d)) for d in ds], 'am': [r2(am.get(d)) for d in ds],
+                   'c': [r2(close.get(d)) for d in ds]}
+            if rdate >= hcut:
+                row['h'] = [[r2(slots.get(sl, {}).get(d)) for sl in SLOTS] for d in ds]
+            rows.append(row)
+    rows.sort(key=lambda r: (r['rd'], r['s']))
+    dump('result_iv.json', {'today': today.isoformat(), 'upd': dt.datetime.now(IST).strftime('%Y-%m-%d %H:%M'),
+                            'slots': SLOTS, 'win': WIN, 'rows': rows})
+    return len(rows)
+
+
 # ---------------------------------------------------------------- gap scanner (results outside market hours)
 
 GAP_COLS = ['s', 'd', 't', 'k', 'b', 'r', 'bc', 'gap', 'hi', 'lo', 'cl', 'oc', 'pre', 'd3', 'ivb', 'ivo', 'ivr', 'em']
@@ -673,6 +763,7 @@ def main():
     sector_moves(px, today)
     res_sum = results_pages(results, px, iv, tdays, today)
     scanner(iv, px, results, res_sum, tdays, today)
+    print('result IV dashboard: %d results' % result_iv(results, px, iv, tdays, today))
     print('gap scanner: %d past results' % gap_scanner(results, px, iv, tdays, today))
     print('analytics: iv %d, px %d, result symbols %d' % (len(iv), len(px), len(results)))
     firsts = sorted(r[0][0][:4] for r in px.values() if r)

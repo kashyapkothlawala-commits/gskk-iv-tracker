@@ -28,6 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'docs', 'data', 'news.json')
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 DRY_RUN = bool(os.environ.get('DRY_RUN'))
+SHOW = os.environ.get('SHOW', '').strip().upper()   # testing: print what happens to headlines with this word
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
       'Accept': '*/*', 'Accept-Language': 'en-IN,en;q=0.9'}
 S = requests.Session()
@@ -221,6 +222,8 @@ def news(alias_map, now):
                 continue
             tags, score = classify(it['t'])
             syms = match_symbols(it['t'], alias_map)
+            if SHOW and SHOW in it['t'].upper():
+                print('SHOW rss', it['when'], it['src'], 'kept' if (tags or syms) else 'DROPPED (no tag, no script matched)', tags, syms, it['t'][:140])
             if not tags and not syms:
                 continue
             lvl = news_level(tags, syms, it['t'])
@@ -291,8 +294,9 @@ def fo_names():
     return cached
 
 
-def ban_list():
-    r = nse('https://nsearchives.nseindia.com/content/fo/fo_secban.csv')
+def ban_file(url):
+    """one NSE ban list file -> {date (trade date it is for), syms}"""
+    r = nse(url)
     if not r:
         return None
     lines = [x.strip() for x in r.text.splitlines() if x.strip()]
@@ -309,6 +313,37 @@ def ban_list():
         if len(p) >= 2 and re.fullmatch(r'[A-Z0-9&-]+', p[1]):
             syms.append(p[1])
     return {'date': day, 'syms': syms}
+
+
+_ban_prev = {}     # trade date -> the list of the trading day before it (the live run asks every 3 minutes)
+
+
+def ban_before(date):
+    """the ban list of the trading day before `date` (ISO), from NSE's dated files; None if not found"""
+    if date not in _ban_prev:
+        d = dt.date.fromisoformat(date)
+        for i in range(1, 8):
+            x = d - dt.timedelta(days=i)
+            if x.weekday() > 4:
+                continue
+            b = ban_file('https://nsearchives.nseindia.com/archives/fo/sec_ban/fo_secban_%s.csv' % x.strftime('%d%m%Y'))
+            if b and b['date'] == x.isoformat():
+                _ban_prev[date] = b
+                break
+    return _ban_prev.get(date)
+
+
+def ban_list():
+    """NSE's current ban list. `out` = stocks that were in the list of the trading day before (`prev`) and are not
+    in this one: the website shows them in a pop-up at 9:00 and 9:08. Left out when the older list is not known."""
+    b = ban_file('https://nsearchives.nseindia.com/content/fo/fo_secban.csv')
+    if b and b['date']:
+        p = ban_before(b['date'])
+        if p:
+            b['prev'] = p['date']
+            b['out'] = [s for s in p['syms'] if s not in b['syms']]
+        print('ban list', b['date'], b['syms'], 'before', p, 'out', b.get('out'))
+    return b
 
 
 BAN_IN, BAN_OUT = 95.0, 80.0   # NSE: ban above 95% of MWPL, released below 80%
@@ -344,13 +379,25 @@ def mwpl_file(day):
     return out or None
 
 
+MWPL_RETRY = 30 * 60      # a day file that is not there yet is asked again after 30 minutes
+_mwpl_days = {}           # day -> (time asked, file or None): the live run needs the same files every 3 minutes
+
+
+def mwpl_day(day):
+    at, x = _mwpl_days.get(day, (0, None))
+    if x is None and time.time() - at >= MWPL_RETRY:
+        x = mwpl_file(day)
+        _mwpl_days[day] = (time.time(), x)
+    return x
+
+
 def mwpl(today, ban_syms):
     """latest two MWPL files -> watch lists for entering / leaving the F&O ban"""
     got = []
     d = today
     for _ in range(10):
         if d.weekday() < 5:
-            x = mwpl_file(d)
+            x = mwpl_day(d)
             if x:
                 got.append((d, x))
                 if len(got) == 2:
@@ -375,6 +422,18 @@ def mwpl(today, ban_syms):
     print('MWPL', day, 'rows', len(cur), 'watch', len(rows), 'live', len(live), live_t)
     return {'date': day.isoformat(), 'prev': got[1][0].isoformat() if len(got) > 1 else None,
             'in': BAN_IN, 'out': BAN_OUT, 'rows': rows, 'live_t': live_t}
+
+
+def ban_now(now):
+    """ban list + live ban % for the Market Eye run (live_feed.py -> ban_live.json).
+    None when NSE did not give the list or the live OI: the last good file then stays on the website."""
+    b = ban_list()
+    if not b or not b['date']:
+        return None
+    m = mwpl(now.date(), set(b['syms']))
+    if not m or not m['live_t']:
+        return None
+    return {'updated': now.strftime('%Y-%m-%d %H:%M'), 'ban': b, 'mwpl': m}
 
 
 def live_oi(file_day):

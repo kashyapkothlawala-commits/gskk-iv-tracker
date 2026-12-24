@@ -1,0 +1,48 @@
+name: Long-Short Trial
+
+# Paper trial of the stock ranking model (longshort.html, private): prices every evening, a new list every 5 trading days.
+# NSE publishes the day's files in the evening, at no fixed time. The later runs, and the ones before the market opens, are
+# backups: a list counts only when it is made before the next trading day opens.
+on:
+  schedule:
+    - cron: '20 14 * * 1-5'   # 19:50 IST
+    - cron: '10 16 * * 1-5'   # 21:40 IST
+    - cron: '40 17 * * 1-5'   # 23:10 IST
+    - cron: '10 1 * * 1-6'    # 06:40 IST next morning
+    - cron: '30 2 * * 1-6'    # 08:00 IST next morning
+  push:
+    branches: [main]
+    paths:
+      - collector/long_short.py
+      - collector/long_short_model.npz
+      - .github/workflows/long-short.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: long-short
+  cancel-in-progress: false
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r collector/requirements.txt pandas
+      - name: NSE files of earlier runs
+        uses: actions/cache@v4
+        with:
+          path: .long_short_cache
+          key: long-short-${{ github.run_id }}
+          restore-keys: long-short-
+      - name: Prices, results and the next list
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python -u -W ignore collector/long_short.py
