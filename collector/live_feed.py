@@ -39,6 +39,7 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bse  # noqa: E402
 import store  # noqa: E402
+from orb import Orb  # noqa: E402
 from vol_spike import VolSpike  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -849,6 +850,7 @@ def main():
     news = News()
     angel = AngelQuotes()
     vspike = VolSpike(px, now.date())
+    orb = Orb(now.date(), dry=DRY_RUN)
     next_eye = next_news = 0
     full_at = news_full_at = 0
     rounds = 0
@@ -879,6 +881,7 @@ def main():
                     lv, adj = eye.lv, eye.adj
                     eye = Eye(now.date())
                     eye.lv, eye.adj = lv, adj
+                    orb = Orb(now.date(), dry=DRY_RUN)
                 writer = True
                 # Angel One first (NSE's price list answers 404 to GitHub's servers); NSE when Angel fails
                 q, src = angel.quotes(), 'Angel'
@@ -887,6 +890,7 @@ def main():
                 if q:
                     eye.src = src
                     added = eye.update(q, now)
+                    orb.note(q, now)
                     if src == 'Angel':
                         try:        # Volume Spiker never holds up the Market Eye
                             vspike.add(angel.vol, {k: v[0] for k, v in q.items()})
@@ -902,6 +906,11 @@ def main():
                             eye.ix = index_quotes(angel.api) or eye.ix
                         save(EYE_Q, eye.prices(now))
                         save(EYE_ST, {'day': eye.day, 'st': eye.st})
+                        try:        # opening range of the Trade Planner: never holds up the Market Eye
+                            orb.fill(angel.api, {t: n for t, n in (angel.tok or {}).items() if n in q}, now)
+                            orb.save(now)
+                        except Exception as ex:  # noqa: BLE001
+                            log('opening range:', repr(ex)[:120])
                         try:
                             if vspike.h:
                                 save(VOL, vspike.dump(now, eye.adj))

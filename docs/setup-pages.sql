@@ -10,6 +10,7 @@ alter table public.members
   add column if not exists can_longshort boolean not null default false,
   add column if not exists can_decay   boolean not null default false,
   add column if not exists can_updates boolean not null default false,
+  add column if not exists can_planner boolean not null default false,
   add column if not exists can_download boolean not null default false;   -- Excel files need this tick too (part 5)
 
 -- who may download Excel / CSV (same as part 5)
@@ -36,14 +37,14 @@ create or replace function public.my_pages() returns text[]
 language sql stable security definer set search_path = public as $$
   select coalesce((
     select case
-      when plan = 'admin' then array['calls','cycle','gann','trap','plan','history','history_xl','longshort','decay','updates']
+      when plan = 'admin' then array['calls','cycle','gann','trap','plan','history','history_xl','longshort','decay','updates','planner']
       when plan in ('free','paid') and (expires_on is null or expires_on >= (now() at time zone 'Asia/Kolkata')::date)
         then array_remove(array[case when can_calls then 'calls' end, case when can_cycle then 'cycle' end,
           case when can_gann then 'gann' end, case when can_trap then 'trap' end,
           case when can_plan then 'plan' end, case when can_history then 'history' end,
           case when can_history and can_download then 'history_xl' end,
           case when can_longshort then 'longshort' end,
-          case when can_decay then 'decay' end, case when can_updates then 'updates' end], null)
+          case when can_decay then 'decay' end, case when can_updates then 'updates' end, case when can_planner then 'planner' end], null)
     end
     from members where lower(email) = my_email() limit 1), array[]::text[])
 $$;
@@ -60,6 +61,7 @@ language sql immutable set search_path = public as $$
     when p_name = 'long_short.json' then 'longshort'
     when p_name = 'next_decay.json' then 'decay'
     when p_name = 'business_updates.json' then 'updates'
+    when p_name in ('planner.json','orb.json') then 'planner'
     when p_name like 'history/xl/%' then 'history_xl'       -- Excel files: History and Download ticks
     when p_name like 'history/%' then 'history'
   end

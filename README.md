@@ -61,6 +61,14 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Test (NSE 2020-26, `tools/backtest_trapcheck.py`)**: shakyata 2020-23 parthi nakki kari, 2024-26 ma lagbhag e j rahi. Range ni had 2024-26 ma 80 % divas taki. Volume, delivery ane OI umerva thi khas faydo na thayo. Breakout ni sami trade ma kharch pachhi nafo nathi, etle page par buy / sell signal nathi.
 - Data khangi bucket `owner` ma `trapcheck.json`. Adhikar: Admin page par "Breakout Trap Check" tick. Roj daily run ma bane chhe. Turant: *Actions → Build Trap Check → Run workflow*.
 
+## Trade Planner (`planner.html`: admin + jene adhikar aapo e member)
+- Ek stock (future ke te j divas na share) no plan: entry, SL, target ane vadhuma vadhu ketlu nuksan nakho, etle ketla lot, kharch pachhi nafo / nuksan, ane 3:15 sudhi ma pehla target ke SL aavvani shakyata. **Koi order mukato nathi.**
+- Shakyata = bhav ni koi disha nathi evu mani ne (random walk), stock ni 14 divas ni sarerash range parthi. Kharch: Angel One ni price list (`cost()` page ma; dar badlay to tya badlo).
+- 9:30 breakout yaadi: `collector/orb.py`, Market Eye na bhav parthi (`live_feed.py` / `live_stream.py`), `orb.json`. 9:30 e run chalu na hoy to range Angel ni 5 minute candle parthi. `collector/build_planner.py` roj `planner.json` banave chhe. Turant: *Actions → Build Trade Planner → Run workflow*.
+- Data khangi bucket `owner` ma. Adhikar: Admin page par "Trade Planner" tick (pehla `setup.sql` no bhag 11 fari ek vaar Run karvo pade).
+- **Test (random 60 F&O stock, 2021-2026, `tools/backtest_orb.py`, workflow *ORB backtest*)**: range ni dhar par entry, sameni dhar par SL, 2x target, 3:15 e bandh: kharch pachhi ₹1 lakh na trade par sarerash 2021-23 ma +₹36, 2024-26 ma +₹24 (2026 ma -₹6), slippage ganya vagar. SL range ni vachche hoy to nuksan. Etle breakout par bharoso na karvo.
+- Shakyata na aankda (`LEFT`, `SPREAD` page ma) 2021-23 par besadya, 2024-26 par tapasya: page na % ane kharekhar thayela % ma vadhu ma vadhu 4 no farak. Test ma aaj ni F&O yaadi na j stock chhe, etle yaadi mathi nikli gayela stock nathi.
+
 ## Long-Short Trial (`longshort.html`: admin + jene adhikar aapo e member)
 - Medallion jevo vichar: 41 nabla sanket (bhav, volume, OI, option) ek model ma bhega kari F&O stock ne aagla 5 trading divas mate kram aape. Dar 5 divase 10 long + 10 short stock future, **fakt paper**, 13 yaadi (aashare 3 mahina).
 - `collector/long_short.py`, workflow *Long-Short Trial* (sanje 19:50, 21:40, 23:10 ane savare 6:40, 8:00): NSE ni roj ni file parthi. Yaadi bajar khule e pehla bane to j ganay; entry ane exit sacha open bhav par; kharch dar vakhte 0.062 %.

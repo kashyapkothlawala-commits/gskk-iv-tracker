@@ -252,7 +252,7 @@ def prepare(today):
     eye = lf.Eye(today)
     eye.lv = {s: v for s, v in ((s, lf.levels(rows, eye.day)) for s, rows in px.items()) if v}
     log('ready: %d stocks on the feed, levels for %d' % (len(tok2sym), len(eye.lv)))
-    return api, tok2sym, eye, lf.VolSpike(px, today)
+    return api, tok2sym, eye, lf.VolSpike(px, today), lf.Orb(today, dry=lf.DRY_RUN)
 
 
 async def market_day(app):
@@ -267,7 +267,7 @@ async def market_day(app):
         busy['f'] = saver.submit(lambda: [lf.save(p, o) for p, o in pairs])
 
     now = lf.now_ist()
-    api, tok2sym, eye, vspike = await loop.run_in_executor(None, prepare, now.date())
+    api, tok2sym, eye, vspike, orb = await loop.run_in_executor(None, prepare, now.date())
     feed = Feed(api, tok2sym)
     stop = asyncio.Event()
     reader = asyncio.create_task(feed.run(stop))
@@ -297,7 +297,9 @@ async def market_day(app):
             feed.changed = set()
             n0 = eye.n
             if ch and (EYE_FROM <= m <= EYE_TO or FORCE):
-                eye.update({s: feed.q[s] for s in ch}, now)
+                part = {s: feed.q[s] for s in ch}
+                eye.update(part, now)
+                orb.note(part, now)
             new = eye.ev[-(eye.n - n0):] if eye.n > n0 else []
             if ch or new or int(time.time()) % 5 == 0:
                 await hub.send_all(json.dumps({'k': 'u', 't': now.strftime('%Y-%m-%d %H:%M:%S'), 'n': eye.n, 'day': eye.day,
@@ -317,6 +319,11 @@ async def market_day(app):
                     full_at = time.time()
                     eye.ix = await loop.run_in_executor(None, lf.index_quotes, api) or eye.ix
                     pairs += [(lf.EYE, eye.dump(now)), (lf.EYE_Q, eye.prices(now)), (lf.EYE_ST, {'day': eye.day, 'st': eye.st})]
+                    orb.fill(api, {t: s for t, s in tok2sym.items() if s in feed.q}, now)     # Trade Planner
+                    try:
+                        await loop.run_in_executor(None, orb.save, now)
+                    except Exception as ex:  # noqa: BLE001
+                        log('opening range:', repr(ex)[:120])
                     try:
                         if vspike.h:
                             pairs.append((lf.VOL, vspike.dump(now, eye.adj)))
