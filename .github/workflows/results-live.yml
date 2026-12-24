@@ -63,6 +63,16 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py put result_live.json
+      - name: Business Update Alert (private)
+        if: ${{ steps.live.outputs.updates == 'true' && !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -u collector/build_updates.py
       # a new result came: rebuild the pages that use result dates (Results, Scanner, Alerts, IV table, Zigzag)
       - name: Restore data cache
         if: ${{ steps.live.outputs.rebuild == 'true' && !inputs.dry_run }}
@@ -105,6 +115,7 @@ jobs:
           git config user.email "iv-bot@users.noreply.github.com"
           git add data/results_live.csv 2>/dev/null || true
           git add data/result_announced.csv 2>/dev/null || true
+          git add data/business_updates.csv 2>/dev/null || true
           # without Supabase the site reads the public data folder
           if [ -z "${{ secrets.SUPABASE_URL }}" ]; then
             git add -f docs/data/result_live.json

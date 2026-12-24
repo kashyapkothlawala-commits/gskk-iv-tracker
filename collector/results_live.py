@@ -2,7 +2,8 @@
 
 Checks NSE and BSE for F&O companies that
   1) just filed their results (NSE corporate announcements + BSE 'Result' announcements), and
-  2) just announced a result date (NSE event calendar + BSE forthcoming results).
+  2) just announced a result date (NSE event calendar + BSE forthcoming results), and
+  3) just published a business update before the result: sales, loans, production (business_updates.py; NSE only).
 Writes docs/data/result_live.json, which every page of the site reads to show a pop-up,
 and sends a Telegram message when TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set (GitHub Secrets).
 The previous file is kept (Supabase storage or the repo) so nothing is announced twice.
@@ -13,6 +14,7 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bse  # noqa: E402
 import announced  # noqa: E402
+import business_updates  # noqa: E402
 from fetch_results import get as nse_get, is_result, nse_session, pdate as nse_pdate  # noqa: E402
 
 ROOT = bse.ROOT
@@ -42,16 +44,18 @@ def is_result_filing(desc, text):
 
 
 def nse_part(fo, now):
-    """-> (filings [(sym, time, head, url)], future dates {sym: date})"""
-    filings, dates = [], {}
+    """-> (filings [(sym, time, head, url)], future dates {sym: date}, business updates [(sym, time, type)])"""
+    filings, dates, ups = [], {}, []
     try:
         s = nse_session()
     except requests.RequestException as e:
         print('nse session failed', e)
-        return filings, dates
+        return filings, dates, ups
     a = (now - dt.timedelta(days=1)).strftime('%d-%m-%Y')
-    for x in nse_get(s, 'https://www.nseindia.com/api/corporate-announcements?index=equities&from_date=%s&to_date=%s'
-                     % (a, now.strftime('%d-%m-%Y'))) or []:
+    rows = nse_get(s, 'https://www.nseindia.com/api/corporate-announcements?index=equities&from_date=%s&to_date=%s'
+                   % (a, now.strftime('%d-%m-%Y'))) or []
+    ups = business_updates.pick(rows, fo)
+    for x in rows:
         sym = (x.get('symbol') or '').upper()
         if sym not in fo or not is_result_filing(x.get('desc'), x.get('attchmntText')):
             continue
@@ -68,8 +72,8 @@ def nse_part(fo, now):
         sym, d = (e.get('symbol') or '').upper(), nse_pdate(e.get('date', ''))
         if sym in fo and d and d >= now.date() and is_result(e.get('purpose')):
             dates[sym] = min(dates.get(sym, d), d)
-    print('nse: %d result filings, %d dates' % (len(filings), len(dates)))
-    return filings, dates
+    print('nse: %d result filings, %d dates, %d business updates' % (len(filings), len(dates), len(ups)))
+    return filings, dates, ups
 
 
 def bse_part(fo, now):
@@ -156,6 +160,17 @@ def save_found(results):
     return len(new)
 
 
+def save_updates(ups):
+    """new business updates go to data/business_updates.csv, with one Telegram message for all of them"""
+    new = business_updates.add(ups)
+    if not new:
+        return 0
+    lines = ['%s: %s, %s' % (html.escape(s), business_updates.TYPES[k], dmy(t.date().isoformat()) + t.strftime(' %H:%M')) for s, t, k in new]
+    print('business_updates.csv: +%d' % len(new))
+    telegram('📊 <b>Business update published</b>\n' + '\n'.join(lines))
+    return len(new)
+
+
 def dmy(d):
     return d[8:10] + '-' + d[5:7] + '-' + d[:4]
 
@@ -169,7 +184,7 @@ def main():
             prev = json.load(open(OUT))
         except ValueError:
             pass
-    nf, nd = nse_part(fo, now)
+    nf, nd, ups = nse_part(fo, now)
     bf, bd = bse_part(fo, now)
     if not (nf or nd or bf or bd):
         raise SystemExit('NSE and BSE gave no data')
@@ -233,6 +248,9 @@ def main():
     if DRY_RUN:
         print(json.dumps(out)[:2000])
         return
+    if save_updates(ups) and os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+            f.write('updates=true\n')     # the workflow then makes the Business Update Alert page again
     added = save_found([it for it in items.values() if it['k'] == 'result'])
     if added and os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as f:

@@ -13,6 +13,8 @@ No order is ever placed. Every call has a fixed maximum loss (a hedge, or an opt
     PRE   long straddle             result in 5-6 trading days, out the day before it   (trial)
     CYC   long straddle             tomorrow is a date on which this stock often moved, 1 day (trial)
     GAN   long straddle             W.D. Gann day count + a confirmation candle, 2 days       (trial)
+    UPD   long straddle             before a quarterly sales update (TRENT, TITAN ...), bought at the evening before the first day
+                                    on which it can come, till the close of the day that knows it (business_updates.py) (trial)
     LOW   long straddle             no signal: the cheapest ones, only to keep MIN trial calls open, 2 days  (trial)
   a direction from trend + news / insiders / bulk deals, options not expensive (trial):
     BUCS / BEPS  call / put debit spread, when options are cheap
@@ -34,6 +36,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import business_updates as U  # noqa: E402
 import paper_calls as P  # noqa: E402
 from oi_snapshot import CHAIN_DIR, DATA, read, safe  # noqa: E402
 
@@ -43,12 +46,14 @@ EXP, CHEAP = 1.3, 0.9               # IV's estimate / real movement
 OFF = 9                             # "no target" / "no stop": the hedge is the limit
 # strategy: trial?, hold (trading days), target, stop (x premium; x max loss for BUCS BEPS SYNL SYNS)
 RULES = {'FLY': (0, 5, 0.25, 0.5), 'CON': (0, 10, 0.5, 1.5), 'BECS': (0, 10, OFF, OFF), 'EXPW': (0, 1, OFF, OFF),
-         'EXP2': (1, 1, OFF, OFF), 'STR': (1, 3, OFF, OFF), 'CYC': (1, 1, OFF, OFF), 'GAN': (1, 2, OFF, OFF), 'LOW': (1, 2, OFF, OFF), 'BUPS': (1, 10, OFF, OFF), 'PRE': (1, 6, OFF, OFF),
+         'EXP2': (1, 1, OFF, OFF), 'STR': (1, 3, OFF, OFF), 'CYC': (1, 1, OFF, OFF), 'GAN': (1, 2, OFF, OFF), 'UPD': (1, 6, OFF, OFF), 'LOW': (1, 2, OFF, OFF), 'BUPS': (1, 10, OFF, OFF), 'PRE': (1, 6, OFF, OFF),
          'BUCS': (1, 10, 0.5, 0.5), 'BEPS': (1, 10, 0.5, 0.5), 'SYNL': (1, 10, 0.5, 0.5), 'SYNS': (1, 10, 0.5, 0.5)}
-PREMIUM = ('FLY', 'CON', 'STR', 'PRE', 'EXPW', 'EXP2', 'CYC', 'GAN', 'LOW', 'BUPS', 'BECS')
+PREMIUM = ('FLY', 'CON', 'STR', 'PRE', 'EXPW', 'EXP2', 'CYC', 'GAN', 'UPD', 'LOW', 'BUPS', 'BECS')
 SHORT = {'EXPW': 0.75, 'EXP2': 0.75, 'CYC': 0.9, 'GAN': 0.9, 'LOW': 1.0}  # 1-2 day straddles: premium / (what the stock usually moves till expiry), at most
+LATE = (*SHORT, 'UPD')                         # closed in the last run of their last day
 CYCLE = 2                                       # z-score from which a date counts as a cycle date (cycles.py)
 PER_DAY, DAY, OPEN = 2, (5, 7), (12, 7)       # new a day per strategy (1-2 day trials: up to DAY); new a day and open: (tested, trial)
+UPDATES = 8                                   # new UPD calls a day: they come only four times a year, so they have their own limit
 MIN = 5                                       # trial calls kept open: filled up with LOW when the signals give fewer
 ENTRY_TILL = '15:40'                          # new calls once a day: the 2:30 run (on the site at about 2:45), the 3:25 run only if that failed
 UPDATE_TILL = 12                              # business updates of a quarter are out by this day of the month
@@ -66,6 +71,7 @@ BACKTEST = {
     'STR': [dict(n=144, win=33.3, avg=-3.5, worst=-83), dict(n=92, win=35.9, avg=11.6, worst=-49), dict(n=304, win=38.2, avg=11.3, worst=-74)],
     'CYC': [dict(n=1403, win=26.7, avg=-2.0, worst=-102), dict(n=1167, win=30.0, avg=0.5, worst=-102), dict(n=2512, win=28.5, avg=-1.6, worst=-103)],
     'GAN': [dict(n=500, win=29.4, avg=-0.6, worst=-100), dict(n=543, win=36.8, avg=6.6, worst=-104), dict(n=948, win=35.7, avg=2.1, worst=-100)],
+    'UPD': [dict(n=48, win=45.8, avg=3.0, worst=-19), dict(n=73, win=45.2, avg=11.6, worst=-23), dict(n=34, win=44.1, avg=12.1, worst=-22)],     # tools/backtest_updates.py, the last one from 2018
     'LOW': [dict(n=3382, win=30.5, avg=-0.7, worst=-102), dict(n=2263, win=28.9, avg=-0.2, worst=-102), dict(n=11542, win=31.0, avg=-1.3, worst=-102)],
     'BUPS': [dict(n=467, win=65.7, avg=-2.5, worst=-106), dict(n=161, win=62.7, avg=-2.5, worst=-104), dict(n=937, win=71.7, avg=3.3, worst=-108)],
     'PRE': [dict(n=470, win=36.8, avg=-0.6, worst=-76), dict(n=342, win=45.3, avg=2.4, worst=-74), dict(n=1488, win=38.3, avg=-0.7, worst=-80)],
@@ -115,7 +121,7 @@ def shape(code, s, em):
     """legs (qty, 'C'/'P', wanted strike); em = expected move till expiry"""
     return {'FLY': [(-1, 'C', s), (1, 'C', s + 1.5 * em), (-1, 'P', s), (1, 'P', s - 1.5 * em)],
             'CON': [(-1, 'C', s + .5 * em), (1, 'C', s + 1.5 * em), (-1, 'P', s - .5 * em), (1, 'P', s - 1.5 * em)],
-            **{c: [(1, 'C', s), (1, 'P', s)] for c in ('STR', 'PRE', *SHORT)},
+            **{c: [(1, 'C', s), (1, 'P', s)] for c in ('STR', 'PRE', *LATE)},
             'BUPS': [(-1, 'P', s - .3 * em), (1, 'P', s - 1.3 * em)], 'BECS': [(-1, 'C', s + .3 * em), (1, 'C', s + 1.3 * em)],
             'BUCS': [(1, 'C', s), (-1, 'C', s + em)], 'BEPS': [(1, 'P', s), (-1, 'P', s - em)],
             'SYNL': [(1, 'C', s), (-1, 'P', s), (1, 'P', s - em)], 'SYNS': [(1, 'P', s), (-1, 'C', s), (1, 'C', s + em)]}[code]
@@ -338,7 +344,7 @@ def build(code, chain, iv):
         return None
     ok = {cp: {r['k']: p for r in chain['rows'] for p, real in [P.quote(chain, cp, r['k'], iv, t)] if real} for cp in 'CP'}
     both = sorted(set(ok['C']) & set(ok['P']), key=lambda k: abs(k - s))
-    if not both or abs(both[0] - s) > (0.02 * s if code in SHORT else 0.35 * em):
+    if not both or abs(both[0] - s) > (0.02 * s if code in LATE else 0.35 * em):
         return None
     atm, legs = both[0], []
     for q, cp, want in shape(code, s, em):
@@ -369,6 +375,23 @@ def exit_day(code, day, exp, tdays, nxt):
     return after[:n][-1] if after[:n] else None
 
 
+def follow_updates(book, now):
+    """an open UPD call ends on the day that knows the update, as soon as the filing is in the list"""
+    known, off = None, set()
+    for c in book['calls']:
+        if c['k'] != 'UPD' or c['st'] != 'O':
+            continue
+        if known is None:
+            known, off = U.load(), holidays(now)
+        t = next((t for t in known.get((c['s'], U.BUY), []) if t.strftime('%Y-%m-%d %H:%M') > c['t']), None)
+        if not t:
+            continue
+        d = t.date() + dt.timedelta(t.strftime('%H:%M') >= '15:30')
+        while d.weekday() > 4 or d in off or (d.month, d.day) in FIXED:
+            d += dt.timedelta(1)
+        c['by'] = min(c['by'], d.isoformat())
+
+
 def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
     today = now.date().isoformat()
     if sig.get('asof') != today:
@@ -378,16 +401,23 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
     if not P.ENTRY_FROM <= now.strftime('%H:%M') <= ENTRY_TILL:       # later nobody can take the trade any more
         return 'early', 0
     book['entry'] = today
-    going = lambda c: c['st'] == 'O' and not (c['k'] in SHORT and c['by'] <= today)      # not one that the 3:25 run closes today
+    going = lambda c: c['st'] == 'O' and not (c['k'] in LATE and c['by'] <= today)      # not one that the 3:25 run closes today
+    first = {c['s'] for c in book['calls'] if today in (c['t'][:10], (c.get('xt') or '')[:10]) or (c['st'] == 'O' and c['k'] == 'UPD')}
     skip = {c['s'] for c in book['calls'] if c['st'] == 'O' or today in (c['t'][:10], (c.get('xt') or '')[:10])}
     new = {}
     for c in book['calls']:
         if c['t'][:10] == today:
             new[c['k']] = new.get(c['k'], 0) + 1
-    left = [min(DAY[t] - sum(v for k, v in new.items() if RULES[k][0] == t),
-                OPEN[t] - sum(going(c) and RULES[c['k']][0] == t for c in book['calls'])) for t in (0, 1)]
+    left = [min(DAY[t] - sum(v for k, v in new.items() if RULES[k][0] == t and k != 'UPD'),
+                OPEN[t] - sum(going(c) and RULES[c['k']][0] == t and c['k'] != 'UPD' for c in book['calls'])) for t in (0, 1)]
+    left.append(UPDATES - new.get('UPD', 0))
+    due = U.to_buy(now.date(), tdays)
     got, week = [], sig.get('expiry_week')
     for x in xs:
+        if x['s'] in due and x['s'] not in first:            # also when another call is open: this one is about one day
+            ck = dict(checks(x, news, deal, ins), upd=due[x['s']])
+            got.append((-1, rank('UPD', x, ck), 'UPD', x, ck))
+            continue
         code, ck = (None, None) if week else choose(x, news, deal, ins)
         if code:
             got.append((list(RULES).index(code), rank(code, x, ck), code, x, ck))
@@ -408,7 +438,9 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
     n = 0
     for _, _, (_, _, code, x, ck) in queue:
         trial, _, target, stop = RULES[code]
-        if x['s'] in skip or left[trial] <= 0 or new.get(code, 0) >= (DAY[1] if trial and code in SHORT else PER_DAY):
+        upd = code == 'UPD'
+        box = 2 if upd else trial
+        if x['s'] in (first if upd else skip) or left[box] <= 0 or (not upd and new.get(code, 0) >= (DAY[1] if trial and code in SHORT else PER_DAY)):
             continue
         if code == 'LOW' and sum(going(c) and RULES[c['k']][0] for c in book['calls']) >= MIN:
             break
@@ -420,7 +452,9 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
             continue
         day = [v for t, v in x['st'] if t[:10] == today]
         ck['st'] = round(100 * (day[-1] / day[0] - 1), 1) if len(day) > 1 and day[0] else None
-        by = exit_day(code, now.date(), dt.date.fromisoformat(ch['exp']), tdays, x['nxt'])
+        by = dt.date.fromisoformat(ck['upd']) if upd else exit_day(code, now.date(), dt.date.fromisoformat(ch['exp']), tdays, x['nxt'])
+        if upd and ck['upd'] > ch['exp']:
+            continue
         legs = build(code, ch, x['iv'] / 100) if by else None
         if not legs:
             continue
@@ -435,9 +469,9 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
                               'tg': None if target == OFF else rd(tg), 'sl': None if stop == OFF else rd(sl), 'ck': ck, 'st': 'O', 'm': []})
         skip.add(x['s'])
         new[code] = new.get(code, 0) + 1
-        left[trial] -= 1
+        left[box] -= 1
         n += 1
-    return ('ok' if n else 'limit' if got and max(left) <= 0 else 'held' if got else 'week' if week else 'none'), n
+    return ('ok' if n else 'limit' if got and max(left[:2]) <= 0 else 'held' if got else 'week' if week else 'none'), n
 
 
 # ---------------------------------------------------------------- tracking
@@ -474,7 +508,7 @@ def track(book, chains, ivs):
             P.close(c, ts, pnl, 'S')
         elif c['tg'] is not None and pnl >= c['tg']:
             P.close(c, ts, pnl, 'T')
-        elif ts[:10] > c['by'] or (ts[:10] == c['by'] and ts[11:] >= (LAST_RUN if c['k'] in SHORT else P.ENTRY_FROM)):
+        elif ts[:10] > c['by'] or (ts[:10] == c['by'] and ts[11:] >= (LAST_RUN if c['k'] in LATE else P.ENTRY_FROM)):
             P.close(c, ts, pnl, 'E')
     return n
 
@@ -543,6 +577,7 @@ def update(book, now):
         d = (read(os.path.join(DATA, 'sym', safe(s) + '.json')) or {}).get('iv') or []
         return d[-1][1] / 100 if d and d[-1][1] else None
 
+    follow_updates(book, now)
     marked = track(book, chains, ivs)
     xs, sig, tdays = scripts(now)
     news, deal, ins, ok = {}, {}, {}, book.get('src') or {}

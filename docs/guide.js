@@ -221,6 +221,16 @@ const GUIDE=[
  [['Click a script, confirm the range on its chart and with your own price action, then sell only with the hedge.','સ્ક્રિપ્ટ પર ક્લિક કરો, ચાર્ટ અને તમારા પ્રાઇસ એક્શનથી રેન્જ કન્ફર્મ કરો, પછી હેજ સાથે જ વેચો.']],
  ['In the past, about 3 of 10 ready trades still lost money. Secret news cannot be seen in any data.','ભૂતકાળમાં તૈયાર ટ્રેડમાંથી પણ 10 માંથી લગભગ 3 માં નુકસાન થયું. છુપાયેલા ન્યૂઝ કોઈ ડેટામાં દેખાતા નથી.']],
 
+['updates','updates.html',['Business Update Alert','બિઝનેસ અપડેટ એલર્ટ'],
+ ['Which stocks publish sales, loans or production in the first days of a quarter, and when next? Only the admin and allowed members can see it.','ક્વાર્ટરના પહેલા દિવસોમાં વેચાણ, લોન કે ઉત્પાદનના આંકડા કયા શેર આપે છે, અને હવે ક્યારે? ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
+ [['<b>Next updates</b>: the expected day of every stock. Companies do not announce it, so it is an estimate from the last 6 updates.','<b>આગલા અપડેટ</b>: દરેક શેરનો અંદાજિત દિવસ. કંપની જાહેર કરતી નથી, એટલે છેલ્લા 6 અપડેટ પરથી અંદાજ છે.'],
+  ['<b>Move that day</b> against the usual day, IV before and on the day, zigzag and range from the 1st to the 10th.','<b>તે દિવસનો મૂવ</b> સામાન્ય દિવસ સામે, પહેલા અને તે દિવસે IV, 1 થી 10 તારીખનું ઝિગઝેગ અને રેન્જ.'],
+  ['Click a stock: every past quarter, day by day.','શેર પર ક્લિક કરો: દરેક જૂનું ક્વાર્ટર, રોજે રોજ.']],
+ [['Orange = this day usually moves the stock at least 1.8 times as much as a normal day.','નારંગી = આ દિવસે શેર સામાન્ય દિવસ કરતાં ઓછામાં ઓછો 1.8 ગણો હાલે છે.'],
+  ['"Decide before the close" = the last close before the first day on which the update can come.','"આ બંધ પહેલા નિર્ણય" = જે પહેલા દિવસે અપડેટ આવી શકે તેની આગલી સાંજ.']],
+ [['Option sellers: close or hedge these stocks before that evening. Buyers: see the test at the end of the page first.','ઓપ્શન વેચનાર: એ સાંજ પહેલા આ શેરની પોઝિશન બંધ કે હેજ કરો. ખરીદનાર: પહેલા પેજના અંતે ટેસ્ટ જુઓ.']],
+ ['Buying options before the update lost in more than half of the past cases, even in sales updates.','અપડેટ પહેલા ઓપ્શન ખરીદવાથી જૂના ડેટામાં અડધાથી વધુ વાર નુકસાન થયું, વેચાણના આંકડામાં પણ.']],
+
 ['longshort','longshort.html',['Long-Short Trial','લોંગ-શોર્ટ ટ્રાયલ'],
  ['A 3-month paper test: 10 stocks long, 10 short, chosen by a model every 5 trading days. Only the admin and allowed members can see it.','3 મહિનાનો પેપર ટેસ્ટ: દર 5 ટ્રેડિંગ દિવસે મોડલ 10 શેર લોંગ અને 10 શોર્ટ પસંદ કરે છે. ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
  [['<b>Open now</b>: the stock futures of the present list, with entry price, price now and result.','<b>અત્યારે ચાલુ</b>: હાલની યાદીના સ્ટોક ફ્યુચર, એન્ટ્રી ભાવ, હાલનો ભાવ અને પરિણામ.'],
