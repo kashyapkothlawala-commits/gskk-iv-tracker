@@ -7,8 +7,9 @@ Writes data/result_times.csv (symbol,time,source), time = 'YYYY-MM-DD HH:MM' IST
 filing of that result on NSE or BSE. Filings of one result within 4 days are kept as one row (the earliest).
   - daily run: fetch_results_bse.py adds the BSE filings of the last 15 days (add_times below)
   - live watch: results_live.py keeps the time in data/results_live.csv
-  - this script: one-time history from NSE (financial results, per script) and BSE (result
-    announcements, per scrip). Runs by itself while the file is small, or with BACKFILL=1.
+  - this script: one-time history from NSE, per script: corporate announcements (the result itself,
+    real time) and the financial-results XBRL filing (often hours later, used only where no
+    announcement is found). Runs by itself while the file is small, or with BACKFILL=1.
 """
 import csv, datetime as dt, os, sys, time
 
@@ -18,7 +19,7 @@ import bse  # noqa: E402
 OUT = os.path.join(bse.ROOT, 'data', 'result_times.csv')
 START = dt.date(2015, 1, 1)
 CLUSTER_DAYS = 4
-BUDGET = int(os.environ.get('TIMES_BUDGET_SEC') or 25 * 60)   # per exchange; a later run fills the rest
+BUDGET = int(os.environ.get('TIMES_BUDGET_SEC') or 40 * 60)   # per step; a later run fills the rest
 NOISE = ('intimation', 'clarification', 'sought', 'newspaper', 'trading window', 'analyst', 'investor meet',
          'earnings call', 'con. call', 'conference call', 'record date', 'dividend', 'postal ballot')
 
@@ -110,27 +111,42 @@ def nse_history(fo):
     return out
 
 
-def bse_history(fo):
-    """BSE 'Result' announcements per scrip (time of dissemination)"""
-    s = bse.session()
-    m = bse.load_map() or bse.refresh_map(s)
+def nse_announcements(fo):
+    """NSE corporate announcements per script (the result PDF / outcome of board meeting), with the time
+    NSE put it out. This is the real announcement time; the financial-results (XBRL) filing is often hours later."""
+    from fetch_results import nse_session
+    from results_live import is_result_filing
     out = []
+    s = nse_session()
     today = dt.date.today()
     t0 = time.time()
     for i, sym in enumerate(sorted(fo)):
         if time.time() - t0 > BUDGET:
-            print('bse: time budget used up at %s (%d of %d scripts)' % (sym, i, len(fo)))
+            print('nse ann: time budget used up at %s (%d of %d scripts)' % (sym, i, len(fo)))
             break
-        code = (m.get(sym) or {}).get('code')
-        if not code:
-            continue
-        n = 0
-        for x in bse.announcements(s, START, today, max_pages=15, scrip=code):
-            if x['time'] and not any(w in x['head'].lower() for w in NOISE):
-                out.append((sym, x['time'], 'BSE'))
-                n += 1
+        if i and i % 30 == 0:
+            s = nse_session()
+        n, a = 0, START
+        while a <= today:
+            b = min(dt.date(a.year + 2, a.month, a.day) - dt.timedelta(days=1), today)
+            url = ('https://www.nseindia.com/api/corporate-announcements?index=equities&symbol=%s&from_date=%s&to_date=%s'
+                   % (sym.replace('&', '%26'), a.strftime('%d-%m-%Y'), b.strftime('%d-%m-%Y')))
+            try:
+                r = s.get(url, timeout=40)
+                rows = r.json() if r.status_code == 200 and r.text.strip()[:1] in '[{' else []
+            except Exception as e:  # noqa: BLE001
+                print('nse ann', sym, type(e).__name__)
+                rows = []
+            for x in rows if isinstance(rows, list) else (rows.get('data') or []):
+                if is_result_filing(x.get('desc'), x.get('attchmntText')):
+                    t = ptime(x.get('an_dt') or x.get('sort_date') or '')
+                    if t:
+                        out.append((sym, t, 'NSE'))
+                        n += 1
+            time.sleep(0.5)
+            a = b + dt.timedelta(days=1)
         if i < 3 or not n:
-            print('bse %s (%s): %d filings' % (sym, code, n))
+            print('nse ann %s: %d result announcements' % (sym, n))
     return out
 
 
@@ -141,13 +157,15 @@ def main():
         print('result times: %d rows, history already there (BACKFILL=1 to fetch again)' % total)
         return
     fo = set(bse.fo_names())
-    for name, fn in (('NSE', nse_history), ('BSE', bse_history)):
+    # announcements first: the real time. The XBRL filing time (later) only fills results without an announcement.
+    jobs = [('NSE announcements', nse_announcements)] + ([('NSE financial results', nse_history)] if total < 3000 else [])
+    for name, fn in jobs:
         try:
             got = fn(fo)
             print('%s: %d result filings with time' % (name, len(got)))
-            add_times(got)              # saved after each exchange, so a slow or stopped run keeps what it got
-        except Exception as e:  # noqa: BLE001  one exchange down: keep the other
-            print('%s history failed: %s' % (name, e))
+            add_times(got)              # saved after each step, so a slow or stopped run keeps what it got
+        except Exception as e:  # noqa: BLE001
+            print('%s failed: %s' % (name, e))
     have = load()
     print('result times: %d results of %d scripts' % (sum(len(v) for v in have.values()), len(have)))
 

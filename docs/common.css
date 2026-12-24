@@ -189,3 +189,7 @@
 #ldbar.on{opacity:1;animation:ldgo 1.6s cubic-bezier(.1,.7,.3,1) forwards}
 @keyframes ldgo{from{transform:scaleX(.05)}to{transform:scaleX(.85)}}
 html.busy{cursor:progress}
+  /* group band above the column names (table(..., {groups})) */
+  thead tr.tg th{top:0;height:26px;padding:3px 10px;font-size:10.5px;text-align:center;cursor:default;color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--soft));border-bottom:0;letter-spacing:.07em}
+  thead tr.tg~tr th{top:26px}
+  thead tr.tg th+th{box-shadow:inset 2px 0 0 color-mix(in srgb,var(--mute) 25%,var(--line))}
