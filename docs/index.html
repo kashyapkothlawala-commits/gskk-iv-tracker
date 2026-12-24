@@ -50,7 +50,7 @@
   #t tr.secrow td small{color:var(--mute);font-weight:600;letter-spacing:0;margin-left:8px}
   #t thead th .wb{padding:0 6px;font-size:11px;margin-left:3px;line-height:18px;border-radius:5px}#t thead th .wb:first-of-type{margin-left:8px}
   td.skip{color:var(--mute);text-decoration:line-through}
-  .qb{cursor:help;display:inline-block;margin-left:4px;padding:0 4px;border-radius:4px;font-size:10px;font-weight:800;line-height:14px;vertical-align:2px;text-decoration:none}.qb.qf{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}.qb.ql{background:#f59e0b;color:#fff}
+  .qb{cursor:help;display:inline-block;margin-left:4px;padding:0 4px;border-radius:4px;font-size:10px;font-weight:800;line-height:14px;vertical-align:2px;text-decoration:none}.qb.qf{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}.qb.qm{background:color-mix(in srgb,#7c3aed 15%,transparent);color:#7c3aed}.qb.ql{background:#f59e0b;color:#fff}
   /* script detail opens as a pop-up over the table; Esc or ✕ closes it */
   #pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
   #pop.open{display:flex}
@@ -141,6 +141,7 @@ let rows=[],sortKey='ord',sortDir=1,cur=null,curRange='1Y',qf='all',view=localSt
 // segment + peer order straight from segments.csv (public file on the site), so a change shows without waiting for a data run
 const SEGS=segMap();
 function useLatest(d,SEG){LUPD=d.updated||'';UPDTXT=L('IV: ','IV: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
+  {const rm=d.rows.filter(r=>r.roll).map(r=>r.mon),m=rm[0];if(m)UPDTXT+=' · '+L(`IV of ${m} expiry (next month from the Friday before expiry)`,`${m} એક્સપાયરીની IV (એક્સપાયરી પહેલાના શુક્રવારથી આવતો મહિનો)`)}
   $('upd').textContent=UPDTXT;
   rows=d.rows.map(r=>{
     const pk=Object.keys(r.px||{}).sort(),lp=pk.length?r.px[pk.at(-1)]:null;
@@ -321,7 +322,7 @@ function render(){
     // the day's highest / lowest hourly IV in red / green (only when there are 3+ readings)
     const hv=SLOTS.filter(s=>((r.qd||{})[s]||[])[1]!=='L').map(s=>r['h'+s]).filter(v=>v!=null),dh=hv.length>2?Math.max(...hv):null,dl=hv.length>2?Math.min(...hv):null;
     const kk=key(r),sh=view!=='list'&&kk!==lastSec?`<tr class="secrow" data-sec="${esc(kk)}"><td colspan="${COLS.length}"><span>${kk}<small>${cnt[kk]} ${L('scripts','સ્ક્રિપ્ટ')}</small></span></td></tr>`:'';lastSec=kk;
-    return sh+`<tr data-s="${r.s}"><td>${r.s}</td>`+td('iv',n2(r.iv)+qMark(r.q,r.qk),'iv '+cls)+td('prev',n2(r.prev))+td('chg',chg)+td('lp',r.lp==null?n2(null):(+r.lp).toFixed(2))+td('pc',r.pc==null?n2(null):`<b class="${r.pc>0?'up':r.pc<0?'down':'mute'}">${r.pc>0?'+':''}${n2(r.pc)}%</b>`)+td('ivp',ivpCell(r.ivp))+td('ivrk',n2(r.ivrk))+td('gex',gxCell(r.gex))+td('vex',gxCell(r.vex))+
+    return sh+`<tr data-s="${r.s}"><td>${r.s}</td>`+td('iv',n2(r.iv)+qMark(r.q,r.qk)+(r.roll?`<span class="qb qm" title="${L(`From the Friday before the monthly expiry (Thursday if Friday is a holiday) this IV is the ${r.mon} expiry. Prev day, Change and every hour are ${r.mon} IV too.`,`માસિક એક્સપાયરી પહેલાના શુક્રવારથી (શુક્રવારે રજા હોય તો ગુરુવારથી) આ IV ${r.mon} એક્સપાયરીની છે. આગલો દિવસ, ફેરફાર અને દર કલાકની IV પણ ${r.mon} ની છે.`)}">${r.mon}</span>`:''),'iv '+cls)+td('prev',n2(r.prev))+td('chg',chg)+td('lp',r.lp==null?n2(null):(+r.lp).toFixed(2))+td('pc',r.pc==null?n2(null):`<b class="${r.pc>0?'up':r.pc<0?'down':'mute'}">${r.pc>0?'+':''}${n2(r.pc)}%</b>`)+td('ivp',ivpCell(r.ivp))+td('ivrk',n2(r.ivrk))+td('gex',gxCell(r.gex))+td('vex',gxCell(r.vex))+
       td('min',n2(r.min))+td('avg',n2(r.avg))+td('max',n2(r.max))+td('pos',bar)+
       td('nxp',n2(r.nxp))+td('nx',n2(r.nx))+td('nxd',nxCell(r))+td('nxv',r.nxv==null?n2(null):n2(r.nxv)+(r.nxvk!=null?` <small class="mute">@${+r.nxvk}</small>`:''))+
       [0,1,2,3].map(i=>td('mv'+i,n2(r['mv'+i]))).join('')+
@@ -343,8 +344,8 @@ $('body').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;
   open(tr.dataset.s)};
 
 $('dl').onclick=()=>{ 
-  const head=['Script','IV','PrevDayIV','Change','Price','Price%','IVP','IVRank','GEX','VEX','NextMonthPrev','NextMonth','NextMonthDiff','NextMonthMostTraded','MostTradedStrike',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
-  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.iv,r.prev,r.chg,r.lp,r.pc,r.ivp,r.ivrk,r.gex,r.vex,r.nxp,r.nx,r.nxd,r.nxv,r.nxvk,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map((v,i)=>v==null?'':i===head.indexOf('DOR')||typeof v!=='number'?v:t2(v)).join(',')));
+  const head=['Script','IVMonth','IV','PrevDayIV','Change','Price','Price%','IVP','IVRank','GEX','VEX','NextMonthPrev','NextMonth','NextMonthDiff','NextMonthMostTraded','MostTradedStrike',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
+  const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.mon||'',r.iv,r.prev,r.chg,r.lp,r.pc,r.ivp,r.ivrk,r.gex,r.vex,r.nxp,r.nx,r.nxd,r.nxv,r.nxvk,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map((v,i)=>v==null?'':i===head.indexOf('DOR')||typeof v!=='number'?v:t2(v)).join(',')));
   save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
 function save(name,text){if(!CANDL)return;const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
