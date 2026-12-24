@@ -319,7 +319,7 @@ function render(){
     const bar=p==null?n2(null):`<span class="rng"><span class="bar"><i style="left:calc(${(p*100).toFixed(1)}% - 2px)"></i></span><b>${(p*100).toFixed(2)}%</b></span>`;
     const dor=r.dor==null?n2(null):r.dor<0?`<span class="mute">${r.dor}</span>`:r.dor<=7?`<span class="soon">${r.dor}</span>`:r.dor;
     // the day's highest / lowest hourly IV in red / green (only when there are 3+ readings)
-    const hv=SLOTS.map(s=>r['h'+s]).filter(v=>v!=null),dh=hv.length>2?Math.max(...hv):null,dl=hv.length>2?Math.min(...hv):null;
+    const hv=SLOTS.filter(s=>((r.qd||{})[s]||[])[1]!=='L').map(s=>r['h'+s]).filter(v=>v!=null),dh=hv.length>2?Math.max(...hv):null,dl=hv.length>2?Math.min(...hv):null;
     const kk=key(r),sh=view!=='list'&&kk!==lastSec?`<tr class="secrow" data-sec="${esc(kk)}"><td colspan="${COLS.length}"><span>${kk}<small>${cnt[kk]} ${L('scripts','સ્ક્રિપ્ટ')}</small></span></td></tr>`:'';lastSec=kk;
     return sh+`<tr data-s="${r.s}"><td>${r.s}</td>`+td('iv',n2(r.iv)+qMark(r.q,r.qk),'iv '+cls)+td('prev',n2(r.prev))+td('chg',chg)+td('lp',r.lp==null?n2(null):(+r.lp).toFixed(2))+td('pc',r.pc==null?n2(null):`<b class="${r.pc>0?'up':r.pc<0?'down':'mute'}">${r.pc>0?'+':''}${n2(r.pc)}%</b>`)+td('ivp',ivpCell(r.ivp))+td('ivrk',n2(r.ivrk))+td('gex',gxCell(r.gex))+td('vex',gxCell(r.vex))+
       td('min',n2(r.min))+td('avg',n2(r.avg))+td('max',n2(r.max))+td('pos',bar)+
@@ -385,7 +385,7 @@ $('dl1').onclick=()=>cur&&save(cur.symbol+'_IV.csv','Date,Time,IV\n'+cur.iv.map(
 const lowOf=d=>new Set((d.q||[]).filter(x=>x[2]==='L').map(x=>x[0]));
 // IV source marker: F = ATM had no proper trading, IV from a nearby liquid strike; L = nothing liquid
 const qMark=(fl,k)=>fl==='F'?`<span class="qb qf" title="${L('ATM strike did not trade properly (no volume, wide bid-ask gap or old last trade). This IV is from strike '+k+', the most traded strike next to it.','ATM સ્ટ્રાઇકમાં બરાબર ટ્રેડ નહોતું (વોલ્યુમ નહીં, બાય-સેલ ગેપ મોટો કે છેલ્લો ટ્રેડ જૂનો). આ IV બાજુની સૌથી વધુ ટ્રેડ થતી સ્ટ્રાઇક '+k+' ની છે.')}">F</span>`
-  :fl==='L'?`<span class="qb ql" title="${L('Neither the ATM strike nor the strikes next to it traded properly. This IV may be wrong, so it is not counted in Min / Avg / Max / IVP or the chart.','ATM કે બાજુની કોઈ સ્ટ્રાઇકમાં બરાબર ટ્રેડ નહોતું. આ IV ખોટી હોઈ શકે, એટલે Min / Avg / Max / IVP અને ચાર્ટમાં ગણી નથી.')}">!</span>`:'';
+  :fl==='L'?`<span class="qb ql" title="${L('Neither the ATM strike nor the strikes next to it traded properly, or the strike next to ATM gave an IV more than 20% away from the last good IV. This IV may be wrong, so it is not counted in Change, Min / Avg / Max / IVP, alerts or the chart.','ATM કે બાજુની સ્ટ્રાઇકમાં બરાબર ટ્રેડ નહોતું, અથવા બાજુની સ્ટ્રાઇકની IV છેલ્લી સાચી IV થી 20% થી વધુ દૂર હતી. આ IV ખોટી હોઈ શકે, એટલે Change, Min / Avg / Max / IVP, એલર્ટ અને ચાર્ટમાં ગણી નથી.')}">!</span>`:'';
 function noSpikes(a,low){const v=a.map(p=>p[1]);return a.filter((p,i)=>{if(i===a.length-1)return true;if(low&&low.has(p[0]))return false;
   const nb=v.slice(Math.max(0,i-5),i).concat(v.slice(i+1,i+6)).sort((x,y)=>x-y);if(nb.length<4)return true;
   const m=nb[nb.length>>1];return !(m>0&&(v[i]>2.2*m||v[i]<.45*m))})}

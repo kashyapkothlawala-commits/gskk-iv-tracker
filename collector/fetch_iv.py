@@ -547,6 +547,36 @@ def save_q(sym, ts, strike, flag):
         json.dump(data, f, separators=(',', ':'))
 
 
+F_JUMP = float(os.environ.get('F_JUMP', '0.20'))   # an 'F' reading this far (20 %) from the last good IV is marked 'L'
+
+
+def recheck_fallback(sym, day):
+    """An 'F' reading (ATM did not trade, IV taken from the strike next to it) that is more than F_JUMP
+    away from the last good reading before it is marked 'L': the strike next to ATM is often thin too,
+    and its quotes gave a wrong IV (BOSCHLTD 24-12-2026: 47.27 and 53.23 between ATM readings of about 37).
+    'L' readings are already left out of Change, Min / Avg / Max, IVP, IV Rank, signals and the chart.
+    Runs over all of the day's readings each time, so earlier readings of the day are checked too."""
+    path = os.path.join(SYM_DIR, safe(sym) + '.json')
+    if DRY_RUN or not os.path.exists(path):
+        return []
+    with open(path) as f:
+        data = json.load(f)
+    fl = {p[0]: p[2] for p in data.get('q', [])}
+    last, odd = None, {}
+    for t, v in data.get('iv', []):
+        f = fl.get(t, '')
+        if f == 'F' and t[:10] == day and last and v and abs(v / last - 1) > F_JUMP:
+            odd[t] = (v, last)
+            continue
+        if f != 'L' and v:
+            last = v
+    if odd:
+        data['q'] = [[p[0], p[1], 'L'] if p[0] in odd else p for p in data['q']]
+        with open(path, 'w') as f:
+            json.dump(data, f, separators=(',', ':'))
+    return [(t, v, r) for t, (v, r) in sorted(odd.items())]
+
+
 def save(sym, ts, iv, key='iv'):
     if DRY_RUN:
         print('DRY', sym, key, ts, iv)
@@ -717,6 +747,11 @@ def main():
         if flag != 'A' and why:
             print('IV %s: %s %s -> strike %g' % (flag, n, why, used))
     print('IV source: ATM %d, nearby strike %d, not liquid %d, greeks IV replaced by option price IV %d' % (fb['A'], fb['F'], fb['L'], fb['P']))
+    day = ts[:10]
+    for n in atm:
+        for t, v, r in recheck_fallback(n, day):
+            print('IV F->L: %s %s %.2f is %.0f%% away from the last good IV %.2f (thin strike next to ATM)'
+                  % (n, t[11:16], v, 100 * abs(v / r - 1), r))
     # spot price and ATM straddle premium (CE + PE) of the main expiry
     want = {}
     for n, (e, k) in atm.items():
