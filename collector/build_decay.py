@@ -6,6 +6,9 @@ because the price moves give the decay back. It did earn in stocks that pass the
   dear     next-month ATM IV higher than on 70 % of the last 250 days, and its daily range estimate (IV x 1.596 / sqrt(252))
            1.2x or more of the average range of the last 60 days (result days left out)
   result   none before that month's expiry. One in its last 5 trading days is allowed and marked: it did clearly worse
+  update   no quarterly business update (sales, loans, production) expected before the day to close: data/quarter_updates.csv.
+           Such stocks, ready and sold before a quarter's end (hedged, 2022-26): 40 trades, 48 % won, -3.3 %; in other months
+           +9.1 %. Not so in 2012-21 (24 trades, +6.2 %). The STATS below still have these trades in them
   calm     no trend, not at the edge of the 20-day range, last 5 days not wilder than usual. Without it the profit was smaller
   time     sold 8 to 4 trading days before expiry; 3 to 1 days before was weaker; from expiry day on it lost
   exit     5 trading days after expiry
@@ -20,6 +23,7 @@ last day. So it runs after build_history.py, every evening and morning. Result: 
 The repo and its Actions logs are public: print counts only.
 """
 import bisect
+import csv
 import datetime as dt
 import json
 import math
@@ -43,6 +47,7 @@ FIRST, BEST, LAST, EXIT = -8, -4, -1, 5   # trading days from this month's expir
 WEEK = 5                               # a result in the last days of the sold month
 MINVOL = 5                             # contracts of the ATM call and put
 SHORT, WING = 0.5, 1.5                 # condor strikes, in expected moves till expiry
+SAFE = 2                               # an update can come this many days before the earliest day seen so far
 JUMP = 1.15                            # next-month IV / middle of the 5 days before
 DEAL = 25                              # crore
 
@@ -158,6 +163,19 @@ def next_results(results, today):
     return out
 
 
+def updates():
+    """{script: (day of the month, what)}: companies that publish numbers right after each quarter, before the full result"""
+    with open(os.path.join(os.path.dirname(DATA), '..', 'data', 'quarter_updates.csv')) as f:
+        return {r['script']: (int(r['day']), r['what']) for r in csv.DictReader(f)}
+
+
+def next_update(day, asof):
+    """the first January, April, July or October date with this day of the month after asof (ISO)"""
+    d = dt.date.fromisoformat(asof)
+    m = [dt.date(y, q, day).isoformat() for y in (d.year, d.year + 1) for q in (1, 4, 7, 10)]
+    return next(x for x in m if x > asof)
+
+
 def chains(day, exp):
     """{script: {(cp, strike): (close, contracts)}}, {script: lot} of one expiry, from NSE's option file of the day"""
     blob = H.fetch('fo', day)
@@ -214,7 +232,7 @@ def build(raw, now, off, outside, ban, events, chain_of=chains):
     opt, lots = chain_of(dt.date.fromisoformat(asof), end)
     news, deal, ok = outside
     window = [tdays[i] for i in range(a + FIRST, a + LAST + 1) if tdays[i] <= asof]
-    exd, rows = ex_dates(), []
+    exd, rows, upd = ex_dates(), [], updates()
     for s, rs in sorted(by.items()):
         if rs[-1]['d'] != asof:
             continue
@@ -235,14 +253,18 @@ def build(raw, now, off, outside, ban, events, chain_of=chains):
         traded = min(q.get(('C', k), (0, 0))[1], q.get(('P', k), (0, 0))[1]) if k else 0
         first = next((w for w in window if w in ft and dear(ft[w]) and not restless(ft[w]) and
                       result_kind(res, w, end, late, out_day) != 'no'), None)
+        up = next_update(upd[s][0], asof) if s in upd else None      # the open trade must be closed before it
+        soon = bool(up) and (dt.date.fromisoformat(up) - dt.timedelta(SAFE)).isoformat() <= out_day
         n = news.get(s) or {}
         no = (['few'] if not iv or traded < MINVOL else []) + (['res'] if kind == 'no' else []) + \
             (['just'] if any(tdays[pos[asof] - 1] <= r <= asof for r in res) else []) + (['ban'] if s in ban else []) + \
-            (['news'] if n.get('bad') else []) + (['cheap'] if not dear(f) else [])
+            (['news'] if n.get('bad') else []) + (['cheap'] if not dear(f) else []) + (['upd'] if soon else [])
         move = restless(f)
         row = {'s': s, 'c': f['c'], 'g': 'X' if no else 'B' if move else 'A', 'no': no, 'mv': move, 'iv': iv, 'rk': f.get('rank'), 'r': f.get('r'),
                'a60': f['a60'], 'hi': f['hi'], 'lo': f['lo'], 'pos': f['pos'], 'dir': f['dir'], 'res': nxt, 'guess': guess, 'rw': int(kind == 'week'),
                'jump': f['jump'] if (f.get('jump') or 0) >= JUMP else None, 'bad': n.get('bad') or '', 'deal': deal.get(s) if abs(deal.get(s, 0)) >= DEAL else None,
+               'up': up if up and up <= end else None,
+               'by': max(trade, max(d for d in tdays if d < up[:8] + '01')) if soon else None,   # who sold it earlier: out by the quarter's end
                'k': k, 'j': jodi, 'lot': lots.get(s), 'f': first}
         if first:
             z, y = ft[first], next(r for r in rs if r['d'] == first)
@@ -260,7 +282,6 @@ def build(raw, now, off, outside, ban, events, chain_of=chains):
 
 
 def events():
-    import csv
     with open(os.path.join(os.path.dirname(DATA), '..', 'data', 'events.csv')) as f:
         return [{'date': r['date'], 'event': r['event']} for r in csv.DictReader(f) if int(r['impact'] or 0) >= 2]
 
@@ -292,6 +313,10 @@ def main():
         news, deal, _, ok = S.outside(now)
         n = live_feed.read_json(os.path.join(DATA, 'news.json')) or {}
         d = build(raw, now, S.holidays(now), (news, deal, ok), set((n.get('ban') or {}).get('syms') or []), events())
+        if any(f['name'] == FILE for f in b.list('', {'limit': 1000})):
+            old = json.loads(b.download(FILE))
+            if old.get('lv') and old['asof'] == d['asof'] and old['end'] == d['end']:
+                d['lv'] = old['lv']                # today's strike prices (decay_live.py) stay when the list is made again
         b.upload(FILE, json.dumps(d, separators=(',', ':')).encode(), {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
     print('next month decay: %s, %s, ready %d, price check %d of %d' % (
         d['asof'], d['ph'], sum(r['g'] == 'A' for r in d['rows']), sum(r['g'] == 'B' for r in d['rows']), len(d['rows'])))
