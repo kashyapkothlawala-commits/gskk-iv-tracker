@@ -68,6 +68,12 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Trial chale tya sudhi model (`long_short_model.npz`) ane niyam badalva nahi**, nahitar parinam no arth nathi.
 - **Test (NSE 2002-2026, `tools/backtest_longshort.py`)**: varshe ₹100 long + ₹100 short par kharch pachhi 2006-19 ma +35 thi +54 %, 2020-23 ma +14 %, 2024-26 ma +17 %. Slippage 0.10 % thay to 2020 pachhi no nafo lagbhag 0.
 
+## Next Month Decay (`decay.html`: admin + jene adhikar aapo e member)
+- Aavta mahina na option hedge sathe vechva kaya stock sara: expiry na 8 thi 4 trading divas pehla vechvu, expiry na 5 trading divas pachhi bandh karvu.
+- **Niyam** (`collector/build_decay.py`): aavta mahina ni IV chhella 250 divas na 70 % karta unchi, IV no dharelo move 60 divas na move na 1.2x ke vadhu, e mahina ni expiry pehla result nahi (chhella 5 trading divas ma hoy to nishan sathe), ATM call ane put ma 5+ contract. Bhav shant hoy to "Ready", nahitar "Check price". Ban, kharab news, bulk deal live joyay chhe.
+- **Test (NSE na sacha option bhav 2012-26, `tools/backtest_decay.py`)**: badha stock ma vechvathi kharch pachhi nafo nathi. "Ready" ma hedge sathe sarerash max loss na +6.4 % (2012-21) ane +5.6 % (2022-26), 71-73 % trade nafa ma. Expiry pachhi na 3 divas ma vechvathi nuksan.
+- Data khangi bucket `owner` ma `next_decay.json`. *F&O history since 2008* run pachhi roj 21:05 ane 8:25 e bane chhe. Turant: *Actions → Build Next Month Decay → Run workflow*. Adhikar: Admin page par "Next Month Decay" tick (navi column mate bhag 11 fari ek vaar Run karvo).
+
 ## IV vs Movement (`ivmove.html`)
 - IV roj ni ketli movement dhare chhe (IV × 1.596 ÷ √252, lagbhag IV ÷ 10) ane share kharekhar ketlo halyo (True Range %, 20D / 60D, result no divas ane pachhi no divas chhodi ne) e sarkhave chhe.
 - Tag: **Expensive** 1.30× ke vadhu; **Cheap** 20D par 0.90× ke ochhu ane 60D par 1.00× ke ochhu; **Sudden move** fakt 20D par ochhu; **Result near** 10 trading divas ma result; **Check first** ban, liquid strike nathi, IV 1 divas ma 50 %+ vadhi, ke taazi IV nathi.
@@ -135,7 +141,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Data khangi bucket `owner` ma `gann.json`. Adhikar: Admin page par "W.D. Gann Levels" tick. Roj daily run ma bane chhe. Turant: *Actions → Build Time Cycle → Run workflow*.
 
 ## Private page na adhikar (darek page no alag tick)
-- Strategy Calls, Time Cycle, W.D. Gann, Breakout Trap Check, Aajno Plan, F&O History, Long-Short Trial: Admin page par darek no potano tick. Badha tick sharu ma bandh hoy chhe, etle tick na aapo tya sudhi fakt admin joi shake. History ni Excel (`history/xl/`) mate Download tick pan joie. Ek tick thi biju page ke teno data khulto nathi (Supabase na niyam thi lock).
+- Strategy Calls, Time Cycle, W.D. Gann, Breakout Trap Check, Aajno Plan, F&O History, Long-Short Trial, Next Month Decay: Admin page par darek no potano tick. Badha tick sharu ma bandh hoy chhe, etle tick na aapo tya sudhi fakt admin joi shake. History ni Excel (`history/xl/`) mate Download tick pan joie. Ek tick thi biju page ke teno data khulto nathi (Supabase na niyam thi lock).
 - **Ek vaar setup**: Admin page par "Copy the text" → Supabase SQL Editor ma paste → Run (`docs/setup-pages.sql`, e j `supabase/setup.sql` no bhag 11). Fari chalavo to pan vandho nathi, aapela tick rahe chhe.
 - Navu private page: `setup.sql` bhag 11 ma column, `my_pages()` ma naam, `page_of_file()` ma file; `docs/common.js` ma `PAGE_LINK`, `docs/admin.html` ma `PAGES`. Bhag 11 ane `setup-pages.sql` sarkha rakhva.
 

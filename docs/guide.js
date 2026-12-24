@@ -211,6 +211,16 @@ const GUIDE=[
   ['Option sellers: compare your strikes with the range limits.','ઓપ્શન વેચનાર: તમારી સ્ટ્રાઇક રેન્જની હદ સાથે સરખાવો.']],
  ['It does not tell direction. Trading against the breakout did not make money after costs in our test, so this is a warning, not a buy or sell signal.','આ દિશા કહેતું નથી. બ્રેકઆઉટની સામે ટ્રેડ કરવાથી અમારા ટેસ્ટમાં ખર્ચ પછી નફો ન થયો, એટલે આ ચેતવણી છે, ખરીદ-વેચાણનો સિગ્નલ નથી.']],
 
+['decay','decay.html',['Next Month Decay','નેક્સ્ટ મંથ ડીકે'],
+ ['Which stocks suit selling next-month options with a hedge, around the monthly expiry? Only the admin and allowed members can see it.','મંથલી એક્સપાયરીની આસપાસ હેજ સાથે આવતા મહિનાના ઓપ્શન વેચવા કયા સ્ટોક સારા? ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
+ [['<b>Ready</b>: next-month options are costly, no result before that month\'s last week, and the price is calm.','<b>તૈયાર</b>: આવતા મહિનાના ઓપ્શન મોંઘા, તે મહિનાના છેલ્લા અઠવાડિયા પહેલા રિઝલ્ટ નથી, અને ભાવ શાંત છે.'],
+  ['<b>Check price</b>: the options fit, but the price is trending, at the edge of its 20-day range, or moving more than usual.','<b>ભાવ ચેક કરો</b>: ઓપ્શન બરાબર છે, પણ ભાવ ટ્રેન્ડમાં છે, 20 દિવસની રેન્જની ધાર પર છે, કે રોજ કરતાં વધુ હાલે છે.'],
+  ['<b>Hedged trade</b>: the four strikes with their last closing prices, the premium and the maximum loss of 1 lot.','<b>હેજ સાથેનો ટ્રેડ</b>: ચાર સ્ટ્રાઇક, તેના છેલ્લા બંધ ભાવ, પ્રીમિયમ અને 1 લોટનું વધુમાં વધુ નુકસાન.']],
+ [['Best time to sell: 8 to 4 trading days before expiry. Close: 5 trading days after expiry.','વેચવાનો સારો સમય: એક્સપાયરીના 8 થી 4 ટ્રેડિંગ દિવસ પહેલા. બંધ કરવાનું: એક્સપાયરીના 5 ટ્રેડિંગ દિવસ પછી.'],
+  ['<b>RESULT</b> mark: a result falls in the last week of the sold month. Close before it.','<b>રિઝલ્ટ</b> નિશાન: વેચેલા મહિનાના છેલ્લા અઠવાડિયામાં રિઝલ્ટ છે. તે પહેલા બંધ કરો.']],
+ [['Click a script, confirm the range on its chart and with your own price action, then sell only with the hedge.','સ્ક્રિપ્ટ પર ક્લિક કરો, ચાર્ટ અને તમારા પ્રાઇસ એક્શનથી રેન્જ કન્ફર્મ કરો, પછી હેજ સાથે જ વેચો.']],
+ ['In the past, about 3 of 10 ready trades still lost money. Secret news cannot be seen in any data.','ભૂતકાળમાં તૈયાર ટ્રેડમાંથી પણ 10 માંથી લગભગ 3 માં નુકસાન થયું. છુપાયેલા ન્યૂઝ કોઈ ડેટામાં દેખાતા નથી.']],
+
 ['longshort','longshort.html',['Long-Short Trial','લોંગ-શોર્ટ ટ્રાયલ'],
  ['A 3-month paper test: 10 stocks long, 10 short, chosen by a model every 5 trading days. Only the admin and allowed members can see it.','3 મહિનાનો પેપર ટેસ્ટ: દર 5 ટ્રેડિંગ દિવસે મોડલ 10 શેર લોંગ અને 10 શોર્ટ પસંદ કરે છે. ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
  [['<b>Open now</b>: the stock futures of the present list, with entry price, price now and result.','<b>અત્યારે ચાલુ</b>: હાલની યાદીના સ્ટોક ફ્યુચર, એન્ટ્રી ભાવ, હાલનો ભાવ અને પરિણામ.'],

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next Month Decay · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  h2.sec{font-size:16px;margin:0;padding:12px 14px 0}
+  .ctl{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px 0}
+  .when{border:1.5px solid var(--k);border-left:6px solid var(--k);border-radius:10px;padding:12px 14px;background:color-mix(in srgb,var(--k) 9%,var(--card));font-size:14px;line-height:1.5}
+  .when b.big{display:block;font-size:17px;color:var(--ink)}
+  .steps{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px;font-size:13px}
+  .ch{display:inline-block;padding:2px 9px;border-radius:6px;font-weight:800;white-space:nowrap;background:color-mix(in srgb,var(--k) 20%,var(--card))}
+  .tg{display:inline-block;margin:1px 4px 1px 0;padding:1px 6px;border-radius:5px;font-size:11.5px;font-weight:700;border:1px solid var(--k);white-space:nowrap}
+  .two{display:inline-grid;justify-items:end;line-height:1.3}.two small{font-size:11.5px;font-weight:600}.two .bar{margin:5px 0}
+  .bar{position:relative;display:inline-block;width:90px;height:8px;border-radius:4px;background:var(--line);vertical-align:middle}.bar i{position:absolute;top:-3px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--acc)}
+  #one{scroll-margin-top:12px}.det{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;padding:12px 14px 14px}.det>div{min-width:0}
+  .det h3{margin:0 0 6px;font-size:14px}.det ul{margin:0;padding-left:18px;display:grid;gap:5px;font-size:13px}.go{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .go a{padding:6px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;font-weight:700;text-decoration:none}
+</style></head>
+<body>
+<header><div><h1 data-en="Next Month Decay">નેક્સ્ટ મંથ ડીકે</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
+<div id="all" style="display:none;gap:16px;min-width:0">
+<div class="when" id="when" role="status"></div>
+<section class="card"><div class="ctl" id="sh"></div><div class="note" id="n1" style="padding-bottom:0"></div>
+  <div class="wrap" style="margin-top:10px;max-height:66vh"><table id="t"></table></div><div class="note" id="n2"></div></section>
+<section class="card" id="one" style="display:none"></section>
+<section class="card"><h2 class="sec" data-en="What did past data show?">જૂના ડેટામાં શું થયું હતું?</h2><div class="wrap" style="margin-top:10px"><table id="st"></table></div><div class="note" id="n3"></div></section>
+</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// Made by collector/build_decay.py, in next_decay.json of the private 'owner' bucket (its own right on the Admin page).
+// ph = wait / best / late / hold / exit; exp = expiry the window belongs to, end = expiry of the sold month, out = day to close
+// rows: g A ready, B price not calm, X no; no / mv = reasons; rk IV rank, r IV's range / real range; k, j = ATM strike and call + put;
+//   legs [[qty, C/P, strike, close]], cr premium, mx max loss (per share); f = first day it was ready, fc price and fj call + put % of that day
+let G=null,Q=null,A=[],tb=null,sh='',cur='';
+const inr=(v,d=2)=>(+v).toLocaleString('en-IN',{maximumFractionDigits:d}),pc=(v,d=1)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d)+'%',d1=v=>dmy(v).slice(0,5);
+const MN=L('JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC','જાન્યુઆરી ફેબ્રુઆરી માર્ચ એપ્રિલ મે જૂન જુલાઈ ઑગસ્ટ સપ્ટેમ્બર ઑક્ટોબર નવેમ્બર ડિસેમ્બર').split(' '),mon=()=>MN[+G.end.slice(5,7)-1];
+const NO={few:L('Hardly traded','ટ્રેડિંગ ઓછું'),res:L('Result in the month','મહિનામાં રિઝલ્ટ'),just:L('Result just came','હમણાં જ રિઝલ્ટ આવ્યું'),ban:L('F&O ban','F&O બેન'),news:L('Bad news','ખરાબ ન્યૂઝ'),cheap:L('Premium not costly','પ્રીમિયમ મોંઘું નથી')},
+  MV={trend:L('Trend','ટ્રેન્ડ'),edge:L('At the edge of the range','રેન્જની ધાર પર'),wake:L('Moving more than usual','રોજ કરતાં વધુ મૂવમેન્ટ')};
+const live=s=>{const x=Q&&Q.t&&Q.t.slice(0,10)>=G.asof&&Q.q&&Q.q[s];return x?+x[0]:null};
+const held=()=>G.ph==='hold'||G.ph==='exit';
+function calc(){A=G.rows.map(r=>{const v=live(r.s),p=v&&Math.abs(v/r.c-1)<.3?v:r.c,o={...r,p};
+  o.jp=r.j?100*r.j/r.c:null;o.pp=Math.max(0,Math.min(1,r.hi>r.lo?(p-r.lo)/(r.hi-r.lo):.5));o.st=r.g==='A'?0:r.g==='B'?1:2;
+  o.ml=r.legs&&r.lot?r.mx*r.lot:null;o.cl=r.legs&&r.lot?r.cr*r.lot:null;
+  if(r.f){o.mvd=100*(p/r.fc-1);o.in=r.fj?Math.abs(o.mvd)<=r.fj?1:0:null}return o})}
+const chip=r=>r.g==='A'?`<span class="ch" style="--k:var(--up)">${L('Ready','તૈયાર')}</span>`:r.g==='B'?`<span class="ch" style="--k:var(--warn)">${L('Check price','ભાવ ચેક કરો')}</span>`:`<span class="ch" style="--k:var(--mute)">${L('No','નહીં')}</span>`;
+const tag=(t,k,tip)=>`<span class="tg" style="--k:var(${k})"${tip?` title="${escH(tip)}"`:''}>${t}</span>`;
+const resd=r=>r.res?(r.guess?'≈ ':'')+d1(r.res):'–';
+function marks(r){const o=[];
+  if(r.rw)o.push(tag('⚠ '+L('RESULT ','રિઝલ્ટ ')+resd(r),'--warn',L('A result in or near the last week of the sold month. Close before it.','વેચેલા મહિનાના છેલ્લા અઠવાડિયામાં કે તેની નજીક રિઝલ્ટ. તે પહેલા બંધ કરો.')));
+  r.no.forEach(k=>o.push(tag(NO[k]+(k==='res'?' '+resd(r):''),'--down',k==='news'?r.bad:'')));r.mv.forEach(k=>o.push(tag(k==='trend'?(r.dir>0?L('Up trend','ઉપરનો ટ્રેન્ડ'):L('Down trend','નીચેનો ટ્રેન્ડ')):MV[k],'--warn')));
+  if(r.jump)o.push(tag(L('IV jumped ','IV અચાનક વધી ')+pc(100*(r.jump-1),0),'--warn',L('Next-month IV against the 5 days before. Someone may expect news. Such trades won less often in our test.','આગલા 5 દિવસ સામે આવતા મહિનાની IV. કોઈને ન્યૂઝની અપેક્ષા હોઈ શકે. ટેસ્ટમાં આવા ટ્રેડ ઓછી વાર જીત્યા.')));
+  if(r.deal)o.push(tag(L('Big deal ','મોટો સોદો ')+(r.deal>0?'+':'−')+'₹'+inr(Math.abs(r.deal),0)+L(' cr',' કરોડ'),'--warn',L('Net bulk / block deals of the last days','છેલ્લા દિવસોના બલ્ક / બ્લોક ડીલ')));
+  return o.join('')||'–'}
+const two=(a,b)=>`<span class="two"><b>${a}</b><small class="mute">${b}</small></span>`;
+const COL=()=>{const c={s:['s',L('Script','સ્ક્રિપ્ટ'),v=>`<b>${escH(v)}</b>`,'l'],st:['st',L('Status','સ્થિતિ'),(v,r)=>chip(r)],p:['p',L('Price','ભાવ'),v=>inr(v)],
+  rg:['pp',L('20-day range','20 દિવસની રેન્જ'),(v,r)=>`<span class="two"><span class="bar" title="${inr(r.lo)} – ${inr(r.hi)}"><i style="left:${(100*v).toFixed(0)}%"></i></span><small class="mute">${inr(r.lo,0)} – ${inr(r.hi,0)}</small></span>`],
+  iv:['iv',L('Next month IV','આવતા મહિનાની IV'),v=>v?v.toFixed(1):'–'],rk:['rk',L('IV rank','IV રેન્ક'),v=>v==null?'–':`<b class="${v>=.7?'up':'mute'}">${Math.round(100*v)}%</b>`,'',L('On how many of the last 250 days the next-month IV was the same or lower. 70% or more is needed.','છેલ્લા 250 દિવસમાંથી કેટલા દિવસ આવતા મહિનાની IV આટલી કે ઓછી હતી. 70% કે વધુ જોઈએ.')],
+  r:['r',L('IV vs real move','IV સામે ખરો મૂવ'),v=>v==null?'–':`<b class="${v>=1.2?'up':'mute'}">${v.toFixed(2)}×</b>`,'',L('Daily range the IV assumes, divided by the average range of the last 60 days. 1.20 or more is needed.','IV એ ધારેલી રોજની રેન્જ ÷ છેલ્લા 60 દિવસની સરેરાશ રેન્જ. 1.20 કે વધુ જોઈએ.')],
+  j:['jp',L('ATM jodi','ATM જોડી'),(v,r)=>v==null?'–':two('₹'+inr(r.j),v.toFixed(1)+'%'),'',L('Closing price of the ATM call + put of the sold month','વેચવાના મહિનાના ATM કૉલ + પુટનો બંધ ભાવ')],
+  cl:['cl',L('Hedged, 1 lot','હેજ સાથે, 1 લોટ'),(v,r)=>v==null?'–':two(L('gets ₹','મળે ₹')+inr(v,0),L('risk ₹','જોખમ ₹')+inr(r.ml,0)),'',L('Premium received and the maximum loss with the hedge, before costs','હેજ સાથે મળતું પ્રીમિયમ અને વધુમાં વધુ નુકસાન, ખર્ચ પહેલા')],
+  no:['st',L('Marks','નિશાન'),(v,r)=>marks(r),'l'],
+  f:['f',L('Ready since','ક્યારથી તૈયાર'),(v,r)=>v?two(d1(v),'₹'+inr(r.fc)):'–'],mvd:['mvd',L('Move since','ત્યારથી મૂવ'),v=>v==null?'–':pc(v)],fj:['fj',L('Jodi range','જોડીની રેન્જ'),v=>v?'±'+v.toFixed(1)+'%':'–','',L('ATM call + put of that day in % of the price','તે દિવસની ATM કૉલ + પુટ, ભાવના %')],
+  in:['in',L('Price now','હાલ ભાવ'),v=>v==null?'–':`<b class="${v?'up':'down'}">${v?L('inside','અંદર'):L('outside','બહાર')}</b>`]};
+  return (sh==='run'?['s','f','mvd','fj','in','p','rg','no']:['s','st','p','rg','iv','rk','r','j','cl','no']).map(k=>c[k])};
+const F={fit:r=>r.g!=='X',A:r=>r.g==='A',B:r=>r.g==='B',run:r=>!!r.f,no:r=>r.g==='X',all:()=>1};
+const list=()=>{const q=$('q').value.trim().toUpperCase();return A.filter(r=>q?r.s.includes(q):F[sh](r))};
+function when(){const o=G.o,b={wait:['--mute',L(`Wait. The next window opens on ${dmy(G.from)}.`,`રાહ જુઓ. વેચવાનો સમય ${dmy(G.from)} થી શરૂ થશે.`)],
+    best:['--up',L(`Best time to sell ${mon()} options, with a hedge (till ${dmy(G.best)}).`,`${mon()} ના ઓપ્શન હેજ સાથે વેચવાનો સૌથી સારો સમય (${dmy(G.best)} સુધી).`)],
+    late:['--warn',L(`The best days are over. Selling ${mon()} options is still possible till ${dmy(G.last)}, the past profit was smaller.`,`સૌથી સારા દિવસ ગયા. ${mon()} ના ઓપ્શન ${dmy(G.last)} સુધી વેચી શકાય, પણ જૂના ડેટામાં નફો ઓછો હતો.`)],
+    hold:['--down',L(`No new sale now. Close the ${mon()} position by ${dmy(G.out)}.`,`હવે નવું વેચાણ નહીં. ${mon()} ની પોઝિશન ${dmy(G.out)} સુધીમાં બંધ કરો.`)],
+    exit:['--down',L(`Last day: close the ${mon()} position today, ${dmy(G.out)}.`,`છેલ્લો દિવસ: ${mon()} ની પોઝિશન આજે, ${dmy(G.out)}, બંધ કરો.`)]}[G.ph],
+  s=[[L('Best days to sell','વેચવાના સારા દિવસ'),dmy(G.from)+' – '+dmy(G.best)],[L('Expiry','એક્સપાયરી'),dmy(G.exp)],[L('Close by','બંધ કરવાનું'),dmy(G.out)]];
+  $('when').style.setProperty('--k',`var(${b[0]})`);
+  $('when').innerHTML=`<b class="big">${b[1]}</b><div class="steps">${s.map(x=>`<span><span class="mute">${x[0]}:</span> <b>${x[1]}</b></span>`).join('')}</div>`+
+    (G.ev.length?`<div style="margin-top:4px">📅 ${G.ev.map(e=>dmy(e.date)+' '+escH(e.event)).join(' · ')}</div>`:'')}
+function draw(){if(!G)return;calc();if(!F[sh])sh=held()?'run':'fit';const n=k=>A.filter(F[k]).length;
+  $('sh').innerHTML=[['fit',L('Ready + check price','તૈયાર + ભાવ ચેક')],['A',L('Ready','તૈયાર')],['B',L('Check price','ભાવ ચેક કરો')],['run',L('Was ready in this window','આ સમયમાં તૈયાર હતા')],['no',L('Left out','કાઢી નાખેલા')],['all',L('All','બધા')]].map(([k,l])=>`<button data-v="${k}" class="${k===sh?'on':''}">${l} (${n(k)})</button>`).join('');
+  $('n1').innerHTML=sh==='run'?L('Each stock from the first day it was ready. <b>Inside</b> = the move since then is smaller than the ATM jodi of that day, so an unhedged jodi held to the end would be in profit at this price.','દરેક સ્ટોક જે દિવસે પહેલી વાર તૈયાર થયો ત્યારથી. <b>અંદર</b> = ત્યારથી મૂવ તે દિવસની ATM જોડી કરતાં ઓછો, એટલે અંત સુધી રાખેલી હેજ વગરની જોડી આ ભાવે નફામાં હોય.')
+    :L(`<b>${n('A')}</b> stocks are ready and <b>${n('B')}</b> fit except for the price. Click a stock for the hedged trade and to confirm the price.`,`<b>${n('A')}</b> સ્ટોક તૈયાર છે અને <b>${n('B')}</b> માં ફક્ત ભાવ શાંત નથી. હેજ સાથેનો ટ્રેડ જોવા અને ભાવ કન્ફર્મ કરવા સ્ટોક પર ક્લિક કરો.`);
+  const so=sh==='run'?['f',1]:['st',1];tb=table($('t'),COL(),list().sort((a,b)=>a.st-b.st||(b.r||0)-(a.r||0)),{sort:so[0],dir:so[1],click:open1});if(cur)open1(cur,1);
+  $('upd').textContent=L('Option prices: close of ','ઓપ્શનના ભાવ: ')+dmy(G.asof)+L('',' નો બંધ ભાવ')+L(' · made for ',' · દિવસ: ')+dmy(G.day)+(Q&&Q.t&&Q.t.slice(0,10)>=G.asof?L(' · share price ',' · શેરનો ભાવ ')+Q.t.slice(11,16):'')}
+function open1(s,quiet){const r=A.find(x=>x.s===s),e=$('one');if(!r)return;cur=s;e.style.display='';
+  const side=c=>c==='C'?'CE':'PE',bl=r.legs?[r.legs[2][2]-r.cr,r.legs[0][2]+r.cr]:null;
+  e.innerHTML=`<h2 class="sec">${escH(s)} ${chip(r)}</h2><div class="det"><div><h3>${L('Hedged trade, ','હેજ સાથેનો ટ્રેડ, ')+mon()}</h3>${r.legs?`<div class="wrap"><table><thead><tr><th class="l"></th><th>${L('Strike','સ્ટ્રાઇક')}</th><th>${L('Close','બંધ ભાવ')}</th></tr></thead><tbody>${r.legs.map(l=>`<tr><td class="l"><b class="${l[0]<0?'down':'up'}">${l[0]<0?L('SELL','વેચો'):L('BUY (hedge)','ખરીદો (હેજ)')}</b></td><td>${inr(l[2])} ${side(l[1])}</td><td>${inr(l[3])}</td></tr>`).join('')}</tbody></table></div>
+      <ul style="margin-top:8px"><li>${L('Premium: ','પ્રીમિયમ: ')}<b>₹${inr(r.cl,0)}</b> · ${L('maximum loss: ','વધુમાં વધુ નુકસાન: ')}<b>₹${inr(r.ml,0)}</b> (${L('1 lot = ','1 લોટ = ')+r.lot})</li><li>${L('At the end it is in profit between ','અંતે નફો આ ભાવ વચ્ચે: ')}<b>${inr(bl[0])} – ${inr(bl[1])}</b></li><li>${L('Prices are closing prices. Check the live price of all four strikes before selling.','આ બંધ ભાવ છે. વેચતા પહેલા ચારેય સ્ટ્રાઇકના લાઇવ ભાવ જુઓ.')}</li></ul>`
+      :`<div class="note" style="padding:0">${r.no.length?L('No trade: this stock is left out.','ટ્રેડ નહીં: આ સ્ટોક કાઢી નાખ્યો છે.'):L('No good hedge strikes traded that day.','તે દિવસે હેજ માટે બરાબર સ્ટ્રાઇકમાં ટ્રેડ ન હતો.')}</div>`}</div>
+    <div><h3>${L('Checked','શું ચેક કર્યું')}</h3><ul><li>${L('Premium: IV rank ','પ્રીમિયમ: IV રેન્ક ')}<b>${r.rk==null?'–':Math.round(100*r.rk)+'%'}</b>, ${L('IV against real move ','IV સામે ખરો મૂવ ')}<b>${r.r==null?'–':r.r.toFixed(2)+'×'}</b></li><li>${L('Next result: ','આગલું રિઝલ્ટ: ')}<b>${r.res?dmy(r.res):L('not known','ખબર નથી')}</b>${r.guess&&r.res?L(' (expected from last year, not announced)',' (ગયા વર્ષ પરથી અંદાજ, જાહેર નથી થયું)'):''}</li>
+      <li>${L('20-day range: ','20 દિવસની રેન્જ: ')}<b>${inr(r.lo)} – ${inr(r.hi)}</b></li>${marks(r)==='–'?'':`<li>${marks(r)}</li>`}${r.bad?`<li>📰 ${escH(r.bad)}</li>`:''}</ul></div>
+    <div><h3>${L('Confirm the price yourself','ભાવ જાતે કન્ફર્મ કરો')}</h3><ul><li>${L('Is the price staying between a clear support and resistance?','ભાવ સ્પષ્ટ સપોર્ટ અને રેઝિસ્ટન્સ વચ્ચે રહે છે?')}</li><li>${L('No breakout, no unusual volume?','બ્રેકઆઉટ કે અસામાન્ય વોલ્યુમ નથી ને?')}</li><li>${L('No order, court case, merger or stake sale expected?','કોઈ ઓર્ડર, કોર્ટ કેસ, મર્જર કે સ્ટેક સેલની વાત નથી ને?')}</li></ul>
+      <div class="go"><a href="scanner.html#${encodeURIComponent(s)}">${L('Option Scanner','ઓપ્શન સ્કેનર')}</a><a href="zigzag.html">${L('Zigzag','ઝિગઝેગ')}</a><a href="spikes.html">${L('Volume spikes','વોલ્યુમ સ્પાઇક')}</a><a href="live.html">${L('Live news','લાઇવ ન્યૂઝ')}</a></div></div></div>`;
+  if(!quiet)e.scrollIntoView({behavior:'smooth',block:'start'})}
+function stats(){const S=G.stats,c=v=>v?`<b class="${v[2]>0?'up':'down'}">${pc(v[2])}</b> <small class="mute">${v[1]}% ${L('won','જીત')} · ${inr(v[0],0)}</small>`:'–';
+  const R=[['all',L('Every stock, no result','દરેક સ્ટોક, રિઝલ્ટ વગર')],['A',L('Ready, sold on the best days','તૈયાર, સારા દિવસોમાં વેચ્યા')],['B',L('Check price, best days','ભાવ ચેક કરો, સારા દિવસો')],['late',L('Ready, 3 to 1 days before expiry','તૈયાર, એક્સપાયરીના 3 થી 1 દિવસ પહેલા')],['after',L('Ready, 1 to 3 days after expiry','તૈયાર, એક્સપાયરીના 1 થી 3 દિવસ પછી')],['A_week',L('Ready, result in the last week','તૈયાર, છેલ્લા અઠવાડિયામાં રિઝલ્ટ')]];
+  $('st').innerHTML=`<thead><tr><th class="l">${L('Sold','વેચાણ')}</th><th>${L('Hedged','હેજ સાથે')} 2012-21</th><th>${L('Hedged','હેજ સાથે')} 2022-26</th><th>${L('Jodi, no hedge','જોડી, હેજ વગર')} 2012-21</th><th>${L('Jodi, no hedge','જોડી, હેજ વગર')} 2022-26</th></tr></thead><tbody>`+
+    R.filter(([k])=>S[k]).map(([k,l])=>`<tr><td class="l">${l}</td>${[...S[k].con,...S[k].str].map(v=>`<td>${c(v)}</td>`).join('')}</tr>`).join('')+'</tbody>';
+  const a=S.A.con;$('n3').innerHTML=L(`Average result of one trade after costs: hedged in % of the maximum loss, jodi in % of the premium. Closed 5 trading days after expiry, real NSE closing prices. <b>Why selection matters:</b> the premium does fall, but the price moves give it back in an ordinary stock. <b>Risk:</b> even in the ready list 1 hedged trade in 20 lost more than ${Math.abs(a[0][3])} to ${Math.abs(a[1][3])}% of the maximum loss. The limits were chosen after looking at these years, so the future can be weaker. F&O ban and news were not part of the test. Not advice.`,
+    `ખર્ચ પછી એક ટ્રેડનું સરેરાશ પરિણામ: હેજ સાથે = વધુમાં વધુ નુકસાનના %, જોડી = પ્રીમિયમના %. એક્સપાયરીના 5 ટ્રેડિંગ દિવસ પછી બંધ, NSE ના સાચા બંધ ભાવ. <b>પસંદગી કેમ જરૂરી:</b> પ્રીમિયમ તો ઘટે છે, પણ સામાન્ય સ્ટોકમાં ભાવનો મૂવ તે પાછું લઈ લે છે. <b>જોખમ:</b> તૈયાર યાદીમાં પણ 20 માંથી 1 હેજ ટ્રેડમાં વધુમાં વધુ નુકસાનના ${Math.abs(a[0][3])} થી ${Math.abs(a[1][3])}% થી વધારે ગયું. નિયમ આ વર્ષો જોઈને નક્કી કર્યા છે, એટલે આગળ પરિણામ નબળું હોઈ શકે. F&O બેન અને ન્યૂઝ ટેસ્ટમાં ન હતા. સલાહ નથી.`)}
+$('sh').onclick=e=>{const b=e.target.closest('button');if(b){sh=b.dataset.v;draw()}};
+$('q').oninput=()=>{if(tb)tb.set(list())};
+$('dl').onclick=()=>{if(!G)return;saveCSV('next_month_decay.csv',[[L('Script','સ્ક્રિપ્ટ'),L('Status','સ્થિતિ'),L('Price','ભાવ'),L('20-day low','20 દિવસનો લો'),L('20-day high','20 દિવસનો હાઈ'),'IV',L('IV rank','IV રેન્ક')+' %',L('IV vs real move','IV સામે ખરો મૂવ'),L('ATM jodi','ATM જોડી'),L('Result','રિઝલ્ટ'),L('Hedged trade','હેજ સાથેનો ટ્રેડ'),L('Premium 1 lot','પ્રીમિયમ 1 લોટ'),L('Maximum loss 1 lot','વધુમાં વધુ નુકસાન 1 લોટ')]]
+  .concat(list().map(r=>[r.s,r.g==='A'?L('Ready','તૈયાર'):r.g==='B'?L('Check price','ભાવ ચેક કરો'):r.no.map(k=>NO[k]).join(' + '),r.p,r.lo,r.hi,r.iv,r.rk==null?'':Math.round(100*r.rk),r.r,r.j,r.res?dmy(r.res):'',(r.legs||[]).map(l=>(l[0]<0?'SELL ':'BUY ')+l[2]+(l[1]==='C'?'CE':'PE')).join(' '),r.cl==null?'':Math.round(r.cl),r.ml==null?'':Math.round(r.ml)])))};
+
+// ---- load
+const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
+  const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
+const prices=()=>netText('data/live_q.json').then(x=>{Q=JSON.parse(x);draw()}).catch(()=>{});
+(async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
+  try{G=JSON.parse(await (await file('next_decay.json')).text())}
+  catch(e){if(SB&&ACCESS&&ACCESS.plan!=='admin'){say(L('You do not have the right to see Next Month Decay. Please ask the admin.','તમને નેક્સ્ટ મંથ ડીકે જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'));return}}
+  if(!G){say(L('No data yet. Run "Build Next Month Decay" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build Next Month Decay" રન કરો.'));return}
+  $('all').style.display='grid';when();stats();draw();prices();
+  setInterval(()=>{if(document.hidden)return;const t=new Date(Date.now()+330*6e4),m=t.getUTCHours()*60+t.getUTCMinutes(),d=t.getUTCDay();if(d>0&&d<6&&m>=550&&m<=940)prices()},6e4)})();
+</script></body></html>
