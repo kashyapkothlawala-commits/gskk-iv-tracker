@@ -1,7 +1,8 @@
 """Company Desk message on Telegram, three times a day from the IV run: after 9:30, 14:30 and 15:25.
 
 Reads strategy_calls.json and plan.json from the private bucket. Only the Tested strategies count here. The message
-and the public Actions log hold counts only, never scripts, strikes or amounts: those are on docs/desk.html (admin).
+holds counts only, never scripts, strikes or amounts: those are on docs/desk.html (admin). It goes only to a private
+Telegram chat, never to a group or channel, and its text is not printed in the public Actions log.
 Env: SUPABASE_URL, SUPABASE_SECRET_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID. Runs after strategy_calls.py.
 """
 import datetime as dt
@@ -24,6 +25,11 @@ def part(now):
     """which message this run sends, or None"""
     t = now.strftime('%H:%M')
     return 'open' if '09:25' <= t < '10:20' else 'calls' if '14:30' <= t < '15:20' else 'close' if '15:25' <= t < '16:45' else None
+
+
+def private(chat):
+    """a chat with one person has a positive number as its id; groups are negative, channels negative or @name"""
+    return chat.strip().isdigit()
 
 
 def side(k):
@@ -82,7 +88,10 @@ def main():
     if book.get('updated', '')[:10] != now.date().isoformat():       # holiday or a failed run
         print('desk: no calls data of today')
         return
-    alert.send(message(kind, book, plan, now), '🏢 કંપની ડેસ્ક: ')
+    if not private(os.environ.get('TELEGRAM_CHAT_ID') or ''):
+        print('desk: the Telegram chat is a group or channel (or not set), not sent')
+        return
+    print('desk: %s message sent: %s' % (kind, alert.send(message(kind, book, plan, now), '🏢 કંપની ડેસ્ક: ', log=False)))
 
 
 if __name__ == '__main__':
