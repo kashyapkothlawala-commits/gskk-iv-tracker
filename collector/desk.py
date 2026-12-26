@@ -49,13 +49,15 @@ def message(kind, book, plan, now):
     out = [c for c in live if c['by'] <= today]
     new = [c for c in tested if c['t'][:10] == today]
     mood = MOOD.get(plan.get('mood')) if plan.get('asof') == today else None
+    # own-money rule, the same as on desk.html: no market answer = no trade, options cheap = nothing is sold
+    fit = [c for c in new if mood and not (side(c['k']) == 'sell' and plan['mood'] == 'cheap')]
     lines = []
     if kind == 'open':
         lines = ['સવારનો પ્લાન', mood or 'આજનો માર્કેટ ડેટા હજુ નથી: ડેટા વગર ટ્રેડ નહીં',
                  '3:25 સુધીમાં બંધ કરવાના: %d · ચાલુ રાખવાના: %d' % (len(out), len(live) - len(out)), 'નવી એન્ટ્રી સવારે નહીં, 2:45 પછી.']
     elif kind == 'calls':
-        lines = ['નવા Tested કૉલ: %d' % len(new) if book.get('entry') == today else 'આજના કૉલ હજુ બન્યા નથી', mood or '',
-                 '3:25 સુધીમાં બંધ કરવાના: %d' % len(out), 'કેટલા લોટ લેવા એ પેજ પર જુઓ.' if new else '']
+        lines = ['આજના કૉલ હજુ બન્યા નથી' if book.get('entry') != today else 'નિયમમાં પાસ નવા કૉલ: %d' % len(fit) if fit else 'આજે નવો ટ્રેડ નહીં: સારો મોકો નથી', mood or '',
+                 '3:25 સુધીમાં બંધ કરવાના: %d' % len(out), 'કેટલા લોટ લેવા એ પેજ પર જુઓ.' if fit else '']
     else:
         done = [c for c in tested if (c.get('xt') or '')[:10] == today]
         lines = ['દિવસનો હિસાબ (પેપર)', 'બંધ થયેલા: %d, નફામાં %d · હજુ ચાલુ: %d' % (len(done), sum(c['pnl'] > 0 for c in done), len(live))]
