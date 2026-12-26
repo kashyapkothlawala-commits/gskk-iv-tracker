@@ -15,13 +15,16 @@ No order is ever placed. Every call has a fixed maximum loss (a hedge, or an opt
     GAN   long straddle             W.D. Gann day count + a confirmation candle, 2 days       (trial)
     UPD   long straddle             before a quarterly sales update (TRENT, TITAN ...), bought at the evening before the first day
                                     on which it can come, till the close of the day that knows it (business_updates.py) (trial)
-    LOW   long straddle             no signal: the cheapest ones, only to keep MIN trial calls open, 2 days  (trial)
+    LOW   long straddle             no signal, the cheapest ones, 2 days: no longer made            (trial)
   a direction from trend + news / insiders / bulk deals, options not expensive (trial):
     BUCS / BEPS  call / put debit spread, when options are cheap
     SYNL / SYNS  synthetic long / short future with a hedge option, at a normal IV
 TRIAL strategies had no steady profit after costs on real past option prices (tools/backtest_real_prices.py),
 or could not be tested, like news:
 they are kept apart on the page and only the live record can show whether they work.
+
+The owner's rule: a call is made only if one would put one's own money in it. So a strategy that lost on past prices
+makes no new call (worth()), the list is never filled up, and a day without a good setup has no call.
 
 The calls live in the private Supabase bucket 'owner' (supabase/setup.sql parts 8 and 9: the admin and the
 members the admin allows), never in docs/data. The repo and its Actions logs are public: print counts only.
@@ -57,7 +60,7 @@ LATE = (*SHORT, 'UPD')                         # closed in the last run of their
 CYCLE = 2                                       # z-score from which a date counts as a cycle date (cycles.py)
 PER_DAY, DAY, OPEN = 2, (5, 7), (12, 7)       # new a day per strategy (1-2 day trials: up to DAY); new a day and open: (tested, trial)
 UPDATES = 8                                   # new UPD calls a day: they come only four times a year, so they have their own limit
-MIN = 5                                       # trial calls kept open: filled up with LOW when the signals give fewer
+MIN = 5                                       # LOW straddles a day in the backtest (live calls are not filled up any more)
 ENTRY_TILL = '15:40'                          # new calls once a day: the 2:30 run (on the site at about 2:45), the 3:25 run only if that failed
 UPDATE_TILL = 12                              # business updates of a quarter are out by this day of the month
 LAST_RUN = '15:00'                            # the 1-2 day straddles are closed in the 3:25 run
@@ -83,6 +86,14 @@ BACKTEST = {
     'SYNL': [dict(n=954, win=43.3, avg=-5.7, worst=-104), dict(n=627, win=43.2, avg=-6.5, worst=-104), dict(n=2794, win=43.8, avg=-4.4, worst=-107)],
     'SYNS': [dict(n=700, win=48.1, avg=-1.3, worst=-103), dict(n=607, win=51.2, avg=2.6, worst=-91), dict(n=2187, win=46.2, avg=-1.1, worst=-107)],
 }
+
+
+
+def worth(code):
+    """new calls only from a strategy that made money after costs on past prices: since 2022 and over all the years"""
+    def total(rows):
+        return sum(b['n'] * b['avg'] for b in rows)
+    return total(BACKTEST[code][:2]) > 0 and total(BACKTEST[code]) > 0
 
 
 # ---------------------------------------------------------------- rules (shared with the backtest)
@@ -432,17 +443,17 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
     due = U.to_buy(now.date(), tdays)
     got, week = [], sig.get('expiry_week')
     for x in xs:
-        if x['s'] in due and x['s'] not in first:            # also when another call is open: this one is about one day
+        if worth('UPD') and x['s'] in due and x['s'] not in first:            # also when another call is open: this one is about one day
             ck = dict(checks(x, news, deal, ins), upd=due[x['s']])
             got.append((-1, rank('UPD', x, ck), 'UPD', x, ck))
             continue
         code, ck = (None, None) if week else choose(x, news, deal, ins)
-        if code:
+        if code and worth(code):
             got.append((list(RULES).index(code), rank(code, x, ck), code, x, ck))
             continue
         ch = chains(x['s'])
         dte = to_expiry(ch, tdays, today)
-        fit = short(x, dte)
+        fit = [c for c in short(x, dte) if worth(c)]
         rp = cheapness(x, ch, dte) if fit else None
         code = next((c for c in fit if rp and rp <= SHORT[c]), None)
         if code:
@@ -452,7 +463,6 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
     for g in sorted(got, key=lambda g: g[:2]):       # one of each strategy in turn, best first
         order.setdefault(g[0], []).append(g)
     queue = sorted(((i, k, g) for k, a in order.items() for i, g in enumerate(a)), key=lambda q: q[:2])
-    queue.sort(key=lambda q: q[2][2] == 'LOW')       # the fill comes after every signal
     n = 0
     for _, _, (_, _, code, x, ck) in queue:
         trial, _, target, stop = RULES[code]
@@ -460,8 +470,6 @@ def open_new(book, xs, sig, tdays, chains, lots, news, deal, ins, now):
         box = 2 if upd else trial
         if x['s'] in (first if upd else skip) or left[box] <= 0 or (not upd and new.get(code, 0) >= (DAY[1] if trial and code in SHORT else PER_DAY)):
             continue
-        if code == 'LOW' and sum(going(c) and RULES[c['k']][0] for c in book['calls']) >= MIN:
-            break
         ch = chains(x['s'])
         if not ch or not ch.get('spot') or ch['t'][:10] != today or ch['t'][11:] < P.ENTRY_FROM:
             continue
@@ -602,7 +610,8 @@ def update(book, now):
         c.pop('up', None)
         if c['st'] == 'O' and held_over(c['s'], c['by']):
             c['up'] = held_over(c['s'], c['by'])
-    book.update(updated=now.strftime('%Y-%m-%d %H:%M'), note=note, src=ok, bt=BACKTEST, rules={k: list(v) for k, v in RULES.items()})
+    book.update(updated=now.strftime('%Y-%m-%d %H:%M'), note=note, src=ok, bt=BACKTEST, rules={k: list(v) for k, v in RULES.items()},
+                off=[k for k in RULES if not worth(k)])
     return marked, new
 
 
