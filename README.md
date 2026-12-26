@@ -145,6 +145,13 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Data private bucket `owner` ma `strategy_calls.json`. **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 11 Run karo (badha private page mate ek j setup), pachhi Admin page par "Strategy Calls" tick karo. Tick kadho etle tarat bandh.
 - IV parthi andaj premium vado juno test: *Actions → Strategy backtest*. Turant chalavva: *Actions → Paper calls* (banne call update thay).
 
+## Company Desk (`desk.html`: fakt admin)
+- 5 desk ek page par: Risk, Market, Strategy, Position, Audit. `strategy_calls.json` ane `plan.json` mathi, badhi ganatri browser ma. AI model nathi, nakki niyam chhe. **Koi order mukato nathi.**
+- Capital ane sacho P&L page par lakhvana: fakt e browser ma save thay chhe (repo public chhe, etle rakam kyay lakhvi nahi).
+- Selling (hedge sathe) ane premium buying no hisab alag: selling ek trade ma capital na 0.2 %, 6 khulla; buying 0.1 %, 2 khulla. Divas -0.5 % = navo trade nahi, mahino -1 % = adadhi size, -2 % = mahina na ant sudhi bandh. Sacha paisa pehla band Tested paper call (selling 20, buying 10) sarerash nafa ma joie; etla call pachhi nuksan ma hoy e strategy ne Audit bandh kahe chhe.
+- **Test (NSE na sacha option bhav, 2022-26)**: aa size sathe 5 varsh ma kul +8.7 % capital par (varshe aashare 1.7 %), sauthi moto ghatado -1.1 %. Buying +5.9 (59 expiry mathi fakt 5 ma aashare adadho nafo), selling +2.9. Kharch dar trade ma vadhuma vadhu nuksan na 2 % vadhare hoy to selling no nafo 0. Hedge sathe direction na trade (bull call, bear put spread) 0.5 % na jokhme -13.8 %. Niyam aa j varsho joi ne nakki thaya chhe, etle sachu ochhu aavi shake.
+- Telegram (`collector/desk.py`, IV run ma): savare, 2:45 ane bajar bandh thaya pachhi. Fakt ganatri, script na naam nahi.
+
 ## Time Cycle (`timecycle.html`: admin + jene adhikar aapo e member)
 - Tarikh (thi - sudhi), % (3 / 5 / 10 / koi pan) ane disha (up, down, banne) pasand karo: chhella 15 varsh ma kai script ketla varsh evi hali e yaadi. Aakha varsh ni darek tarikh nu table pan chhe. Badhi ganatri browser ma thay chhe.
 - Shani / ravi ke raja hoy to pachhi no trading divas ganay chhe. "Usual" = e script varsh na koi pan samaye aavo move ketli vaar kare chhe; "luck" = fakt nasib thi ketli script pass thay.

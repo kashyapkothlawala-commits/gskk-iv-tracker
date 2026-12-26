@@ -16,7 +16,7 @@ IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 SLOTS = ['09:30', '10:30', '11:30', '12:00', '12:30', '13:30', '14:30', '15:25']
 
 
-def send(text):
+def send(text, tag='⚠ GSKK VolEdge: '):
     print('alert:', text)
     tok = (os.environ.get('TELEGRAM_BOT_TOKEN') or '').strip().strip('"\'').strip()
     tok = tok[3:] if tok.lower().startswith('bot') else tok
@@ -26,7 +26,7 @@ def send(text):
         return False
     try:
         r = requests.post('https://api.telegram.org/bot%s/sendMessage' % tok, timeout=20,
-                          data={'chat_id': chat, 'text': '⚠ GSKK VolEdge: ' + text, 'disable_web_page_preview': 'true'})
+                          data={'chat_id': chat, 'text': tag + text, 'disable_web_page_preview': 'true'})
         return r.status_code == 200
     except requests.RequestException as e:
         print('alert: telegram failed', type(e).__name__)
