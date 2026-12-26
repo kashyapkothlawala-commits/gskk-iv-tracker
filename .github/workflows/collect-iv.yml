@@ -120,7 +120,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/strategy_calls.py
-      # the Company Desk message on Telegram, three times a day: counts only, the names are on desk.html
+      # the Company Desk message on Telegram: once a day after 14:30, and at once when a target or stop loss is hit
       - name: Company Desk message
         if: ${{ !inputs.dry_run }}
         continue-on-error: true
