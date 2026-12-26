@@ -16,8 +16,8 @@ IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 SLOTS = ['09:30', '10:30', '11:30', '12:00', '12:30', '13:30', '14:30', '15:25']
 
 
-def send(text, tag='⚠ GSKK VolEdge: '):
-    print('alert:', text)
+def send(text, tag='⚠ GSKK VolEdge: ', log=True):
+    print('alert:', text if log else '(private text)')
     tok = (os.environ.get('TELEGRAM_BOT_TOKEN') or '').strip().strip('"\'').strip()
     tok = tok[3:] if tok.lower().startswith('bot') else tok
     chat = (os.environ.get('TELEGRAM_CHAT_ID') or '').strip()

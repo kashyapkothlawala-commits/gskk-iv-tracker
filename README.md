@@ -151,7 +151,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Selling (hedge sathe) ane premium buying no hisab alag: selling ek trade ma capital na 0.2 %, 6 khulla; buying 0.1 %, 2 khulla. Divas -0.5 % = navo trade nahi, mahino -1 % = adadhi size, -2 % = mahina na ant sudhi bandh. Sacha paisa pehla band Tested paper call (selling 20, buying 10) sarerash nafa ma joie; etla call pachhi nuksan ma hoy e strategy ne Audit bandh kahe chhe.
 - **Test (NSE na sacha option bhav, 2022-26)**: aa size sathe 5 varsh ma kul +8.7 % capital par (varshe aashare 1.7 %), sauthi moto ghatado -1.1 %. Buying +5.9 (59 expiry mathi fakt 5 ma aashare adadho nafo), selling +2.9. Kharch dar trade ma vadhuma vadhu nuksan na 2 % vadhare hoy to selling no nafo 0. Hedge sathe direction na trade (bull call, bear put spread) 0.5 % na jokhme -13.8 %. Niyam aa j varsho joi ne nakki thaya chhe, etle sachu ochhu aavi shake.
 - Aaj no market data na hoy to trade nahi; option sasta hoy (`mood` = cheap) to selling call chhodi devay chhe.
-- Telegram (`collector/desk.py`, IV run ma): savare, 2:45 ane bajar bandh thaya pachhi. Fakt ganatri, script na naam nahi.
+- Telegram (`collector/desk.py`, IV run ma): savare, 2:45 ane bajar bandh thaya pachhi. Fakt ganatri, script na naam nahi. Fakt private chat ma jay: `TELEGRAM_CHAT_ID` group ke channel hoy to mokle nahi. Lakhan Actions log ma pan chhaptu nathi.
 
 ## Time Cycle (`timecycle.html`: admin + jene adhikar aapo e member)
 - Tarikh (thi - sudhi), % (3 / 5 / 10 / koi pan) ane disha (up, down, banne) pasand karo: chhella 15 varsh ma kai script ketla varsh evi hali e yaadi. Aakha varsh ni darek tarikh nu table pan chhe. Badhi ganatri browser ma thay chhe.
