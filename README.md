@@ -161,9 +161,14 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 11 Run karo (badha private page mate ek j setup), pachhi Admin page par "Time Cycle" tick karo.
 
 ## W.D. Gann Levels (`gann.html`: admin + jene adhikar aapo e member)
-- Darek script na aagla trading divas na level: Square of 9, top-bottom range na bhag, Gann angle (1x1, 1x2, 2x1), juna top / bottom. Aagla 45 divas ni Gann tarikh pan. Niyam: `collector/build_gann.py`.
+- Darek script na aagla trading divas na level: Square of 9, top-bottom range na bhag, Gann angle (1x1, 1x2, 2x1), juna top / bottom. Aagla 60 divas ni Gann tarikh pan. Niyam: `collector/build_gann.py`.
 - **Test (2011-2026, `tools/backtest_gann.py`)**: bhav aa level par random level jetli j vaar atkyo (2025-26: 50.6% same 50.4%). Etle level fakt jova mate chhe, buy / sell signal nathi.
 - Data khangi bucket `owner` ma `gann.json`. Adhikar: Admin page par "W.D. Gann Levels" tick. Roj daily run ma bane chhe. Turant: *Actions → Build Time Cycle → Run workflow*.
+
+## F&O Cycle ane Gann dates (`ganndates.html`: admin + "W.D. Gann Levels" tick)
+- MCX page jevu j, badhi F&O script mate: aagla 60 divas ni Gann tarikh, ane aagla 45 divas na e athvadiya je 15 mathi 70 %+ varsh ek j disha ma gaya. Athvadiya nu table "Time Cycle" tick hoy to j dekhay.
+- Navi file nathi: tarikh `gann.json` mathi, athvadiya `time_cycle.json` na `w` mathi (roj daily run ma nava). Etle Supabase ma kai navu run karvanu nathi. Turant: *Actions → Build Time Cycle → Run workflow*.
+- **Test (`tools/backtest_gann_dates.py`, NSE 2008-2026, 383 stock, 1,09,108 Gann tarikh)**: Gann tarikhe top / bottom 36.3 %, koi pan divase 36.0 %. Ek j disha na athvadiya: 80 %+ vala 3,414 case ma pachhina varshe 54.3 %, koi pan athvadiye 50.8 %. Etle signal nathi.
 
 ## MCX Cycle ane Gann dates (`mcx.html`, `timecycle.html?mcx`: fakt admin)
 - NATURALGAS, CRUDEOIL, GOLD, SILVER, COPPER: aagla 60 divas ni Gann tarikh ane aagla 45 divas na e athvadiya je 15 mathi 70 %+ varsh ek j disha ma gaya. "Time Cycle: any date" button thi koi pan tarikh.

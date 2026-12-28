@@ -2,7 +2,8 @@
 date range, move % and direction by itself.
 
 Writes two files to the private Supabase bucket 'owner' (admin, and the members the admin allows: supabase/setup.sql part 11):
-  time_cycle.json  {"v": version, "asof", ...}   small, read on every visit
+  time_cycle.json  {"v": version, "asof", ...}   small, read on every visit. "w" = the coming weeks that went the same way in
+                   most years (build_mcx.seasons), made new every day for docs/ganndates.html
   time_cycle.bin   gzip: uint32 length of the JSON head, the head {"days": [...], "s": [[script, first day, days], ...]},
                    then int16 blocks (every script's closes, then highs, then lows), each value = move from the previous
                    close in 0.01 %. NONE = no candle that day. Browsers keep it until the version changes.
@@ -72,11 +73,18 @@ def moves(rows, ex):
     return out
 
 
-def pack(px, breaks):
+def all_moves(px, breaks):
     ex = {}
     for s, d in breaks:
         ex.setdefault(s, set()).add(d)
-    return pack_moves({s: moves(rows, ex.get(s, ())) for s, rows in sorted(px.items())})
+    return {s: moves(rows, ex.get(s, ())) for s, rows in sorted(px.items())}
+
+
+def weeks(data, today):
+    """{script: seasons()} of the scripts that have such a week"""
+    from build_mcx import seasons           # build_mcx imports this file
+    out = {s: seasons(m, today) for s, m in data.items() if len(m) > 20}
+    return {s: w for s, w in out.items() if w}
 
 
 def pack_moves(data):
@@ -112,19 +120,22 @@ def main():
     if not b:
         print('time cycle: no Supabase secrets, skipped')
         return
+    send_meta = lambda x: b.upload(META, json.dumps(x, separators=(',', ':')).encode(),
+                                   {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
     old = {}
     if any(f['name'] == META for f in b.list()):
         old = json.loads(b.download(META))
-    blob, head = pack(px, breaks)
+    data = all_moves(px, breaks)
+    blob, head = pack_moves(data)
+    wk = weeks(data, today)
     names = [s[0] for s in head['s']]
     age = (today - dt.date.fromisoformat(old['asof'])).days if old.get('asof') else 999
     if not os.environ.get('FORCE') and 'gann' not in old and age < WEEK and old.get('names') == names and old.get('breaks') == len(breaks):
-        print('time cycle: %d days old, kept' % age)
+        send_meta({**old, 'w': wk, 'wasof': head['days'][-1]})
+        print('time cycle: %d days old, kept; %d scripts with a seasonal week' % (age, len(wk)))
         return
     b.upload(FILE, blob, {'content-type': 'application/octet-stream', 'upsert': 'true', 'cache-control': '0'})
-    meta = {'v': int(time.time()), 'asof': head['days'][-1], 'names': names, 'breaks': len(breaks)}
-    b.upload(META, json.dumps(meta, separators=(',', ':')).encode(),
-             {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
+    send_meta({'v': int(time.time()), 'asof': head['days'][-1], 'names': names, 'breaks': len(breaks), 'w': wk, 'wasof': head['days'][-1]})
     since = sorted((head['days'][a], s) for s, a, n in head['s'])
     print('time cycle: %d scripts, %s to %s, %.1f MB, %d scripts from 2011' % (
         len(names), head['days'][0], head['days'][-1], len(blob) / 1e6, sum(d < '2012' for d, _ in since)))

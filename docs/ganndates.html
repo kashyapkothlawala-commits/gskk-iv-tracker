@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F&amp;O Cycle &amp; Gann Dates · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .ctl{display:flex;flex-wrap:wrap;gap:12px 22px;padding:14px;align-items:flex-end}
+  .ctl>div{display:grid;gap:5px}.ctl .lb{font-size:12px;font-weight:700;color:var(--mute)}.ctl .r{display:flex;gap:6px;flex-wrap:wrap}
+  h2.sec{font-size:15px;margin:0;padding:12px 14px 0}
+  .say{padding:12px 14px;font-size:14px;line-height:1.55}
+  .d2{display:grid;line-height:1.35}.d2 small{font-size:12px;font-weight:600;color:var(--mute)}
+  .deg{color:var(--acc);font-weight:800}
+  .d2 small.now{color:var(--acc);font-weight:800}
+  #gt td:last-child{white-space:normal;min-width:250px}
+  @media(max-width:600px){#gt td:last-child{white-space:nowrap}#gt th,#gt td,#ct th,#ct td{padding-left:8px;padding-right:8px}}
+</style></head>
+<body>
+<header><div><h1 data-en="F&O Cycle & Gann Dates">F&O સાયકલ અને ગાન તારીખ</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
+<div id="all" style="display:none;gap:16px;min-width:0">
+<section class="card" id="gc"><h2 class="sec" data-en="Coming Gann dates (60 days)">આવનારી ગાન તારીખ (60 દિવસ)</h2><div class="ctl">
+  <div><span class="lb" data-en="Days ahead">આગલા કેટલા દિવસ</span><div class="r" id="dy"></div></div>
+  <div><span class="lb" data-en="Counts on the date">તારીખે કેટલી ગણતરી</span><div class="r" id="mn"></div></div>
+  <div><span class="lb" data-en="Gann dates from">ગાન તારીખ ક્યાંથી</span><div class="r" id="bg"></div></div></div>
+  <div class="say" id="gs"></div><div class="wrap"><table id="gt"></table></div><div class="note" id="gn"></div></section>
+<section class="card" id="cc"><h2 class="sec" data-en="Time cycle: weeks that went the same way in most years (next 45 days)">ટાઇમ સાયકલ: મોટા ભાગના વર્ષમાં એક જ દિશામાં ગયેલા અઠવાડિયા (આગલા 45 દિવસ)</h2><div class="ctl">
+  <div><span class="lb" data-en="Years it happened">કેટલા વર્ષમાં થયું</span><div class="r" id="sh"></div></div>
+  <div><span class="lb" data-en="Direction">દિશા</span><div class="r" id="dir"></div></div></div>
+  <div class="say" id="cs"></div><div class="wrap"><table id="ct"></table></div><div class="note" id="cn"></div></section>
+</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// Gann dates: 'd' of gann.json (collector/build_gann.py). Weeks: 'w' of time_cycle.json (collector/build_timecycle.py).
+// Both are in the private 'owner' bucket, each with its own right on the Admin page: without a right its table is not shown.
+let G=null,W=null,gl=[],cl=[];
+const st=Object.assign({dy:'7',mn:'1',bg:'all',sh:'80',dir:'A'},JSON.parse(localStorage.gdat||'{}'));
+const WD=L('Sun Mon Tue Wed Thu Fri Sat','રવિ સોમ મંગળ બુધ ગુરુ શુક્ર શનિ').split(' ');
+const today=()=>new Date(Date.now()+330*6e4).toISOString().slice(0,10);
+const left=d=>Math.round((Date.parse(d)-Date.parse(today()))/864e5),wd=d=>WD[new Date(d).getUTCDay()];
+const when=d=>{const n=left(d);return n<=0?L('today','આજે'):n===1?L('tomorrow','કાલે'):L(n+' days',n+' દિવસ')};
+const who=w=>({T:L('big top','મોટા ટોપ'),B:L('big bottom','મોટા બોટમ'),t:L('small top','નાના ટોપ'),b:L('small bottom','નાના બોટમ')})[w];
+const degs=v=>[...new Set([...v].sort((a,b)=>/[tb]/.test(a[1])-/[tb]/.test(b[1])||a[0]-b[0]).map(c=>c[0]))];
+const why=([n,w,f,off])=>L(`${n} days from the ${who(w)} of ${dmy(f)}`,`${dmy(f)} ના ${who(w)}થી ${n} દિવસ`)+(off?` <span class="mute">(${L(dmy(off)+', NSE shut',dmy(off)+', NSE બંધ')})</span>`:'');
+const empty=t=>`<tbody><tr><td class="l">${t}</td></tr></tbody>`;
+function draw(){localStorage.gdat=JSON.stringify(st);const T=today(),q=$('q').value.trim().toUpperCase(),has=s=>!q||s.includes(q);
+  for(const k of ['dy','mn','bg','sh','dir'])$(k).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===st[k]));
+  if(G){const by={};
+    // a searched script is shown with all its dates
+    for(const [s,g] of Object.entries(G.q))if(has(s))for(const [d,day,v] of g.d){if(day<T||!q&&left(day)>+st.dy)continue;
+      const k=v.filter(x=>st.bg==='all'||/[TB]/.test(x[1]));if(!k.length)continue;
+      const r=by[day+s]=by[day+s]||{day,s,v:[]};k.forEach(x=>r.v.push([...x,d!==day?d:'']))}
+    gl=Object.values(by).map(r=>({...r,n:r.v.length})).filter(r=>q||r.n>=+st.mn).sort((a,b)=>b.n-a.n||(a.s>b.s?1:-1));
+    const ns=new Set(gl.map(r=>r.s)).size,td=gl.filter(r=>r.day===T).length;
+    $('gs').innerHTML=q?L(`All coming Gann dates of <b>${escH(q)}</b>.`,`<b>${escH(q)}</b> ની બધી આવનારી ગાન તારીખ.`):L(`<b>${gl.length}</b> Gann dates of <b>${ns}</b> scripts, <b>${td}</b> of them today. Click a script to see only that one.`,`<b>${ns}</b> સ્ક્રિપ્ટની <b>${gl.length}</b> ગાન તારીખ, તેમાંથી આજે <b>${td}</b>. એક જ સ્ક્રિપ્ટ જોવા તેના પર ક્લિક કરો.`);
+    table($('gt'),[['day',L('Date','તારીખ'),(v,r)=>`<span class="d2"><b>${dmy(v)}</b><small${left(v)<2?' class="now"':''}>${wd(v)} · ${when(v)}</small></span>`,'l'],['s',L('Script','સ્ક્રિપ્ટ'),v=>`<b>${escH(v)}</b>`,'l'],
+      ['n',L('Counts','ગણતરી'),v=>`<b>${v}</b>`,'',L('How many counts end on this date','આ તારીખે કેટલી ગણતરી પૂરી થાય છે')],['deg',L('Degree','ડિગ્રી'),(v,r)=>`<span class="deg">${degs(r.v).map(x=>x+'°').join(' · ')}</span>`,'l'],
+      ['why',L('From which top / bottom','કયા ટોપ / બોટમથી'),(v,r)=>r.v.map(why).join('<br>'),'l']],gl,{sort:'day',click:pick});
+    if(!gl.length)$('gt').innerHTML=empty(L('No Gann date in this list.','આ લિસ્ટમાં ગાન તારીખ નથી.'))}
+  if(W){cl=Object.entries(W.w).filter(([s])=>has(s)).flatMap(([s,l])=>l.map(([a,b,up,dn,avg,all])=>({s,a,b,up,dn,avg,n:up+dn,dir:up>dn?1:0,rate:Math.max(up,dn)/(up+dn),usual:up>dn?all:100-all})))
+      .filter(r=>r.b>=T&&left(r.a)<=45&&(q||r.rate>=+st.sh/100-1e-9&&(st.dir==='A'||r.dir===(st.dir==='U'?1:0)))).sort((a,b)=>b.rate-a.rate||(a.s>b.s?1:-1));
+    $('cs').innerHTML=L(`<b>${cl.length}</b> weeks: <b class="up">${cl.filter(r=>r.dir).length} up</b>, <b class="down">${cl.filter(r=>!r.dir).length} down</b>.`,`<b>${cl.length}</b> અઠવાડિયા: <b class="up">${cl.filter(r=>r.dir).length} ઉપર</b>, <b class="down">${cl.filter(r=>!r.dir).length} નીચે</b>.`);
+    table($('ct'),[['a',L('Week','અઠવાડિયું'),(v,r)=>`<span class="d2"><b>${dmy(v).slice(0,5)} → ${dmy(r.b).slice(0,5)}</b><small>${left(v)<=0?L('running now','હાલ ચાલુ'):when(v)}</small></span>`,'l'],['s',L('Script','સ્ક્રિપ્ટ'),v=>`<b>${escH(v)}</b>`,'l'],
+      ['dir',L('Direction','દિશા'),v=>v?`<b class="up">▲ ${L('Up','ઉપર')}</b>`:`<b class="down">▼ ${L('Down','નીચે')}</b>`],
+      ['rate',L('Years it happened','કેટલા વર્ષમાં થયું'),(v,r)=>`<b>${Math.max(r.up,r.dn)}</b> / ${r.n} (${Math.round(100*v)}%)`],['usual',L('Any week','કોઈ પણ અઠવાડિયે'),v=>v+'%','',L('How often any week of the year closes in this direction','વર્ષનું કોઈ પણ અઠવાડિયું આ દિશામાં કેટલી વાર બંધ થાય છે')],
+      ['avg',L('Average move','સરેરાશ મૂવ'),v=>`<span class="${v>0?'up':'down'}">${v>0?'+':''}${v.toFixed(1)}%</span>`],
+      ['x','',(v,r)=>`<a href="timecycle.html?d=${r.a.slice(5)}&s=${encodeURIComponent(r.s)}">${L('Every year →','દરેક વર્ષ →')}</a>`]],cl,{sort:'a',click:pick});
+    if(!cl.length)$('ct').innerHTML=empty(L('No such week in this list.','આ લિસ્ટમાં આવું અઠવાડિયું નથી.'))}}
+const pick=s=>{$('q').value=$('q').value.trim().toUpperCase()===s?'':s;draw()};
+const seg=(id,list)=>{$(id).innerHTML=list.map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('');$(id).onclick=e=>{const v=e.target.dataset.v;if(v){st[id]=v;draw()}}};
+seg('dy',[['0',L('Today','આજે')],...[7,15,30,60].map(n=>[n,n+L(' days',' દિવસ')])]);seg('mn',[['1',L('any','ગમે તેટલી')],['2','2+'],['3','3+']]);
+seg('bg',[['all',L('All tops / bottoms','બધા ટોપ / બોટમ')],['big',L('Only big ones','ફક્ત મોટા')]]);
+seg('sh',[70,80,90].map(n=>[n,n+'%+']));seg('dir',[['A',L('Up or down','ઉપર કે નીચે')],['U',L('Only up','ફક્ત ઉપર')],['D',L('Only down','ફક્ત નીચે')]]);
+$('q').addEventListener('input',draw);
+// numbers: tools/backtest_gann_dates.py, NSE stocks 2008-2026
+$('gn').innerHTML=L('<b>Our test (383 NSE stocks, 2008-2026, 1,09,108 Gann dates):</b> a top or bottom came within a day of a Gann date 36.3% of the time, and of any other day 36.0%. With 3 or more counts it was 37.0%. So a Gann date alone is not a signal. Big = highest / lowest of 60 trading days on both sides, small = 20 days (shown only when two or more counts meet).',
+  '<b>અમારો ટેસ્ટ (383 NSE શેર, 2008-2026, 1,09,108 ગાન તારીખ):</b> ગાન તારીખની એક દિવસ આસપાસ 36.3% વાર ટોપ કે બોટમ બન્યું, અને કોઈ પણ દિવસે 36.0% વાર. 3 કે વધુ ગણતરી હોય ત્યારે 37.0%. એટલે ફક્ત ગાન તારીખ સિગ્નલ નથી. મોટા = બંને બાજુ 60 ટ્રેડિંગ દિવસનો સૌથી ઊંચો / નીચો ભાવ, નાના = 20 દિવસ (બે કે વધુ ગણતરી ભેગી થાય ત્યારે જ).');
+$('cn').innerHTML=L('Last 15 years (at least 8 years of data), 7 calendar days. <b>Our test:</b> weeks with 80%+ went the same way the next year 54.3% of the time (3,414 cases); any week does so 50.8%. A small difference, and with this many scripts many such weeks come by luck. Use it for ideas, not as a signal. Past data, not advice.',
+  'છેલ્લા 15 વર્ષ (ઓછામાં ઓછો 8 વર્ષનો ડેટા), 7 દિવસ. <b>અમારો ટેસ્ટ:</b> 80%+ વાળા અઠવાડિયા પછીના વર્ષે 54.3% વાર એ જ દિશામાં ગયા (3,414 કેસ); કોઈ પણ અઠવાડિયું 50.8% વાર જાય છે. ફરક નાનો છે, અને આટલી બધી સ્ક્રિપ્ટમાં આવા ઘણા અઠવાડિયા નસીબથી પણ આવે. આઇડિયા માટે વાપરો, સિગ્નલ તરીકે નહીં. ભૂતકાળનો ડેટા છે, સલાહ નથી.');
+$('dl').onclick=()=>saveCSV('fo_gann_dates.csv',[[L('Date','તારીખ'),L('Script','સ્ક્રિપ્ટ'),L('Counts','ગણતરી'),L('Degree','ડિગ્રી')],...[...gl].sort((a,b)=>a.day>b.day?1:a.day<b.day?-1:0).map(r=>[dmy(r.day),r.s,r.n,degs(r.v).join(' ')]),[],
+  [L('Week from','અઠવાડિયું થી'),L('To','સુધી'),L('Script','સ્ક્રિપ્ટ'),L('Direction','દિશા'),L('Years up','ઉપર ગયેલા વર્ષ'),L('Years down','નીચે ગયેલા વર્ષ'),L('Average move %','સરેરાશ મૂવ %')],...[...cl].sort((a,b)=>a.a>b.a?1:a.a<b.a?-1:0).map(r=>[dmy(r.a),dmy(r.b),r.s,r.dir?L('Up','ઉપર'):L('Down','નીચે'),r.up,r.dn,r.avg])]);
+const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
+  const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
+(async()=>{await ready;const get=n=>file(n).then(b=>b.text()).then(JSON.parse).catch(()=>null);
+  [G,W]=await Promise.all([get('gann.json'),get('time_cycle.json')]);if(W&&!W.w)W=null;
+  if(!G&&!W){$('msg').style.display='';$('msg').firstElementChild.textContent=SB&&ACCESS&&ACCESS.plan!=='admin'?L('You do not have the right to see this page. Please ask the admin.','તમને આ પેજ જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'):L('No data yet. Run "Build Time Cycle" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build Time Cycle" રન કરો.');return}
+  $('gc').style.display=G?'':'none';$('cc').style.display=W?'':'none';
+  $('all').style.display='grid';$('upd').textContent=L('Data up to ','ડેટા: ')+dmy(G?G.asof:W.wasof)+L('',' સુધી')+(G?' · '+Object.keys(G.q).length+L(' scripts',' સ્ક્રિપ્ટ'):'');draw()})();
+</script></body></html>
