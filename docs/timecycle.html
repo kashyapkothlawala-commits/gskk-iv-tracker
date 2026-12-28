@@ -65,7 +65,8 @@ const MCX=new URLSearchParams(location.search).get('mcx'),FILE=MCX===null?'time_
 let D=null,S=null,rows=[],tb=null,cur=null,tok=0;
 const st=Object.assign({mv:MCX===null?5:3,dir:'A',mode:'E',yrs:15,min:50,ny:8},JSON.parse(localStorage[KEY]||'{}'));
 {const t=new Date(Date.now()+330*6e4+DAY),e=new Date(+t+4*DAY);Object.assign(st,{m1:t.getUTCMonth(),d1:t.getUTCDate(),m2:e.getUTCMonth(),d2:e.getUTCDate()})
-  const p=/^(\d\d)-(\d\d)$/.exec(MCX||'');if(p){const a=new Date(Date.UTC(2024,p[1]-1,+p[2])),b=new Date(+a+6*DAY);Object.assign(st,{m1:a.getUTCMonth(),d1:a.getUTCDate(),m2:b.getUTCMonth(),d2:b.getUTCDate()})}}
+  const p=/^(\d\d)-(\d\d)$/.exec(MCX||new URLSearchParams(location.search).get('d')||'');   // ?d=MM-DD&s=SCRIPT: the week from that date, opened for one script
+  if(p){const a=new Date(Date.UTC(2024,p[1]-1,+p[2])),b=new Date(+a+6*DAY);Object.assign(st,{m1:a.getUTCMonth(),d1:a.getUTCDate(),m2:b.getUTCMonth(),d2:b.getUTCDate()})}}
 if(MCX!==null){document.title='MCX Time Cycle · GSKK VolEdge';document.querySelector('h1').dataset.en='MCX Time Cycle';document.querySelector('h1').textContent=L('MCX Time Cycle','MCX ટાઇમ સાયકલ');
   document.querySelector('header .tools').insertAdjacentHTML('afterbegin',`<a class="helpbtn" href="mcx.html">← ${L('MCX Gann dates','MCX ગાન તારીખ')}</a>`)}
 
@@ -217,5 +218,6 @@ async function big(v){const key=dcKey(FILE+'.bin');let c=null;try{c=window.cache
   try{D=unpack(await new Response((await big(meta.v)).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());S=D.s}
   catch(e){say(L('The data could not be opened. Refresh the page; if it stays, use a newer browser.','ડેટા ખુલ્યો નહીં. પેજ રિફ્રેશ કરો; તો પણ ન ખુલે તો નવું બ્રાઉઝર વાપરો.'));return}finally{busy(-1)}
   $('msg').style.display='none';$('all').style.display='grid';
-  $('upd').textContent=L('Daily data ','રોજનો ડેટા ')+dmy(D.days[0])+L(' to ',' થી ')+dmy(D.days.at(-1))+' · '+S.length+L(' scripts',' સ્ક્રિપ્ટ');go()})();
+  $('upd').textContent=L('Daily data ','રોજનો ડેટા ')+dmy(D.days[0])+L(' to ',' થી ')+dmy(D.days.at(-1))+' · '+S.length+L(' scripts',' સ્ક્રિપ્ટ');go();
+  const one=new URLSearchParams(location.search).get('s');if(one&&C&&C.all.some(r=>r.s===one))open(one)})();
 </script></body></html>

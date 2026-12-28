@@ -188,6 +188,17 @@ const GUIDE=[
  [['Use the levels to mark places on your chart, for example where to put a target or a stop. Decide the trade from other signs.','લેવલ ચાર્ટ પર જગ્યા નક્કી કરવા વાપરો, જેમ કે ટાર્ગેટ કે સ્ટોપ ક્યાં મૂકવો. ટ્રેડ બીજા સંકેતથી નક્કી કરો.']],
  ['Tested on 2011-2026 prices: price turned at these levels as often as at random levels, about half the time. More dots did not make it better. Not a buy or sell signal.','2011-2026 ના ભાવ પર ટેસ્ટ કર્યું: ભાવ આ લેવલ પરથી રેન્ડમ લેવલ જેટલી જ વાર પાછો ફર્યો, લગભગ અડધી વાર. વધુ ટપકાંથી પણ ફરક ન પડ્યો. આ ખરીદ-વેચાણનો સિગ્નલ નથી.']],
 
+['ganndates','ganndates.html',['F&O Cycle & Gann Dates','F&O સાયકલ અને ગાન તારીખ'],
+ ['The coming Gann dates of every F&O script, and the weeks in which it went the same way in most years. Only the admin and allowed members can see it.','દરેક F&O સ્ક્રિપ્ટની આવનારી ગાન તારીખ, અને એવા અઠવાડિયા જેમાં તે મોટા ભાગના વર્ષમાં એક જ દિશામાં ગઈ. ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
+ [['First table: which script has a Gann date on which day, its degree, and the top or bottom it is counted from.','પહેલું ટેબલ: કયા દિવસે કઈ સ્ક્રિપ્ટની ગાન તારીખ છે, તેની ડિગ્રી, અને તે કયા ટોપ કે બોટમથી ગણાય છે.'],
+  ['Second table: weeks of the next 45 days that closed up (or down) in at least 70% of the last 15 years.','બીજું ટેબલ: આગલા 45 દિવસના એવા અઠવાડિયા જે છેલ્લા 15 માંથી ઓછામાં ઓછા 70% વર્ષમાં ઉપર (કે નીચે) બંધ થયા.'],
+  ['Search a script, or click its row, to see all its dates and weeks together.','સ્ક્રિપ્ટ શોધો અથવા તેની લાઇન પર ક્લિક કરો એટલે તેની બધી તારીખ અને અઠવાડિયા સાથે દેખાશે.']],
+ [['<b>Counts</b>: how many counts end on that day. <b>Degree</b>: calendar days from the top or bottom (1 day = 1°).','<b>ગણતરી</b>: તે દિવસે કેટલી ગણતરી પૂરી થાય છે. <b>ડિગ્રી</b>: ટોપ કે બોટમથી કેટલા દિવસ (1 દિવસ = 1°).'],
+  ['<b>Any week</b>: how often any week of the year closes in this direction. Compare it with "Years it happened".','<b>કોઈ પણ અઠવાડિયે</b>: વર્ષનું કોઈ પણ અઠવાડિયું આ દિશામાં કેટલી વાર બંધ થાય છે. તેને "કેટલા વર્ષમાં થયું" સાથે સરખાવો.'],
+  ['When a Gann date is a holiday, the next trading day is shown.','ગાન તારીખે રજા હોય તો પછીનો ટ્રેડિંગ દિવસ બતાવાય છે.']],
+ [['Use a date to watch the script more closely that day. Decide the trade from the chart, IV, news and result date.','તારીખે તે સ્ક્રિપ્ટ પર વધારે ધ્યાન રાખો. ટ્રેડ ચાર્ટ, IV, ન્યૂઝ અને રિઝલ્ટ તારીખથી નક્કી કરો.']],
+ ['Tested on NSE prices of 2008-2026: a Gann date had a top or bottom as often as any other day. The weeks repeated only a little more often than usual. Not a buy or sell signal.','2008-2026 ના NSE ભાવ પર ટેસ્ટ કર્યું: ગાન તારીખે ટોપ કે બોટમ બીજા કોઈ પણ દિવસ જેટલી જ વાર બન્યું. અઠવાડિયા સામાન્ય કરતાં થોડી જ વધારે વાર ફરી ચાલ્યા. આ ખરીદ-વેચાણનો સિગ્નલ નથી.']],
+
 ['timecycle','timecycle.html',['Time Cycle','ટાઇમ સાયકલ'],
  ['Which scripts moved 3%, 5% or 10% on the same dates in most of the past 15 years? Only the admin and allowed members can see it.','છેલ્લા 15 વર્ષમાં એ જ તારીખે કઈ સ્ક્રિપ્ટ મોટા ભાગના વર્ષમાં 3%, 5% કે 10% હાલી? ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
  [['Pick any dates (from and to), the move %, and the direction: up or down, only up, only down.','કોઈ પણ તારીખ (થી અને સુધી), મૂવ %, અને દિશા પસંદ કરો: ઉપર કે નીચે, ફક્ત ઉપર, ફક્ત નીચે.'],
