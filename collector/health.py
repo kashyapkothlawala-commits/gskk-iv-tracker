@@ -193,6 +193,35 @@ def check_egress(c):
         'સાચો આંકડો Supabase → Usage → Egress માં જુઓ. 5 GB નજીક હોય તો Pro પ્લાન લો અથવા Claude ને સાઇટ હળવી કરવા કહો.')
 
 
+@check('watchdog', 'Supabase watchdog')
+def check_watchdog(c):
+    """the every-minute data save alert inside Supabase (supabase/setup.sql part 12): give it the NSE holidays,
+    and see that it runs and can send"""
+    if not c:
+        return
+    try:
+        cfg = {r['k']: r['v'] for r in c.table('wd_config').select('k,v').execute().data or []}
+    except Exception:  # noqa: BLE001
+        add('watchdog', WARN, 'The every-minute save alert in Supabase is not set up', 'Supabase માં દર મિનિટનું save alert હજુ સેટ નથી',
+            'Supabase → SQL Editor: run part 12 of supabase/setup.sql, then its 2 Telegram lines.',
+            'Supabase → SQL Editor માં supabase/setup.sql નો ભાગ 12 Run કરો, પછી તેની 2 Telegram લાઇન.')
+        return
+    if HOLIDAYS:
+        c.table('wd_holidays').upsert([{'d': d.isoformat()} for d in sorted(HOLIDAYS)]).execute()
+    last = utc_iso(cfg.get('last_run', '').replace(' ', 'T'))
+    if not cfg.get('tg_token') or not cfg.get('tg_chat'):
+        add('watchdog', WARN, 'The Supabase save alert has no Telegram token / chat id', 'Supabase save alert માં Telegram token / chat id નથી',
+            'Run the 2 Telegram lines at the end of part 12 of supabase/setup.sql.', 'supabase/setup.sql ના ભાગ 12 ના અંતની 2 Telegram લાઇન Run કરો.')
+    elif not last or (NOW - last).total_seconds() > 15 * 60:
+        add('watchdog', BAD, 'The Supabase save alert has not run since %s' % (last.strftime('%d-%m %H:%M') if last else 'ever'),
+            'Supabase save alert %s થી ચાલ્યું નથી' % (last.strftime('%d-%m %H:%M') if last else 'ક્યારેય'),
+            'Supabase → Integrations → Cron: the job gskk-watchdog must be active. Or run part 12 again.',
+            'Supabase → Integrations → Cron માં gskk-watchdog job ચાલુ હોવી જોઈએ. અથવા ભાગ 12 ફરી Run કરો.')
+    else:
+        add('watchdog', OK, 'Supabase save alert runs every minute (last %s)' % last.strftime('%H:%M'),
+            'Supabase save alert દર મિનિટે ચાલે છે (છેલ્લું %s)' % last.strftime('%H:%M'))
+
+
 def get_json(b, path):
     try:
         return json.loads(b.download(path))
@@ -525,6 +554,7 @@ def main():
     load_holidays()
     c = check_supabase()
     check_egress(c)
+    check_watchdog(c)
     check_fresh()
     check_sources()
     check_angel(prev)
