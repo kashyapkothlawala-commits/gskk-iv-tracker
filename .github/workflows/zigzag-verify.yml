@@ -39,4 +39,5 @@ jobs:
       - name: Check prices and zigzag maths
         env:
           VERIFY_SHOW: ${{ inputs.show || 'DATAPATTNS,MANAPPURAM,ACUTAAS' }}
+          VERIFY_MATCH: 'DATAPATTNS:8:12:1.25:18;MANAPPURAM:3:14:0.85:13;ACUTAAS:4:11:0.9:13;PAYTM:4:8:0.95:15'
         run: python collector/verify_zigzag.py
