@@ -24,7 +24,7 @@
 <main>
 <section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
 <section class="card" id="vc" style="display:none"><div id="view"></div></section>
-<div id="iv" style="display:none;gap:16px;min-width:0">
+<div id="ivbox" style="display:none;gap:16px;min-width:0">
 <section class="card"><h2 class="sec" data-en="IV Cycle: dates on which IV fell or rose in most years">IV સાયકલ: મોટા ભાગના વર્ષમાં કઈ તારીખે IV ઘટી કે વધી</h2><div class="ctl">
   <div><span class="lb" data-en="Dates">તારીખ</span><div class="r" id="id"></div></div>
   <div id="own"><span class="lb" data-en="From - to">તારીખ થી - સુધી</span><div class="r"><input type="date" id="d1" aria-label="From"><input type="date" id="d2" aria-label="To"></div></div>
@@ -179,7 +179,7 @@ async function loadIV(){let meta;try{meta=JSON.parse(await (await file('history/
   X=x;X.asof=meta.asof}
 let updG='';
 function show(v){view=v;history.replaceState(null,'',location.pathname+location.search+(v==='iv'?'#iv':''));$('view').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===v);b.setAttribute('aria-pressed',b.dataset.v===v)});
-  $('iv').style.display=v==='iv'?'grid':'none';$('all').style.display=v==='gann'&&(G||W)?'grid':'none';if(v==='gann'){$('upd').textContent=updG;if(G||W)draw();return}
+  $('ivbox').style.display=v==='iv'?'grid':'none';$('all').style.display=v==='gann'&&(G||W)?'grid':'none';if(v==='gann'){$('upd').textContent=updG;if(G||W)draw();return}
   drawIV();const sayX=()=>{if(view==='iv')$('upd').textContent=L('IV data up to ','IV ડેટા: ')+dmy(X.asof)+L('',' સુધી')+' · '+X.length+L(' scripts',' સ્ક્રિપ્ટ')};
   if(X)return sayX();$('upd').textContent='';$('is').textContent=L('Loading 15 years of IV (about 1.3 MB, only the first time)…','15 વર્ષની IV લોડ થાય છે (લગભગ 1.3 MB, ફક્ત પહેલી વાર)…');
   (xWait=xWait||loadIV()).then(()=>{sayX();if(view==='iv')drawIV()}).catch(e=>{xWait=null;$('is').textContent=typeof e==='string'?e:L('The data could not be opened. Refresh the page; if it stays, use a newer browser.','ડેટા ખુલ્યો નહીં. પેજ રિફ્રેશ કરો; તો પણ ન ખુલે તો નવું બ્રાઉઝર વાપરો.')})}
