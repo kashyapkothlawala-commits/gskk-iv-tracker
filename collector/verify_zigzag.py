@@ -64,9 +64,10 @@ def day_path(o, h, l, c, hourly=None):
 def replay(rows, step=1.5, hours=None):
     """same as replay() in zigzag.html: rows = [[date,o,h,l,c],...]"""
     g = step / 100
-    anchor, dirn, days = rows[0][4], 0, []
+    days = []
     for i in range(1, len(rows)):
         d, o, h, l, c = rows[i][:5]
+        anchor, dirn = rows[i - 1][4], 0       # each day starts fresh from the previous close
         pts, src = day_path(o, h, l, c, (hours or {}).get(d))
         hd = zz = 0
         marks = []
