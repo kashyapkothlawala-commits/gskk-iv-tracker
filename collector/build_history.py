@@ -6,6 +6,7 @@ Private Supabase bucket 'owner' (admin, and the members the admin allows: "F&O H
   history/s/<SCRIPT>.json.gz   one script, all days up to 'base'                                (members with the right)
   history/now.json.gz          the days after 'base', all scripts                               (members with the right)
   history/index.json.gz        list of scripts, when each was in F&O, averages per year         (members with the right)
+  history/iv_cycle.json, .bin  IV Cycle on ganndates.html (build_ivcycle.py)                   (members with the right)
   history/xl/*.xlsx            the whole table as Excel: IV, jodi and movement                  (right + download right)
 
 A normal run fetches the missing days and rewrites only this year's raw file, now.json and the index. Once a month (or
@@ -345,6 +346,8 @@ def full(store, raw, today):
     for key, title, col in (('IV', 'ATM IV %', 4), ('JODI', 'ATM jodi (CE + PE) as % of the price', 5), ('MOVEMENT', 'Daily movement %', 2)):
         store.put('history/xl/FO_%s_SINCE_2008.xlsx' % key, excel(key, title, col, data, index, tdays))
     save(store, idx, {})
+    from build_ivcycle import save as save_ivcycle
+    save_ivcycle(store, data, index)
     print('history: %d scripts, %s to %s, %d days' % (len(index), tdays[0], tdays[-1], len(tdays)))
 
 
