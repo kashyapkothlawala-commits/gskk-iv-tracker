@@ -13,6 +13,7 @@ import requests
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+SENT = os.path.join(ROOT, 'docs', 'data', 'alert_slots.json')   # the last 'IV not saved' message
 SLOTS = ['09:30', '10:30', '11:30', '12:00', '12:30', '13:30', '14:30', '15:25']
 
 
@@ -59,7 +60,18 @@ def check_slots():
         print('alert: no IV and no price today, market holiday')
         return
     if miss:
-        send('IV not saved today (%s) for slot %s. Saved: %s.' % (day, ', '.join(miss), ', '.join(sorted(done)) or 'none'))
+        # the daily run comes 3-4 times a day: the same message goes out only once (the note is kept with the data)
+        note = {'day': day, 'miss': miss}
+        try:
+            with open(SENT) as f:
+                if json.load(f) == note:
+                    print('alert: already sent today for slot', ', '.join(miss))
+                    return
+        except (OSError, ValueError):
+            pass
+        if send('IV not saved today (%s) for slot %s. Saved: %s.' % (day, ', '.join(miss), ', '.join(sorted(done)) or 'none')):
+            with open(SENT, 'w') as f:
+                json.dump(note, f)
     else:
         print('alert: all %d IV slots saved for %s' % (len(SLOTS), day))
 

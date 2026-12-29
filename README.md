@@ -262,7 +262,7 @@ Workflow *Health check (early alerts)*: dar working day **savare 08:00** (pehla 
 - **Live watch** (`collector/results_live.py`, workflow *Live results watch (NSE + BSE)*): result season (Jan, Feb, Apr, May, Jul, Aug, Oct, Nov) ma dar 10 minute 9:00 thi 22:30 IST, baki na mahina ma dar 2 kalake. Navu result ke navi result date aave etle **darek page par pop-up** ane Results page na **🔔 Live** tab ma highlight. Koi pan vakhte *Actions → Live results watch → Run workflow* thi turant chalavi shakay.
 - Navu result pakdai jay etle e `data/results_live.csv` ma save thay chhe, ane e j run ma Results, Scanner, Alerts, IV table (DOR) ane Zigzag page fari bane chhe. Biji site update mate sanje na daily run ni raah nathi jovi padti.
 - IV table ma result date (DOR) have NSE, BSE ane live watch mathi aave chhe. `data/results.csv` ma tame lakheli date hoy to e j vapray chhe.
-- GitHub scheduled run kyarek 5-15 minute modu chalave chhe.
+- GitHub scheduled run kyarek 5-15 minute, ane kyarek 1 kalak thi vadhu modu chalave chhe (28 ane 29-12-2026 e 9:30 ni IV aa karane chuki gai). Etle *Morning start (9:30 IV)* workflow (`collector/morning_start.py`) savare 5 vagya pachhi chalu thai ne 8:35 e IV run ane 8:55 e Market Eye pote chalu kare chhe.
 
 ## Gap scanner (market pachhi aavela result) — Results page → *Gap scanner* tab
 - Je result market bandh hoy tyare aavya (3:30 PM pachhi, 9:15 AM pehla ke raja na divase), emno bija divas no **gap up / gap down %**, result pehla na chhella close thi.
