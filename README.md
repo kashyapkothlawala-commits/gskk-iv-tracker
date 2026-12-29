@@ -233,6 +233,7 @@ Workflow *Health check (early alerts)*: dar working day **savare 08:00** (pehla 
 - **Navi expiry / navi F&O script**: badhi script ma aavta mahina ni expiry chhe ke nahi, ane F&O list ma navi script aavi ke nikli gai (navi script no sector `data/sectors.csv` ma na hoy to e pan kahe).
 - **Telegram**: savare roj ek message aave (✅ badhu barabar, ke 🔴/🟡 problem nu list). **Savare message na aave to j samajvu ke GitHub ma j takleef chhe.** Sanje fakt navo problem hoy to j message.
 - **Admin page** par upar *System health* box ma pan aa j list dekhay. Chhello check 30 kalak thi juno hoy to tya laal chetavni.
+- **Dar minute nu save alert (Supabase watchdog)**: GitHub modu chale ke bandh hoy to pan alert time par aave, etle aa check Supabase ni andar j dar minute chale chhe (`supabase/setup.sql` bhag 12, pg_cron). Slot pachhi 12 minute ma IV save na thai hoy to Telegram par ⏰ message (moda save thay to ✅), Market Eye 10 minute thi atke, daily bhav 17:15 sudhi na aave, savar no Health check 09:15 sudhi na chale, news 90 minute thi juni hoy. Darek vaat divas ma ek j vaar. Setup: Supabase → SQL Editor ma bhag 12 Run karo, pachhi tena ant ni 2 Telegram line (token ane chat id GitHub secret jevi j) ane test line. Health check roj NSE ni raja ni list Supabase ma muke chhe ane jove chhe ke watchdog chale chhe.
 - Hathe chalavvu: *Actions → Health check (early alerts) → Run workflow* (dry_run = fakt log ma juo, kai mokle nahi).
 
 ## Sector Movement (`sector.html`)
