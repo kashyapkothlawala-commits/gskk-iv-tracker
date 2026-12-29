@@ -33,6 +33,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      # the hourly runs of the night come even when the morning schedule is late: from 05:00 to 09:40 IST
+      # they start the job that starts the 09:30 IV run on time (collector/morning_start.py)
+      - name: Start the morning job if it is not running
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          d=$(TZ=Asia/Kolkata date +%u); m=$((10#$(TZ=Asia/Kolkata date +%H) * 60 + 10#$(TZ=Asia/Kolkata date +%M)))
+          if [ "$d" -gt 5 ] || [ "$m" -lt 300 ] || [ "$m" -gt 580 ]; then echo "not the morning"; exit 0; fi
+          n=$(gh api "repos/$REPO/actions/workflows/morning-start.yml/runs?per_page=10" --jq '[.workflow_runs[]|select(.status!="completed")]|length')
+          if [ "$n" -gt 0 ]; then echo "the morning job is running"; exit 0; fi
+          gh api -X POST "repos/$REPO/actions/workflows/morning-start.yml/dispatches" -f ref=main && echo "started the morning job"
       - name: Start Market Eye if it is not running
         env:
           GH_TOKEN: ${{ github.token }}

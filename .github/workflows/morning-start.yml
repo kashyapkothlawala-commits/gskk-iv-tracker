@@ -1,0 +1,36 @@
+name: Morning start (9:30 IV)
+
+# Starts the 09:30 IV run and Market Eye on time, even when GitHub's schedule is an hour late
+# (see collector/morning_start.py). The hourly news run also starts this one from 05:00 IST.
+on:
+  schedule:
+    # Times are UTC; Sunday to Thursday evening UTC = Monday to Friday morning IST
+    - cron: '37 23 * * 0-4'       # 05:07 IST
+    - cron: '7,37 0-2 * * 1-5'    # 05:37 to 08:07 IST, backups
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Test only: print, start nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write     # to start the other runs
+
+concurrency:
+  group: morning-start
+  cancel-in-progress: false
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait, then start the 09:30 IV run and Market Eye
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          PYTHONUNBUFFERED: '1'
+        run: python3 collector/morning_start.py
