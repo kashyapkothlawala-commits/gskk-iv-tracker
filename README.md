@@ -170,7 +170,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Navi file nathi: tarikh `gann.json` mathi, athvadiya `time_cycle.json` na `w` mathi (roj daily run ma nava). Etle Supabase ma kai navu run karvanu nathi. Turant: *Actions → Build Time Cycle → Run workflow*.
 - **Test (`tools/backtest_gann_dates.py`, NSE 2008-2026, 383 stock, 1,09,108 Gann tarikh)**: Gann tarikhe top / bottom 36.3 %, koi pan divase 36.0 %. Ek j disha na athvadiya: 80 %+ vala 3,414 case ma pachhina varshe 54.3 %, koi pan athvadiye 50.8 %. Etle signal nathi.
 - **IV Cycle** (page par upar biju button, `ganndates.html#iv`): kai tarikhe kai script ni IV chhella 15 mathi 70 / 80 / 90 %+ varsh ma ghati ke vadhi. Aagla 15 / 45 / 90 divas na athvadiya ke potani tarikh. Line par click = darek varsh. Ek expiry ni IV teni potani sathe j sarkhavay chhe, etle mahino badlay te vadharo ganato nathi.
-  - Data `history/iv_cycle.bin` (`collector/build_ivcycle.py`), *F&O history since 2008* na run ma mahina ma ek vaar bane chhe. Adhikar: "F&O History" tick (navu SQL nathi joitu). Turant: *Actions → F&O history since 2008 → Run workflow* (full tick).
+  - Data `iv_cycle.bin` (`collector/build_ivcycle.py`), *F&O history since 2008* na run ma mahina ma ek vaar bane chhe. Adhikar: page jevo j, "W.D. Gann Levels" tick (bhag 11 fari ek vaar Run karvo; tya sudhi fakt admin ne dekhay). Turant: *Actions → F&O history since 2008 → Run workflow* (full tick).
   - **Test (`tools/backtest_ivcycle.py`, 2017-2026)**: 80 %+ vala athvadiya ma IV pachhina varshe 60.6 % vaar fari ghati (koi pan athvadiye 53.2 %), 58.8 % vaar fari vadhi (46.3 %). Etle thodi madad, pakko signal nahi.
 
 ## MCX Cycle ane Gann dates (`mcx.html`, `timecycle.html?mcx`: fakt admin)

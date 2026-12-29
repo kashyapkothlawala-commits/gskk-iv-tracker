@@ -1,9 +1,9 @@
 """IV Cycle, a part of docs/ganndates.html: on which dates the IV of a script fell or rose in most of the past years.
 
 build_history.py calls save() when it packs everything (once a month, or by hand with "full"). The page works out every
-week and every year in the browser, so the files need no daily refresh. Private bucket 'owner', "F&O History" right:
-  history/iv_cycle.json  {"v": version, "asof", "n"}
-  history/iv_cycle.bin   gzip: uint32 length of the JSON head, the head {"days": [...], "s": [[script, first day, days,
+week and every year in the browser, so the files need no daily refresh. Private bucket 'owner', "W.D. Gann Levels" right, as the page:
+  iv_cycle.json  {"v": version, "asof", "n"}
+  iv_cycle.bin   gzip: uint32 length of the JSON head, the head {"days": [...], "s": [[script, first day, days,
                          [result days]], ...]} (days as numbers in "days", result days as days since 1970), then int16
                          blocks: every script's HELD, then every script's OLD, in 0.1 IV points. NONE = no IV.
 
@@ -79,6 +79,7 @@ def result_days(index):
 
 def save(store, data, index):
     blob, head = pack(data, result_days(index))
-    store.put('history/iv_cycle.bin', blob)
-    store.put('history/iv_cycle.json', json.dumps({'v': int(time.time()), 'asof': head['days'][-1], 'n': len(head['s'])}).encode())
+    store.put('iv_cycle.bin', blob)
+    store.put('iv_cycle.json', json.dumps({'v': int(time.time()), 'asof': head['days'][-1], 'n': len(head['s'])}).encode())
+    store.drop(['history/iv_cycle.bin', 'history/iv_cycle.json'])     # their first place, open to the History right
     print('iv cycle: %d scripts, %s to %s, %.1f MB' % (len(head['s']), head['days'][0], head['days'][-1], len(blob) / 1e6))
