@@ -180,10 +180,12 @@ def main():
                         hits.append('step %.1f %%, %dD' % (step, n))
             lines.append('%s %s/%s/%s/%s: %s' % (s, zz_, hd_, z20_, dd_, ', '.join(hits) or 'no match'))
             if not hits:
+                full = [x for x in json.load(open(os.path.join(DATA, 'px', s.replace('&', '_') + '.json')))['d'] if x[4]]
                 for d_cut in range(1, 6):
-                    days = replay(r['d'][:-d_cut], 1.5, hours)
+                    # the 41 candles zigzag.json held d_cut days ago (the replay starts at the first one)
+                    days = replay(full[-41 - d_cut:-d_cut], 1.5, hours)
                     w20 = days[-20:]
-                    lines.append('   at 1.5 %% with the last %d day(s) left out: 5D zz %d hd %d, 20D %.2f, days %d' % (
+                    lines.append('   at 1.5 %% as built %d day(s) ago (41-candle window): 5D zz %d hd %d, 20D %.2f, days %d' % (
                         d_cut, sum(x['zz'] for x in days[-5:]), sum(x['hd'] for x in days[-5:]),
                         sum(x['zz'] for x in w20) / len(w20), sum(1 for x in w20 if x['zz'])))
     # whole-list agreement of the zigzag count between our candles and Yahoo candles
