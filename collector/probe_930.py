@@ -8,8 +8,10 @@ NAMES = ['NIFTY', 'BANKNIFTY', 'RELIANCE', 'SBIN', 'TCS', 'INFY', 'HDFCBANK', 'T
 api = F.Angel(); api.login()
 names, monthly, spot, opt, lots, fut = F.load_master()
 b = store.client()
+import functools
+@functools.lru_cache(None)
 def candles(ex, tok, day):
-    api.pace('candle', 0.5)
+    api.pace('candle', 0.4)
     j = api.post('/rest/secure/angelbroking/historical/v1/getCandleData', {'exchange': ex, 'symboltoken': tok,
         'interval': 'ONE_MINUTE', 'fromdate': day + ' 09:15', 'todate': day + ' 11:35'})
     return {r[0][11:16]: r for r in j.get('data') or []}
@@ -28,7 +30,7 @@ for day in ('2026-12-28', '2026-12-29'):
         sc = candles('NSE', spot[n], day)
         if '09:30' not in sc: continue
         spots += 1
-        ks = [k for (m, x, k, c) in opt if m == n and x == e and c == 'CE']
+        ks = [k for (m, x, k, c) in opt if m == n and x == e and c == 'CE' and (m, x, k, 'PE') in opt]
         old = json.loads(b.download('sym/%s.json' % F.safe(n)))
         for hm in ('09:30', '10:30', '11:30'):
             if hm not in sc: continue
