@@ -89,13 +89,15 @@ Promise.all([getJSON('data/latest.json'),getJSON('data/scanner.json').catch(()=>
   const names=Object.keys(LAT).filter(n=>n!=='INDIAVIX').sort();
   $('syms').innerHTML=names.map(n=>`<option value="${n}">`).join('');
   $('upd').textContent=L('Data: ','ડેટા: ')+dmy(l.updated)+' '+(l.updated||'').slice(11);
-  const h=decodeURIComponent(location.hash.slice(1));pick(names.includes(h)?h:names.includes('NIFTY')?'NIFTY':names[0])});
-function pick(s){if(!s||!LAT[s])return;location.hash=s;$('q').value=s;
+  const [h,lg]=decodeURIComponent(location.hash.slice(1)).split('/');pick(names.includes(h)?h:names.includes('NIFTY')?'NIFTY':names[0],lg)});
+// legs can come in the link: strategy.html#SYM/1:CE:24150:1,-1:CE:24250:1  (buy=1 / sell=-1 : type : strike : lots)
+function pick(s,lg){if(!s||!LAT[s])return;location.hash=s;$('q').value=s;
   const r=LAT[s],c=CT[s]||{},sc=SC[s]||{},pxs=r.px?Object.values(r.px):[];
   st.sym=s;st.spot=c.px||sc.spot||pxs.at(-1)||0;st.iv=r.iv||20;st.exp=c.exp||sc.exp||'';st.lot=c.lot||1;st.gap=c.gap||guessGap(st.spot);
   $('spot').value=rnd(st.spot);$('iv').value=st.iv;$('exp').value=st.exp;$('lot').value=st.lot;$('gap').value=st.gap;
   $('meta').innerHTML=(c.lot?'':'<b class="down">'+L('Lot size not known yet, type it.','લોટ સાઇઝ હજુ ખબર નથી, ટાઇપ કરો.')+'</b> ')+(r.res?L('Result ','રિઝલ્ટ ')+dmy(r.res)+' · ':'')+(r.ivp!=null?'IVP '+f(r.ivp)+'%':'');
-  preset('SS')}
+  const ls=(lg||'').split(',').map(x=>x.split(':')).filter(a=>a.length===4&&['CE','PE','FU'].includes(a[1])&&+a[2]>0);
+  if(ls.length){legs=ls.map(([b,t,k,n])=>{const g=mk(+b<0?-1:1,t,+k);g.n=Math.max(1,Math.round(+n)||1);return g});draw()}else preset('SS')}
 $('q').onchange=()=>pick($('q').value.trim().toUpperCase());
 ['spot','iv','exp','lot','gap'].forEach(k=>$(k).onchange=()=>{st[k]=k==='exp'?$(k).value:+$(k).value;
   if(k==='iv'||k==='spot'||k==='exp')legs.forEach(g=>{if(k==='iv')g.iv=st.iv;g.auto&&price(g)});draw()});

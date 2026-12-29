@@ -84,6 +84,19 @@
   .side .grow{flex:1}
   .side .foot{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px;font-size:12.5px;color:var(--mute);font-weight:500}
   .side .foot button,.side .foot select{width:100%;text-align:left}
+  /* folded menu: icons only (the « / » button at the top, or the [ key) */
+  #navTog{margin-left:auto;padding:3px 8px;font-size:15px;line-height:1;flex:none}
+  @media (min-width:861px){
+    html.navmini body.app{grid-template-columns:58px 1fr}
+    html.navmini .side{padding:12px 6px;overflow-x:hidden}
+    html.navmini .brand{flex-direction:column;padding:2px 0 10px;gap:6px}
+    html.navmini .brand>div{display:none}
+    html.navmini .brand img{width:30px;height:30px}
+    html.navmini #navTog{margin:0}
+    html.navmini .side a.nl{font-size:0;justify-content:center;gap:0;padding:9px 0}
+    html.navmini .side a.nl svg{width:19px;height:19px}
+    html.navmini .side a.nl kbd,html.navmini .side .foot{display:none}
+  }
   .menu{display:none}
   .mlogo{display:none;width:32px;height:32px;vertical-align:middle;margin:-4px 8px 0 0}
   @media (max-width:860px){
@@ -119,21 +132,49 @@
   /* "? How to use" button in each page header (links to learn.html) */
   .helpbtn{display:inline-flex;align-items:center;padding:6px 11px;border:1px solid color-mix(in srgb,var(--acc) 40%,var(--line));border-radius:7px;color:var(--acc);text-decoration:none;font-weight:700;font-size:13px;background:color-mix(in srgb,var(--acc) 7%,var(--card))}
   .helpbtn:hover{background:color-mix(in srgb,var(--acc) 14%,var(--card))}
-  /* live result pop-up (result_live.json), shown on every page */
-  #rlPop{position:fixed;right:16px;bottom:16px;z-index:40;width:min(380px,calc(100vw - 32px));background:var(--card);border:2px solid var(--warn);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);overflow:hidden}
-  #rlPop .rlh{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:color-mix(in srgb,var(--warn) 14%,var(--card));font-weight:800}
-  #rlPop .rli{padding:8px 12px;border-top:1px solid var(--line);font-size:13px}
-  #rlPop .rli b{font-size:14px} #rlPop .rli a{color:var(--acc)}
-  #rlPop .rlf{display:flex;gap:8px;justify-content:flex-end;padding:8px 12px;border-top:1px solid var(--line)}
+  /* alert panel (NTF in common.js): small, bottom right, folds into the bell button by itself */
+  #ntfBtn{position:fixed;right:16px;bottom:16px;z-index:42;border-radius:20px;padding:7px 13px;font-size:15px;line-height:1.2;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.2)}
+  #ntfBtn.un{border:2px solid var(--warn)} #ntfBtn b{margin-left:5px;padding:1px 7px;border-radius:9px;background:var(--down);color:#fff;font-size:12px}
+  #ntf{position:fixed;right:16px;bottom:16px;z-index:42;display:none;flex-direction:column;width:min(340px,calc(100vw - 24px));max-height:min(300px,45vh);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.28);overflow:hidden}
+  #ntf.open{display:flex}
+  #ntf .nh{display:flex;align-items:center;justify-content:space-between;padding:5px 6px 5px 12px;font-size:13px;border-bottom:1px solid var(--line);background:var(--soft)}
+  #ntf .nx{padding:4px 11px;font-size:12.5px;font-weight:800}
+  #ntf .nl2{overflow:auto}
+  #ntf .ni{color:var(--ink);display:flex;gap:8px;padding:7px 12px 7px 9px;border-left:4px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;font-size:12.5px}
+  #ntf .ni:last-child{border-bottom:0} #ntf .ni:hover{background:var(--soft)} #ntf .ni.rd{opacity:.6}
+  #ntf .ni.up{border-left-color:var(--up)} #ntf .ni.down{border-left-color:var(--down)} #ntf .ni.warn{border-left-color:var(--warn)}
+  #ntf .ni i{font-style:normal} #ntf .ni>div{flex:1;min-width:0}
+  #ntf .nt{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:13px} #ntf .nt small{color:var(--mute);font-weight:600}
+  #ntf .nb{margin-top:1px;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden} #ntf .nb a{color:var(--acc)}
+  @media (max-width:860px){#ntfBtn,#ntf{right:12px;bottom:12px}}
   .nl .rlb{margin-left:auto;background:var(--warn);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;font-weight:800}
   tr.rnew td{background:color-mix(in srgb,var(--warn) 16%,var(--card))!important}
   .chk{font-size:12px;font-weight:700}
-  /* ---- market open / close flash: Ganpati Bappa Morya (1 second) ---- */
+  /* ---- market open / close flash: Ganpati Bappa Morya, 1 second; 15:45 Har Har Mahadev, animated, 3 seconds ---- */
   #bappa{position:fixed;inset:0;z-index:1001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(3px);pointer-events:none;animation:bpIn .15s ease-out both}
   #bappa img{width:min(190px,46vw);height:auto;filter:drop-shadow(0 6px 18px rgba(240,127,42,.45))}
   #bappa b{font-size:clamp(26px,6vw,40px);font-weight:800;color:#e8660f;text-shadow:0 2px 0 #fff3,0 3px 12px rgba(240,127,42,.35)}
   #bappa small{font-size:14px;font-weight:700;color:var(--mute)}
   #bappa.out{opacity:0;transition:opacity .2s}
+  #bappa .hh{position:relative;width:min(520px,88vw,66vh);aspect-ratio:1000/1152;border-radius:24px;overflow:hidden;box-shadow:0 0 0 2px #ffb54a,0 0 46px rgba(255,130,20,.6),0 0 90px rgba(40,120,255,.35);animation:hhIn .55s cubic-bezier(.2,1.3,.4,1) both}
+  #bappa img.hhm{display:block;width:100%;height:100%;filter:none}
+  #bappa .hz{position:absolute;inset:0;transform-origin:50% 100%;animation:hhZoom 3.4s ease-out both}
+  #bappa .hp{position:absolute;inset:0 0 auto;aspect-ratio:1}
+  #bappa .hh i{position:absolute;pointer-events:none;mix-blend-mode:screen}
+  #bappa .bolt{inset:0;background:radial-gradient(circle at 10% 26%,#9fd4ff,rgba(60,140,255,.55) 28%,transparent 58%);animation:hhBolt 3.2s linear both}
+  #bappa .fire{inset:0;background:radial-gradient(circle at 88% 28%,rgba(255,170,50,.75),rgba(255,90,0,.35) 32%,transparent 60%);animation:hhFire 1.1s ease-in-out infinite alternate}
+  /* light running along the ring of the picture */
+  #bappa .ring{left:7.4%;top:2%;width:84.4%;height:84.4%;border-radius:50%;background:conic-gradient(transparent 0 62%,rgba(255,150,30,.75) 88%,#fff 99%,transparent);-webkit-mask:radial-gradient(closest-side,transparent 95%,#000 97.5%,transparent 100%);mask:radial-gradient(closest-side,transparent 95%,#000 97.5%,transparent 100%);animation:hhSpin 1.6s linear infinite}
+  #bappa .eye{left:51%;top:15.9%;width:12%;height:12%;margin:-6% 0 0 -6%;border-radius:50%;background:radial-gradient(closest-side,#fff,rgba(255,190,80,.7) 18%,rgba(255,120,20,.25) 50%,transparent);animation:hhEye 3.2s ease-in-out both}
+  #bappa .em{bottom:-3%;width:7px;height:7px;border-radius:50%;background:#ffd27a;box-shadow:0 0 10px 3px #ff7a1a;opacity:0;animation:hhEm 1.7s ease-in infinite}
+  @keyframes hhIn{from{opacity:0;transform:scale(.55) rotate(-4deg)}to{opacity:1;transform:none}}
+  @keyframes hhZoom{from{transform:scale(1.15)}to{transform:scale(1)}}
+  @keyframes hhBolt{0%,14%{opacity:0}18%{opacity:.95}28%{opacity:.15}52%{opacity:.1}56%{opacity:.85}68%,100%{opacity:.12}}
+  @keyframes hhFire{from{opacity:.25}to{opacity:.9}}
+  @keyframes hhSpin{to{transform:rotate(1turn)}}
+  @keyframes hhEye{0%,25%{opacity:0;transform:scale(.3)}45%{opacity:1;transform:scale(1.25)}100%{opacity:.55;transform:scale(.8)}}
+  @keyframes hhEm{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(14px,-420px) scale(.3)}}
+  @media (prefers-reduced-motion:reduce){#bappa .hh,#bappa .hh *{animation:none}#bappa .hh i{display:none}}
   @keyframes bpIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
   /* keyboard shortcuts */
   .side a.nl kbd{margin-left:auto;font:600 10.5px/1 Inter,system-ui,sans-serif;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:2px 5px;opacity:.75}
@@ -166,3 +207,7 @@
 #ldbar.on{opacity:1;animation:ldgo 1.6s cubic-bezier(.1,.7,.3,1) forwards}
 @keyframes ldgo{from{transform:scaleX(.05)}to{transform:scaleX(.85)}}
 html.busy{cursor:progress}
+  /* group band above the column names (table(..., {groups})) */
+  thead tr.tg th{top:0;height:26px;padding:3px 10px;font-size:10.5px;text-align:center;cursor:default;color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--soft));border-bottom:0;letter-spacing:.07em}
+  thead tr.tg~tr th{top:26px}
+  thead tr.tg th+th{box-shadow:inset 2px 0 0 color-mix(in srgb,var(--mute) 25%,var(--line))}

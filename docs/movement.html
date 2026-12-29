@@ -36,8 +36,14 @@ const cols=[
  ['ac6m','Avg |Chg| 6M',f,'',L('Average daily % move over 6 months (close to close), counting up and down. Helps pick straddle/strangle strikes.','6 મહિનામાં રોજનો સરેરાશ % મૂવ (ક્લોઝથી ક્લોઝ), ઉપર કે નીચે બંને ગણીને. સ્ટ્રેડલ/સ્ટ્રેંગલની સ્ટ્રાઇક નક્કી કરવા મદદ કરે.')],
  ['hi','6M High',f,'',L('Highest price in the last 6 months.','છેલ્લા 6 મહિનાનો સૌથી ઊંચો ભાવ.')],
  ['lo','6M Low',f,'',L('Lowest price in the last 6 months.','છેલ્લા 6 મહિનાનો સૌથી નીચો ભાવ.')]];
-getJSON('data/movement.json').then(d=>{all=d.rows;
-  $('upd').textContent=all.length?(L('Last day: ','છેલ્લો દિવસ: ')+dmy(all[0].d)+' · '+all.length+L(' scripts',' સ્ક્રિપ્ટ')):L('No price data yet','ભાવનો ડેટા હજુ આવ્યો નથી');
+// live.json (saved with every hourly IV reading) makes today's row live until the 4 PM daily run
+let LV=null,LVD='';
+Promise.all([getJSON('data/movement.json'),getJSON('data/live.json').catch(()=>null)]).then(([d,lv])=>{all=d.rows;
+  const last=all.reduce((m,r)=>r.d>m?r.d:m,'');
+  if(lv&&lv.t.slice(0,10)>last){LV={};LVD=lv.t.slice(0,10);lv.rows.forEach(x=>LV[x.s]=x);
+    all.forEach(r=>{const x=LV[r.s];if(!x)return;Object.assign(r,{c:x.c,chg:x.chg,rng:x.rng,d:LVD,live:1});
+      if(x.h>r.hi)r.hi=x.h;if(x.l&&x.l<r.lo)r.lo=x.l})}
+  $('upd').innerHTML=all.length?(LV?'<b class="up">● LIVE</b> '+dmy(LVD)+' '+lv.t.slice(11)+' IST'+L(' (Close = live price; updates every hour, final at 4 PM)',' (Close = લાઇવ ભાવ; દર કલાકે અપડેટ, સાંજે 4 વાગ્યે ફાઇનલ)'):L('Last day: ','છેલ્લો દિવસ: ')+dmy(last))+' · '+all.length+L(' scripts',' સ્ક્રિપ્ટ'):L('No price data yet','ભાવનો ડેટા હજુ આવ્યો નથી');
   tb=table($('t'),cols,all,{sort:'r20',dir:-1,click:open});
   const h=decodeURIComponent(location.hash.slice(1));if(h)open(h)});
 $('q').oninput=()=>{const q=$('q').value.toUpperCase();tb.set(all.filter(r=>r.s.includes(q)))};
@@ -47,6 +53,7 @@ const PER={'1M':31,'3M':92,'6M':183,'1Y':366,'3Y':1096,'5Y':1827,'10Y':3653,'15Y
 $('per').onclick=e=>{const p=e.target.dataset.p;if(p&&pxData){period=p;show(pxData.s,pxData.d)}};
 function open(s){getJSON('data/px/'+safe(s)+'.json').then(d=>{pxData={s,d};show(s,d);$('panel').scrollIntoView({behavior:'smooth'})}).catch(()=>{$('panel').style.display='block';$('pt').textContent=s;$('pi').textContent=L('No price data for this script yet','આ સ્ક્રિપ્ટનો ભાવ ડેટા હજુ નથી')})}
 function show(s,d){
+  const x=LV&&LV[s];if(x&&d.d.length&&d.d.at(-1)[0]<LVD)d.d.push([LVD,x.o,x.h,x.l,x.c,null]);
   location.hash=s;const from=new Date(Date.now()-PER[period]*864e5).toISOString().slice(0,10);
   $('per').innerHTML=Object.keys(PER).map(p=>`<button data-p="${p}" class="${p===period?'on':''}">${p}</button>`).join('');
   $('pspan').textContent=L('Data available from ','ડેટા ઉપલબ્ધ: ')+dmy(d.d[0][0])+L(' to ',' થી ')+dmy(d.d.at(-1)[0])+L('',' સુધી')+' · '+d.d.length+L(' trading days',' ટ્રેડિંગ દિવસ');

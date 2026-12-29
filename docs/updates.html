@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Update Alert · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  h2.sec{font-size:16px;margin:0;padding:12px 14px 0}
+  .ctl{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px 0}
+  .soon{display:grid;gap:10px;padding:12px 14px 14px}
+  .soon .d{display:grid;grid-template-columns:92px 1fr;gap:10px;align-items:start;border-top:1px solid var(--line);padding-top:10px}.soon .d:first-child{border-top:0;padding-top:0}
+  .soon .d>b{font-size:14px;line-height:1.35}.soon .d small{display:block;font-weight:600;color:var(--mute)}
+  .sy{display:inline-block;margin:0 6px 6px 0;padding:4px 9px;border-radius:7px;border:1px solid var(--line);background:var(--soft);font-weight:700;font-size:13px;cursor:pointer;color:var(--ink)}
+  .sy.big{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--card))}.sy.ok{border-color:var(--up)}
+  .two{display:inline-grid;justify-items:end;line-height:1.3}.two small{font-size:11.5px;font-weight:600}
+  .ch{display:inline-block;padding:2px 9px;border-radius:6px;font-weight:800;white-space:nowrap;background:color-mix(in srgb,var(--k) 20%,var(--card))}
+  #one{scroll-margin-top:12px}.det{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;padding:12px 14px 4px}.det>div{min-width:0}
+  .det h3{margin:0 0 6px;font-size:14px}.det svg{width:100%;height:210px;display:block}
+  .go{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 12px}.go a{padding:6px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;font-weight:700;text-decoration:none}
+  tr.hit td{background:color-mix(in srgb,var(--warn) 16%,var(--card));font-weight:700}
+</style></head>
+<body>
+<header><div><h1 data-en="Business Update Alert">બિઝનેસ અપડેટ એલર્ટ</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
+<div id="all" style="display:none;gap:16px;min-width:0">
+<section class="card"><h2 class="sec" id="h1"></h2><div class="note" id="n0" style="padding-bottom:0"></div><div class="soon" id="soon"></div></section>
+<section class="card"><h2 class="sec" data-en="Every script that publishes such data">આવો ડેટા આપતી બધી સ્ક્રિપ્ટ</h2><div class="ctl" id="sh"></div>
+  <div class="wrap" style="margin-top:10px;max-height:66vh"><table id="t"></table></div><div class="note" id="n1"></div></section>
+<section class="card" id="one" style="display:none"></section>
+<section class="card"><h2 class="sec" data-en="Does buying options the evening before pay?">આગલી સાંજે ઓપ્શન ખરીદવાથી ફાયદો થાય છે?</h2><div class="wrap" style="margin-top:10px"><table id="st"></table></div><div class="note" id="n3"></div></section>
+</div>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// Made by collector/build_updates.py, in business_updates.json of the private 'owner' bucket (its own right on the Admin page).
+// q = one row per script and kind: k kind, ev Q quarter / M month, e [first, usual, last expected trading day, last close before the first] or m month,
+//   last = newest filing, n quarters, mv average move of the update day, up / big days up / 4 %+, mx biggest, ivb IV change before it, iva on the day,
+//   zz zigzag of days 1 to 10, rg average day range; um uz ur = the same in quiet months (June, September ...)
+//   h = past quarters {q month, f filing time, k index of the update day in w, w [[day, move %, range %, IV, zigzag, hedges]]}, w[0] = day before the month
+let G=null,A=[],tb=null,sh='q',cur='',qi=0;
+const pc=(v,d=1)=>v==null?'–':(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d)+'%',n1=v=>v==null?'–':v.toFixed(1),d1=v=>dmy(v).slice(0,5);
+const KN={sales:L('Sales update','વેચાણના આંકડા'),bank:L('Loans and deposits','લોન અને ડિપોઝિટ'),prod:L('Production','ઉત્પાદન'),client:L('Client numbers','ક્લાયન્ટના આંકડા'),
+  book:L('Property bookings','પ્રોપર્ટી બુકિંગ'),cargo:L('Cargo volume','કાર્ગો વોલ્યુમ'),oper:L('Operations','ઓપરેશનના આંકડા'),auto:L('Vehicle sales','વાહન વેચાણ')};
+const WD=L('Sun Mon Tue Wed Thu Fri Sat','રવિ સોમ મંગળ બુધ ગુરુ શુક્ર શનિ').split(' '),wd=d=>WD[new Date(d+'T00:00Z').getUTCDay()];
+const MN=L('Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec','જાન્યુ ફેબ્રુ માર્ચ એપ્રિલ મે જૂન જુલાઈ ઑગસ્ટ સપ્ટે ઑક્ટો નવે ડિસે').split(' '),mon=q=>MN[+q.slice(5,7)-1]+' '+q.slice(0,4);
+const two=(a,b)=>`<span class="two"><b>${a}</b><small class="mute">${b}</small></span>`,sg=(v,d)=>v==null?'–':`<b class="${v>=0?'up':'down'}">${pc(v,d)}</b>`;
+const strong=r=>r.n>=4&&r.um&&r.mv>=1.8*r.um;      // moves clearly more than on a usual day
+const kind=k=>`<span class="ch" style="--k:var(${k==='sales'?'--up':k==='auto'?'--mute':'--acc'})">${KN[k]}</span>`;
+const F={q:r=>r.k!=='auto',big:strong,sales:r=>r.k==='sales',bank:r=>r.k==='bank',auto:r=>r.k==='auto',all:()=>1};
+const list=()=>{const q=$('q').value.trim().toUpperCase();return A.filter(r=>q?r.s.includes(q):F[sh](r))};
+const COL=()=>[['s',L('Script','સ્ક્રિપ્ટ'),v=>`<b>${escH(v.split('|')[0])}</b>`,'l'],['k',L('What it publishes','શું આપે છે'),(v,r)=>kind(v)+(r.ev==='M'?` <small class="mute">${L('every month','દર મહિને')}</small>`:''),'l'],
+  ['d0',L('Next, expected','આગલી, અંદાજ'),(v,r)=>r.e?two('≈ '+d1(r.e[1]),d1(r.e[0])+' – '+d1(r.e[2])):mon(r.m),'',L('Price reaction day expected from the last 6 updates: usual day, and the earliest to the latest','છેલ્લા 6 અપડેટ પરથી ભાવ પર અસરનો દિવસ: સામાન્ય દિવસ, અને વહેલામાં વહેલો થી મોડામાં મોડો')],
+  ['n',L('Past quarters','જૂના ક્વાર્ટર')],['mv',L('Move that day','તે દિવસનો મૂવ'),(v,r)=>v==null?'–':two(v.toFixed(1)+'%',L('usual ','સામાન્ય ')+n1(r.um)+'%'),'',L('Average close-to-close move of the day that knew the update, up or down; under it the usual day of the stock','જે દિવસે ભાવ પર અપડેટની અસર થઈ તેનો સરેરાશ મૂવ, ઉપર કે નીચે; નીચે શેરનો સામાન્ય દિવસ')],
+  ['x',L('Against usual','સામાન્ય સામે'),v=>v==null?'–':`<b class="${v>=1.8?'up':'mute'}">${v.toFixed(1)}×</b>`],['bg',L('4%+ days','4%+ દિવસ'),(v,r)=>r.n?`${r.big} / ${r.n}`:'–'],['mx',L('Biggest','સૌથી મોટો'),v=>sg(v)],['up',L('Up / down','ઉપર / નીચે'),(v,r)=>r.n?`<span class="up">${v}</span> / <span class="down">${r.n-v}</span>`:'–'],
+  ['ivb',L('IV before','પહેલા IV'),v=>pc(v),'',L('IV change from the last close of the old quarter to the evening before the update','જૂના ક્વાર્ટરના છેલ્લા બંધથી અપડેટની આગલી સાંજ સુધી IV માં ફેરફાર')],['iva',L('IV that day','તે દિવસે IV'),v=>pc(v)],
+  ['zz',L('Zigzag, day 1-10','ઝિગઝેગ, 1 થી 10'),(v,r)=>v==null?'–':two(n1(v),L('usual ','સામાન્ય ')+n1(r.uz)),'',L('How often the price turned back by a 1.5% step in days 1 to 10. More = better for delta hedging of a bought straddle','1 થી 10 તારીખમાં ભાવ 1.5% ના સ્ટેપે કેટલી વાર પાછો ફર્યો. વધુ = ખરીદેલા સ્ટ્રેડલના ડેલ્ટા હેજિંગ માટે સારું')],
+  ['rg',L('Day range','રોજની રેન્જ'),(v,r)=>v==null?'–':two(n1(v)+'%',L('usual ','સામાન્ય ')+n1(r.ur)+'%')]];
+function soon(){const by={};A.filter(r=>r.e&&r.e[1]>=G.trade).forEach(r=>(by[r.e[1]]??=[]).push(r));const D=Object.keys(by).sort(),nx=G.trade;
+  const eve=A.filter(r=>r.e&&r.e[3]===nx).map(r=>r.s0);
+  $('h1').textContent=L('Next updates by expected day','આગલા અપડેટ, અંદાજિત દિવસ પ્રમાણે');
+  $('n0').innerHTML=L('Companies do not announce the day before, so every date is an estimate from their last 6 updates. The day shown is the trading day on which the price can react. <b>Orange</b> = this day usually moves the stock much more than a normal day.','કંપની પહેલેથી તારીખ જાહેર કરતી નથી, એટલે દરેક તારીખ છેલ્લા 6 અપડેટ પરથી અંદાજ છે. બતાવેલો દિવસ એટલે જે ટ્રેડિંગ દિવસે ભાવ પર અસર આવી શકે. <b>નારંગી</b> = આ દિવસે શેર સામાન્ય દિવસ કરતાં ઘણો વધુ હાલે છે.')+
+    (eve.length?`<br><b>⚠ ${L(`Decide before the close of ${dmy(nx)}`,`${dmy(nx)} ના બંધ પહેલા નક્કી કરો`)}:</b> ${L('the update can come any time after it for ','તે પછી ગમે ત્યારે અપડેટ આવી શકે: ')}${eve.map(escH).join(', ')}`:'');
+  $('soon').innerHTML=D.map(d=>`<div class="d"><b>≈ ${d1(d)}<small>${wd(d)}</small></b><div>${by[d].sort((a,b)=>strong(b)-strong(a)||(b.mv||0)-(a.mv||0)).map(r=>`<button type="button" class="sy${strong(r)?' big':''}" data-s="${escH(r.s)}" title="${KN[r.k]} · ${d1(r.e[0])} – ${d1(r.e[2])}">${escH(r.s0)}${r.k==='auto'?' 🚗':''}${r.mv!=null?` <small class="mute">${r.mv.toFixed(1)}%</small>`:''}</button>`).join('')}</div></div>`).join('')||'–'}
+function draw(){if(!G)return;const n=k=>A.filter(F[k]).length;
+  $('sh').innerHTML=[['q',L('Quarterly data','ક્વાર્ટરના ડેટા')],['big',L('Moves much more','ઘણો વધુ મૂવ')],['sales',L('Sales','વેચાણ')],['bank',L('Banks and loans','બેંક અને લોન')],['auto',L('Auto, 1st of the month','ઓટો, મહિનાની 1 તારીખ')],['all',L('All','બધા')]].map(([k,l])=>`<button data-v="${k}" class="${k===sh?'on':''}">${l} (${n(k)})</button>`).join('');
+  tb=table($('t'),COL(),list(),{sort:'x',dir:-1,click:open1});if(cur)open1(cur,1);
+  $('upd').textContent=L('Prices and IV till ','ભાવ અને IV: ')+dmy(G.asof)+L('',' સુધી')+L(' · filings of NSE',' · NSE ના ફાઇલિંગ')}
+const avg=v=>{v=v.filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+function open1(id,quiet){const r=A.find(x=>x.s===id),e=$('one');if(!r)return;if(cur!==id)qi=0;cur=id;e.style.display='';const H=r.h||[],h=H[qi];
+  const days=Math.min(8,Math.max(0,...H.map(x=>x.w.length-1))),av=[...Array(days)].map((_,i)=>{const w=H.map(x=>x.w[i+1]).filter(Boolean);
+    return {i:i+1,mv:avg(w.map(x=>Math.abs(x[1]))),rg:avg(w.map(x=>x[2])),z:avg(w.map(x=>x[4])),hd:avg(w.map(x=>x[5])),iv:avg(H.map(x=>x.w[i+1]&&x.w[i+1][3]&&x.w[0][3]?100*(x.w[i+1][3]/x.w[0][3]-1):null)),n:H.filter(x=>x.k===i+1).length}});
+  e.innerHTML=`<h2 class="sec">${escH(r.s0)} ${kind(r.k)}</h2><div class="note" style="padding-bottom:0">${r.e?`${L('Next: about ','આગલી: આશરે ')}<b>${dmy(r.e[1])}</b> (${d1(r.e[0])} – ${d1(r.e[2])}) · ${L('decide before the close of ','નિર્ણય આ બંધ પહેલા: ')}<b>${dmy(r.e[3])}</b> · `:''}${L('last filing ','છેલ્લું ફાઇલિંગ ')}${dmy(r.last)} ${r.last.slice(11)}</div>`+
+   (H.length?`<div class="det"><div><h3>${L('Average move on trading day 1, 2, 3 … of the quarter','ક્વાર્ટરના ટ્રેડિંગ દિવસ 1, 2, 3 … નો સરેરાશ મૂવ')}</h3><svg id="bc"></svg></div>
+    <div><h3>${L(`Average of ${H.length} quarters`,`${H.length} ક્વાર્ટરની સરેરાશ`)}</h3><div class="wrap"><table><thead><tr><th>${L('Trading day','ટ્રેડિંગ દિવસ')}</th><th>${L('Move','મૂવ')}</th><th>${L('Range','રેન્જ')}</th><th>${L('IV since start','શરૂઆતથી IV')}</th><th>${L('Zigzag','ઝિગઝેગ')}</th><th>${L('Hedges','હેજ')}</th><th>${L('Updates','અપડેટ')}</th></tr></thead><tbody>${av.map(x=>`<tr class="${x.n&&x.n===Math.max(...av.map(y=>y.n))?'hit':''}"><td>${x.i}</td><td>${n1(x.mv)}%</td><td>${n1(x.rg)}%</td><td>${pc(x.iv)}</td><td>${n1(x.z)}</td><td>${n1(x.hd)}</td><td>${x.n||''}</td></tr>`).join('')}</tbody></table></div></div>
+    <div><h3>${L('Every past update','દરેક જૂનું અપડેટ')}</h3><div class="wrap" style="max-height:330px"><table id="hs"><thead><tr><th class="l">${L('Quarter','ક્વાર્ટર')}</th><th>${L('Filed','ફાઇલ')}</th><th>${L('Price day','ભાવનો દિવસ')}</th><th>${L('Move','મૂવ')}</th><th>IV</th></tr></thead><tbody>${H.map((x,i)=>`<tr data-i="${i}" class="${i===qi?'hit':''}" style="cursor:pointer"><td class="l">${mon(x.q)}</td><td>${d1(x.f)} ${x.f.slice(11)}</td><td>${d1(x.w[x.k][0])}</td><td>${sg(x.w[x.k][1])}</td><td>${n1(x.w[x.k-1][3])} → ${n1(x.w[x.k][3])}</td></tr>`).join('')}</tbody></table></div></div>
+    <div><h3>${mon(h.q)}: ${L('day by day','રોજે રોજ')}</h3><div class="wrap"><table><thead><tr><th class="l">${L('Day','દિવસ')}</th><th>${L('Move','મૂવ')}</th><th>${L('Range','રેન્જ')}</th><th>IV</th><th>${L('Zigzag','ઝિગઝેગ')}</th><th>${L('Hedges','હેજ')}</th></tr></thead><tbody>${h.w.map((x,i)=>`<tr class="${i===h.k?'hit':''}"><td class="l">${d1(x[0])} ${wd(x[0])}</td><td>${sg(x[1])}</td><td>${n1(x[2])}%</td><td>${n1(x[3])}</td><td>${i?x[4]:'–'}</td><td>${i?x[5]:'–'}</td></tr>`).join('')}</tbody></table></div></div></div>
+    <div class="note">${L('Marked row = the day that knew the update. Move = close to close. Zigzag = turns of the price by a 1.5% step, hedges = all 1.5% steps, worked out from open, high, low and close.','રંગીન લાઇન = જે દિવસે અપડેટની અસર થઈ. મૂવ = બંધથી બંધ. ઝિગઝેગ = 1.5% ના સ્ટેપે ભાવ કેટલી વાર પાછો ફર્યો, હેજ = કુલ 1.5% ના સ્ટેપ; ઓપન, હાઈ, લો અને બંધ પરથી ગણેલું.')}</div>`
+    :`<div class="note">${L('No F&O history of past updates for this stock yet.','આ શેરના જૂના અપડેટનો F&O ઇતિહાસ હજુ નથી.')}</div>`)+
+   `<div class="go"><a href="scanner.html#${encodeURIComponent(r.s0)}">${L('Option Scanner','ઓપ્શન સ્કેનર')}</a><a href="zigzag.html">${L('Zigzag','ઝિગઝેગ')}</a><a href="calls.html">${L('Strategy Calls','સ્ટ્રેટેજી કૉલ')}</a><a href="live.html">${L('Live news','લાઇવ ન્યૂઝ')}</a></div>`;
+  if(H.length){bars($('bc'),Object.fromEntries(av.map(x=>[L('Day ','દિવસ ')+x.i,x.mv||0])),{h:210,unit:'%'});$('hs').onclick=ev=>{const t=ev.target.closest('tr[data-i]');if(t){qi=+t.dataset.i;open1(cur,1)}}}
+  if(!quiet)e.scrollIntoView({behavior:'smooth',block:'start'})}
+function stats(){const S=G.stats||{},c=v=>v&&v[0]?`<b class="${v[2]>0?'up':'down'}">${pc(v[2])}</b> <small class="mute">${v[1]}% ${L('won','જીત')} · ${v[0]} · ${L('middle','વચ્ચેનો')} ${pc(v[3])}</small>`:'–';
+  $('st').innerHTML=`<thead><tr><th class="l">${L('Kind','પ્રકાર')}</th><th>2018-22</th><th>2023-26</th></tr></thead><tbody>`+[['sales',L('Sales updates','વેચાણના આંકડા')],['same',L('Other stocks on the same days','એ જ દિવસોમાં બીજા શેર')],['bank',L('Banks and loans','બેંક અને લોન')],['rest',L('Production, cargo, other','ઉત્પાદન, કાર્ગો, બીજા')],['auto',L('Vehicle sales, every month','વાહન વેચાણ, દર મહિને')]]
+    .filter(x=>S[x[0]]).map(([k,l])=>`<tr><td class="l">${l}</td>${S[k].map(v=>`<td>${c(v)}</td>`).join('')}</tr>`).join('')+'</tbody>';
+  $('n3').innerHTML=L('ATM call + put bought at the close before the first expected day and sold at the close of the day that knew the update. Average result in % of the premium after costs, share of winners, number of trades and the middle trade. Real NSE closing prices. <b>Read this first:</b> only sales updates earned in both periods, and more than half of those trades lost: a few big ones paid for all. So Strategy Calls makes a <b>trial</b> call only for sales updates. For banks, production and vehicle sales this page is only a warning. Past results, not advice.',
+    'પહેલા અંદાજિત દિવસની આગલી સાંજે ATM કૉલ + પુટ ખરીદ્યા, અને જે દિવસે અપડેટની અસર થઈ તેના બંધ ભાવે વેચ્યા. ખર્ચ પછી પ્રીમિયમના % માં સરેરાશ પરિણામ, જીતનો ભાગ, ટ્રેડની સંખ્યા અને વચ્ચેનો ટ્રેડ. NSE ના સાચા બંધ ભાવ. <b>આ પહેલા વાંચો:</b> ફક્ત વેચાણના આંકડામાં બંને સમયમાં ફાયદો થયો, અને તેમાં પણ અડધાથી વધુ ટ્રેડમાં નુકસાન હતું: થોડા મોટા ટ્રેડે બધું વસૂલ કર્યું. એટલે સ્ટ્રેટેજી કૉલમાં ફક્ત વેચાણના આંકડા માટે <b>ટ્રાયલ</b> કૉલ બને છે. બેંક, ઉત્પાદન અને વાહન વેચાણ માટે આ પેજ ફક્ત ચેતવણી છે. જૂના પરિણામ, સલાહ નહીં.');
+  $('n1').textContent=L('Only F&O stocks that published in at least 3 of the last 8 quarters, or in the latest one. Click a stock for days 1 to 10 of every quarter.','ફક્ત એવા F&O શેર જેણે છેલ્લા 8 માંથી ઓછામાં ઓછા 3 ક્વાર્ટરમાં, કે છેલ્લા ક્વાર્ટરમાં, ડેટા આપ્યો. દરેક ક્વાર્ટરની 1 થી 10 તારીખ જોવા શેર પર ક્લિક કરો.')}
+$('sh').onclick=e=>{const b=e.target.closest('button');if(b){sh=b.dataset.v;$('q').value='';draw()}};
+$('soon').onclick=e=>{const b=e.target.closest('.sy');if(b)open1(b.dataset.s)};
+$('q').oninput=()=>tb&&tb.set(list());
+$('dl').onclick=()=>{if(!G)return;saveCSV('business_updates.csv',[[L('Script','સ્ક્રિપ્ટ'),L('Kind','પ્રકાર'),L('Quarter','ક્વાર્ટર'),L('Filed','ફાઇલ'),L('Day','દિવસ'),L('Update day','અપડેટનો દિવસ'),L('Move','મૂવ')+' %',L('Range','રેન્જ')+' %','IV',L('Zigzag','ઝિગઝેગ'),L('Hedges','હેજ')]]
+  .concat(list().flatMap(r=>(r.h||[]).flatMap(h=>h.w.map((x,i)=>[r.s0,KN[r.k],h.q,h.f,x[0],i===h.k?1:'',x[1],x[2],x[3],i?x[4]:'',i?x[5]:''])))))};
+
+// ---- load
+const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
+  const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
+(async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
+  try{G=JSON.parse(await (await file('business_updates.json')).text())}
+  catch(e){if(SB&&ACCESS&&ACCESS.plan!=='admin'){say(L('You do not have the right to see Business Update Alert. Please ask the admin.','તમને બિઝનેસ અપડેટ એલર્ટ જોવાની છૂટ નથી. એડમિનનો સંપર્ક કરો.'));return}}
+  if(!G){say(L('No data yet. Run "Build Business Update Alert" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "Build Business Update Alert" રન કરો.'));return}
+  A=G.q.map(r=>({...r,s:r.s+'|'+r.k,s0:r.s,d0:r.e?r.e[1]:r.m,x:r.n>=4&&r.um?r.mv/r.um:null,bg:r.n?r.big/r.n:null}));   // TMPV has two kinds: the key is script|kind
+  $('all').style.display='grid';soon();stats();draw()})();
+</script></body></html>

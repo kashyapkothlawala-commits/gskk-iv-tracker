@@ -1,0 +1,47 @@
+name: FII and DII activity
+
+# End-of-day FII / DII positions and cash buying from NSE into docs/data/fii.json (fii.html).
+# NSE publishes in the evening, at no fixed time, so it is checked three times and once more the next morning.
+on:
+  schedule:
+    - cron: '20 13 * * 1-5'   # 18:50 IST
+    - cron: '50 14 * * 1-5'   # 20:20 IST
+    - cron: '50 16 * * 1-5'   # 22:20 IST
+    - cron: '40 2 * * 2-6'    # 08:10 IST next morning
+  push:
+    branches: [main]
+    paths:
+      - collector/fii_dii.py
+      - .github/workflows/fii-dii.yml
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Test only: print, save nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fii-dii
+  cancel-in-progress: false
+
+jobs:
+  fii:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: collector/requirements.txt
+      - run: pip install -r collector/requirements.txt
+      - name: Fetch from NSE and save
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: python -u collector/fii_dii.py

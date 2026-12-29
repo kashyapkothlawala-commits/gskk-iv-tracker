@@ -2,3 +2,4 @@ requests>=2.31
 pyotp>=2.9
 supabase>=2.10
 xlsxwriter>=3.1
+numpy>=1.26

@@ -59,7 +59,19 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py pull
+      # a run starts up to 70 min early and waits for its slot here (shown as its own step, so a
+      # waiting run does not look stuck); the fetch itself has a 30 min limit, so a fetch that hangs
+      # fails, the admin gets an alert and the next slot's run still starts
+      - name: Wait for the slot time
+        timeout-minutes: 80
+        env:
+          SLOT: ${{ inputs.slot }}
+          FORCE: ${{ inputs.force && '1' || '' }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          PYTHONUNBUFFERED: '1'
+        run: python collector/fetch_iv.py --wait
       - name: Fetch IV from Angel One
+        timeout-minutes: 30
         env:
           ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
           ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
@@ -76,8 +88,49 @@ jobs:
           PYTHONUNBUFFERED: '1'
         run: python collector/fetch_iv.py
       # build_analytics: Scanner (and the strategy builder's scanner data) with the new IV after every slot
-      - run: python collector/build_summary.py && (python collector/build_analytics.py || echo "analytics failed") && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_sheets.py iv || echo "IV sheet failed")
+      # build_analytics reads the NSE closing file (private 'owner' bucket, history_raw/) to fill Result IV
+      # dashboard days the site did not save; only the picked IV/Jodi numbers go into result_iv.json
+      - env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_summary.py && (python collector/build_analytics.py || echo "analytics failed") && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_ivmove.py || echo "IV vs movement failed") && (python collector/build_gex.py || echo "GEX failed") && (python collector/build_sheets.py iv || echo "IV sheet failed")
         if: ${{ !inputs.dry_run }}
+      - name: Today's Plan (private)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_plan.py
+      # admin-only paper trades: read and written straight from the private 'owner' bucket
+      - name: Paper calls
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/paper_calls.py
+      - name: Strategy calls
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/strategy_calls.py
+      # the Company Desk message on Telegram, three times a day: counts only, the names are on desk.html
+      - name: Company Desk message
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python collector/desk.py
       - name: Upload data to private storage
         if: ${{ !inputs.dry_run }}
         env:

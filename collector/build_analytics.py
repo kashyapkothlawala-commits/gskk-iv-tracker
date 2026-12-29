@@ -3,7 +3,9 @@
 Inputs : docs/data/sym/*.json (IV history, plus spot 'px' / straddle 'st' from live runs)
          docs/data/px/*.json  (daily OHLC from Angel One)
          data/result_history.csv (Excel, 2016+), data/results_online.csv (NSE)
-Outputs: docs/data/movement.json, docs/data/results.json, docs/data/res/<S>.json,
+         data/result_times.csv, data/results_live.csv (time of the result filing, for the gap scanner)
+Outputs: docs/data/movement.json, docs/data/results.json, docs/data/res/<S>.json, docs/data/gaps.json,
+         docs/data/result_iv.json (Result IV dashboard: IV from the announce day to 5 days after the result),
          docs/data/scanner.json, docs/data/sectors.json, docs/data/sec/<SECTOR>.json,
          data/sector_moves.csv (sector-wise daily average movement, full history, opens in Excel)
 All numbers are historical statistics. They are not predictions or advice.
@@ -18,6 +20,8 @@ import os
 import re
 import statistics as st
 from collections import defaultdict
+
+import announced
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
@@ -34,6 +38,10 @@ def safe(sym):
 
 def r2(x):
     return None if x is None or (isinstance(x, float) and math.isnan(x)) else round(x, 2)
+
+
+def load_json_or(path, default):
+    return load_json(path) if os.path.exists(path) else default
 
 
 def load_json(path):
@@ -66,6 +74,34 @@ def true_range(h, l, c, prev):
     if prev and abs(c / prev - 1) < 0.30:
         return max(h - l, h - prev, prev - l) / c * 100
     return (h - l) / c * 100
+
+
+SPLIT_RATIOS = (1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100)
+
+
+def split_factor(prev, op):
+    """how many new shares one old share became, from the last close before and the first price after:
+    20 for BOSCHLTD on 23-12-2026 (1:5 split and 3:1 bonus). 1 = no split / bonus. Only a fall of 30 % or more
+    that is close to a usual ratio counts, so a real crash or a demerger normally stays as it is."""
+    if not prev or not op or prev / op < 1 / 0.7:
+        return 1
+    f = min(SPLIT_RATIOS, key=lambda x: abs(math.log(prev / op / x)))
+    return f if abs(math.log(prev / op / f)) < 0.09 else 1
+
+
+def rescale(row, f):
+    """a daily candle [date, o, h, l, c, volume] in new shares"""
+    return [row[0]] + [round(x / f, 2) if x else x for x in row[1:5]] + [int(v * f) if v else v for v in row[5:]]
+
+
+def split_adjust(rows):
+    """candles before a split / bonus in new shares, so the day has no false fall"""
+    out, f = [], 1
+    for i in range(len(rows) - 1, -1, -1):
+        out.append(rescale(rows[i], f) if f != 1 else rows[i])
+        if i:
+            f *= split_factor(rows[i - 1][4], rows[i][1])
+    return out[::-1]
 
 
 def mean(xs):
@@ -342,7 +378,8 @@ def check(nse, bse, manual):
     return 'nse' if nse else 'bse' if bse else 'manual' if manual else ''
 
 
-def results_pages(results, px, iv, tdays, today):
+def results_pages(results, px, iv, tdays, today, gsum=None):
+    gsum = gsum or {}
     upcoming, old_rows, summary = [], [], {}
     ex, on, bs = result_dates('result_history.csv'), result_dates('results_online.csv'), result_dates('results_bse.csv')
     for sym, evs in results.items():
@@ -364,7 +401,7 @@ def results_pages(results, px, iv, tdays, today):
         if fut:
             d, n = fut[0]
             nd, bd = near(on.get(sym, ()), d), near(bs.get(sym, ()), d)
-            upcoming.append({'s': sym, 'd': d.isoformat(), 'days': (d - today).days, 'exp': False, 'n': n, **sm,
+            upcoming.append({'s': sym, 'd': d.isoformat(), 'days': (d - today).days, 'exp': False, 'n': n, **sm, **gsum.get(sym, {}),
                              'nse': nd and nd.isoformat(), 'bse': bd and bd.isoformat(), 'chk': check(nd, bd, n == 'manual'),
                              'prev': [p[0].isoformat() for p in past[-4:]]})
         elif past:
@@ -374,7 +411,7 @@ def results_pages(results, px, iv, tdays, today):
                 ly = cand[0]
                 d = dt.date(ly.year + 1, ly.month, min(ly.day, 28))
                 upcoming.append({'s': sym, 'd': d.isoformat(), 'days': (d - today).days, 'exp': True, 'n': 'expected (last year %s)' % ly.isoformat(),
-                                 'nse': None, 'bse': None, 'chk': 'exp', **sm, 'prev': [p[0].isoformat() for p in past[-4:]]})
+                                 'nse': None, 'bse': None, 'chk': 'exp', **sm, **gsum.get(sym, {}), 'prev': [p[0].isoformat() for p in past[-4:]]})
     # verify Excel dates against NSE: 'ok' same day, '+3'/-2 days apart, 'nse-' not found on NSE, 'nse' from NSE only
     on_start = min((min(v) for v in on.values()), default=today)
     for r in old_rows:
@@ -399,6 +436,292 @@ def results_pages(results, px, iv, tdays, today):
     old_rows.sort(key=lambda r: (r[1], r[0]), reverse=True)
     dump('results.json', {'today': today.isoformat(), 'upcoming': upcoming, 'old': old_rows})
     return summary
+
+
+# ---------------------------------------------------------------- result IV dashboard
+
+RIV_BACK = 400          # past results shown (calendar days)
+RIV_AHEAD = 60          # upcoming results shown (calendar days)
+RIV_HOURLY = 75         # results this recent (or upcoming) carry every IV slot of every day
+RIV_EST = 15            # announce day not known: start this many trading days before the result
+RIV_MAX = 40            # never more than this many trading days before the result
+
+
+def load_bhav(years):
+    """(symbol, day) -> NSE closing-file line (history_days.py: e1/iv1/ce1/pe1 near month, e2/iv2/ce2/pe2 next month)
+    for these years. From HISTORY_DIR (<year>.csv.gz) when set, else the private 'owner' bucket (history_raw/).
+    Empty when neither is there, so the site still builds."""
+    out = {}
+    blobs = []
+    local = os.environ.get('HISTORY_DIR')
+    try:
+        if local:
+            for y in years:
+                path = os.path.join(local, '%d.csv.gz' % y)
+                if os.path.exists(path):
+                    blobs.append(open(path, 'rb').read())
+        elif os.environ.get('SUPABASE_URL') and os.environ.get('SUPABASE_SECRET_KEY'):
+            from supabase import create_client
+            b = create_client(os.environ['SUPABASE_URL'], os.environ['SUPABASE_SECRET_KEY']).storage.from_('owner')
+            have = {f['name'] for f in b.list('history_raw', {'limit': 1000})}
+            for y in years:
+                if '%d.csv.gz' % y in have:
+                    blobs.append(b.download('history_raw/%d.csv.gz' % y))
+        import gzip, io  # noqa: E401
+        for blob in blobs:
+            for r in csv.DictReader(io.StringIO(gzip.decompress(blob).decode())):
+                out[(r['s'], r['d'])] = r
+    except Exception as e:  # noqa: BLE001  the dashboard still builds from the site's own IV
+        print('NSE closing-file history not read:', type(e).__name__, e)
+    print('NSE closing-file history: %d files, %d lines for years %s' % (len(blobs), len(out), list(years)))
+    return out
+
+
+def bhav_pick(r, month):
+    """IV and jodi % of the expiry in this month (YYYY-MM) from one closing-file line: (iv, jodi) or (None, None)"""
+    if not r:
+        return None, None
+    for n in ('1', '2'):
+        if (r.get('e' + n) or '')[:7] == month and r.get('iv' + n):
+            iv = float(r['iv' + n])
+            try:
+                jo = (float(r['ce' + n]) + float(r['pe' + n])) / float(r['c']) * 100
+            except (TypeError, ValueError, ZeroDivisionError):
+                jo = None
+            return iv, jo
+    return None, None
+
+
+def result_iv(results, px, iv, tdays, today):
+    """docs/data/result_iv.json: one row per result, IV of every trading day from the day the result date
+    was announced (data/result_announced.csv) to D+5, the result day marked. The IV keeps filling in
+    by itself, since this runs after every IV slot.
+
+    IV and JODI are always of the result's own expiry month: the first monthly expiry after D+1 (a result on
+    or after that month's expiry, or the day before it, belongs to the next one). The saved main series is the nearest expiry, so on
+    days when that is an earlier month the next-month series ('nx' IV, 'stx' straddle, saved only in the
+    last 15 days before an expiry) is used, and where that does not exist the day is left empty rather
+    than showing the wrong month's IV."""
+    ann = announced.load()
+    # JODI (straddle % of price) and MOVEMENT (true range %) per day, the same numbers as the JODI / Movement sheets
+    from build_grids import series_jodi  # noqa: E402  (build_grids imports this module)
+    raws = [v['raw'] for v in iv.values()]
+    jodi = series_jodi(load_json_or(os.path.join(DATA, 'old', 'jodi.json'), {}), raws)
+    jodi_nx = series_jodi({}, raws, 'stx')
+    old_move = load_json_or(os.path.join(DATA, 'old', 'move.json'), {})
+    by_sym = defaultdict(list)
+    for s2, rd in ann:
+        by_sym[s2].append(rd)
+    lo, hi = today - dt.timedelta(days=RIV_BACK), today + dt.timedelta(days=RIV_AHEAD)
+    hcut = today - dt.timedelta(days=RIV_HOURLY)
+    exp_cache = {}
+    bh = load_bhav(sorted({lo.year, today.year}))
+    cmp_ = []          # site IV vs closing-file IV on days both have the result month, to see that they match
+
+    def exp_after(d):
+        """first monthly expiry strictly after day d (the series the collector saves as main on day d)"""
+        k = d + dt.timedelta(days=1)
+        if k not in exp_cache:
+            exp_cache[k] = next_expiry(k, tdays)
+        return exp_cache[k]
+
+    stat = defaultdict(int)
+    rows = []
+    for sym, evs in results.items():
+        siv = iv.get(sym) or {}
+        daily, am, slots = siv.get('daily', {}), siv.get('am', {}), siv.get('slots', {})
+        nxd, nxam, nxsl = {}, {}, defaultdict(dict)
+        for ts, v in (siv.get('raw') or {}).get('nx', []):
+            nxd[ts[:10]] = v
+            if ts[11:16] == '09:30':
+                nxam[ts[:10]] = v
+            nxsl[ts[11:16]][ts[:10]] = v
+        prow = px.get(sym) or []
+        close = {r[0]: r[4] for r in prow}
+        move = dict(old_move.get(sym) or {})
+        for k in range(1, len(prow)):
+            tr = true_range(prow[k][2], prow[k][3], prow[k][4], prow[k - 1][4])
+            if tr is not None:
+                move[prow[k][0]] = round(tr, 2)
+        jd, jdx = jodi.get(sym) or {}, jodi_nx.get(sym) or {}
+        known = by_sym.get(sym, [])
+        for rdate, note in evs:
+            if not lo <= rdate <= hi:
+                continue
+            i = bisect.bisect_left(tdays, rdate)          # D0: the result day, or the next trading day
+            if i >= len(tdays) or rdate < tdays[0]:
+                continue
+            # announce day of this result (the same meeting can sit a few days off between NSE / BSE / Excel)
+            a, src = None, 'est'
+            near_rd = [k for k in known if abs((dt.date.fromisoformat(k) - rdate).days) <= 7]
+            if near_rd:
+                k = min(near_rd, key=lambda k: abs((dt.date.fromisoformat(k) - rdate).days))
+                a, src = dt.date.fromisoformat(ann[(sym, k)][0]), ann[(sym, k)][1]
+            if a is not None and a <= rdate:
+                j = bisect.bisect_left(tdays, a)
+            else:
+                a, src, j = None, 'est', i - RIV_EST
+            j = max(j, i - RIV_MAX, 0)
+            days = tdays[j:i + WIN + 1]
+            ds = [d.isoformat() for d in days]
+            # the result's own expiry month; a result whose month expires by D+1 (no reaction day left in it)
+            # belongs to the next month
+            target = exp_after(tdays[i + 1] if i + 1 < len(tdays) else tdays[i])
+            # per day: which saved series is that month: 'm' main, 'n' next month, '' none (other month only)
+            ser = []
+            for d in days:
+                if d >= target:
+                    ser.append('')                        # that expiry is over
+                elif exp_after(d) == target:
+                    ser.append('m')
+                elif exp_after(exp_after(d)) == target:
+                    ser.append('n')
+                else:
+                    ser.append('')
+            pick = lambda m, n, d, w: (m.get(d) if w == 'm' else n.get(d) if w == 'n' else None)
+            tm = target.isoformat()[:7]
+            ivs, jos, srcs = [], [], ''
+            for d, w in zip(ds, ser):
+                v, jv = pick(daily, nxd, d, w), pick(jd, jdx, d, w)
+                b_iv, b_jo = bhav_pick(bh.get((sym, d)), tm) if d < target.isoformat() else (None, None)
+                if v is not None and b_iv:
+                    cmp_.append((v, b_iv))
+                sc = 's' if v is not None else ''
+                if v is None and b_iv:
+                    v, sc = b_iv, 'b'
+                if jv is None and b_jo:
+                    jv = b_jo
+                ivs.append(r2(v)); jos.append(r2(jv)); srcs += sc or '-'
+            if not any(ivs) and rdate < today:
+                continue
+            for d, w, v, sc_ in zip(ds, ser, ivs, srcs):
+                if d > today.isoformat():
+                    continue
+                stat['days'] += 1
+                if v is not None:
+                    stat['ok_' + (w if sc_ != 'b' else 'b')] += 1
+                elif w == '' and daily.get(d) is not None:
+                    stat['other_month'] += 1           # only another month's IV is saved for this day
+                elif w == 'n':
+                    stat['no_next'] += 1               # next month not saved (more than 15 days before expiry)
+            row = {'s': sym, 'rd': rdate.isoformat(), 'd0': i - j, 'an': a.isoformat() if a else None, 'src': src,
+                   'n': (note or '')[:60], 'days': ds, 'ex': target.isoformat(), 'ser': ''.join(w or '-' for w in ser), 'iv_src': srcs,
+                   'iv': ivs, 'am': [r2(pick(am, nxam, d, w)) for d, w in zip(ds, ser)],
+                   'c': [r2(close.get(d)) for d in ds],
+                   'mv': [r2(move.get(d)) for d in ds], 'jo': jos}
+            if rdate >= hcut:
+                row['h'] = [[r2(pick(slots.get(sl, {}), nxsl.get(sl, {}), d, w)) for sl in SLOTS] for d, w in zip(ds, ser)]
+            rows.append(row)
+    rows.sort(key=lambda r: (r['rd'], r['s']))
+    print('result IV month check: %d past days; result month IV %d (site main %d, site next-month %d, NSE closing file %d); '
+          'left empty: %d with only an earlier month saved, %d next month not saved'
+          % (stat['days'], stat['ok_m'] + stat['ok_n'] + stat['ok_b'], stat['ok_m'], stat['ok_n'], stat['ok_b'],
+             stat['other_month'], stat['no_next']))
+    if cmp_:
+        dif = sorted(abs(a - b) for a, b in cmp_)
+        rat = sorted(a / b for a, b in cmp_ if b)
+        print('site IV vs NSE closing-file IV on %d days: median gap %.2f IV points, 90%% within %.2f, median ratio %.3f'
+              % (len(dif), dif[len(dif) // 2], dif[int(len(dif) * .9)], rat[len(rat) // 2]))
+    dump('result_iv.json', {'today': today.isoformat(), 'upd': dt.datetime.now(IST).strftime('%Y-%m-%d %H:%M'),
+                            'slots': SLOTS, 'win': WIN, 'rows': rows})
+    return len(rows)
+
+
+# ---------------------------------------------------------------- gap scanner (results outside market hours)
+
+GAP_COLS = ['s', 'd', 't', 'k', 'b', 'r', 'bc', 'gap', 'hi', 'lo', 'cl', 'oc', 'pre', 'd3', 'ivb', 'ivo', 'ivr', 'em']
+OPEN, CLOSE = '09:15', '15:30'
+
+
+def load_times():
+    """symbol -> sorted [datetime] of result filings (earliest filing of each result)"""
+    out = defaultdict(set)
+    for name, col in (('result_times.csv', 'time'), ('results_live.csv', 'time')):
+        path = os.path.join(ROOT, 'data', name)
+        if not os.path.exists(path):
+            continue
+        with open(path) as f:
+            for r in csv.DictReader(f):
+                try:
+                    out[r['symbol'].strip().upper()].add(dt.datetime.strptime((r.get(col) or '')[:16], '%Y-%m-%d %H:%M'))
+                except ValueError:
+                    pass
+    return {s: sorted(v) for s, v in out.items()}
+
+
+def gap_events(sym, results, rows, daily_iv, am_iv, times, tdset, first, today):
+    """one row per past result: where the result fell (after close / before open / holiday / in market / unknown)
+    and the next session's open, high, low and close against the last close before the result"""
+    bar = {r[0]: r for r in rows}
+    days = [r[0] for r in rows]
+    out = []
+    for d, _ in results:
+        if d >= today:
+            continue
+        # time of the first filing of this result (a day before to 3 days after the board meeting date)
+        cand = [t for t in times if -1 <= (t.date() - d).days <= 3]
+        t = min(cand) if cand else None
+        day = t.date() if t else d
+        ds = day.isoformat()
+        trading = day in tdset if day >= first else day.weekday() < 5
+        if t:
+            hm = t.strftime('%H:%M')
+            if trading and hm < OPEN:
+                kind = 'bmo'
+            elif trading and hm < CLOSE:
+                kind = 'mkt'
+            else:
+                kind = 'amc' if trading else 'hol'
+        else:
+            kind = 'unk' if trading else 'hol'     # unknown time: assumed after market on the result day
+        if kind in ('bmo', 'mkt'):
+            j = bisect.bisect_left(days, ds)          # reaction = the result day itself
+        else:
+            j = bisect.bisect_right(days, ds)         # reaction = the next session
+        if j < 6 or j >= len(days):
+            continue
+        b, r = bar[days[j - 1]], bar[days[j]]
+        if (dt.date.fromisoformat(r[0]) - dt.date.fromisoformat(b[0])).days > 7 or not b[4] or not r[1]:
+            continue                                  # a hole in the price data
+        bc = b[4]
+        pct = lambda x: r2((x / bc - 1) * 100) if x else None
+        p5 = bar[days[j - 6]][4]
+        d3 = bar[days[j + 2]][4] if j + 2 < len(days) else None
+        ivb, ivr = daily_iv.get(b[0]), daily_iv.get(r[0])
+        out.append([sym, d.isoformat(), t.strftime('%Y-%m-%d %H:%M') if t else '', kind, b[0], r[0], bc,
+                    pct(r[1]), pct(r[2]), pct(r[3]), pct(r[4]), r2((r[4] / r[1] - 1) * 100),
+                    r2((bc / p5 - 1) * 100) if p5 else None, pct(d3), r2(ivb), r2(am_iv.get(r[0])), r2(ivr),
+                    r2(ivb / math.sqrt(252)) if ivb else None])
+    return out
+
+
+def gap_scanner(results, px, iv, tdays, today):
+    times = load_times()
+    tdset = {d for d in tdays if d <= today}
+    first = min(tdset, default=today)
+    ev = []
+    for sym, evs in results.items():
+        rows = px.get(sym)
+        if not rows:
+            continue
+        v = iv.get(sym) or {}
+        ev += gap_events(sym, evs, rows, v.get('daily', {}), v.get('am', {}), times.get(sym, []), tdset, first, today)
+    ev.sort(key=lambda e: (e[1], e[0]), reverse=True)
+    dump('gaps.json', {'today': today.isoformat(), 'cols': GAP_COLS, 'ev': ev,
+                       'timed': sum(1 for e in ev if e[2])})
+    # per script, for the Upcoming list: results with a known time outside market hours, last 5 years
+    since = (today - dt.timedelta(days=5 * 365)).isoformat()
+    by = defaultdict(list)
+    for e in ev:
+        if e[3] in ('amc', 'bmo', 'hol') and e[1] >= since and e[7] is not None:
+            by[e[0]].append(e)
+    summ = {}
+    for sym, lst in by.items():
+        g = [e[7] for e in lst]
+        beat = [abs(e[7]) > e[17] for e in lst if e[17]]
+        summ[sym] = {'gn': len(g), 'gag': r2(mean([abs(x) for x in g])), 'gup': sum(1 for x in g if x > 0),
+                     'gdn': sum(1 for x in g if x < 0), 'gbeat': round(100 * sum(beat) / len(beat)) if beat else None}
+    return len(ev), summ
 
 
 # ---------------------------------------------------------------- scanner
@@ -585,8 +908,11 @@ def main():
     results = {k: v for k, v in load_results(today).items() if k in fo}   # F&O scripts only
     movement(px, today)
     sector_moves(px, today)
-    res_sum = results_pages(results, px, iv, tdays, today)
+    n_gap, gsum = gap_scanner(results, px, iv, tdays, today)
+    res_sum = results_pages(results, px, iv, tdays, today, gsum)
     scanner(iv, px, results, res_sum, tdays, today)
+    print('result IV dashboard: %d results' % result_iv(results, px, iv, tdays, today))
+    print('gap scanner: %d past results' % n_gap)
     print('analytics: iv %d, px %d, result symbols %d' % (len(iv), len(px), len(results)))
     firsts = sorted(r[0][0][:4] for r in px.values() if r)
     if firsts:

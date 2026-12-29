@@ -21,6 +21,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_analytics import IST, ROOT, dump, load_iv, load_px, load_results, next_expiry  # noqa: E402
 from build_traps import trading_days, with_today  # noqa: E402
+from build_summary import nse_holidays, switch_day  # noqa: E402
 
 # backtest results: n = trades, days = distinct dates, win = win %, oos = win % in 2025-26 only,
 # safe = win % with price moves counted 40% bigger, avg = average P&L as % of premium, hold = trading days
@@ -60,8 +61,10 @@ SEC_NORM = {'AUTO&ANC': 'AUTO', 'AUTO TYRE': 'AUTO', 'OIL&GAS': 'OIL', 'REAL ES.
 
 def load_sectors():
     out = {}
-    path = os.path.join(ROOT, 'data', 'sectors.csv')
-    if os.path.exists(path):
+    for name in ('sectors_extra.csv', 'sectors.csv'):   # sectors.csv (from the Excel) wins
+        path = os.path.join(ROOT, 'data', name)
+        if not os.path.exists(path):
+            continue
         with open(path) as f:
             for r in csv.DictReader(f):
                 g = (r.get('sector') or '').strip().upper()
@@ -99,6 +102,20 @@ def clean_daily(raw):
     return daily, slots, bool(pts and pts[-1][0] in bad)
 
 
+def clean_next(raw):
+    """next-month readings (saved in the last days before expiry) like the IV Dashboard uses them:
+    day -> {slot: iv}, leaving out 'L' readings (no liquid strike) and stale far-month quotes
+    (more than 2x or less than half the current-month IV at the same time)"""
+    nxl = {t for t, v in raw.get('nxq', []) if isinstance(v, list) and len(v) > 1 and v[1] == 'L'}
+    ivat = dict((t, v) for t, v in raw.get('iv', []))
+    out = {}
+    for t, v in raw.get('nx', []):
+        if t in nxl or not v or (ivat.get(t) and (v > 2 * ivat[t] or v < 0.5 * ivat[t])):
+            continue
+        out.setdefault(t[:10], {})[t[11:16]] = v
+    return out
+
+
 def load_ban():
     """today's NSE F&O ban list (written by fetch_news.py)"""
     try:
@@ -130,6 +147,14 @@ def main():
     exp = next_expiry(today, tdays)
     dte = sum(1 for d in tdays if today < d <= exp)
     prev_exp = next_expiry(today - dt.timedelta(days=35), tdays)
+    # same switch as the IV Dashboard: from the last Friday before the monthly expiry the IV used is the
+    # next month (on expiry day the saved main IV already is the next month)
+    try:
+        off = nse_holidays() if (exp - today).days <= 10 else set()
+    except Exception:  # noqa: BLE001
+        off = set()
+    next_on = today == exp or ((exp - today).days <= 10 and switch_day(exp, off) <= today)
+    nx_mon = (exp.replace(day=28) + dt.timedelta(days=5)).strftime('%b').upper()
 
     base = {}
     for sym in sorted(set(iv) & set(px)):
@@ -153,16 +178,31 @@ def main():
         prv = slots.get(days[-2], {}).get(last_slot, prv)
         # a 50%+ IV jump in one day with no result near is far more often a bad reading (thin strike,
         # wide bid/ask) than real news: no signal, the page asks to check the data
+        series_ok = True
+        if next_on:
+            nxs = clean_next(data.get('raw') or {})
+            prev_nx = nxs.get(days[-2], {})
+            if today != exp:
+                tnx = nxs.get(day, {})
+                if tnx:
+                    last_slot = max(tnx)
+                    cur = tnx[last_slot]
+                else:
+                    series_ok = False   # no good next-month reading today: no IV-change signal
+            # previous day's next-month IV at the same time: like with like, so the switch is no jump
+            prv = prev_nx.get(last_slot) or (prev_nx[max(prev_nx)] if prev_nx else None)
+            if prv is None:
+                series_ok = False
         doubt = bool(prv and cur / prv >= 1.5)
         # a new expiry series starts between the two readings: the change is a roll, not a signal
-        roll = dt.date.fromisoformat(days[-2]) <= prev_exp < dt.date.fromisoformat(day) or dt.date.fromisoformat(day) == exp
+        roll = not series_ok or dt.date.fromisoformat(days[-2]) < prev_exp < dt.date.fromisoformat(day)
         rmap = {r[0]: k for k, r in enumerate(rows)}
         k = rmap.get(day)
         rng = rng_pct(rows, k) if k is not None else None
         rs = [rng_pct(rows, j) for j in range(max(1, (k or len(rows) - 1) - 19), (k or len(rows) - 1) + 1)]
         rs = [x for x in rs if x is not None and 0 < x < 50]
         rv = math.sqrt(sum(0.361 * math.log1p(x / 100) ** 2 for x in rs) / len(rs) * 252) * 100 if len(rs) >= 15 else None
-        hist = [daily[d] for d in days[-251:-1]]
+        hist = [daily[d] for d in days[-251:-1]]   # the switch keeps 1-year history: IVP compares with past levels
         ivp = 100.0 * sum(1 for h in hist if h < cur) / len(hist) if len(hist) >= 150 else None
         res = results.get(sym, [])
         nxt = [d for d, _ in res if d >= today]
@@ -188,7 +228,7 @@ def main():
         m = len(o) // 2
         return o[m] if len(o) % 2 else (o[m - 1] + o[m]) / 2
 
-    expiry_week = dte <= 4
+    expiry_week = False   # signals stay on near expiry: they use the next-month IV, like the backtest data
     latest = max((r['d'] for r in base.values()), default='')
     out = []
     for r in base.values():
@@ -229,7 +269,7 @@ def main():
                     'res': r['res'], 'bb': r['bb'], 'prov': 1 if r['prov'] else 0, 'sig': sig})
     out.sort(key=lambda x: (x['ban'] or x['doubt'], -sum(STATS.get(k, {}).get('pass', 0) for k, _ in x['sig']), x['s']))
     dump('signals.json', {'updated': now.strftime('%Y-%m-%d %H:%M'), 'asof': max((r['d'] for r in base.values()), default=''),
-                          'expiry': exp.isoformat(), 'dte': dte, 'expiry_week': expiry_week,
+                          'expiry': exp.isoformat(), 'dte': dte, 'expiry_week': expiry_week, 'next_month': nx_mon if next_on else None,
                           'stats': STATS, 'base': BASE, 'ban': sorted(ban), 'ban_day': ban_day, 'not_useful': NOT_USEFUL, 'rows': out})
     print('signals: %d scripts (%d with a 70%%+ sell signal), expiry week %s' %
           (len(out), sum(1 for x in out if any(STATS.get(k, {}).get('pass') for k, _ in x['sig'])), expiry_week))

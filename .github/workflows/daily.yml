@@ -13,6 +13,10 @@ on:
         description: 'Re-download all NSE result dates from 2008 (and BSE for the last 200 days)'
         type: boolean
         default: false
+      times_backfill:
+        description: 'Re-download the filing time of every past result (gap scanner) from NSE + BSE'
+        type: boolean
+        default: false
       dry_run:
         description: 'Test only: print, save nothing'
         type: boolean
@@ -84,19 +88,53 @@ jobs:
         env:
           BACKFILL: ${{ (inputs.backfill || inputs.results_backfill) && '1' || '' }}
         run: python collector/fetch_results.py
+      - name: Result filing times for the gap scanner (history once, about 20 minutes)
+        continue-on-error: true
+        timeout-minutes: 55
+        env:
+          BACKFILL: ${{ inputs.times_backfill && '1' || '' }}
+        run: python -u collector/fetch_result_times.py
       - name: Result dates from BSE
         continue-on-error: true
         env:
           BACKFILL: ${{ inputs.results_backfill && '1' || '' }}
         run: python collector/fetch_results_bse.py
-      - run: python collector/build_summary.py && python collector/build_analytics.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_sheets.py || echo "sheets failed")
+      # build_analytics reads the NSE closing file (private 'owner' bucket, history_raw/) to fill Result IV
+      # dashboard days the site did not save; only the picked IV/Jodi numbers go into result_iv.json
+      - env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_summary.py && python collector/build_analytics.py && (python collector/build_traps.py || echo "traps failed") && (python collector/build_signals.py || echo "signals failed") && (python collector/build_zigzag.py || echo "zigzag failed") && (python collector/build_ivmove.py || echo "IV vs movement failed") && (python collector/build_gex.py || echo "GEX failed") && (python collector/build_sheets.py || echo "sheets failed")
         if: ${{ !inputs.dry_run }}
+      - name: Today's Plan (private)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_plan.py
       - name: Upload data to private storage
         if: ${{ !inputs.dry_run }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python collector/store.py push
+      - name: Time Cycle data (private, once a week)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_timecycle.py
+      - name: W.D. Gann levels (private, every day)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_gann.py
       - name: Save data
         if: ${{ !inputs.dry_run }}
         run: |
@@ -108,6 +146,22 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "Daily data $(TZ=Asia/Kolkata date '+%Y-%m-%d')"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+      - name: Breakout Trap Check (private, every day)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_trapcheck.py
+      - name: Trade Planner (private, every day)
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python collector/build_planner.py
       - name: Alert the admin if this run failed
         if: ${{ failure() && !inputs.dry_run }}
         env:

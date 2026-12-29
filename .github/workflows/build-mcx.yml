@@ -1,0 +1,40 @@
+name: Build MCX dates
+
+# MCX Time Cycle and Gann dates (private, admin only). Every morning after the US session is over, before MCX opens.
+on:
+  schedule:
+    - cron: '23 0 * * 2-6'      # 5:53 IST, Tuesday to Saturday
+    - cron: '23 2 * * 2-6'      # 7:53 IST, again in case the first one was late or failed
+  push:
+    branches: [main]
+    paths:
+      - collector/build_mcx.py
+      - .github/workflows/build-mcx.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-mcx
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r collector/requirements.txt
+      - name: MCX dates and time cycle
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
+          ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
+          ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
+          ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
+        run: python collector/build_mcx.py

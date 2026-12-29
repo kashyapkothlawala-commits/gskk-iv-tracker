@@ -1,0 +1,17 @@
+# Market Eye real-time server (collector/live_stream.py). Installed by server/setup.sh.
+[Unit]
+Description=GSKK Market Eye live server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=gskk
+WorkingDirectory=/opt/gskk
+EnvironmentFile=/etc/gskk-live.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/gskk/.venv/bin/python collector/live_stream.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

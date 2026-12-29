@@ -9,6 +9,7 @@ import csv, datetime as dt, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bse  # noqa: E402
+from fetch_result_times import NOISE, add_times  # noqa: E402
 
 OUT = os.path.join(bse.ROOT, 'data', 'results_bse.csv')
 
@@ -34,7 +35,7 @@ def main():
             rows[(sym, d.isoformat())] = {'symbol': sym, 'date': d.isoformat(), 'purpose': 'Results (BSE board meeting)', 'code': code, 'kind': 'meeting'}
     days = 200 if not os.path.exists(OUT) or os.environ.get('BACKFILL') else 15
     a = today - dt.timedelta(days=days)
-    n_filed = 0
+    n_filed, times = 0, []
     while a <= today:
         b = min(a + dt.timedelta(days=6), today)
         for x in bse.announcements(s, a, b):
@@ -42,6 +43,8 @@ def main():
             if not sym or not x['time']:
                 continue
             d = x['time'].date()
+            if not any(w in x['head'].lower() for w in NOISE):
+                times.append((sym, x['time'], 'BSE'))     # time of the filing, for the gap scanner
             # the same result is often filed more than once (statement, press release, newspaper): keep the first day
             if any(r['symbol'] == sym and 0 <= (d - dt.date.fromisoformat(r['date'])).days <= 5 and r['kind'] == 'filed' for r in rows.values()):
                 continue
@@ -53,6 +56,7 @@ def main():
         w.writeheader()
         for k in sorted(rows):
             w.writerow(rows[k])
+    add_times(times)
     print('bse results: %d rows, %d forthcoming, %d new filed' % (len(rows), len(fresh), n_filed))
     if not rows:
         raise SystemExit('BSE gave no data')

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Options Screener · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  .flt{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+  .fld{display:grid;gap:3px;font-size:11px;color:var(--mute)}
+  .fld input,.fld select{width:100%}
+  .pre{display:flex;gap:6px;flex-wrap:wrap}
+  .pre button{font-size:12px;padding:5px 10px}
+</style></head>
+<body>
+<header><div><h1 data-en="Options Screener">ઓપ્શન સ્ક્રીનર</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><button id="dl" data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<main>
+<section class="card box">
+  <div class="pre" id="pre"></div>
+  <div class="flt">
+    <label class="fld"><span data-en="Script">સ્ક્રિપ્ટ</span><input id="q" placeholder="NIFTY, RELIANCE…" autocomplete="off"></label>
+    <label class="fld"><span data-en="Type">ટાઇપ</span><select id="t"><option value="" data-en="CE + PE">CE + PE</option><option>CE</option><option>PE</option></select></label>
+    <label class="fld"><span data-en="Moneyness">મનીનેસ</span><select id="m"><option value="" data-en="All">બધા</option><option value="itm">ITM</option><option value="atm" data-en="Near ATM (±1.5%)">ATM પાસે (±1.5%)</option><option value="otm">OTM</option></select></label>
+    <label class="fld"><span data-en="IV min %">IV ઓછામાં ઓછી %</span><input id="ivmin" type="number" step="1"></label>
+    <label class="fld"><span data-en="IV max %">IV વધુમાં વધુ %</span><input id="ivmax" type="number" step="1"></label>
+    <label class="fld"><span data-en="|Delta| from">|ડેલ્ટા| થી</span><input id="dmin" type="number" step="0.05" min="0" max="1"></label>
+    <label class="fld"><span data-en="|Delta| to">|ડેલ્ટા| સુધી</span><input id="dmax" type="number" step="0.05" min="0" max="1"></label>
+    <label class="fld"><span data-en="OI change">OI ફેરફાર</span><select id="d"><option value="" data-en="Any">કોઈ પણ</option><option value="up" data-en="OI added">OI ઉમેરાયો</option><option value="dn" data-en="OI cut">OI ઘટ્યો</option></select></label>
+    <label class="fld"><span data-en="Min OI change %">ઓછામાં ઓછો OI ફેરફાર %</span><input id="dp" type="number" step="5"></label>
+    <label class="fld"><span data-en="Min volume ÷ OI">ઓછામાં ઓછું વોલ્યુમ ÷ OI</span><input id="vo" type="number" step="0.5"></label>
+    <label class="fld"><span data-en="Min OI">ઓછામાં ઓછો OI</span><input id="oimin" type="number" step="1000"></label>
+  </div>
+</section>
+<section class="card"><div class="wrap"><table id="tb"></table></div>
+<div class="note" data-en="Every strike near ATM (15 each side, current month) of every F&O script, from the last OI snapshot. IV − ATM = how much this strike's IV is above or below the script's ATM IV (skew). OI and volume are in quantity. Click a row for its option chain. The list shows the first 500 matches. This is data, not advice.">દરેક F&O સ્ક્રિપ્ટની ATM પાસેની દરેક સ્ટ્રાઇક (બંને બાજુ 15, કરંટ મહિનો), છેલ્લા OI સ્નેપશોટ પરથી. IV − ATM = આ સ્ટ્રાઇકની IV સ્ક્રિપ્ટની ATM IV કરતાં કેટલી વધુ કે ઓછી (સ્ક્યુ). OI અને વોલ્યુમ ક્વોન્ટિટીમાં છે. રો પર ક્લિક કરો એટલે ઓપ્શન ચેઇન ખુલશે. યાદીમાં પહેલા 500 દેખાય છે. આ ડેટા છે, સલાહ નથી.</div></section>
+</main>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const big=v=>{if(v==null)return '';const a=Math.abs(v);return (v<0?'-':'')+(a>=1e7?(a/1e7).toFixed(2)+'Cr':a>=1e5?(a/1e5).toFixed(2)+'L':a>=1e3?(a/1e3).toFixed(1)+'K':Math.round(a))};
+const sbig=v=>v==null?'':`<span class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${big(v)}</span>`;
+const F=['q','t','m','ivmin','ivmax','dmin','dmax','d','dp','vo','oimin'];
+const PRE=[['add',L('Big OI addition','મોટો OI ઉમેરો'),{d:'up',dp:30,oimin:10000},'dpct'],['vol',L('Unusual volume','અસામાન્ય વોલ્યુમ'),{vo:3,oimin:5000},'vo'],
+  ['sell',L('Rich OTM to sell (IV above ATM)','વેચવા માટે મોંઘા OTM (IV ATM થી ઉપર)'),{m:'otm',dmin:.15,dmax:.35},'skew'],['buy',L('Cheap IV near ATM','ATM પાસે સસ્તી IV'),{m:'atm'},'skewUp'],
+  ['cut',L('OI cut (writers exiting)','OI ઘટ્યો (રાઇટર નીકળે છે)'),{d:'dn',dp:20,oimin:10000},'dpctUp'],['clear',L('Clear','સાફ કરો'),{},'oi']];
+let all=[],tb,sortK='oi';
+const cols=[['s',L('Script','સ્ક્રિપ્ટ'),null,'l'],['t',L('Type','ટાઇપ'),v=>`<span class="pill ${v==='CE'?'sell':'buy'}">${v}</span>`,'l'],['k',L('Strike','સ્ટ્રાઇક'),f],
+  ['m',L('vs price %','ભાવ સામે %'),v=>v==null?'':sgn(v)+'%'],['l','LTP',f],['iv','IV',f],['skew','IV − ATM',v=>v==null?'':sgn(v),'',L('Strike IV minus the script ATM IV','સ્ટ્રાઇક IV માઇનસ સ્ક્રિપ્ટ ATM IV')],
+  ['de','Delta',v=>v==null?'':(+v).toFixed(2)],['oi','OI',big],['doi','ΔOI',sbig],['dpct','ΔOI %',v=>v==null?'':sgn(v)+'%'],['v',L('Volume','વોલ્યુમ'),big],['vo',L('Vol ÷ OI','વોલ્યુમ ÷ OI'),f]];
+$('pre').innerHTML=PRE.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+$('pre').onclick=e=>{const p=PRE.find(x=>x[0]===e.target.dataset.k);if(!p)return;F.forEach(k=>$(k).value=p[2][k]??'');
+  sortK=p[3];[...$('pre').children].forEach(b=>b.classList.toggle('on',b===e.target&&p[0]!=='clear'));make()};
+F.forEach(k=>$(k).oninput=()=>{[...$('pre').children].forEach(b=>b.classList.remove('on'));filt()});
+Promise.all([getJSON('data/opt_screen.json'),getJSON('data/latest.json').catch(()=>({rows:[]}))]).then(([d,l])=>{
+  const AIV={};l.rows.forEach(r=>AIV[r.s]=r.iv);
+  all=d.rows.map(([s,t,k,lp,oi,doi,v,iv,de,m])=>{const b=oi!=null&&doi!=null?oi-doi:null;
+    return {s,t,k,l:lp,oi,doi,v,iv,de,m,skew:iv!=null&&AIV[s]?Math.round((iv-AIV[s])*10)/10:null,dpct:b>0?Math.round(doi/b*1000)/10:null,vo:oi?Math.round(v/oi*10)/10:null}});
+  $('upd').textContent=L('Snapshot: ','સ્નેપશોટ: ')+dmy(d.t)+' '+(d.t||'').slice(11)+' · '+all.length+L(' strikes',' સ્ટ્રાઇક');make()})
+  .catch(()=>{$('tb').innerHTML='<tr><td class="l mute">'+L('No screener data yet. It fills in from the next market slot.','હજુ સ્ક્રીનર ડેટા નથી. આગલા માર્કેટ સ્લોટથી ભરાશે.')+'</td></tr>'});
+function make(){if(!all.length)return;const asc=/Up$/.test(sortK);const k=sortK.replace(/Up$/,'');
+  tb=table($('tb'),cols,[],{sort:k,dir:asc?1:-1,click:s=>location.href='chain.html#'+encodeURIComponent(s)});filt()}
+function filt(){if(!tb)return;const v=k=>$(k).value,n=k=>$(k).value===''?null:+$(k).value,q=v('q').toUpperCase().split(/[\s,]+/).filter(Boolean);
+  const ivmin=n('ivmin'),ivmax=n('ivmax'),dmin=n('dmin'),dmax=n('dmax'),dp=n('dp'),vo=n('vo'),oimin=n('oimin'),t=v('t'),m=v('m'),d=v('d');
+  const out=all.filter(r=>(!q.length||q.some(x=>r.s.includes(x)))&&(!t||r.t===t)
+    &&(!m||(m==='atm'?Math.abs(r.m)<=1.5:(m==='itm')===(r.t==='CE'?r.m<0:r.m>0)&&Math.abs(r.m)>1.5))
+    &&(ivmin==null||r.iv>=ivmin)&&(ivmax==null||(r.iv!=null&&r.iv<=ivmax))
+    &&(dmin==null||(r.de!=null&&Math.abs(r.de)>=dmin))&&(dmax==null||(r.de!=null&&Math.abs(r.de)<=dmax))
+    &&(!d||(d==='up'?r.doi>0:r.doi<0))&&(dp==null||(r.dpct!=null&&Math.abs(r.dpct)>=dp))&&(vo==null||r.vo>=vo)&&(oimin==null||r.oi>=oimin));
+  const pre=PRE.find(p=>$('pre').querySelector('.on')?.dataset.k===p[0]);let list=out;
+  if(pre&&pre[0]==='sell')list=out.filter(r=>r.skew>0);if(pre&&pre[0]==='buy')list=out.filter(r=>r.skew!=null);
+  const sk=sortK.replace(/Up$/,''),dir=/Up$/.test(sortK)?1:-1;list=[...list].sort((a,b)=>a[sk]==null?1:b[sk]==null?-1:(a[sk]-b[sk])*dir);
+  tb.set(list.slice(0,500))}
+$('dl').onclick=()=>saveCSV('options_screener.csv',[cols.map(c=>c[1])].concat(all.map(r=>cols.map(c=>r[c[0]]))));
+</script></body></html>

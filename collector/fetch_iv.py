@@ -8,7 +8,7 @@ ATM IV = average of CE and PE implied volatility at the strike nearest to the
 spot price, but only when that strike really trades (see pick_liquid): if the ATM
 CE / PE has no volume, a wide bid-ask gap or a last trade older than 10 minutes,
 the most traded liquid strike next to it is used instead, and the reading is
-marked ('q' series: A = ATM, F = nearby strike used, L = nothing liquid nearby). Current-month expiry; in the last 5 days before expiry the
+marked ('q' series: A = ATM, F = nearby strike used, L = nothing liquid nearby). Current-month expiry; in the last 15 days before expiry the
 next month is saved too, and on expiry day only the next month is used.
 """
 import datetime as dt
@@ -30,7 +30,7 @@ IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 BASE = 'https://apiconnect.angelone.in'
 SCRIP_MASTER = 'https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json'
 DRY_RUN = bool(os.environ.get('DRY_RUN'))  # test: print only, save nothing
-NEXT_DAYS = int(os.environ.get('NEXT_DAYS', '5'))
+NEXT_DAYS = int(os.environ.get('NEXT_DAYS', '15'))   # calendar days before the current-month expiry
 SLOTS = ['09:30', '10:30', '11:30', '12:00', '12:30', '13:30', '14:30', '15:25']
 INDEX_TOKENS = {'NIFTY': '99926000', 'BANKNIFTY': '99926009'}
 # other NSE index options: spot token looked up in the scrip master by the index name
@@ -75,6 +75,8 @@ class Angel:
             tok = (r.get('data') or {}).get('jwtToken')
             if tok:
                 self.headers['Authorization'] = 'Bearer ' + tok
+                self.jwt = tok
+                self.feed_token = (r.get('data') or {}).get('feedToken')   # for the live price WebSocket (live_stream.py)
                 return
             print('Angel login failed (try %d): %s' % (i + 1, str(r.get('message') or r)[:200]))
             time.sleep(35)
@@ -232,7 +234,7 @@ def weekdays_between(a, b):
 def pick_expiries(monthly, today):
     """Rule (as in the Excel):
     - normally: current month only
-    - last NEXT_DAYS days before expiry: current month (main) + next month (extra)
+    - last NEXT_DAYS calendar days (15) before expiry: current month (main) + next month (extra)
     - on expiry day: next month only
     returns (main_expiry, extra_next_expiry_or_None)"""
     ms = sorted(e for e in monthly if e >= today)
@@ -242,7 +244,7 @@ def pick_expiries(monthly, today):
     nxt = ms[1] if len(ms) > 1 else None
     if cur == today:
         return nxt, None
-    if nxt and weekdays_between(today, cur) <= NEXT_DAYS:
+    if nxt and (cur - today).days <= NEXT_DAYS:
         return cur, nxt
     return cur, None
 
@@ -367,11 +369,12 @@ def current_slot(now):
     return None
 
 
-def wait_until(slot):
+def wait_until(slot, before=0):
+    """sleep until `before` seconds ahead of the slot time"""
     now = dt.datetime.now(IST)
     h, m = map(int, slot.split(':'))
     target = now.replace(hour=h, minute=m, second=0, microsecond=0)
-    secs = (target - now).total_seconds()
+    secs = (target - now).total_seconds() - before
     if 0 < secs <= EARLY_MAX * 60 + 60:
         print('waiting %.0f s for %s' % (secs, slot))
         time.sleep(secs)
@@ -448,6 +451,87 @@ def pick_liquid(ivs, atm_k, n, e, opt_tok, quotes, now):
     return avg(atm_k), atm_k, 'L', info.get(atm_k, (0, 0, 'no data'))[2]
 
 
+PRICE_CHECK = float(os.environ.get('PRICE_CHECK', '0.30'))   # greeks IV this far (30 %) from the price IV is replaced
+
+
+def price_iv(px, s, k, t, cp):
+    """IV % that gives this option price (bs_iv above), None if no IV can give it"""
+    try:
+        return bs_iv(cp, px, s, k, t) if px and px > 0 and s and k and t > 0 else None
+    except (ValueError, ZeroDivisionError, OverflowError):
+        return None
+
+
+def opt_price(q):
+    """middle of the best bid / ask, else the last traded price"""
+    dep = (q or {}).get('depth') or {}
+    try:
+        bid = float((dep.get('buy') or [{}])[0].get('price') or 0)
+        ask = float((dep.get('sell') or [{}])[0].get('price') or 0)
+    except (TypeError, ValueError, IndexError, AttributeError):
+        bid = ask = 0
+    if bid > 0 and ask > 0:
+        return (bid + ask) / 2
+    try:
+        return float((q or {}).get('ltp') or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def price_check(iv, n, e, k, spot, opt_tok, quotes, now):
+    """Angel's greeks IV is sometimes far off for a script (ICICILIFE: 55.9 while its CE / PE prices
+    give 25). When both options of the strike trade properly, the IV is also worked out from their
+    prices; if the two differ by more than PRICE_CHECK, the price IV is used. Returns (iv, note)."""
+    if not iv or not spot:
+        return iv, ''
+    t = (dt.datetime.combine(e, dt.time(15, 30), IST) - now).total_seconds() / (365 * 86400)
+    t = max(t, 0.5 / 365)
+    out = []
+    for cp in ('CE', 'PE'):
+        q = quotes.get(opt_tok.get((n, e, round(k, 2), cp)) or '')
+        if not liquid(q, now)[0]:
+            return iv, ''
+        v = price_iv(opt_price(q), spot, k, t, cp)
+        if not v:
+            return iv, ''
+        out.append(v)
+    piv = sum(out) / 2
+    if 3 <= piv <= 250 and abs(iv / piv - 1) > PRICE_CHECK:
+        return round(piv, 2), 'greeks %.2f, option prices %.2f (CE %.2f PE %.2f)' % (iv, piv, out[0], out[1])
+    return iv, ''
+
+
+def pick_volume(ivs, atm_k, n, e, opt_tok, quotes, now):
+    """strike with the most traded volume (CE + PE) among the liquid strikes within LIQ_SIDE of ATM:
+    used for the far month and for F&O ban scripts, where the ATM quotes often have a wide
+    buyer / seller gap. Falls back to pick_liquid's 'L' (ATM, not liquid). Returns (iv, strike, flag, note)."""
+    ks = sorted(set(k for k in ivs if len(ivs[k]) == 2) | {atm_k})
+    i = ks.index(atm_k)
+    cand = ks[max(0, i - LIQ_SIDE): i + LIQ_SIDE + 1]
+    info = {}
+    for k in cand:
+        ce, pe = opt_tok.get((n, e, round(k, 2), 'CE')), opt_tok.get((n, e, round(k, 2), 'PE'))
+        (oc, vc, wc), (op, vp, wp) = liquid(quotes.get(ce or ''), now), liquid(quotes.get(pe or ''), now)
+        info[k] = (oc and op, vc + vp, wc or wp)
+    avg = lambda k: round(sum(ivs[k].values()) / len(ivs[k]), 2) if ivs.get(k) and len(ivs[k]) == 2 else None
+    good = [k for k in cand if info[k][0] and avg(k)]
+    if good:
+        k = max(good, key=lambda k: (info[k][1], -abs(k - atm_k)))
+        return avg(k), k, 'A' if k == atm_k else 'F', '' if k == atm_k else 'most volume at %g (ATM %g)' % (k, atm_k)
+    a = avg(atm_k) or (round(sum(ivs[atm_k].values()) / len(ivs[atm_k]), 2) if ivs.get(atm_k) else None)
+    return a, atm_k, 'L', info.get(atm_k, (0, 0, 'no data'))[2]
+
+
+def load_ban():
+    """today's NSE F&O ban list (fetch_news.py writes it to news.json); empty if not known"""
+    try:
+        with open(os.path.join(os.path.dirname(SYM_DIR), 'news.json')) as f:
+            b = json.load(f).get('ban') or {}
+        return set(b.get('syms') or [])
+    except (OSError, ValueError):
+        return set()
+
+
 def save_q(sym, ts, strike, flag):
     """which strike the IV came from and how liquid it was: [ts, strike, flag]"""
     if DRY_RUN:
@@ -461,6 +545,36 @@ def save_q(sym, ts, strike, flag):
     data['q'] = sorted([p for p in data.get('q', []) if p[0] != ts] + [[ts, strike, flag]])
     with open(path, 'w') as f:
         json.dump(data, f, separators=(',', ':'))
+
+
+F_JUMP = float(os.environ.get('F_JUMP', '0.20'))   # an 'F' reading this far (20 %) from the last good IV is marked 'L'
+
+
+def recheck_fallback(sym, day):
+    """An 'F' reading (ATM did not trade, IV taken from the strike next to it) that is more than F_JUMP
+    away from the last good reading before it is marked 'L': the strike next to ATM is often thin too,
+    and its quotes gave a wrong IV (BOSCHLTD 24-12-2026: 47.27 and 53.23 between ATM readings of about 37).
+    'L' readings are already left out of Change, Min / Avg / Max, IVP, IV Rank, signals and the chart.
+    Runs over all of the day's readings each time, so earlier readings of the day are checked too."""
+    path = os.path.join(SYM_DIR, safe(sym) + '.json')
+    if DRY_RUN or not os.path.exists(path):
+        return []
+    with open(path) as f:
+        data = json.load(f)
+    fl = {p[0]: p[2] for p in data.get('q', [])}
+    last, odd = None, {}
+    for t, v in data.get('iv', []):
+        f = fl.get(t, '')
+        if f == 'F' and t[:10] == day and last and v and abs(v / last - 1) > F_JUMP:
+            odd[t] = (v, last)
+            continue
+        if f != 'L' and v:
+            last = v
+    if odd:
+        data['q'] = [[p[0], p[1], 'L'] if p[0] in odd else p for p in data['q']]
+        with open(path, 'w') as f:
+            json.dump(data, f, separators=(',', ':'))
+    return [(t, v, r) for t, (v, r) in sorted(odd.items())]
 
 
 def save(sym, ts, iv, key='iv'):
@@ -499,6 +613,26 @@ def save_contracts(atm, opt_tok, lots, quotes, spot_tok, ts):
         json.dump({'t': ts, 'c': out}, f, separators=(',', ':'))
 
 
+def save_live_ohlc(api, spot_tok, ts):
+    """today's Open / High / Low / last price / previous close of every F&O stock and index, so the
+    Movement and Sector pages are live between the daily runs. Never stops the IV run."""
+    try:
+        tok = {t: n for n, t in spot_tok.items() if t}
+        fq = api.full({'NSE': sorted(tok)})
+        live = {}
+        for t, r in fq.items():
+            try:
+                live[tok[t]] = [float(r['open']), float(r['high']), float(r['low']), float(r['ltp']), float(r['close'])]
+            except (KeyError, TypeError, ValueError):
+                continue
+        print('live OHLC:', len(live))
+        if live and not DRY_RUN:
+            with open(os.path.join(os.path.dirname(SYM_DIR), 'live_ohlc.json'), 'w') as f:
+                json.dump({'t': ts, 'q': live}, f, separators=(',', ':'))
+    except Exception as ex:  # noqa: BLE001
+        print('live OHLC failed:', repr(ex))
+
+
 def early_push():
     """put the new IV and signals on the website at once; the workflow builds and uploads
     everything again (next expiry IV, OI, sheets) when the run ends. A failure here only means
@@ -522,6 +656,12 @@ def main():
     if not slot:
         print('no slot due now (done today: %s)' % (', '.join(sorted(slots_done(now.date()))) or '-')); return
     print('slot', slot)
+    if '--wait' in sys.argv:
+        # the workflow's own "Wait for the slot time" step: a run started early waits here, so the
+        # fetch step shows only the real fetch (and its time limit catches a fetch that hangs)
+        if not DRY_RUN:
+            wait_until(slot, before=90)
+        return
     # login and the scrip master are ready before the slot time, so fetching starts right at the slot
     api = Angel()
     api.login()
@@ -581,21 +721,37 @@ def main():
     except Exception as ex:  # noqa: BLE001
         print('liquidity check failed, plain ATM IV saved:', repr(ex))
     qnow = dt.datetime.now(IST)
+    ban = load_ban()
+    if ban:
+        print('F&O ban scripts (IV from the most traded strike):', ', '.join(sorted(ban)))
     for n, (e, k) in atm.items():
         if oq:
-            iv, used, flag, why = pick_liquid(ivmap[n], k, n, e, opt_tok, oq, qnow)
+            pick = pick_volume if n in ban else pick_liquid   # F&O ban: buyer / seller gap at ATM, take the traded strike
+            iv, used, flag, why = pick(ivmap[n], k, n, e, opt_tok, oq, qnow)
+            iv, pnote = price_check(iv, n, e, used, quotes.get(spot_tok.get(n) or ''), opt_tok, oq, qnow)
+            if pnote:
+                fb['P'] += 1
+                print('IV P: %s %s -> %.2f' % (n, pnote, iv))
         else:
             iv, used, flag, why = first_iv[n], k, '', ''
         if not iv:
             continue
         save(n, ts, iv, 'iv')
         ok += 1
+        cp = (ivmap.get(n) or {}).get(used) or {}   # call and put IV of the strike used (Sector page popup)
+        if cp.get('CE') and cp.get('PE'):
+            save(n, ts, [round(cp['CE'], 2), round(cp['PE'], 2)], 'cp')
         if flag:
             save_q(n, ts, used, flag)
             fb[flag] += 1
         if flag != 'A' and why:
             print('IV %s: %s %s -> strike %g' % (flag, n, why, used))
-    print('IV source: ATM %d, nearby strike %d, not liquid %d' % (fb['A'], fb['F'], fb['L']))
+    print('IV source: ATM %d, nearby strike %d, not liquid %d, greeks IV replaced by option price IV %d' % (fb['A'], fb['F'], fb['L'], fb['P']))
+    day = ts[:10]
+    for n in atm:
+        for t, v, r in recheck_fallback(n, day):
+            print('IV F->L: %s %s %.2f is %.0f%% away from the last good IV %.2f (thin strike next to ATM)'
+                  % (n, t[11:16], v, 100 * abs(v / r - 1), r))
     # spot price and ATM straddle premium (CE + PE) of the main expiry
     want = {}
     for n, (e, k) in atm.items():
@@ -613,6 +769,7 @@ def main():
         if n in want and want[n][0] in prem and want[n][1] in prem:
             save(n, ts, round(prem[want[n][0]] + prem[want[n][1]], 2), 'st')
     save_contracts(atm, opt_tok, lots, quotes, spot_tok, ts)
+    save_live_ohlc(api, spot_tok, ts)
     try:
         ok_bse = bse_index_iv(api, ts, today, dt.datetime.now(IST))
         print('BSE index IV saved:', ok_bse)
@@ -621,14 +778,67 @@ def main():
     print('IV saved %.0f s after the slot fetch started' % (time.monotonic() - t0))
     if os.environ.get('EARLY_PUSH') and not DRY_RUN:
         early_push()
+    try:   # today's prices of the hedged trades on the Next Month Decay page; takes 25 s at most
+        import decay_live
+        decay_live.collect(api, opt_tok, dry=DRY_RUN)
+    except Exception as ex:  # noqa: BLE001
+        print('decay live failed:', type(ex).__name__)
     # next-expiry IV (the 'nx' column), read after the main IV is already on the website
+    # far month: ATM IV (nearest liquid strike when the ATM does not trade), and the most traded strike's
+    # straddle (CE + PE) for the far-month JODI
+    far = {}
     for n, e in later:
         chain = api.greeks(n, e.strftime('%d%b%Y').upper())
-        iv, _ = atm_iv(chain, quotes.get(spot_tok.get(n) or ''))
+        iv, k = atm_iv(chain, quotes.get(spot_tok.get(n) or ''))
         if iv:
-            save(n, ts, iv, 'nx')
+            far[n] = (e, k, strike_ivs(chain), iv)
         else:
             print('no IV for', n, e)
+    fq = {}
+    try:
+        need = set()
+        for n, (e, k, ivs, _) in far.items():
+            ks = sorted(set(x for x in ivs if len(ivs[x]) == 2) | {k})
+            i = ks.index(k)
+            for x in ks[max(0, i - LIQ_SIDE): i + LIQ_SIDE + 1]:
+                for cp in ('CE', 'PE'):
+                    t = opt_tok.get((n, e, round(x, 2), cp))
+                    if t:
+                        need.add(t)
+        fq = api.full({'NFO': sorted(need)}) if need else {}
+    except Exception as ex:  # noqa: BLE001
+        print('far month quotes failed, plain ATM IV saved:', repr(ex))
+    fb, qnow = defaultdict(int), dt.datetime.now(IST)
+    for n, (e, k, ivs, iv0) in far.items():
+        # IV: the ATM strike when it trades properly, else the nearest well-traded strike (same rule as the
+        # current month). The most traded strike moves from day to day, and its IV differs from the ATM IV
+        # (skew), which made next-month IV jump between readings. The far-month JODI straddle keeps using
+        # the most traded strike.
+        iv, used, flag = (pick_liquid(ivs, k, n, e, opt_tok, fq, qnow)[:3]) if fq else (iv0, k, '')
+        pv = pick_volume(ivs, k, n, e, opt_tok, fq, qnow) if fq else (None, used, '')
+        sk = pv[1]
+        if pv[0] and pv[2] != 'L':
+            save(n, ts, [pv[0], sk], 'nxv')     # IV of the most traded strike, shown beside the ATM IV
+        if fq:
+            iv, pnote = price_check(iv, n, e, used, quotes.get(spot_tok.get(n) or ''), opt_tok, fq, qnow)
+            if pnote:
+                fb['P'] += 1
+                print('far IV P: %s %s -> %.2f' % (n, pnote, iv))
+        if not iv:
+            continue
+        save(n, ts, iv, 'nx')
+        if flag:
+            fb[flag] += 1
+            save(n, ts, [used, flag], 'nxq')
+        ce, pe = opt_tok.get((n, e, round(sk, 2), 'CE')), opt_tok.get((n, e, round(sk, 2), 'PE'))
+        sp = quotes.get(spot_tok.get(n) or '')
+        try:
+            st = float(fq[ce]['ltp']) + float(fq[pe]['ltp'])
+            if sp and st > 0:
+                save(n, ts, round(st, 2), 'stx')
+        except (KeyError, TypeError, ValueError):
+            pass
+    print('far month IV: %d scripts (ATM %d, nearby strike %d, not liquid %d, price IV used %d)' % (len(far), fb['A'], fb['F'], fb['L'], fb['P']))
     print('next expiry IV done %.0f s after start' % (time.monotonic() - t0))
     if not DRY_RUN or os.environ.get('OI_DRY'):
         try:   # option chain OI + futures OI buildup; a failure here never stops the IV run
