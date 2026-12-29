@@ -94,13 +94,13 @@ applyLang();
 // ---- small logo in the page title (shown on phones, where the sidebar is hidden); after applyLang so English text doesn't wipe it
 document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class="mlogo" src="logo.svg?v=5" alt="GSKK">');
 // ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day;
-// 15:45, when stock options close: Har Har Mahadev with an animated picture, 3 seconds. Preview: ?bappa or ?bappa=mahadev
+// 15:45, when stock options close: Har Har Mahadev with an animated picture, 3 seconds. The words are part of the picture, so a tab still running older code shows them too. Preview: ?bappa or ?bappa=mahadev
 (function(){
   const HOLIDAYS=['2026-12-25']; // NSE trading holidays (YYYY-MM-DD); add next year's list when NSE publishes it
   const EV=[[9*60+15,L('Market open','માર્કેટ ખુલ્યું')],[15*60+30,L('Market close','માર્કેટ બંધ')],[15*60+45,L('Stock options close','સ્ટોક ઑપ્શન બંધ'),1]];
   function ist(){const d=new Date(Date.now()+(330+new Date().getTimezoneOffset())*60000);return{day:d.getDay(),min:d.getHours()*60+d.getMinutes(),ymd:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}
   function show(lbl,hhm){const el=document.createElement('div');el.id='bappa';el.setAttribute('aria-live','polite');
-    el.innerHTML=(hhm?'<div class="hh"><div class="hz"><img class="hhm" src="mahadev.webp?v=2" alt=""><i class="bolt"></i><i class="fire"></i><i class="ring"></i><i class="eye"></i>'+[8,20,33,47,60,71,82,93].map((x,i)=>'<i class="em" style="left:'+x+'%;animation-delay:'+(i*37%80)/100+'s"></i>').join('')+'</div></div><b class="hht">હર હર મહાદેવ</b>':'<img src="ganpati.webp?v=4" alt=""><b>ગણપતિ બાપ્પા મોરયા</b>')+'<small>'+lbl+'</small>';
+    el.innerHTML=(hhm?'<div class="hh"><div class="hz"><img class="hhm" src="mahadev.webp?v=3" alt="હર હર મહાદેવ"><div class="hp"><i class="bolt"></i><i class="fire"></i><i class="ring"></i><i class="eye"></i>'+[8,20,33,47,60,71,82,93].map((x,i)=>'<i class="em" style="left:'+x+'%;animation-delay:'+(i*37%80)/100+'s"></i>').join('')+'</div></div></div>':'<img src="ganpati.webp?v=4" alt=""><b>ગણપતિ બાપ્પા મોરયા</b>')+'<small>'+lbl+'</small>';
     // wait for the picture (4 seconds at most), so a slow connection does not use up the time
     Promise.race([el.querySelector('img').decode().catch(()=>{}),new Promise(r=>setTimeout(r,4000))]).then(()=>{
       document.body.appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)},hhm?3200:1000)})}
