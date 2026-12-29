@@ -55,7 +55,7 @@ language sql immutable set search_path = public as $$
   select case
     when p_name = 'strategy_calls.json' then 'calls'
     when p_name in ('time_cycle.json','time_cycle.bin') then 'cycle'
-    when p_name = 'gann.json' then 'gann'
+    when p_name in ('gann.json','iv_cycle.json','iv_cycle.bin') then 'gann'
     when p_name = 'trapcheck.json' then 'trap'
     when p_name = 'plan.json' then 'plan'
     when p_name = 'long_short.json' then 'longshort'

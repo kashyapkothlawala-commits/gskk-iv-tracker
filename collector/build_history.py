@@ -6,7 +6,7 @@ Private Supabase bucket 'owner' (admin, and the members the admin allows: "F&O H
   history/s/<SCRIPT>.json.gz   one script, all days up to 'base'                                (members with the right)
   history/now.json.gz          the days after 'base', all scripts                               (members with the right)
   history/index.json.gz        list of scripts, when each was in F&O, averages per year         (members with the right)
-  history/iv_cycle.json, .bin  IV Cycle on ganndates.html (build_ivcycle.py)                   (members with the right)
+  iv_cycle.json, .bin          IV Cycle on ganndates.html (build_ivcycle.py)                   ("W.D. Gann Levels" right)
   history/xl/*.xlsx            the whole table as Excel: IV, jodi and movement                  (right + download right)
 
 A normal run fetches the missing days and rewrites only this year's raw file, now.json and the index. Once a month (or
@@ -61,6 +61,11 @@ class Folder:
         with open(p, 'wb') as f:
             f.write(blob)
 
+    def drop(self, names):
+        for n in names:
+            if os.path.exists(os.path.join(self.root, n)):
+                os.remove(os.path.join(self.root, n))
+
 
 class Bucket:
     def __init__(self, b):
@@ -81,6 +86,9 @@ class Bucket:
         kind = 'application/octet-stream' if not name.endswith('.xlsx') else \
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         self.retry(lambda: self.b.upload(name, blob, {'content-type': kind, 'upsert': 'true', 'cache-control': '0'}))
+
+    def drop(self, names):
+        self.retry(lambda: self.b.remove(names))
 
     @staticmethod
     def retry(fn):

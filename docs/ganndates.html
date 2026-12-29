@@ -103,8 +103,8 @@ $('dl').onclick=()=>view==='iv'?saveCSV('iv_cycle.csv',[[L('From','થી'),L('T
 const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
   const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
 
-// ---- IV Cycle: history/iv_cycle.bin (collector/build_ivcycle.py) has the IV of every script and day since 15 years, with one
-// expiry held. Everything here is worked out from it. It is under the right of the F&O History page.
+// ---- IV Cycle: iv_cycle.bin (collector/build_ivcycle.py) has the IV of every script and day since 15 years, with one
+// expiry held. Everything here is worked out from it. Same right as the Gann dates.
 let view='gann',X=null,il=[],xWait=null,NEXT={};
 const si=Object.assign({id:'45',ii:'A',ih:'80',im:'0',iy:'8'},JSON.parse(localStorage.ivcy||'{}')),DAY=864e5,NONE=-32768,PAST=15;
 const iso=t=>new Date(t*DAY).toISOString().slice(0,10),num=d=>Date.parse(d)/DAY;
@@ -171,8 +171,8 @@ $('d1').onchange=()=>{const a=num($('d1').value);if(a&&!(num($('d2').value)>=a))
 $('in').innerHTML=L('Last 15 years. One expiry is compared with itself, so the change of month does not count as a rise or drop. <b>Our test (2017-2026):</b> weeks where IV fell in 80%+ of the years fell again the next year 60.6% of the time; any week 53.2%. Weeks where it rose: 58.8%, any week 46.3%. With 90%+: 63.3% and 65.7%. So it helps a little, but about 4 in 10 times it goes the other way. Results are often the reason, and their dates move from year to year: check this year\'s date. Indices are not in this list. Past data, not advice.',
   'છેલ્લા 15 વર્ષ. એક એક્સપાયરીની IV તેની પોતાની સાથે જ સરખાવાય છે, એટલે મહિનો બદલાય તે વધારો કે ઘટાડો ગણાતો નથી. <b>અમારો ટેસ્ટ (2017-2026):</b> જે અઠવાડિયામાં 80%+ વર્ષમાં IV ઘટી હતી તેમાં પછીના વર્ષે 60.6% વાર ફરી ઘટી; કોઈ પણ અઠવાડિયે 53.2%. જેમાં વધી હતી: 58.8%, કોઈ પણ અઠવાડિયે 46.3%. 90%+ માં: 63.3% અને 65.7%. એટલે થોડી મદદ મળે, પણ 10 માંથી લગભગ 4 વાર ઊલટું થાય છે. ઘણી વાર કારણ રિઝલ્ટ હોય છે અને તેની તારીખ દર વર્ષે બદલાય છે: આ વર્ષની તારીખ ચેક કરો. ઇન્ડેક્સ આ લિસ્ટમાં નથી. ભૂતકાળનો ડેટા છે, સલાહ નથી.');
 // the big file is loaded when the option is opened the first time, and kept in the browser until its version changes
-async function loadIV(){let meta;try{meta=JSON.parse(await (await file('history/iv_cycle.json')).text())}catch(e){throw L('IV Cycle is not open for you yet. It needs the "F&O History" tick on the Admin page.','IV સાયકલ હજુ ખુલ્યું નથી. એડમિન પેજ પર "F&O હિસ્ટ્રી" ની ટિક જોઈએ.')}
-  const n='history/iv_cycle.bin',key=dcKey(n);let c=null,b=null;try{c=window.caches&&await caches.open(DC.box);const r=c&&await c.match(key);if(r&&r.headers.get('x-v')===String(meta.v))b=await r.blob()}catch(e){}
+async function loadIV(){let meta;try{meta=JSON.parse(await (await file('iv_cycle.json')).text())}catch(e){throw SB&&ACCESS&&ACCESS.plan!=='admin'?L('IV Cycle is not open for you yet. Please ask the admin.','IV સાયકલ હજુ તમારા માટે ખુલ્યું નથી. એડમિનનો સંપર્ક કરો.'):L('No data yet. Run "F&O history since 2008" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "F&O history since 2008" રન કરો.')}
+  const n='iv_cycle.bin',key=dcKey(n);let c=null,b=null;try{c=window.caches&&await caches.open(DC.box);const r=c&&await c.match(key);if(r&&r.headers.get('x-v')===String(meta.v))b=await r.blob()}catch(e){}
   if(!b){b=await file(n);try{if(c)await c.put(key,new Response(b,{headers:{'x-v':String(meta.v)}}))}catch(e){}}
   const x=unpack(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   try{for(const r of (await getJSON('data/latest.json')).rows||[])if(r.res)NEXT[r.s]=r.res}catch(e){}
