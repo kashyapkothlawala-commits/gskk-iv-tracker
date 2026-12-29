@@ -3,7 +3,8 @@
 really traded in the 09:30 minute; a script without a trade in both stays empty. Nothing saved is replaced.
 Each series is first checked against the site's own 10:30 reading, worked out the same way (same candles).
 Logs counts and differences only (public log)."""
-import datetime as dt, functools, json, os, statistics as st, sys, time
+import datetime as dt, json, os, statistics as st, sys, threading, time
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fetch_iv as F
 
@@ -16,15 +17,54 @@ names, monthly, spot, opt, lots, fut = F.load_master()
 calls = [0, 0]
 
 
-@functools.lru_cache(None)
-def candles(ex, tok):
-    api.pace('candle', 0.38)
+C, lock, LIMIT = {}, threading.Lock(), 40 * 60      # stop asking after 40 minutes and use what came
+
+
+def fetch(job):
+    """three calls at a time, but never more than one new call every 0.38 s in all (Angel's limit is 3 a second)"""
+    ex, tok = job
+    if job in C or time.time() - t0 > LIMIT:
+        return
+    with lock:
+        api.pace('candle', 0.38)
+    a = time.time()
     j = api.post('/rest/secure/angelbroking/historical/v1/getCandleData', {
         'exchange': ex, 'symboltoken': tok, 'interval': 'ONE_MINUTE',
         'fromdate': D28 + ' 09:15', 'todate': D29 + ' 10:35'}, tries=6)
-    calls[0] += 1
-    calls[1] += not j.get('status')
-    return {(r[0][:10], r[0][11:16]): r for r in j.get('data') or []}
+    with lock:
+        calls[0] += 1
+        calls[1] += not j.get('status')
+        took.append(time.time() - a)
+    if j.get('status'):
+        C[job] = {(r[0][:10], r[0][11:16]): r for r in j.get('data') or []}
+
+
+took = []
+
+
+def candles(ex, tok):
+    return C.get((ex, tok), {})
+
+
+def fetch_all(jobs):
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(fetch, dict.fromkeys(jobs)))
+
+
+strikes = {}
+for (m, x, k, cp) in opt:
+    if cp == 'CE' and (m, x, k, 'PE') in opt:
+        strikes.setdefault((m, x), []).append(k)
+fetch_all([('NSE', F.VIX_TOKEN)] + [('NSE', spot[n]) for n in names if spot.get(n)])
+jobs = []
+for n in names:
+    ms = sorted(e for e in monthly[n] if e >= DEC)
+    c = candles('NSE', spot.get(n))
+    for day, e in [(D29, x) for x in ms[1:2]] + [(D28, x) for x in ms[1::-1]]:
+        if c.get((day, SLOT)) and strikes.get((n, e)):
+            k = min(strikes[(n, e)], key=lambda x: abs(x - c[(day, SLOT)][1]))
+            jobs += [('NFO', opt[(n, e, k, 'CE')]), ('NFO', opt[(n, e, k, 'PE')])]
+fetch_all(jobs)
 
 
 def at(ce, pe, sp, day, hm, e, k):
@@ -55,7 +95,7 @@ for n in names:
             continue
         sp = c[1]
         px[(n, ts)] = sp
-        ks = [k for (m, x, k, cp) in opt if m == n and x == e and cp == 'CE' and (m, x, k, 'PE') in opt]
+        ks = strikes.get((n, e))
         if not ks:
             continue
         k = min(ks, key=lambda x: abs(x - sp))
@@ -69,7 +109,8 @@ for n in names:
                 diffs.setdefault((day, key), []).append(abs((w[0] + w[1]) / 2 / ref - 1) * 100)
         if v:
             new.setdefault((day, key), []).append((n, ts, v, skey, sp, k, ref))
-print('RESULT scripts %d, candle calls %d (failed %d), %.0f s' % (len(names), calls[0], calls[1], time.time() - t0))
+print('RESULT scripts %d, candle calls %d (failed %d), %.0f s' % (len(names), calls[0], calls[1], time.time() - t0),
+      'median %.1f s a call, wanted %d, got %d' % (st.median(took), len(set(jobs)), sum(j in C for j in set(jobs))))
 if calls[1] > calls[0] * 0.05:
     sys.exit('RESULT too many failed calls, nothing saved')
 
