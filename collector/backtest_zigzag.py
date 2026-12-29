@@ -94,18 +94,18 @@ def day_path(r):
 
 def features(rows, step):
     """per day: zigzag count of a continuous grid hedge, Parkinson term, HV20"""
-    g = step / 100
+    lg = math.log(1 + step / 100)
+    k, dirn = round(math.log(rows[0][4]) / lg), 0     # fixed ladder of hedge prices, as on the page
     zz, pk, hv = [0], [0.0], [None]
     rets = []
     for i in range(1, len(rows)):
         z = 0
-        anchor, dirn = rows[i - 1][4], 0       # same as the page: each day starts from the previous close
         for x in [rows[i - 1][4]] + day_path(rows[i]):
             while True:
-                if x >= anchor * (1 + g):
-                    anchor *= 1 + g; m = 1
-                elif x <= anchor * (1 - g):
-                    anchor *= 1 - g; m = -1
+                if x >= math.exp((k + 1) * lg):
+                    k += 1; m = 1
+                elif x <= math.exp((k - 1) * lg):
+                    k -= 1; m = -1
                 else:
                     break
                 if dirn and m != dirn:

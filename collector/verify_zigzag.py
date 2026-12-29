@@ -63,27 +63,28 @@ def day_path(o, h, l, c, hourly=None):
 
 def replay(rows, step=1.5, hours=None):
     """same as replay() in zigzag.html: rows = [[date,o,h,l,c],...]"""
-    g = step / 100
-    days = []
+    import math
+    lg = math.log(1 + step / 100)
+    rung = lambda n: math.exp(n * lg)          # fixed ladder of hedge prices, as on the page
+    k, dirn, days = round(math.log(rows[0][4]) / lg), 0, []
     for i in range(1, len(rows)):
         d, o, h, l, c = rows[i][:5]
-        anchor, dirn = rows[i - 1][4], 0       # each day starts fresh from the previous close
         pts, src = day_path(o, h, l, c, (hours or {}).get(d))
         hd = zz = 0
         marks = []
         for x in [rows[i - 1][4]] + pts:
             while True:
-                if x >= anchor * (1 + g):
-                    anchor *= 1 + g; m = 1
-                elif x <= anchor * (1 - g):
-                    anchor *= 1 - g; m = -1
+                if x >= rung(k + 1):
+                    k += 1; m = 1
+                elif x <= rung(k - 1):
+                    k -= 1; m = -1
                 else:
                     break
                 hd += 1
                 if dirn and m != dirn:
                     zz += 1
                 dirn = m
-                marks.append(('▲' if m > 0 else '▼') + '%.2f' % anchor)
+                marks.append(('▲' if m > 0 else '▼') + '%.2f' % rung(k))
         days.append({'d': d, 'o': o, 'h': h, 'l': l, 'c': c, 'pc': rows[i - 1][4], 'hd': hd, 'zz': zz,
                      'src': src, 'pts': pts, 'marks': marks})
     return days
