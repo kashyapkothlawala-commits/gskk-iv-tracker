@@ -10,6 +10,7 @@
 
 Inputs : docs/data/old/{vol,jodi,move}.json (tools/import_old_aio.py), docs/data/sym/*.json, docs/data/px/*.json
 Outputs: docs/data/grid/<k>.json          years, update time, summary columns per script
+                                          (and 'cnt', how many values each script has, for the days choice on the page)
          docs/data/grid/<k>_<year>.json   {dates, rows: [[script, sector, [value per date], [result column numbers]]]}
          docs/data/sheets/<K>_Sheet.xlsx  the whole sheet laid out like the Excel (scripts x dates)
 A file is rewritten only when its content changed.
@@ -150,7 +151,7 @@ def build_kind(k, ser, sec, res=None):
         changed += write_if_changed(os.path.join(DATA, 'grid', '%s_%s.json' % (k, y)), txt)
     sums = {s: summary([ser[s][d] for d in sorted(ser[s])], spec['sum']) for s in syms}
     idx = {'k': k, 'years': years, 'from': days[0], 'to': last_day, 'sumh': [h for h, _ in spec['sum']], 'sum': sums,
-           'live': [s for s in syms if s in live]}
+           'live': [s for s in syms if s in live], 'cnt': {s: len(ser[s]) for s in syms}}
     old_idx = load_json(os.path.join(DATA, 'grid', k + '.json'), {})
     if changed or {x: y for x, y in old_idx.items() if x != 'upd'} != idx:
         idx['upd'] = dt.datetime.now(IST).strftime('%Y-%m-%d %H:%M')

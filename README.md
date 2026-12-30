@@ -265,6 +265,7 @@ Workflow *Health check (early alerts)*: dar working day **savare 08:00** (pehla 
 - Script line ma, tarikh column ma (navi tarikh jamni baju), varsh pasand karo. Pili column = Last ane average. "⬇ Aakhi Excel" thi badha varsh ni Excel (tamari Excel jevu j layout).
 - **VOL** = closing ATM IV, **JODI** = current month ATM straddle (CE + PE) bhav na % ma, **Movement** = roj ni movement % (true range), 2019 thi.
 - Juno data tamari AIO Excel (VOLL, JODI, Sheet2) mathi, 06-11-2026 sudhi. Navo data: VOL = closing IV (live 3:25), JODI = live 3:25 straddle / bhav, Movement = daily candle mathi max(H−L, H−prev C, prev C−L) / C × 100.
+- VOL sheet page par **Avg / Min / Max na divas** jate pasand thay (5 thi 252, ke potano aankdo): `GRID.days`, `docs/grid.js`. Excel file ma 60 divas j rahe chhe.
 - `collector/build_grids.py` darek IV run ane daily run ma banave chhe.
 - **Juni Excel upload**: pehli vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 4 Run karo. Pachhi Admin page → "Juni Excel upload". Aagla daily run ma `tools/import_old_aio.py` import kari ne upload kareli file kadhi nakhe chhe.
 
