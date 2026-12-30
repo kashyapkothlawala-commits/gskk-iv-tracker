@@ -2,17 +2,20 @@
 
 build_history.py calls save() when it packs everything (once a month, or by hand with "full"). The page works out every
 week and every year in the browser, so the files need no daily refresh. Private bucket 'owner', "W.D. Gann Levels" right, as the page:
-  iv_cycle.json  {"v": version, "asof", "n"}
-  iv_cycle.bin   gzip: uint32 length of the JSON head, the head {"days": [...], "s": [[script, first day, days,
-                         [result days]], ...]} (days as numbers in "days", result days as days since 1970), then int16
-                         blocks: every script's HELD, then every script's OLD, in 0.1 IV points. NONE = no IV.
+  iv_cycle.json  {"v": version, "asof", "n", "fmt": 2}
+  iv_cycle.bin   gzip: uint32 length of the JSON head, the head {"days": [...], "m": [month of the running expiry per day],
+                 "l": [trading days left to it], "s": [[script, first day, days, [result days]], ...]} (first day as a place in
+                 "days", result days as days since 1970), then int16 blocks: every script's IV of the running month, then
+                 every script's IV of the next month, in 0.1 IV points. NONE = no IV that can be trusted.
 
-IV of two different expiries must not be compared: the next month's IV is often higher or lower just because it is
-another month (or holds a result). So one expiry is held, the one the website shows as the main IV:
-  OLD[t]  = the IV on day t of the expiry held since the day before
-  HELD[t] = the IV on day t of the expiry held from now on (the same number, except on a day the month is switched)
-Change of day t = OLD[t] / last HELD. HELD without OLD = the old expiry had no IV that day, so nothing is
-counted across that day.
+What counts as the change of IV between two closes (change() here, change() on the page: keep the two the same):
+the SAME expiry on both days, first the one that is the main expiry on the last day, else the one of the first day. When no
+expiry has an IV on both days, the first is followed to a day in between that has both, and the second from there.
+Not used, because the number is not real enough to compare (clean()):
+  - the running month with 3 or fewer trading days left: its IV jumps two to three times as much from day to day
+  - an IV worked out from only the call or only the put
+  - one day that jumps 25 %+ away and is back the next day
+  - the 20 trading days before a demerger: the old contracts end on that day and their prices give a wrong IV
 """
 import datetime as dt
 import gzip
@@ -24,43 +27,111 @@ import numpy as np
 
 NONE = -32768
 YEARS = 16                      # the last 15 years are used; one more for periods over the new year
+SWITCH, LAST = 5, 3             # the next month is the main one from here (as in build_history.py); no IV of this month from here
 
 
-def hold(days, after):
-    """(HELD, OLD) of one script. days = its rows of build_history.series(), after = {expiry: the next one}"""
-    D, M, E, IV1, IV2 = 0, 6, 13, 7, 10         # places in build_history.FIELDS
-    held, old, at = [], [], None
-    for x in days:
-        e2 = after.get(x[E], 'next')
-        iv = {x[E]: x[IV1], e2: x[IV2]}
-        o = h = iv.get(at) if at else None
-        main = e2 if x[M] == 2 else x[E]
-        if main != at and iv.get(main):
-            at, h = main, iv[main]
-        held.append(h or None)
-        old.append(o or None)
-    return held, old
+DEMERGED = {('ITC', '2025-01-06'), ('SIEMENS', '2025-04-07'), ('VEDL', '2026-04-30'), ('ABB', '2019-12-20')}    # not seen by the rule in demergers()
 
 
-def pack(data, results=None):
-    """(gzip file, head) from {script: rows of series()}, only scripts that are in F&O now"""
-    end = max(v[-1][0] for v in data.values())
+def month(e):
+    """number of an expiry's month. Expiry dates move by a day for holidays, so the date is no name for a contract"""
+    return int(e[:4]) * 12 + int(e[5:7]) if e else 0
+
+
+def calendar(by):
+    """{day: (month of the running expiry, trading days left to it)} from {script: raw lines of history_days.py}"""
+    exp = {}
+    for rows in by.values():
+        for r in rows:
+            if r['e1']:
+                exp[r['d']] = r['e1']
+    days = sorted(exp)
+    pos = {d: i for i, d in enumerate(days)}
+    out = {}
+    for d in days:
+        e = exp[d]
+        if e <= days[-1]:
+            left = next((pos[x] for x in (e, *(str(dt.date.fromisoformat(e) - dt.timedelta(i)) for i in range(1, 6))) if x in pos), pos[d]) - pos[d]
+        else:
+            a = dt.date.fromisoformat(d)
+            left = sum((a + dt.timedelta(i)).weekday() < 5 for i in range(1, (dt.date.fromisoformat(e) - a).days + 1))
+        out[d] = month(e), max(0, left)
+    return out
+
+
+def demergers(rows, ex):
+    """days on which the price left out a part of the company; ex = ex-dates of splits, bonuses, demergers and rights"""
+    from build_history import ratio
+    return [r['d'] for r in rows if (r['s'], r['d']) in DEMERGED or
+            r['d'] in ex and r['pc'] and r['o'] and abs(r['o'] / (r['pc'] / ratio(r['pc'], r['o'])) - 1) > 0.08]
+
+
+def clean(rows, cal, ex=()):
+    """[(day, {month: IV})] of one script"""
+    out = []
+    for r in rows:
+        m, left = cal[r['d']]
+        iv = {}
+        if month(r['e1']) == m and r['iv1'] and left > LAST and not r['x1']:
+            iv[m] = r['iv1']
+        if month(r['e2']) == m + 1 and r['iv2'] and not r['x2']:
+            iv[m + 1] = r['iv2']
+        out.append((r['d'], iv))
+    bad = []
+    for (_, a), (d, b), (_, c) in zip(out, out[1:], out[2:]):
+        for m, v in b.items():
+            p, n = a.get(m), c.get(m)
+            if p and n and abs(p / n - 1) < 0.15 and abs(v / ((p + n) / 2) - 1) > 0.25:
+                bad.append((b, m))
+    for b, m in bad:
+        del b[m]
+    at = {d: i for i, (d, _) in enumerate(out)}
+    for d in demergers(rows, ex):
+        for _, iv in out[max(0, at[d] - 20):at[d]]:
+            iv.clear()
+    return out
+
+
+def main_month(d, iv, cal):
+    m, left = cal[d]
+    return m + 1 if left <= LAST or left <= SWITCH and m + 1 in iv else m
+
+
+def change(days, i, j, cal):
+    """% change of IV from the close of day i to the close of day j, or None"""
+    (d0, a), (d1, b) = days[i], days[j]
+    m0, m1 = main_month(d0, a, cal), main_month(d1, b, cal)
+    for m in (m1, m0):
+        if m in a and m in b:
+            return 100 * (b[m] / a[m] - 1)
+    if m0 in a and m1 in b:
+        for k in range(j - 1, i, -1):
+            q = days[k][1]
+            if m0 in q and m1 in q:
+                return 100 * (q[m0] / a[m0] * b[m1] / q[m1] - 1)
+    return None
+
+
+def pack(by, results=None, ex=None):
+    """(gzip file, head) from {script: raw lines, oldest first}, only scripts that are in F&O now. ex = {script: ex-dates}"""
+    cal = calendar(by)
+    end = max(cal)
     first = '%d-01-01' % (int(end[:4]) - YEARS)
-    exp = sorted({x[13] for v in data.values() for x in v if x[13]})
-    after = dict(zip(exp, exp[1:]))
-    data = {s: v for s, v in sorted(data.items()) if v[-1][0] == end}
-    days = sorted({x[0] for v in data.values() for x in v if x[0] >= first})
+    days = [d for d in sorted(cal) if d >= first]
     pos = {d: i for i, d in enumerate(days)}
     epoch = dt.date(1970, 1, 1)
-    head, blocks = {'days': days, 's': []}, ([], [])
-    for s, v in data.items():
-        cols = hold(v, after)
-        keep = [i for i, x in enumerate(v) if x[0] >= first]
-        a, n = pos[v[keep[0]][0]], pos[end] - pos[v[keep[0]][0]] + 1
-        idx = np.array([pos[v[i][0]] - a for i in keep])
-        for b, c in zip(blocks, cols):
+    head, blocks = {'days': days, 'm': [cal[d][0] for d in days], 'l': [cal[d][1] for d in days], 's': []}, ([], [])
+    for s, rows in sorted(by.items()):
+        if rows[-1]['d'] != end:
+            continue
+        v = [x for x in clean(rows, cal, (ex or {}).get(s, ())) if x[0] >= first]
+        a, n = pos[v[0][0]], pos[end] - pos[v[0][0]] + 1
+        for k, b in enumerate(blocks):
             q = np.full(n, NONE, dtype='<i2')
-            q[idx] = [NONE if c[i] is None else min(32767, round(c[i] * 10)) for i in keep]
+            for d, iv in v:
+                x = iv.get(cal[d][0] + k)
+                if x:
+                    q[pos[d] - a] = min(32767, round(x * 10))
             b.append(q)
         res = [(d - epoch).days for d in (results or {}).get(s, ()) if d.isoformat() >= first]
         head['s'].append([s, a, n, res])
@@ -77,9 +148,8 @@ def result_days(index):
     return {s: sorted({d for n in [s] + x['old'] for d, _ in res.get(n, ())}) for s, x in index.items()}
 
 
-def save(store, data, index):
-    blob, head = pack(data, result_days(index))
+def save(store, by, index, ex):
+    blob, head = pack(by, result_days(index), ex)
     store.put('iv_cycle.bin', blob)
-    store.put('iv_cycle.json', json.dumps({'v': int(time.time()), 'asof': head['days'][-1], 'n': len(head['s'])}).encode())
-    store.drop(['history/iv_cycle.bin', 'history/iv_cycle.json'])     # their first place, open to the History right
+    store.put('iv_cycle.json', json.dumps({'v': int(time.time()), 'asof': head['days'][-1], 'n': len(head['s']), 'fmt': 2}).encode())
     print('iv cycle: %d scripts, %s to %s, %.1f MB' % (len(head['s']), head['days'][0], head['days'][-1], len(blob) / 1e6))
