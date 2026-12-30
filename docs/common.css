@@ -211,3 +211,20 @@ html.busy{cursor:progress}
   thead tr.tg th{top:0;height:26px;padding:3px 10px;font-size:10.5px;text-align:center;cursor:default;color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--soft));border-bottom:0;letter-spacing:.07em}
   thead tr.tg~tr th{top:26px}
   thead tr.tg th+th{box-shadow:inset 2px 0 0 color-mix(in srgb,var(--mute) 25%,var(--line))}
+  /* "Arrange pages" window: each member's own menu order */
+  dialog.navo{width:min(440px,94vw);max-height:88vh;max-height:88dvh;box-sizing:border-box;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.3)}
+  dialog.navo[open]{display:flex;flex-direction:column;gap:8px}
+  dialog.navo::backdrop{background:rgba(0,0,0,.45)}
+  .navo h2{margin:0;font-size:17px} .navo p{margin:0}
+  .navo ol{list-style:none;margin:0;padding:0;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;min-height:0;flex:1}
+  .navo li{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 0;border-bottom:1px solid var(--line);background:var(--card)}
+  .navo li:last-child{border-bottom:0}
+  .navo li.drag{background:color-mix(in srgb,var(--acc) 16%,var(--card));box-shadow:inset 3px 0 0 var(--acc)}
+  .navo li b{flex:1;min-width:0;font-weight:600;font-size:14px}
+  .navo li svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:2;opacity:.8}
+  .navo li button{padding:0;width:32px;height:32px;flex:none;font-size:12px}
+  .navo li:first-child button[data-a=up],.navo li:first-child button[data-a=top],.navo li:last-child button[data-a=dn]{opacity:.3}
+  .navo .grip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:8px 6px 8px 12px;font-size:18px;line-height:1;color:var(--mute)}
+  .navo li.drag .grip{cursor:grabbing}
+  .navo .err{color:var(--down);font-size:13px} .navo .err:empty{display:none}
+  .navo .acts{display:flex;gap:8px} .navo .acts span{flex:1}
