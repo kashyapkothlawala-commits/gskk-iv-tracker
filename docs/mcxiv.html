@@ -36,7 +36,15 @@
   #pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}#pop.open{display:flex}
   #pop #panel{display:block;width:min(1180px,100%);padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}#pop .px{font-size:18px;line-height:1;padding:6px 11px}
   .kv{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.kv span{border:1px solid var(--line);border-radius:9px;padding:6px 12px;background:var(--soft);font-size:12px;color:var(--mute);font-weight:600}.kv b{display:block;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
-  @media(max-width:860px){.qf{flex-wrap:nowrap;overflow-x:auto}.qf button{white-space:nowrap;flex:none}#t{--c1:150px}#pop{padding:8px 6px}}
+  #vw{display:flex;gap:8px;flex-wrap:wrap}#vw button{font-size:14.5px;font-weight:700;padding:9px 16px}
+  .sc{display:flex;flex-wrap:wrap;gap:12px 22px;padding:12px 14px;border-bottom:1px solid var(--line)}.sc>div{display:grid;gap:5px}.sc .lb{font-size:12px;font-weight:700;color:var(--mute)}.sc .r{display:flex;gap:6px;flex-wrap:wrap}.sc button{font-size:13px;font-weight:600;padding:5px 10px}
+  #sm{width:auto;min-width:100%;border-collapse:separate;border-spacing:0}#sm th,#sm td{padding:5px 9px;text-align:center;font-size:13.5px}#sm thead th{position:static;cursor:default;text-transform:none;letter-spacing:0;font-size:12px;line-height:1.45}
+  #sm thead{position:sticky;top:0;z-index:4}#sm thead th{background:var(--soft)}#sm thead b{display:block;font-size:13px;color:var(--ink)}
+  #sm th:first-child,#sm td:first-child{position:sticky;left:0;z-index:2;min-width:84px;text-align:right;font-weight:800}#sm thead th:first-child{z-index:5;text-align:left;color:var(--mute)}
+  #sm .lv{position:sticky;left:84px;z-index:2;min-width:88px;font-weight:800;font-size:14.5px;background:color-mix(in srgb,var(--acc) 9%,var(--card))!important;box-shadow:inset -2px 0 0 color-mix(in srgb,var(--acc) 45%,var(--line))}#sm thead .lv{z-index:5}#sm thead .lv b{font-size:17px}
+  #sm .nd{border-left:2px solid color-mix(in srgb,var(--mute) 30%,var(--line))}#sm td.at{outline:2px solid var(--acc);outline-offset:-2px;border-radius:5px;font-weight:800}
+  #sm tr.bk td{background:color-mix(in srgb,var(--acc) 13%,var(--card))!important;color:var(--acc);font-weight:800;text-align:left}#sm tr{cursor:default}#sm .st{color:var(--mute);font-weight:600}
+  @media(max-width:860px){.sc{gap:10px}.qf{flex-wrap:nowrap;overflow-x:auto}.qf button{white-space:nowrap;flex:none}#t{--c1:150px}#pop{padding:8px 6px}}
   @media(max-width:600px){#cards{grid-template-columns:1fr 1fr;gap:8px}.cm{padding:10px}.cm .b .v{font-size:22px}.cm .z{flex-wrap:wrap;gap:0 8px}.cm .c{font-size:12.5px}.cm .c small{display:none}}
 </style></head>
 <body>
@@ -44,6 +52,10 @@
 <div class="tools"><span id="live"><i></i><span id="lt">…</span></span><button id="dl" data-en="Excel (CSV) download">Excel (CSV) ડાઉનલોડ</button><a class="helpbtn" href="mcx.html#iv" data-en="IV Cycle →">IV સાયકલ →</a></div></header>
 <main>
 <section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
+<div id="vw" style="display:none"></div>
+<section class="card" id="imp" style="display:none"><div class="note" style="font-size:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span id="it" style="flex:1 1 300px"></span><button id="ib" class="on"></button><input type="file" id="if" accept=".json,application/json" hidden></div></section>
+<section class="card" id="sbox" style="display:none"><div class="sc"><div><span class="lb" data-en="Commodity">કોમોડિટી</span><div class="r" id="sn"></div></div><div><span class="lb" data-en="Days">દિવસ</span><div class="r" id="sd"></div></div><div><span class="lb" data-en="Readings">રીડિંગ</span><div class="r" id="sh"></div></div></div>
+  <div class="wrap"><table id="sm"></table></div><div class="note" id="sx"></div></section>
 <div id="cards"></div>
 <section class="card" id="tb" style="display:none"><div class="qf" id="qf"></div><div class="wrap"><table id="t"><thead id="hdr"></thead><tbody id="body"></tbody></table></div><div class="note" id="nt"></div></section>
 </main>
@@ -112,14 +124,47 @@ function draw(){const w=$('body').closest('.wrap'),C=cols(),gs=new Set(C.filter(
     const h=sk==='ord'&&r.sec!==last?`<tr class="secrow"><td colspan="${C.length}"><span>${SEC.find(x=>x[0]===r.sec)[1]}</span></td></tr>`:'';last=r.sec;
     return h+`<tr data-s="${escH(r.s)}">`+C.map(([k,,,fn])=>{const v=r[k],id=r.s+k,ch=(k==='iv'||k==='lp'||k==='nx'||k==='st')&&was[id]!=null&&was[id]!==v;seen[id]=v;
       return `<td class="${gs.has(k)?'gs ':''}${k==='iv'?'iv ':''}${ch?'fl ':''}${k[0]==='h'&&hi!==lo&&v!=null?v===hi?'dhi':v===lo?'dlo':'':''}">${fn(v,r)}</td>`}).join('')+'</tr>'}).join('')||`<tr><td colspan="${C.length}">${L('Nothing in this list.','આ લિસ્ટમાં કંઈ નથી.')}</td></tr>`;
-  const n=Math.max(0,...rows.map(r=>r.n||0));
-  $('nt').innerHTML=(n<20?`<b>${L(`Min / Avg / Max, IVP and IV Rank start after 20 saved days. Saved so far: ${n}.`,`Min / Avg / Max, IVP અને IV Rank 20 દિવસ સેવ થયા પછી ચાલુ થશે. અત્યાર સુધી: ${n} દિવસ.`)}</b><br>`:n<252?L(`History so far: ${n} days, so a longer period uses only these.<br>`,`અત્યાર સુધી ${n} દિવસની હિસ્ટ્રી છે, એટલે લાંબા ગાળામાં પણ આટલા જ દિવસ ગણાય છે.<br>`):'')+
+  const few=rows.filter(r=>(r.n||0)<20);
+  $('nt').innerHTML=(few.length?`<b>${L('Min / Avg / Max, IVP and IV Rank start after 20 saved days. Not yet: ','Min / Avg / Max, IVP અને IV Rank 20 દિવસ સેવ થયા પછી ચાલુ થાય છે. હજુ બાકી: ')}</b>${few.map(r=>`${name(r.s)} (${r.n||0})`).join(', ')}.<br>`:'')+L('Days without a reading are not counted, so a period can hold fewer days.<br>','જે દિવસની રીડિંગ નથી તે ગણાતા નથી, એટલે ગાળામાં ઓછા દિવસ હોઈ શકે.<br>')+
     L('IV is worked out from the option prices and the MCX future the option turns into. The next expiry becomes the main one 4 days before expiry. F = strike next to ATM. An orange time = last good IV, no fair price since. Red / green hour = highest / lowest of the day. Click a row for its chart. Not advice.',
       'IV ઓપ્શનના ભાવ અને MCX ફ્યુચર પરથી ગણાય છે. એક્સપાયરીના 4 દિવસ પહેલાંથી આગલી એક્સપાયરી મુખ્ય બને છે. F = ATM ની બાજુની સ્ટ્રાઇક. નારંગી સમય = છેલ્લી સાચી IV, ત્યાર પછી બરાબર ભાવ નથી. લાલ / લીલો કલાક = દિવસની સૌથી વધુ / ઓછી. ચાર્ટ માટે લાઇન પર ક્લિક કરો. આ સલાહ નથી.')}
 function state(){if(!D)return;const t=ist(),today=D.t.slice(0,10)===t.slice(0,10),old=(Date.parse(t.slice(0,19)+'Z')-Date.parse(D.t.replace(' ','T')+'Z'))/6e4,on=D.open&&today&&old<5,bad=D.open&&today&&!on;
   $('live').className=on?'on':bad?'bad':'';$('lt').textContent=on?L('LIVE ','લાઇવ ')+D.t.slice(11,19):bad?L('Delayed, last ','મોડું, છેલ્લે ')+D.t.slice(11,16):L('Closed','બંધ');
   $('upd').textContent=dmy(D.t)+' '+D.t.slice(11,16)+' IST · '+rows.length+L(' commodities · new IV every minute, 9:00 to '+D.end,' કોમોડિટી · દર મિનિટે નવી IV, 9:00 થી '+D.end)}
-function all(){state();cards(shown());draw();if(cur)popup()}
+function all(){state();$('cards').style.display=$('tb').style.display=view==='dash'?'':'none';$('sbox').style.display=view==='strike'?'':'none';
+  $('vw').style.display='';$('vw').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===view);b.setAttribute('aria-pressed',b.dataset.v===view)});
+  if(view==='dash'){cards(shown());draw()}else strikes();if(cur)popup();offer()}
+// ---- strike-wise table, like the sheets of the MCX AIO Excel: call IV of every strike, below it put IV; one column per reading
+let view=location.hash==='#strike'?'strike':'dash',SM={};const ss=Object.assign({n:'CRUDEOIL',d:'5',h:'two'},JSON.parse(localStorage.mcxss||'{}'));
+$('vw').innerHTML=[['dash',L('IV dashboard','IV ડેશબોર્ડ')],['strike',L('Strike-wise call / put IV','સ્ટ્રાઇક પ્રમાણે કૉલ / પુટ IV')]].map(([k,n])=>`<button data-v="${k}">${n}</button>`).join('');
+$('vw').onclick=e=>{const v=e.target.dataset.v;if(v&&D){view=v;history.replaceState(null,'',location.pathname+(v==='strike'?'#strike':''));all()}};
+const segS=(id,k,l)=>{$(id).innerHTML=l.map(([v,t])=>`<button data-v="${v}" class="${ss[k]===v?'on':''}">${t}</button>`).join('');$(id).onclick=e=>{const v=e.target.dataset.v;if(v){ss[k]=v;localStorage.mcxss=JSON.stringify(ss);strikes()}}};
+function strikes(){if(!rows.some(r=>r.s===ss.n)&&rows.length)ss.n=rows[0].s;const r=rows.find(x=>x.s===ss.n);if(!r)return;
+  segS('sn','n',[...rows].sort((a,b)=>a.ord-b.ord).map(x=>[x.s,name(x.s)]));segS('sd','d',[['1',L('Today','આજે')],['5','5'],['15','15'],['30','30'],['90','90']]);segS('sh','h',[['two',L('First and last of the day','દિવસની પહેલી અને છેલ્લી')],['all',L('Every hour','દરેક કલાક')]]);
+  // asked again when a new hour has been saved
+  const key=D.t.slice(0,10)+Object.keys(r.day).length,c=SM[r.s];if(!c||c.key!==key){SM[r.s]={key,r:c?c.r:{},wait:!c};file('mcx_smile_'+r.s+'.json').then(j=>{SM[r.s]={key,r:j.r}}).catch(()=>{SM[r.s].wait=false}).finally(()=>{if(view==='strike'&&ss.n===r.s)strikes()})}
+  const T=SM[r.s].r,by={};Object.keys(T).sort().forEach(k=>(by[k.slice(0,10)]??=[]).push(k));
+  const ds=Object.keys(by).sort().reverse().slice(0,+ss.d);let C=[];ds.forEach((d,i)=>{let l=by[d].reverse();if(ss.h==='two'&&l.length>2)l=[l[0],l.at(-1)];l.forEach((k,j)=>C.push({k,d,t:k.slice(11),nd:!j,v:T[k]}))});
+  if(ss.d==='1')C=C.filter(c=>c.d===D.t.slice(0,10));
+  const live={v:[r.lp,Math.round((Date.parse(r.e)-Date.parse(D.t.slice(0,10)))/864e5),r.iv,...(r.sm||[{},{}])]},A=[live,...C],P0=r.lp;
+  // the ATM strike of a column: the one nearest to its price, among the strikes of both blocks
+  A.forEach(c=>{const k=[...new Set([...Object.keys(c.v[3]),...Object.keys(c.v[4])])].map(Number);c.at=k.length&&c.v[0]?k.reduce((a,b)=>Math.abs(b-c.v[0])<Math.abs(a-c.v[0])?b:a):null});
+  // no colour against a reading of another expiry (days left unknown in the oldest Excel columns: compared anyway)
+  const end=c=>c.v[1]==null?null:(Date.parse(c.d||D.t.slice(0,10))/864e5+c.v[1]),sameE=(a,b)=>{const x=end(a),y=end(b);return x==null||y==null||Math.abs(x-y)<=3};
+  const row=(b,k)=>{const v=A.map(c=>c.v[b][k]),h=v.filter(x=>x!=null),s=[Math.max(...h),h.reduce((a,x)=>a+x,0)/h.length,Math.min(...h)];
+    return `<tr><td>${(+k).toLocaleString('en-IN')}</td>`+A.map((c,i)=>{const x=v[i],j=v.findIndex((z,q)=>q>i&&z!=null),p=j>0&&sameE(c,A[j])?v[j]:null;return `<td class="${i?'':'lv '}${c.nd?'nd ':''}${x!=null&&+k===c.at?'at ':''}${x==null||p==null||Math.abs(x-p)<.05?'':x>p?'up':'down'}">${x==null?'':x.toFixed(1)}</td>`}).join('')+s.map((x,i)=>`<td class="st ${i?'':'nd'}">${x.toFixed(1)}</td>`).join('')+'</tr>'};
+  const block=(b,t)=>{const k=[...new Set(A.flatMap(c=>Object.keys(c.v[b])))].sort((x,y)=>x-y);return `<tr class="bk"><td>${t}</td><td class="lv"></td><td colspan="${C.length+3}"></td></tr>`+k.map(x=>row(b,x)).join('')};
+  $('sm').innerHTML=`<thead><tr><th>${L('Date','તારીખ')}<br>${L('Time','સમય')}<br>${L('Days left','બાકી દિવસ')}<br>${L('Future','ફ્યુચર')}<br>ATM IV</th>`+A.map((c,i)=>`<th class="${i?'':'lv '}${c.nd?'nd':''}">${i?dmy(c.d).slice(0,5)+'-'+c.d.slice(2,4):D.open?L('LIVE','લાઇવ'):L('Last','છેલ્લી')}<br>${i?c.t:r.at||'–'}<br>${c.v[1]??'–'}<br>${c.v[0]==null?'–':(+c.v[0]).toLocaleString('en-IN',{maximumFractionDigits:c.v[0]<1e4?1:0})}<b>${c.v[2]==null?'–':(+c.v[2]).toFixed(1)}</b></th>`).join('')+
+    ['High','Avg','Low'].map((x,i)=>`<th class="${i?'':'nd'}">${x}</th>`).join('')+`</tr></thead><tbody>${block(3,L('CALL IV','કૉલ IV'))}${block(4,L('PUT IV','પુટ IV'))}</tbody>`;
+  $('sx').innerHTML=(SM[r.s].wait?L('Loading the old readings…','જૂની રીડિંગ આવી રહી છે…')+' ':'')+L('Newest on the left. Green / red = IV higher / lower than the reading before it. Box = strike nearest to the future. High / Avg / Low are of the columns shown. An empty cell = no fair price at that time.','નવી રીડિંગ ડાબી બાજુ. લીલો / લાલ = તેની પહેલાંની રીડિંગ કરતાં IV વધુ / ઓછી. ચોકઠું = ફ્યુચરની સૌથી નજીકની સ્ટ્રાઇક. High / Avg / Low બતાવેલી રીડિંગના છે. ખાલી ખાનું = ત્યારે બરાબર ભાવ નહોતો.')}
+// ---- old readings of the Excel: the admin puts the prepared file in the private uploads folder, the next run of live_mcx.py adds it
+function offer(){const no=['CRUDEOIL','NATURALGAS'].every(s=>{const r=rows.find(x=>x.s===s);return r&&(r.n||0)<200});$('imp').style.display=no&&SB&&ACCESS&&ACCESS.plan==='admin'?'':'none'}
+$('it').textContent=L('Old IV of your MCX AIO Excel is not in yet. Choose the prepared file mcx_excel.json.','તમારી MCX AIO એક્સેલની જૂની IV હજુ આવી નથી. તૈયાર ફાઇલ mcx_excel.json પસંદ કરો.');$('ib').textContent=L('Add old IV','જૂની IV નાખો');
+$('ib').onclick=()=>$('if').click();
+$('if').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=$('ib');b.disabled=true;$('it').textContent=L('Uploading…','અપલોડ થાય છે…');
+  try{const j=JSON.parse(await f.text());if(!j.s||!j.s.CRUDEOIL)throw new Error('file');const {error}=await SB.storage.from('data').upload('uploads/mcx_excel.json',f,{upsert:true,contentType:'application/json'});if(error)throw error;
+    $('it').textContent=L('Uploaded. It shows here after the next data run.','અપલોડ થઈ ગયું. આગલા ડેટા રન પછી અહીં દેખાશે.');b.style.display='none'}
+  catch(x){b.disabled=false;$('it').textContent=x instanceof SyntaxError||x.message==='file'?L('This is not the right file. Choose mcx_excel.json.','આ સાચી ફાઇલ નથી. mcx_excel.json પસંદ કરો.'):L('Could not upload. Try again.','અપલોડ થયું નહીં. ફરી પ્રયત્ન કરો.')}};
 // ---- pop-up: today every 5 minutes, or the saved days
 const RG=[['today',L('Today','આજે')],['30','1M'],['90','3M'],['366','1Y'],['9999',L('All','બધું')]];
 function popup(){const r=rows.find(x=>x.s===cur);if(!r)return;
@@ -165,7 +210,7 @@ let busy=false;
 async function poll(first){if(busy||(!first&&document.hidden))return;
   // outside MCX hours nothing changes: weekends and before 9:00 / after midnight
   if(!first&&D&&!D.open){const t=ist(),w=new Date(t).getUTCDay(),h=+t.slice(11,13);if(w===0||w===6||h<9)return}
-  busy=true;try{const d=await file('mcx_live.json');if(!D||d.t!==D.t){use(d);$('tb').style.display='';$('msg').style.display='none';all()}else state()}
+  busy=true;try{const d=await file('mcx_live.json');if(!D||d.t!==D.t){use(d);$('msg').style.display='none';all()}else state()}
   catch(e){if(D)state();else{$('msg').style.display='';$('msg').firstElementChild.textContent=SB&&ACCESS&&ACCESS.plan!=='admin'?L('This page is only for the admin.','આ પેજ ફક્ત એડમિન માટે છે.'):L('No reading yet. The first one comes when MCX opens at 9:00.','હજુ કોઈ રીડિંગ નથી. MCX 9:00 વાગ્યે ખુલે ત્યારે પહેલી રીડિંગ આવશે.')}}
   busy=false}
 ready.then(()=>{poll(true);setInterval(poll,20e3);document.addEventListener('visibilitychange',()=>poll())});
