@@ -64,9 +64,10 @@ function applyLang(root=document){
     `<a class="nl gan${page==='gann'?' on':''}" href="gann.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M4 20L20 4M4 20L12 4M4 20l16-8"/></svg>${L('W.D. Gann Levels','W.D. ગાન લેવલ')}</a>`+
     // same right as W.D. Gann Levels; its weekly table also needs the Time Cycle right
     `<a class="nl gan${page==='ganndates'?' on':''}" href="ganndates.html" style="display:none"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8 17l3-3 2 2 3-3"/></svg>${L('F&O Cycle & Gann Dates','F&O સાયકલ અને ગાન તારીખ')}</a>`);
-  // MCX Gann dates and time cycle: only the admin (my_pages never names it, and the storage rule has no page for its files)
-  const mcx=page==='mcx'||page==='timecycle'&&/[?&]mcx/.test(location.search);if(mcx)side.querySelector('.tcy').classList.remove('on');
-  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl mcx${mcx?' on':''}" href="mcx.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 3c3.5 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 2.5-6.5 6-11z"/><path d="M12 11v4l2.5 1.5"/></svg>${L('MCX Cycle & Gann Dates','MCX સાયકલ અને ગાન તારીખ')}</a>`);
+  // MCX live IV, Gann dates and time cycle: only the admin (my_pages never names it, and the storage rule has no page for its files)
+  const mcxiv=page==='mcxiv',mcx=mcxiv||page==='mcx'||page==='timecycle'&&/[?&]mcx/.test(location.search);if(mcx)side.querySelector('.tcy').classList.remove('on');
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl mcx${mcxiv?' on':''}" href="mcxiv.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 7-9"/><path d="M3 21h18"/><circle cx="19" cy="6" r="2"/></svg>${L('MCX Live IV','MCX લાઇવ IV')}</a>`+
+    `<a class="nl mcx${mcx&&!mcxiv?' on':''}" href="mcx.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 3c3.5 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 2.5-6.5 6-11z"/><path d="M12 11v4l2.5 1.5"/></svg>${L('MCX Cycle & Gann Dates','MCX સાયકલ અને ગાન તારીખ')}</a>`);
   // Company Desk: only the admin, like MCX
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl dsk${page==='desk'?' on':''}" href="desk.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M9 20v-6h6v6"/></svg>${L('Company Desk','કંપની ડેસ્ક')}</a>`);
   // F&O History since 2008: private, with its own tick on the Admin page

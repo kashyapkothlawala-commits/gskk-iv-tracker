@@ -196,6 +196,13 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
   - **Test (`tools/backtest_mcx_iv.py`)**: 70 %+ varsh ma vadheli IV na athvadiya pachhina varshe 53.6 % vaar fari vadhya (koi pan 44.5 %), ghatela 57.7 % (52.7 %). Etle thodi madad, signal nahi.
 - `collector/build_mcx.py`, workflow *Build MCX dates* (Mangal thi Shani savare 5:53 ane 7:53). Turant: *Actions → Build MCX dates → Run workflow*.
 
+## MCX Live IV (`mcxiv.html`: fakt admin)
+- MCX na badha option (crude, natural gas, sonu, chandi, copper, zinc ane mini, je Angel One ni list ma hoy) ni ATM IV, savare 9:00 thi 23:30 / 23:55 sudhi dar minute. Page 20 second e navo data jue chhe.
+- IV = ATM call ane put ni sarerash, Black-76 thi MCX future par (`build_mcx_iv.py` na `contracts`, `implied`). Bhav = buyer-seller no vachlo bhav, gap 10 % thi vadhu hoy to chhelli 10 minute no trade. Bhav na male to IV save thati nathi; page par chhelli sachi IV ane teno samay dekhay.
+- Expiry na 4 divas pehla thi aagli expiry mukhya bane chhe. "Aaglo divas" hammesha e j expiry ni IV chhe.
+- Dar kalake (9:30 ... 22:30, 23:25) history `mcx_live_hist.json` ma save thay chhe; aa fari banavi shakay nahi. Min / Avg / Max, IVP, IV Rank 20 divas pachhi chalu thay.
+- `collector/live_mcx.py`, workflow *MCX live IV* (ek run puro thay etle biju sharu kare). Turant: *Actions → MCX live IV → Run workflow*. Log ma koi bhav ke IV lakhati nathi.
+
 ## Private page na adhikar (darek page no alag tick)
 - Strategy Calls, Time Cycle, W.D. Gann, Breakout Trap Check, Aajno Plan, F&O History, Long-Short Trial, Next Month Decay: Admin page par darek no potano tick. Badha tick sharu ma bandh hoy chhe, etle tick na aapo tya sudhi fakt admin joi shake. History ni Excel (`history/xl/`) mate Download tick pan joie. Ek tick thi biju page ke teno data khulto nathi (Supabase na niyam thi lock).
 - **Ek vaar setup**: Admin page par "Copy the text" → Supabase SQL Editor ma paste → Run (`docs/setup-pages.sql`, e j `supabase/setup.sql` no bhag 11; Ask AI nu SQL pan aama j chhe). Fari chalavo to pan vandho nathi, aapela tick rahe chhe.
