@@ -201,6 +201,8 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - IV = ATM call ane put ni sarerash, Black-76 thi MCX future par (`build_mcx_iv.py` na `contracts`, `implied`). Bhav = buyer-seller no vachlo bhav, gap 10 % thi vadhu hoy to chhelli 10 minute no trade. Bhav na male to IV save thati nathi; page par chhelli sachi IV ane teno samay dekhay.
 - Expiry na 4 divas pehla thi aagli expiry mukhya bane chhe. "Aaglo divas" hammesha e j expiry ni IV chhe.
 - Dar kalake (9:30 ... 22:30, 23:25) history `mcx_live_hist.json` ma save thay chhe; aa fari banavi shakay nahi. Min / Avg / Max, IVP, IV Rank 20 divas pachhi chalu thay.
+- **Strike-wise table** (`mcxiv.html#strike`): KASHYAP ni MCX AIO Excel jevu, darek strike ni call ane put IV, ek reading = ek column, navi reading dabi baju. Data `mcx_smile_<NAME>.json`.
+- **Juni Excel**: `tools/import_mcx_excel.py` password vagar ni Excel mathi `mcx_excel.json` banave chhe (2022 thi). Page par "Juni IV nakho" button thi private `uploads/` ma jay, pachhi *MCX live IV* run ene umere ne file kadhi nakhe. Juni reading par kadi lakhatu nathi. **Excel ke `mcx_excel.json` repo ma kyarey na nakhvi.**
 - `collector/live_mcx.py`, workflow *MCX live IV* (ek run puro thay etle biju sharu kare). Turant: *Actions → MCX live IV → Run workflow*. Log ma koi bhav ke IV lakhati nathi.
 
 ## Private page na adhikar (darek page no alag tick)
