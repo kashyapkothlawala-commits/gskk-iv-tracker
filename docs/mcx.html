@@ -24,12 +24,13 @@
 </style></head>
 <body>
 <header><div><h1 data-en="MCX Cycle & Gann Dates">MCX સાયકલ અને ગાન તારીખ</h1><div class="sub" id="upd"></div></div>
-<div class="tools"><a class="helpbtn" href="timecycle.html?mcx" data-en="Time Cycle: any date →">ટાઇમ સાયકલ: કોઈ પણ તારીખ →</a></div></header>
+<div class="tools"><a class="helpbtn" href="mcxiv.html" data-en="MCX Live IV →">MCX લાઇવ IV →</a><a class="helpbtn" href="timecycle.html?mcx" data-en="Time Cycle: any date →">ટાઇમ સાયકલ: કોઈ પણ તારીખ →</a></div></header>
 <main>
 <section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
 <section class="card" id="vc" style="display:none"><div id="view"></div></section>
 <div id="ivbox" style="display:none;gap:16px;min-width:0">
 <section class="card"><h2 class="sec" data-en="IV by month: when it rises and how much">મહિના પ્રમાણે IV: ક્યારે અને કેટલી વધે</h2>
+  <div class="ctl" id="fbx"><div><span class="lb" data-en="IV of">કોની IV</span><div class="r" id="from"></div></div></div>
   <div class="say" id="ms"></div><div class="wrap"><table id="mt"></table></div><div class="note" id="mn"></div></section>
 <section class="card"><h2 class="sec" data-en="Coming dates on which IV rose or fell in most years">આવનારી તારીખો: મોટા ભાગના વર્ષમાં IV ક્યારે વધી કે ઘટી</h2><div class="ctl">
   <div><span class="lb" data-en="Dates">તારીખ</span><div class="r" id="id"></div></div>
@@ -37,7 +38,6 @@
   <div><span class="lb" data-en="IV">IV</span><div class="r" id="ii"></div></div>
   <div id="ihb"><span class="lb" data-en="Years it happened">કેટલા વર્ષમાં થયું</span><div class="r" id="ih"></div></div></div>
   <div class="wrap"><table id="it"></table></div><div class="note" id="in"></div></section>
-<section class="card"><h2 class="sec" data-en="IV of the MCX options themselves">MCX ના પોતાના ઓપ્શનની IV</h2><div class="say" id="os"></div><div class="wrap"><table id="ot"></table></div></section>
 </div>
 <div id="pop"><section class="card" id="panel" role="dialog" aria-modal="true" aria-labelledby="pt"><button id="pclose" title="Close (Esc)" aria-label="Close">✕</button><h2 id="pt"></h2><div class="sub" id="pi"></div><div class="wrap" style="max-height:none;margin-top:10px"><table id="py"></table></div></section></div>
 <div id="all" style="display:none;gap:16px;min-width:0">
@@ -95,8 +95,10 @@ const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new E
   const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
 
 // ---- IV Cycle: mcx_iv.json (collector/build_mcx_iv.py). kind 'iv' = the US 30-day IV index, 'hv' = real movement (no IV history exists)
-let X=null,view='gann';const DAY=864e5,PAST=15,MINY=8;
-const si=Object.assign({id:'45',ii:'A',ih:'70'},JSON.parse(localStorage.mcxiv||'{}'));
+let X=null,US=null,OWN=null,view='gann';const DAY=864e5,PAST=15;
+// real = MCX's own IV, only 2 to 5 years: a box is coloured only when every year (at least 4) went the same way
+const real=()=>X===OWN,MINY=()=>real()?4:8,SHARE=()=>real()?1:.7;
+const si=Object.assign({id:'45',ii:'A',ih:'70',from:'us'},JSON.parse(localStorage.mcxiv||'{}'));
 const iso=t=>new Date(t*DAY).toISOString().slice(0,10),num=d=>Date.parse(d)/DAY,d5=d=>dmy(d).slice(0,5);
 const MO=L('Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec','જાન્યુ ફેબ્રુ માર્ચ એપ્રિલ મે જૂન જુલાઈ ઑગસ્ટ સપ્ટે ઑક્ટો નવે ડિસે').split(' ');
 const before=(O,d)=>{let a=0,b=O.length;while(a<b){const m=a+b>>1;O[m]<d?a=m+1:b=m}return a-1};
@@ -115,26 +117,24 @@ const noIV=x=>x.kind==='hv'?`<small class="wn">${L('movement, not IV','મૂવ
 const oldEnd=x=>num(today())-x.O.at(-1)>40?`<small class="wn">${L('data only up to '+dmy(iso(x.O.at(-1))),'ડેટા ફક્ત '+dmy(iso(x.O.at(-1)))+' સુધી')}</small>`:'';
 const label=x=>`<b>${NM[x.s]}</b>${noIV(x)}${oldEnd(x)}`;
 let il=[],MT={},from=null;
-function drawIV(){localStorage.mcxiv=JSON.stringify(si);for(const k of ['id','ii','ih'])$(k).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===si[k]));
-  const one=si.id==='own',t=num(today()),cm=new Date(Date.parse(today())).getUTCMonth();$('own').style.display=one?'':'none';$('ihb').style.display=one?'none':'';
+function drawIV(){localStorage.mcxiv=JSON.stringify(si);X=si.from==='own'&&OWN?OWN:US;$('fbx').style.display=OWN?'':'none';for(const k of ['id','ii','ih','from'])$(k).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===(k==='from'?(real()?'own':'us'):si[k])));
+  // too few years to search every week: only the dates the user chooses
+  $('id').parentElement.style.display=real()?'none':'';const one=real()||si.id==='own',t=num(today()),cm=new Date(Date.parse(today())).getUTCMonth();$('own').style.display=one?'':'none';$('ihb').style.display=one?'none':'';
   // months
-  $('mt').innerHTML=`<thead><tr><th class="l">${L('Commodity','કોમોડિટી')}</th>${MO.map((m,i)=>`<th class="${i===cm?'cur':''}">${m}</th>`).join('')}</tr></thead><tbody>`+X.map(x=>`<tr><td class="l">${label(x)}</td>`+MO.map((_,m)=>{const r=MT[x.s+m]=sum(x,month(m),30);if(!r)return '<td>–</td>';
-    const h=r.n>=MINY&&r.rate>=.7-1e-9&&(r.dir?r.mid>0:r.mid<0)?(r.dir?'hu':'hd'):'';return `<td class="${h}" data-m="${x.s+m}"><span class="d2">${pc(r.mid)}<small>${r.up} / ${r.n}</small></span></td>`}).join('')+'</tr>').join('')+'</tbody>';
-  const best=X.map(x=>{const l=MO.map((m,i)=>({m,r:MT[x.s+i]})).filter(z=>z.r&&z.r.dir&&z.r.n>=MINY&&z.r.rate>=.7-1e-9&&z.r.mid>0).sort((a,b)=>b.r.mid-a.r.mid);return `<b>${NM[x.s]}</b>${x.kind==='hv'?L(' (movement)',' (મૂવમેન્ટ)'):''}: `+(l.length?l.map(z=>`${z.m} ${pc(z.r.mid)} (${z.r.k} / ${z.r.n} ${L('years','વર્ષ')})`).join(', '):L('no month rose in 70%+ of the years','કોઈ મહિનામાં 70%+ વર્ષમાં વધારો નથી'))});
-  $('ms').innerHTML=L('Months in which it rose in at least 70% of the years:','જે મહિનામાં ઓછામાં ઓછા 70% વર્ષમાં વધી:')+'<br>'+best.join('<br>');
+  $('mt').innerHTML=`<thead><tr><th class="l">${L('Commodity','કોમોડિટી')}</th>${MO.map((m,i)=>`<th class="${i===cm?'cur':''}">${m}</th>`).join('')}</tr></thead><tbody>`+X.map(x=>`<tr><td class="l">${label(x)}</td>`+MO.map((_,m)=>{const r=MT[x.s+m]=sum(x,month(m),30);if(!r||real()&&r.n<3)return `<td${r?` data-m="${x.s+m}"`:''}><span class="d2"><span class="mute">–</span>${r?`<small>${L(r.n+' yr',r.n+' વર્ષ')}</small>`:''}</span></td>`;
+    const h=r.n>=MINY()&&r.rate>=SHARE()-1e-9&&(r.dir?r.mid>0:r.mid<0)?(r.dir?'hu':'hd'):'';return `<td class="${h}" data-m="${x.s+m}"><span class="d2">${pc(r.mid)}<small>${r.up} / ${r.n}</small></span></td>`}).join('')+'</tr>').join('')+'</tbody>';
+  const best=X.map(x=>{const l=MO.map((m,i)=>({m,r:MT[x.s+i]})).filter(z=>z.r&&z.r.dir&&z.r.n>=MINY()&&z.r.rate>=SHARE()-1e-9&&z.r.mid>0).sort((a,b)=>b.r.mid-a.r.mid);return `<b>${NM[x.s]}</b>${x.kind==='hv'?L(' (movement)',' (મૂવમેન્ટ)'):''}: `+(l.length?l.map(z=>`${z.m} ${pc(z.r.mid)} (${z.r.k} / ${z.r.n} ${L('years','વર્ષ')})`).join(', '):(real()?L('no month rose in every year (at least 4 years)','કોઈ મહિનો દર વર્ષે વધ્યો નથી (ઓછામાં ઓછા 4 વર્ષ)'):L('no month rose in 70%+ of the years','કોઈ મહિનામાં 70%+ વર્ષમાં વધારો નથી')))});
+  $('ms').innerHTML=(real()?L('Months in which it rose every year:','જે મહિનામાં દર વર્ષે વધી:'):L('Months in which it rose in at least 70% of the years:','જે મહિનામાં ઓછામાં ઓછા 70% વર્ષમાં વધી:'))+'<br>'+best.join('<br>');
   // coming dates
   il=[];if(one){const a=num($('d1').value),b=num($('d2').value);if(b>=a)for(const x of X){const r=sum(x,range(a,b),b-a+1);if(r)il.push({...r,x,a:iso(a),b:iso(b)})}}
-  else for(const x of X){const c=[];for(let k=1;k<=+si.id;k++){const r=sum(x,range(t+k,t+k+6),7);if(r&&r.dir!==null&&r.n>=MINY&&r.rate>=+si.ih/100-1e-9&&(r.dir?r.mid>0:r.mid<0))c.push({...r,x,a:iso(t+k),b:iso(t+k+6)})}
+  else for(const x of X){const c=[];for(let k=1;k<=+si.id;k++){const r=sum(x,range(t+k,t+k+6),7);if(r&&r.dir!==null&&r.n>=MINY()&&r.rate>=+si.ih/100-1e-9&&(r.dir?r.mid>0:r.mid<0))c.push({...r,x,a:iso(t+k),b:iso(t+k+6)})}
     const got=[];for(const r of c.sort((a,b)=>b.rate-a.rate||Math.abs(b.mid)-Math.abs(a.mid)))if(got.every(z=>Math.abs(num(z.a)-num(r.a))>=7))got.push(r);il.push(...got)}
   il=il.filter(r=>si.ii==='A'||r.dir===(si.ii==='U'?1:0));il.forEach(r=>r.id=r.s+' '+r.a);
   table($('it'),[['a',L('Dates','તારીખ'),(v,r)=>`<span class="d2"><b>${d5(v)} → ${d5(r.b)}</b><small>${when(v)}</small></span>`,'l'],['s',L('Commodity','કોમોડિટી'),(v,r)=>label(r.x),'l'],['dir','IV',arrow],
     ['rate',L('Years it happened','કેટલા વર્ષમાં થયું'),(v,r)=>`<b>${r.k}</b> / ${r.n} (${Math.round(100*v)}%)`],['usual',L('Any time','કોઈ પણ સમયે'),v=>v===null?'–':v+'%','',L('How often it goes this way in a period of the same length at any time of the year','વર્ષના કોઈ પણ સમયે આટલા જ દિવસમાં આ દિશામાં કેટલી વાર જાય છે')],
     ['mid',L('Usual change','સામાન્ય ફેરફાર'),pc,'',L('Middle value of all years, in % of the IV: from 30 to 33 is +10%','બધા વર્ષની વચ્ચેની કિંમત, IV ના % માં: 30 થી 33 = +10%')],['x','',(v,r)=>`<a href="#" data-i="${r.id}">${L('Years →','દરેક વર્ષ →')}</a>`]],il,{sort:one?'mid':'a',dir:one?-1:1});
   if(!il.length)$('it').innerHTML=`<tbody><tr><td class="l">${L('Nothing in this list.','આ લિસ્ટમાં કંઈ નથી.')}</td></tr></tbody>`;
-  // readings of the MCX options
-  const o=Object.keys(NM).map(s=>{const l=X.own[s]||[],n=l.at(-1),y=l.at(-2);return n&&{s,d:n[0],iv:n[1],e:n[2],n:l.length,ch:y&&y[2]===n[2]?100*(n[1]/y[1]-1):null}}).filter(Boolean);
-  $('os').innerHTML=o.length?L('Closing ATM IV of the MCX options, saved every trading day from now on.','MCX ઓપ્શનની ક્લોઝિંગ ATM IV, હવેથી દરેક ટ્રેડિંગ દિવસે સેવ થાય છે.'):L('No reading yet. It is saved after every trading day.','હજુ કોઈ આંકડો નથી. દરેક ટ્રેડિંગ દિવસ પછી સેવ થશે.');
-  if(o.length)table($('ot'),[['s',L('Commodity','કોમોડિટી'),v=>`<b>${NM[v]}</b>`,'l'],['iv','ATM IV',v=>`<b>${v.toFixed(1)}</b>`],['ch',L('From the day before','આગલા દિવસથી'),v=>v===null?'–':pc(v)],['d',L('Day','તારીખ'),dmy],['e',L('Option expiry','ઓપ્શન એક્સપાયરી'),dmy],['n',L('Days saved','કેટલા દિવસ સેવ')]],o,{sort:'iv',dir:-1})}
+  $('mn').innerHTML=real()?NOTE.own:NOTE.us;$('in').innerHTML=real()?L('Change of the IV between the chosen dates, every year that has data.','પસંદ કરેલી તારીખો વચ્ચે IV નો ફેરફાર, જેટલા વર્ષનો ડેટા છે તે દરેક વર્ષ.'):WK}
 function openY(r,title){const x=X.find(x=>x.s===r.s);from=document.activeElement;$('pt').textContent=NM[r.s]+' · '+title;const w=x.kind==='hv'?L('Movement','મૂવમેન્ટ'):'IV';
   $('pi').innerHTML=L(`${w} rose in <b>${r.up}</b> and fell in <b>${r.dn}</b> of ${r.n} years. Usual change ${pc(r.mid)}.`,`${r.n} માંથી <b>${r.up}</b> વર્ષમાં ${w} વધી, <b>${r.dn}</b> માં ઘટી. સામાન્ય ફેરફાર ${pc(r.mid)}.`);
   table($('py'),[['y',L('Year','વર્ષ'),v=>`<b>${v}</b>`,'l'],['i',L('Dates','તારીખ'),(v,z)=>`${d5(iso(x.O[z.i]))} → ${dmy(iso(x.O[z.j]))}`,'l'],['p',w+L(' before',' પહેલાં'),v=>v.toFixed(1)],['q',w+L(' after',' પછી'),v=>v.toFixed(1)],['c',L('Change','ફેરફાર'),pc]],r.v,{sort:'y',dir:-1});
@@ -147,16 +147,25 @@ const segI=(id,l)=>{$(id).innerHTML=l.map(([v,t])=>`<button data-v="${v}">${t}</
 segI('id',[...[15,45,90].map(n=>[n,L('Next '+n+' days','આગલા '+n+' દિવસ')]),['own',L('Choose dates','તારીખ પસંદ કરો')]]);
 segI('ii',[['A',L('Rises or drops','વધે કે ઘટે')],['U',L('Only rises','ફક્ત વધે')],['D',L('Only drops','ફક્ત ઘટે')]]);segI('ih',[70,80,90].map(n=>[n,n+'%+']));
 // numbers: tools/backtest_mcx_iv.py, up to 29-12-2026
-$('in').innerHTML=L('7 days each, last 15 years, at least 8 years of data. <b>Our test (crude, gold, silver):</b> weeks in which IV rose in 70%+ of the years rose again the next year 53.6% of the time (any week 44.5%); weeks in which it fell, fell again 57.7% (any week 52.7%). Months: only 9 past cases of a rise, 5 came true, so it cannot be relied on. With 36 commodity-months, about one shows a 70% rise by luck alone. Use it for ideas, not as a signal. Past data, not advice.',
+const WK=L('7 days each, last 15 years, at least 8 years of data. <b>Our test (crude, gold, silver):</b> weeks in which IV rose in 70%+ of the years rose again the next year 53.6% of the time (any week 44.5%); weeks in which it fell, fell again 57.7% (any week 52.7%). Months: only 9 past cases of a rise, 5 came true, so it cannot be relied on. With 36 commodity-months, about one shows a 70% rise by luck alone. Use it for ideas, not as a signal. Past data, not advice.',
   'દરેક 7 દિવસ, છેલ્લા 15 વર્ષ, ઓછામાં ઓછો 8 વર્ષનો ડેટા. <b>અમારો ટેસ્ટ (ક્રૂડ, સોનું, ચાંદી):</b> જે અઠવાડિયામાં 70%+ વર્ષમાં IV વધી હતી તેમાં પછીના વર્ષે 53.6% વાર ફરી વધી (કોઈ પણ અઠવાડિયે 44.5%); જેમાં ઘટી હતી તેમાં 57.7% વાર ફરી ઘટી (કોઈ પણ અઠવાડિયે 52.7%). મહિના: વધારાના ફક્ત 9 જૂના કેસ, તેમાંથી 5 સાચા, એટલે ભરોસો ન કરાય. 36 ખાનામાંથી લગભગ એકમાં 70% વધારો ફક્ત નસીબથી પણ આવે. આઇડિયા માટે વાપરો, સિગ્નલ તરીકે નહીં. ભૂતકાળનો ડેટા છે, સલાહ નથી.');
 {const t=num(today());$('d1').value=iso(t+1);$('d2').value=iso(t+30);$('d1').min=$('d2').min=iso(t);$('d1').max=$('d2').max=iso(t+365)}
 $('d1').onchange=()=>{const a=num($('d1').value);if(a&&!(num($('d2').value)>=a))$('d2').value=iso(a+29);drawIV()};$('d2').onchange=drawIV;
-$('mn').innerHTML=L('Change of IV from the start to the end of the month, middle value of the last 15 years. Below it: in how many years it rose. Coloured = 70%+ of the years the same way. Click a box to see every year.<br><b>Where the IV comes from:</b> old IV of MCX options is not available, so it is the US 30-day IV index: crude OVX, gold GVZ, silver VXSLV. The MCX future follows the US one, so its IV should mostly move the same way, but the number is not the same. <b>Natural gas and copper have no free IV history</b>: there you see how much the US future really moved in 20 trading days. That is not IV.',
-  'મહિનાની શરૂઆતથી અંત સુધી IV નો ફેરફાર, છેલ્લા 15 વર્ષની વચ્ચેની કિંમત. નીચે: કેટલા વર્ષમાં વધી. રંગ વાળું ખાનું = 70%+ વર્ષમાં એક જ દિશા. દરેક વર્ષ જોવા ખાના પર ક્લિક કરો.<br><b>IV ક્યાંથી આવી:</b> MCX ઓપ્શનની જૂની IV મળતી નથી, એટલે US નો 30 દિવસનો IV ઇન્ડેક્સ લીધો છે: ક્રૂડ OVX, સોનું GVZ, ચાંદી VXSLV. MCX નો ફ્યુચર US ને અનુસરે છે, એટલે IV પણ મોટા ભાગે એ જ દિશામાં જવી જોઈએ, પણ આંકડો સરખો નથી. <b>નેચરલ ગેસ અને કોપરની જૂની IV મફતમાં મળતી નથી</b>: ત્યાં US ફ્યુચર 20 ટ્રેડિંગ દિવસમાં ખરેખર કેટલું હાલ્યું તે બતાવ્યું છે. તે IV નથી.');
-async function loadIV(){const j=JSON.parse(await (await file('mcx_iv.json')).text());X=Object.keys(NM).filter(s=>j.s[s]).map(s=>{const q=j.s[s];let t=0;return {s,kind:q.kind,src:q.src,O:q.d.map(g=>t+=g),V:q.x.map(v=>v/10),any:{}}});X.own=j.own||{}}
+const NOTE={us:L('Change of IV from the start to the end of the month, middle value of the last 15 years. Below it: in how many years it rose. Coloured = 70%+ of the years the same way. Click a box to see every year.<br><b>Where the IV comes from:</b> the US 30-day IV index, because it has 15 years: crude OVX, gold GVZ, silver VXSLV. We compared it with your own MCX IV of 2022-2026: over 30 days both went the same way 85% of the time in crude, 82% in silver and 74% in gold. The number itself is not the same. <b>Natural gas and copper have no free IV history</b>: there you see how much the US future really moved in 20 trading days. That is not IV, and it went the same way as the MCX IV only 66% (gas) and 61% (copper) of the time.',
+  'મહિનાની શરૂઆતથી અંત સુધી IV નો ફેરફાર, છેલ્લા 15 વર્ષની વચ્ચેની કિંમત. નીચે: કેટલા વર્ષમાં વધી. રંગ વાળું ખાનું = 70%+ વર્ષમાં એક જ દિશા. દરેક વર્ષ જોવા ખાના પર ક્લિક કરો.<br><b>IV ક્યાંથી આવી:</b> US નો 30 દિવસનો IV ઇન્ડેક્સ, કારણ કે તેમાં 15 વર્ષ મળે છે: ક્રૂડ OVX, સોનું GVZ, ચાંદી VXSLV. તમારી 2022-2026 ની MCX IV સાથે સરખાવ્યું: 30 દિવસમાં બંને એક જ દિશામાં ગઈ, ક્રૂડમાં 85%, ચાંદીમાં 82%, સોનામાં 74% વાર. આંકડો પોતે સરખો નથી. <b>નેચરલ ગેસ અને કોપરની જૂની IV મફતમાં મળતી નથી</b>: ત્યાં US ફ્યુચર 20 ટ્રેડિંગ દિવસમાં ખરેખર કેટલું હાલ્યું તે બતાવ્યું છે. તે IV નથી, અને MCX ની IV સાથે ફક્ત 66% (ગેસ) અને 61% (કોપર) વાર એક જ દિશામાં ગયું.'),
+own:L('Real ATM IV of the MCX options, from your MCX AIO Excel (from 2022; copper from December 2024) and then from the live readings. Middle value of all years; below it: in how many years it rose. Coloured = every year the same way, at least 4 years. <b>So few years prove little:</b> 4 of 4 comes by luck about once in 8 boxes. – = less than 3 years of data. Weeks missing in the Excel are missing here. The IV is of the running option month, so a change of month is also in the numbers.',
+  'MCX ઓપ્શનની સાચી ATM IV, તમારી MCX AIO Excel માંથી (2022 થી; કોપર ડિસેમ્બર 2024 થી) અને પછી લાઇવ ડેટામાંથી. બધા વર્ષની વચ્ચેની કિંમત; નીચે: કેટલા વર્ષમાં વધી. રંગ વાળું ખાનું = દર વર્ષે એક જ દિશા, ઓછામાં ઓછા 4 વર્ષ. <b>આટલા ઓછા વર્ષથી કંઈ સાબિત થતું નથી:</b> 4 માંથી 4 લગભગ 8 ખાનામાં એક વાર નસીબથી પણ આવે. – = 3 વર્ષથી ઓછો ડેટા. Excel માં જે અઠવાડિયા નથી તે અહીં પણ નથી. IV ચાલુ ઓપ્શન મહિનાની છે, એટલે મહિનો બદલાય તેનો ફરક પણ આંકડામાં છે.')};
+segI('from',[['us',L('US IV index (15 years)','US IV ઇન્ડેક્સ (15 વર્ષ)')],['own',L('MCX\'s own IV (from 2022)','MCX ની પોતાની IV (2022 થી)')]]);
+// MCX's own IV: mcx_live_hist.json (collector/live_mcx.py), the last reading of every day. One day that jumps 25%+ away and is back the next day is left out
+async function loadOwn(){const h=JSON.parse(await (await file('mcx_live_hist.json')).text()).s,out=[];
+  for(const s of Object.keys(NM)){let l=Object.entries(h[s]||{}).map(([d,x])=>{const k=Object.keys(x.r||{}).sort().filter(k=>x.r[k]&&x.r[k][0]>0).at(-1);return k&&[num(d),x.r[k][0]]}).filter(Boolean).sort((a,b)=>a[0]-b[0]);
+    l=l.filter(([,v],i)=>{const p=l[i-1],n=l[i+1];return !(p&&n&&Math.abs(p[1]/n[1]-1)<.15&&Math.abs(v/((p[1]+n[1])/2)-1)>.25)});
+    if(l.length>1)out.push({s,kind:'own',O:l.map(x=>x[0]),V:l.map(x=>x[1]),any:{}})}
+  return out.some(x=>x.O.at(-1)-x.O[0]>730&&x.O.length>300)?out:null}
+async function loadIV(){const j=JSON.parse(await (await file('mcx_iv.json')).text());US=X=Object.keys(NM).filter(s=>j.s[s]).map(s=>{const q=j.s[s];let t=0;return {s,kind:q.kind,src:q.src,O:q.d.map(g=>t+=g),V:q.x.map(v=>v/10),any:{}}});try{OWN=await loadOwn()}catch(e){OWN=null}}
 function show(v){view=v;history.replaceState(null,'',location.pathname+location.search+(v==='iv'?'#iv':''));$('view').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===v);b.setAttribute('aria-pressed',b.dataset.v===v)});
   $('ivbox').style.display=v==='iv'?'grid':'none';$('all').style.display=v==='gann'&&G?'grid':'none';
-  if(v==='iv'){$('upd').textContent=L('IV data up to ','IV ડેટા: ')+dmy(iso(Math.max(...X.map(x=>x.O.at(-1)))))+L('',' સુધી');drawIV()}else if(G){$('upd').textContent=L('Tops and bottoms up to ','ટોપ અને બોટમ: ')+dmy(G.asof)+L('',' સુધી');draw()}}
+  if(v==='iv'){$('upd').textContent=L('IV data up to ','IV ડેટા: ')+dmy(iso(Math.max(...US.map(x=>x.O.at(-1)))))+L('',' સુધી');drawIV()}else if(G){$('upd').textContent=L('Tops and bottoms up to ','ટોપ અને બોટમ: ')+dmy(G.asof)+L('',' સુધી');draw()}}
 $('view').innerHTML=[['iv',L('IV Cycle: when IV rises','IV સાયકલ: IV ક્યારે વધે')],['gann',L('Gann dates & price cycle','ગાન તારીખ અને ભાવ સાયકલ')]].map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('');
 $('view').onclick=e=>{const v=e.target.dataset.v;if(v&&v!==view)show(v)};
 (async()=>{await ready;

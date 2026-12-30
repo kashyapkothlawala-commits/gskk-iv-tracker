@@ -192,6 +192,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Test (US future, `tools/backtest_mcx.py`)**: Gann tarikhe top / bottom 34.7 %, koi pan divase 35.0 %. Ek j disha na athvadiya: pachhina varshe 49.7 %, koi pan athvadiye 51.6 %. Etle signal nathi.
 - **IV Cycle** (page par upar button, `mcx.html#iv`): kaya mahina ma ane kai tarikhe IV chhella 15 varsh ma ketli vadhi ke ghati. Khana par click = darek varsh. Data `mcx_iv.json` (`collector/build_mcx_iv.py`), fakt admin.
   - MCX option ni juni IV malti nathi, etle US no 30 divas no IV index: crude OVX, sonu GVZ, chandi VXSLV (FRED + Yahoo). Natural gas ane copper no koi free IV itihas nathi: tya US future nu 20 divas nu sachu movement chhe, IV nahi (page par lakhelu chhe).
+  - Button "MCX ni potani IV": KASHYAP ni MCX AIO Excel (2022 thi) + live, `mcx_live_hist.json` mathi page pote vanche chhe. 2 varsh thi ocho data hoy to button chhupayelu rahe. US index sathe sarkhamni (30 divas, ek j disha): crude 85 %, chandi 82 %, sonu 74 %; movement: gas 66 %, copper 61 %.
   - MCX na potana option ni ATM IV (Angel One) have thi darek session pachhi save thay chhe (`own`). Aa fari banavi shakay nahi, etle file na vanchay to run atki jay chhe.
   - **Test (`tools/backtest_mcx_iv.py`)**: 70 %+ varsh ma vadheli IV na athvadiya pachhina varshe 53.6 % vaar fari vadhya (koi pan 44.5 %), ghatela 57.7 % (52.7 %). Etle thodi madad, signal nahi.
 - `collector/build_mcx.py`, workflow *Build MCX dates* (Mangal thi Shani savare 5:53 ane 7:53). Turant: *Actions → Build MCX dates → Run workflow*.
