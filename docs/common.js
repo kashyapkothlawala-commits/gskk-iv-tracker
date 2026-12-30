@@ -90,32 +90,47 @@ function applyLang(root=document){
   side.querySelector('#langBtn').onclick=()=>{localStorage.lang=LANG==='en'?'gu':'en';location.reload()};
   ts.onchange=()=>{setT(ts.value);if(window.onTheme)window.onTheme()};
 })();
+// ---- a member's own arrangement (menu pages, IV dashboard): shared helpers
+// saved order first; an item added to the website later is not in it: it goes right after the one it follows in the normal order
+function mergeOrd(DEF,saved){const o=[...new Set(saved||[])].filter(k=>DEF.includes(k));if(!o.length)return [...DEF];
+  DEF.forEach((k,i)=>{if(!o.includes(k))o.splice(i?o.indexOf(DEF[i-1])+1:0,0,k)});return o}
+// one text value kept in the member's own login account (user_metadata[field]), so it follows them to every device and never
+// changes anyone else's view. This device keeps a copy (localStorage[lk]), so the page is right before the first paint.
+function acctPref(field,lk,apply){let rev=0;
+  const read=()=>{try{return JSON.parse(localStorage[lk]||'null')}catch(e){return null}};
+  const keep=(u,o)=>{localStorage[lk]=JSON.stringify({u,o:o||'',t:Date.now()})};
+  const uid=async()=>{if(!SB)return '';const {data:{session}}=await SB.auth.getSession();return session?session.user.id:''};
+  // after login: another member's copy on this device is dropped; the account is asked again when the copy is older than 5 minutes
+  async function sync(){const u=await uid(),c=read(),mine=c&&c.u===u;if(!mine&&c){localStorage.removeItem(lk);apply('')}
+    if(!SB||mine&&Date.now()-c.t<5*6e4)return;
+    const r=rev,{data,error}=await SB.auth.getUser();if(error||!data.user||data.user.id!==u||r!==rev)return;
+    const o=(data.user.user_metadata||{})[field]||'';keep(u,o);apply(o)}
+  async function save(o){rev++;const u=await uid();
+    if(SB){const {error}=await SB.auth.updateUser({data:{[field]:o||null}});if(error)throw error}
+    rev++;keep(u,o);apply(o)}
+  return {read,sync,save}}
+// drag a line of a list by its ⠿ with mouse or finger. box = the part that scrolls. The dragged line itself never leaves the page
+// (its neighbours move around it), so a finger does not lose it
+function dragRows(box){box.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g||e.button)return;e.preventDefault();
+  const li=g.closest('li');let y=e.clientY,raf=0;li.classList.add('drag');g.setPointerCapture(e.pointerId);
+  const step=()=>{const r=box.getBoundingClientRect();if(y<r.top+30)box.scrollTop-=8;else if(y>r.bottom-30)box.scrollTop+=8;
+    const mid=x=>{const q=x.getBoundingClientRect();return q.top+q.height/2};let n;
+    while((n=li.previousElementSibling)&&y<mid(n))li.after(n);
+    while((n=li.nextElementSibling)&&y>mid(n))li.before(n);
+    raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step);
+  const mv=ev=>{y=ev.clientY},up=()=>{cancelAnimationFrame(raf);li.classList.remove('drag');['pointermove','pointerup','pointercancel'].forEach((t,i)=>g.removeEventListener(t,i?up:mv))};
+  g.addEventListener('pointermove',mv);g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up)})}
 // ---- menu order: every member arranges the pages of the menu in the order they like (button "Arrange pages" at the bottom of the
-// menu, also on My Profile). Kept in the member's own login account (user_metadata.nav_order), so it follows them to every device
-// and never changes anyone else's menu. This device keeps a copy (localStorage.navOrd), so the menu is right before the first paint.
+// menu, also on My Profile). Kept with acctPref (user_metadata.nav_order, localStorage.navOrd).
 const NAVO=(function(){const side=document.querySelector('.side');
   const links=()=>[...side.querySelectorAll('a.nl')],key=a=>a.getAttribute('href').replace('.html','');
   const DEF=links().map(key);
-  const clean=v=>typeof v==='string'?[...new Set(v.split(','))].filter(k=>DEF.includes(k)):[];
-  // a page added to the website later is not in a saved order: it goes right after the page it follows in the normal order
-  const full=v=>{const o=clean(v);if(!o.length)return [...DEF];
-    DEF.forEach((k,i)=>{if(!o.includes(k))o.splice(i?o.indexOf(DEF[i-1])+1:0,0,k)});return o};
+  const full=v=>mergeOrd(DEF,typeof v==='string'?v.split(','):[]);
   const apply=v=>{const o=full(v);if(links().map(key).join()===o.join())return;
     const by=Object.fromEntries(links().map(a=>[key(a),a])),end=side.querySelector('.grow'),f=document.activeElement;
     o.forEach(k=>side.insertBefore(by[k],end));if(side.contains(f)&&f!==document.activeElement)f.focus({preventScroll:true});
     side.dispatchEvent(new Event('navorder'))};
-  const read=()=>{try{return JSON.parse(localStorage.navOrd||'null')}catch(e){return null}};
-  const keep=(u,o)=>{localStorage.navOrd=JSON.stringify({u,o:o||'',t:Date.now()})};
-  let rev=0;
-  const uid=async()=>{if(!SB)return '';const {data:{session}}=await SB.auth.getSession();return session?session.user.id:''};
-  // after login: another member's copy on this device is dropped; the account is asked again when the copy is older than 5 minutes
-  async function sync(){const u=await uid(),c=read(),mine=c&&c.u===u;if(!mine&&c){localStorage.removeItem('navOrd');apply('')}
-    if(!SB||mine&&Date.now()-c.t<5*6e4)return;
-    const r=rev,{data,error}=await SB.auth.getUser();if(error||!data.user||data.user.id!==u||r!==rev)return;
-    const o=(data.user.user_metadata||{}).nav_order||'';keep(u,o);apply(o)}
-  async function save(o){rev++;const u=await uid();
-    if(SB){const {error}=await SB.auth.updateUser({data:{nav_order:o||null}});if(error)throw error}
-    rev++;keep(u,o);apply(o)}
+  const {read,sync,save}=acctPref('nav_order','navOrd',apply);
   // the window: drag ⠿ with mouse or finger, or use the arrows. Only pages this member can see are listed.
   function open(){if(document.querySelector('dialog.navo'))return;document.body.classList.remove('navopen');
     const d=document.createElement('dialog');d.className='navo';
@@ -142,16 +157,7 @@ const NAVO=(function(){const side=document.querySelector('.side');
         try{await save(o.join());d.close()}catch(x){b.disabled=false;err.textContent=L('Could not save. Check the internet and try again.','સેવ થયું નહીં. ઇન્ટરનેટ ચેક કરીને ફરી પ્રયત્ન કરો.')}}
       else if(li){if(a==='top')ol.prepend(li);else if(a==='up')li.previousElementSibling?.before(li);else li.nextElementSibling?.after(li);
         b.focus();li.scrollIntoView({block:'nearest'})}};
-    // the dragged line itself never leaves the page (its neighbours move around it), so a finger does not lose it
-    ol.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g||e.button)return;e.preventDefault();
-      const li=g.parentNode;let y=e.clientY,raf=0;li.classList.add('drag');g.setPointerCapture(e.pointerId);
-      const step=()=>{const r=ol.getBoundingClientRect();if(y<r.top+30)ol.scrollTop-=8;else if(y>r.bottom-30)ol.scrollTop+=8;
-        const mid=x=>{const q=x.getBoundingClientRect();return q.top+q.height/2};let n;
-        while((n=li.previousElementSibling)&&y<mid(n))li.after(n);
-        while((n=li.nextElementSibling)&&y>mid(n))li.before(n);
-        raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step);
-      const mv=ev=>{y=ev.clientY},up=()=>{cancelAnimationFrame(raf);li.classList.remove('drag');['pointermove','pointerup','pointercancel'].forEach((t,i)=>g.removeEventListener(t,i?up:mv))};
-      g.addEventListener('pointermove',mv);g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up)});
+    dragRows(ol);
     d.addEventListener('keydown',e=>e.stopPropagation());   // page shortcuts ([ / M ?) stay off while it is open
     d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal()}
   const b=document.createElement('button');b.id='navOrdB';b.textContent='↕  '+L('Arrange pages','પેજ ગોઠવો');b.onclick=open;side.querySelector('#langBtn').before(b);
@@ -217,7 +223,7 @@ const dcKey=u=>new URL('/__data_cache__/'+u,location.origin).href;
 async function dcGet(u){try{if(!window.caches)return null;const r=await (await caches.open(DC.box)).match(dcKey(u));
   return r?{t:+r.headers.get('x-t')||0,s:r.headers.get('x-s')||'',text:await r.text()}:null}catch(e){return null}}
 function dcPut(u,text,s){try{if(window.caches)caches.open(DC.box).then(c=>c.put(dcKey(u),new Response(text,{headers:{'content-type':'application/json','x-t':String(Date.now()),'x-s':s||''}}))).catch(()=>{})}catch(e){}}
-function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});localStorage.removeItem('navOrd');sessionStorage.removeItem('dstamp');RIGHTS=null}
+function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});localStorage.removeItem('navOrd');localStorage.removeItem('ivOrd');sessionStorage.removeItem('dstamp');RIGHTS=null}
 // the data stamp: checked at most every 30 seconds, shared by all pages of the tab
 let _stamp=null;
 function stampNow(){if(_stamp&&_stamp.v!=null&&Date.now()-_stamp.t<30e3)return _stamp.v;

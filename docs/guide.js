@@ -29,6 +29,7 @@ const GUIDE=[
   ['Hour columns 09:30 … 15:25: the IV at each hour of today.','કલાકની કૉલમ 09:30 … 15:25: આજના દરેક કલાકની IV.'],
   ['Min / Avg / Max of the last 30 / 60 / 90 / 120 days or 1 year (your choice) and a Range bar showing where today sits.','છેલ્લા 30 / 60 / 90 / 120 દિવસ કે 1 વર્ષ (તમે પસંદ કરો) ના Min / Avg / Max અને Range બાર, જે આજની IV ક્યાં છે તે બતાવે.'],
   ['Result date (DOR = days to result) and average moves after results from your Excel.','રિઝલ્ટની તારીખ (DOR = રિઝલ્ટ સુધીના દિવસ) અને Excel માંથી રિઝલ્ટ પછીનો સરેરાશ મૂવ.'],
+  ['"↕ Arrange dashboard" at the top: put the blocks of columns, the columns inside a block, the sectors and the filter buttons in your own order. It changes only your own dashboard, on all your devices.','ઉપર "↕ ડેશબોર્ડ ગોઠવો": કૉલમના ભાગ, ભાગની અંદરની કૉલમ, સેક્ટર અને ફિલ્ટર બટન તમારા ક્રમમાં ગોઠવો. ફક્ત તમારું ડેશબોર્ડ બદલાશે, તમારા બધા ડિવાઇસ પર.'],
   ['Click a script: IV chart (1M to all years) and an hour-by-hour table for each day.','સ્ક્રિપ્ટ પર ક્લિક કરો: IV ચાર્ટ (1M થી બધા વર્ષ) અને દરેક દિવસનું કલાક પ્રમાણે ટેબલ.']],
  [['IVP 80+ (or Range bar near the right) = IV is costly for this script.','IVP 80+ (અથવા Range બાર જમણી બાજુ) = આ સ્ક્રિપ્ટની IV મોંઘી છે.'],
   ['IVP below 20 (Range bar near the left) = IV is cheap.','IVP 20 થી નીચે (Range બાર ડાબી બાજુ) = IV સસ્તી છે.'],
