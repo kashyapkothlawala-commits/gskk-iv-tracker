@@ -173,7 +173,8 @@ def load_results(today):
                 del ev[sym][k]
         ev[sym][d] = (note, prio)
     # NSE first: when NSE and BSE both have the date (same prio), the NSE one is kept
-    for name, prio in (('result_history.csv', 1), ('results_online.csv', 2), ('results_bse.csv', 2), ('results_live.csv', 2)):
+    for name, prio in (('result_history.csv', 1), ('results_online.csv', 2), ('results_bse.csv', 2), ('results_live.csv', 2),
+                       ('results_upcoming.csv', 2)):
         path = os.path.join(ROOT, 'data', name)
         if not os.path.exists(path):
             continue
@@ -353,14 +354,14 @@ def result_events(sym, results, px, iv, tdays):
     return events
 
 
-def result_dates(name):
+def result_dates(name, col='date'):
     out = defaultdict(set)
     path = os.path.join(ROOT, 'data', name)
     if os.path.exists(path):
         with open(path) as f:
             for r in csv.DictReader(f):
                 try:
-                    out[r['symbol'].strip().upper()].add(dt.date.fromisoformat(r['date']))
+                    out[r['symbol'].strip().upper()].add(dt.date.fromisoformat(r[col]))
                 except ValueError:
                     pass
     return out
@@ -382,6 +383,10 @@ def results_pages(results, px, iv, tdays, today, gsum=None):
     gsum = gsum or {}
     upcoming, old_rows, summary = [], [], {}
     ex, on, bs = result_dates('result_history.csv'), result_dates('results_online.csv'), result_dates('results_bse.csv')
+    # dates seen by the live watch since the last daily run
+    for have, col in ((on, 'nse'), (bs, 'bse')):
+        for s, v in result_dates('results_upcoming.csv', col).items():
+            have[s] |= v
     for sym, evs in results.items():
         past = [(d, n) for d, n in evs if d < today]
         fut = [(d, n) for d, n in evs if d >= today]

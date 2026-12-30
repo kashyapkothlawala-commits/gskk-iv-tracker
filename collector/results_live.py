@@ -20,6 +20,7 @@ from fetch_results import get as nse_get, is_result, nse_session, pdate as nse_p
 ROOT = bse.ROOT
 OUT = os.path.join(ROOT, 'docs', 'data', 'result_live.json')
 FOUND = os.path.join(ROOT, 'data', 'results_live.csv')   # results seen by this watch, used by the whole site
+DATES = os.path.join(ROOT, 'data', 'results_upcoming.csv')   # result dates NSE / BSE list right now, used by the whole site
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 DRY_RUN = bool(os.environ.get('DRY_RUN'))
 SEASON = {1, 2, 4, 5, 7, 8, 10, 11}       # months when most quarterly results come
@@ -160,6 +161,26 @@ def save_found(results):
     return len(new)
 
 
+def save_dates(dates):
+    """data/results_upcoming.csv = the result dates NSE / BSE list right now ({sym: {nse, bse}}), so a date announced
+    after the daily run is on the Results pages at once, not only the next evening; -> how many are new or changed"""
+    old = {}
+    if os.path.exists(DATES):
+        with open(DATES) as f:
+            old = {r['symbol']: r for r in csv.DictReader(f)}
+    rows = [{'symbol': s, 'date': v['nse'] or v['bse'], 'purpose': 'Result date (%s)' % ' + '.join(k.upper() for k in ('nse', 'bse') if v[k]),
+             'nse': v['nse'] or '', 'bse': v['bse'] or ''} for s, v in sorted(dates.items())]
+    if rows == list(old.values()):
+        return 0
+    with open(DATES, 'w', newline='') as f:
+        w = csv.DictWriter(f, ['symbol', 'date', 'purpose', 'nse', 'bse'])
+        w.writeheader()
+        w.writerows(rows)
+    new = [r['symbol'] for r in rows if (old.get(r['symbol']) or {}).get('date') != r['date']]
+    print('results_upcoming.csv: %d dates, %d new or changed (%s)' % (len(rows), len(new), ', '.join(new)))
+    return len(new)
+
+
 def save_updates(ups):
     """new business updates go to data/business_updates.csv, with one Telegram message for all of them"""
     new = business_updates.add(ups)
@@ -252,6 +273,7 @@ def main():
         with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
             f.write('updates=true\n')     # the workflow then makes the Business Update Alert page again
     added = save_found([it for it in items.values() if it['k'] == 'result'])
+    added += save_dates(dates)
     if added and os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
             f.write('rebuild=true\n')     # the workflow then rebuilds the Results, Scanner, Alerts and IV pages
