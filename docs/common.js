@@ -199,9 +199,10 @@ const LINKERR=/error_code=|error=/.test(URLH)?decodeURIComponent((URLH.match(/er
 const SB=(CFG.SUPABASE_URL&&window.supabase)?window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY):null;
 let ACCESS=null;
 // downloads (CSV / Excel) only for the admin and members the admin allows; storage rules enforce the Excel part too
+// "Only IV dashboard download" tick (ACCESS.can_iv): opens just the button marked data-iv on index.html, no other file
 let CANDL=!SB;
-function dlUI(){document.documentElement.classList.toggle('nodl',!CANDL)}
-(function(){const st=document.createElement('style');st.textContent='html.nodl button[id^="dl"],html.nodl #xl,html.nodl button[data-f],html.nodl .side a[href="sheets.html"]{display:none!important}';document.head.appendChild(st)})();
+function dlUI(){const c=document.documentElement.classList;c.toggle('nodl',!CANDL);c.toggle('ivdl',!!ACCESS&&ACCESS.can_iv===true)}
+(function(){const st=document.createElement('style');st.textContent='html.nodl button[id^="dl"]:not([data-iv]),html.nodl:not(.ivdl) button[data-iv],html.nodl #xl,html.nodl button[data-f],html.nodl .side a[href="sheets.html"]{display:none!important}';document.head.appendChild(st)})();
 if(SB)document.documentElement.classList.add('nodl');
 const ready=SB?gate():Promise.resolve();
 ready.then(()=>NAVO.sync()).catch(()=>{});

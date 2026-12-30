@@ -85,7 +85,7 @@ ready.then(async()=>{
     [L('Status','સ્ટેટસ'),active?`<span class="ok">● ${L('Active','ચાલુ')}</span>`:`<span class="no">● ${L('Expired','પૂરો થયો')}</span>`],
     [L('Member since','મેમ્બર ક્યારથી'),m.added_on?fmtD(m.added_on.slice(0,10)):'—'],
     [L('Valid till','ક્યાં સુધી'),till],
-    [L('Excel / CSV download','Excel / CSV ડાઉનલોડ'),CANDL?`<span class="ok">✓ ${L('Allowed','ચાલુ')}</span>`:`<span class="mute">${L('Not included','શામેલ નથી')}</span>`]])+
+    [L('Excel / CSV download','Excel / CSV ડાઉનલોડ'),CANDL?`<span class="ok">✓ ${L('Allowed','ચાલુ')}</span>`:a.can_iv===true?`<span class="ok">✓ ${L('IV dashboard only','ફક્ત IV ડેશબોર્ડ')}</span>`:`<span class="mute">${L('Not included','શામેલ નથી')}</span>`]])+
     (exp&&left!=null&&left<=7?`<dt></dt><dd class="no" style="font-weight:600">${L('Your plan ends soon. Contact the admin to renew','પ્લાન જલ્દી પૂરો થાય છે. રિન્યૂ કરવા એડમિનનો સંપર્ક કરો')}${CFG.CONTACT?': '+gEsc(CFG.CONTACT):'.'}</dd>`:'');
   // account
   $('acc').innerHTML=rows([
