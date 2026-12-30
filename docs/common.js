@@ -426,7 +426,7 @@ function table(el,cols,rows,opts={}){
     const first=list.length>400?250:list.length;
     // opts.groups = [[label, number of columns, class], ...]: a band of group names above the column names
     const tg=opts.groups?'<tr class="tg">'+opts.groups.map(([l,n,c])=>`<th colspan="${n}" class="${c||''}">${l}</th>`).join('')+'</tr>':'';
-    el.innerHTML='<thead>'+tg+'<tr>'+cols.map(([k,l,,c,tip])=>`<th data-k="${k}" class="${c||''}"${tip?` title="${tip}" style="cursor:help"`:''}>${l}${tip?' <span class="mute" style="font-size:10px">ⓘ</span>':''}</th>`).join('')+'</tr></thead><tbody>'+
+    el.innerHTML='<thead>'+tg+'<tr>'+cols.map(([k,l,,c,tip])=>`<th data-k="${k}" class="${c||''}${k===key?' sorted '+(dir>0?'asc':'desc'):''}"${tip?` title="${tip}" style="cursor:help"`:''}>${l}${tip?' <span class="mute" style="font-size:10px">ⓘ</span>':''}</th>`).join('')+'</tr></thead><tbody>'+
       list.slice(0,first).map(row).join('')+'</tbody>';
     moreRows(el,list.slice(first),row);
   };
