@@ -33,6 +33,10 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Expiry niyam (Excel jevo j): expiry na chhella 5 trading days ma current ane next month banne ni IV save thay chhe. Expiry na divase current month ni IV nathi levati, fakt next month ni. 5 divas badalva hoy to workflow ma `NEXT_DAYS` env set karo.
 - Result date badalvi hoy to `data/results.csv` edit karo.
 
+## Page no kram (darek member no potano)
+- Menu ma niche **Arrange pages** (My Profile par pan): page khenchi ne ke tir thi gothvo ane Save. Kram member na login account ma rahe chhe (`user_metadata.nav_order`), etle tena badha device par aave ane bija koi nu menu badlatu nathi. Supabase ma kai Run karvanu nathi.
+- Navu page umeray to te juna kram ma potani mul jagya pachhi aapo-aap aave chhe. Code: `NAVO`, `docs/common.js`.
+
 ## Option tools (Straddle, Strategy, Option Chain, OI Buildup)
 - **Straddle chart** (`straddle.html`): darek script nu ATM CE+PE premium darek slot e, bhav sathe chart, aaj no ane gaikal sathe ferfar, ane bhav ± straddle range.
 - **Strategy builder** (`strategy.html`): legs (Buy/Sell, CE/PE/FUT, strike, lot, premium) nakho ke taiyar strategy pasand karo. Expiry ane koi pan divas no payoff graph, max profit/loss, breakeven, nafa ni sambhavna ane greeks. Premium aapni IV parthi Black-Scholes thi; sacho bhav type kari shakay. Lot size ane strike gap `docs/data/contracts.json` mathi (IV run banave chhe).

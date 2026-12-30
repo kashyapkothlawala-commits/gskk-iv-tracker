@@ -90,6 +90,73 @@ function applyLang(root=document){
   side.querySelector('#langBtn').onclick=()=>{localStorage.lang=LANG==='en'?'gu':'en';location.reload()};
   ts.onchange=()=>{setT(ts.value);if(window.onTheme)window.onTheme()};
 })();
+// ---- menu order: every member arranges the pages of the menu in the order they like (button "Arrange pages" at the bottom of the
+// menu, also on My Profile). Kept in the member's own login account (user_metadata.nav_order), so it follows them to every device
+// and never changes anyone else's menu. This device keeps a copy (localStorage.navOrd), so the menu is right before the first paint.
+const NAVO=(function(){const side=document.querySelector('.side');
+  const links=()=>[...side.querySelectorAll('a.nl')],key=a=>a.getAttribute('href').replace('.html','');
+  const DEF=links().map(key);
+  const clean=v=>typeof v==='string'?[...new Set(v.split(','))].filter(k=>DEF.includes(k)):[];
+  // a page added to the website later is not in a saved order: it goes right after the page it follows in the normal order
+  const full=v=>{const o=clean(v);if(!o.length)return [...DEF];
+    DEF.forEach((k,i)=>{if(!o.includes(k))o.splice(i?o.indexOf(DEF[i-1])+1:0,0,k)});return o};
+  const apply=v=>{const o=full(v);if(links().map(key).join()===o.join())return;
+    const by=Object.fromEntries(links().map(a=>[key(a),a])),end=side.querySelector('.grow'),f=document.activeElement;
+    o.forEach(k=>side.insertBefore(by[k],end));if(side.contains(f)&&f!==document.activeElement)f.focus({preventScroll:true});
+    side.dispatchEvent(new Event('navorder'))};
+  const read=()=>{try{return JSON.parse(localStorage.navOrd||'null')}catch(e){return null}};
+  const keep=(u,o)=>{localStorage.navOrd=JSON.stringify({u,o:o||'',t:Date.now()})};
+  let rev=0;
+  const uid=async()=>{if(!SB)return '';const {data:{session}}=await SB.auth.getSession();return session?session.user.id:''};
+  // after login: another member's copy on this device is dropped; the account is asked again when the copy is older than 5 minutes
+  async function sync(){const u=await uid(),c=read(),mine=c&&c.u===u;if(!mine&&c){localStorage.removeItem('navOrd');apply('')}
+    if(!SB||mine&&Date.now()-c.t<5*6e4)return;
+    const r=rev,{data,error}=await SB.auth.getUser();if(error||!data.user||data.user.id!==u||r!==rev)return;
+    const o=(data.user.user_metadata||{}).nav_order||'';keep(u,o);apply(o)}
+  async function save(o){rev++;const u=await uid();
+    if(SB){const {error}=await SB.auth.updateUser({data:{nav_order:o||null}});if(error)throw error}
+    rev++;keep(u,o);apply(o)}
+  // the window: drag ⠿ with mouse or finger, or use the arrows. Only pages this member can see are listed.
+  function open(){if(document.querySelector('dialog.navo'))return;document.body.classList.remove('navopen');
+    const d=document.createElement('dialog');d.className='navo';
+    const name=a=>[...a.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
+    const seen=links().filter(a=>getComputedStyle(a).display!=='none'),by=Object.fromEntries(seen.map(a=>[key(a),a]));
+    const btn=(c,t,s)=>`<button type="button" data-a="${c}" title="${t}" aria-label="${t}">${s}</button>`;
+    d.innerHTML=`<h2>↕ ${L('Arrange pages','પેજ ગોઠવો')}</h2><p class="sub">${L('Drag a page by ⠿, or use the arrows. This changes only your own menu.','⠿ પકડીને પેજને ઉપર-નીચે ખેંચો, અથવા તીર વાપરો. ફક્ત તમારું મેનુ બદલાશે.')}</p><ol></ol><div class="err" role="alert"></div>
+      <div class="acts"><button type="button" data-a="def">${L('Normal order','મૂળ ક્રમ')}</button><span></span><button type="button" data-a="x">${L('Cancel','રદ કરો')}</button><button type="button" data-a="ok" class="on">${L('Save','સેવ કરો')}</button></div>`;
+    const ol=d.querySelector('ol'),err=d.querySelector('.err');
+    const draw=ks=>{ol.innerHTML='';ks.forEach(k=>{const li=document.createElement('li');li.dataset.k=k;
+      li.innerHTML='<span class="grip" aria-hidden="true">⠿</span>'+by[k].querySelector('svg').outerHTML+'<b></b>'+btn('top',L('Move to the top','સૌથી ઉપર લો'),'⤒')+btn('up',L('Move up','ઉપર લો'),'▲')+btn('dn',L('Move down','નીચે લો'),'▼');
+      li.querySelector('b').textContent=name(by[k]);ol.append(li)})};
+    draw(seen.map(key));
+    d.onclick=async e=>{if(e.target===d){const r=d.getBoundingClientRect();
+        if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();return}
+      const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,li=b.closest('li');
+      if(a==='x')d.close();
+      else if(a==='def')draw(DEF.filter(k=>by[k]));
+      else if(a==='ok'){const ks=[...ol.children].map(x=>x.dataset.k);let i=0;
+        // hidden pages keep their place, so a right given later does not disturb the order
+        let o=links().map(key).map(k=>by[k]?ks[i++]:k);
+        if(ks.join()===DEF.filter(k=>by[k]).join())o=[];
+        b.disabled=true;err.textContent='';
+        try{await save(o.join());d.close()}catch(x){b.disabled=false;err.textContent=L('Could not save. Check the internet and try again.','સેવ થયું નહીં. ઇન્ટરનેટ ચેક કરીને ફરી પ્રયત્ન કરો.')}}
+      else if(li){if(a==='top')ol.prepend(li);else if(a==='up')li.previousElementSibling?.before(li);else li.nextElementSibling?.after(li);
+        b.focus();li.scrollIntoView({block:'nearest'})}};
+    // the dragged line itself never leaves the page (its neighbours move around it), so a finger does not lose it
+    ol.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g||e.button)return;e.preventDefault();
+      const li=g.parentNode;let y=e.clientY,raf=0;li.classList.add('drag');g.setPointerCapture(e.pointerId);
+      const step=()=>{const r=ol.getBoundingClientRect();if(y<r.top+30)ol.scrollTop-=8;else if(y>r.bottom-30)ol.scrollTop+=8;
+        const mid=x=>{const q=x.getBoundingClientRect();return q.top+q.height/2};let n;
+        while((n=li.previousElementSibling)&&y<mid(n))li.after(n);
+        while((n=li.nextElementSibling)&&y>mid(n))li.before(n);
+        raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step);
+      const mv=ev=>{y=ev.clientY},up=()=>{cancelAnimationFrame(raf);li.classList.remove('drag');['pointermove','pointerup','pointercancel'].forEach((t,i)=>g.removeEventListener(t,i?up:mv))};
+      g.addEventListener('pointermove',mv);g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up)});
+    d.addEventListener('keydown',e=>e.stopPropagation());   // page shortcuts ([ / M ?) stay off while it is open
+    d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal()}
+  const b=document.createElement('button');b.id='navOrdB';b.textContent='↕  '+L('Arrange pages','પેજ ગોઠવો');b.onclick=open;side.querySelector('#langBtn').before(b);
+  const c=read();if(c)apply(c.o);
+  return {open,sync}})();
 applyLang();
 // ---- small logo in the page title (shown on phones, where the sidebar is hidden); after applyLang so English text doesn't wipe it
 document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class="mlogo" src="logo.svg?v=5" alt="GSKK">');
@@ -137,6 +204,7 @@ function dlUI(){document.documentElement.classList.toggle('nodl',!CANDL)}
 (function(){const st=document.createElement('style');st.textContent='html.nodl button[id^="dl"],html.nodl #xl,html.nodl button[data-f],html.nodl .side a[href="sheets.html"]{display:none!important}';document.head.appendChild(st)})();
 if(SB)document.documentElement.classList.add('nodl');
 const ready=SB?gate():Promise.resolve();
+ready.then(()=>NAVO.sync()).catch(()=>{});
 // ---- data cache: a file already downloaded is reused on the next page or click instead of waiting for the network.
 // It is reused while the data stamp (changed by every collector push) is the same; files sent on their own
 // (news, live results, backtest, old sheets) and everything else are reused for 60 seconds at most without a check.
@@ -148,7 +216,7 @@ const dcKey=u=>new URL('/__data_cache__/'+u,location.origin).href;
 async function dcGet(u){try{if(!window.caches)return null;const r=await (await caches.open(DC.box)).match(dcKey(u));
   return r?{t:+r.headers.get('x-t')||0,s:r.headers.get('x-s')||'',text:await r.text()}:null}catch(e){return null}}
 function dcPut(u,text,s){try{if(window.caches)caches.open(DC.box).then(c=>c.put(dcKey(u),new Response(text,{headers:{'content-type':'application/json','x-t':String(Date.now()),'x-s':s||''}}))).catch(()=>{})}catch(e){}}
-function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});sessionStorage.removeItem('dstamp');RIGHTS=null}
+function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});localStorage.removeItem('navOrd');sessionStorage.removeItem('dstamp');RIGHTS=null}
 // the data stamp: checked at most every 30 seconds, shared by all pages of the tab
 let _stamp=null;
 function stampNow(){if(_stamp&&_stamp.v!=null&&Date.now()-_stamp.t<30e3)return _stamp.v;
@@ -461,6 +529,7 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   const mark=()=>links().forEach((a,i)=>{let k=a.querySelector('kbd');if(i>=KEYS.length){if(k)k.remove();return}
     if(!k){k=document.createElement('kbd');a.append(k)}k.textContent=KEYS[i];k.title='Alt+'+KEYS[i]});
   mark();setTimeout(mark,1500);// Admin link can appear after login
+  side.addEventListener('navorder',mark);
   const typing=e=>e.target.closest&&e.target.closest('input,textarea,select,[contenteditable=""],[contenteditable=true]');
   const go=a=>{if(a)location.href=a.getAttribute('href')};
   const cur=()=>{const l=links();return Math.max(0,l.findIndex(a=>a.classList.contains('on')))};

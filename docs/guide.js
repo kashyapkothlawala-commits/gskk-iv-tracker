@@ -15,6 +15,7 @@ const GUIDE=[
  [['Every table can be sorted: click a column name. Click again to reverse.','દરેક ટેબલ સૉર્ટ થઈ શકે: કૉલમના નામ પર ક્લિક કરો. ફરી ક્લિક કરો તો ઊલટું.'],
   ['Hover a column name with ⓘ to see what it means.','ⓘ વાળા કૉલમના નામ પર કર્સર રાખો તો તેનો અર્થ દેખાશે.'],
   ['Click a script row to open its chart or details. Wide tables can be dragged left and right with the mouse.','સ્ક્રિપ્ટની લાઇન પર ક્લિક કરો તો તેનો ચાર્ટ કે વિગત ખુલશે. પહોળા ટેબલને માઉસથી ડાબે-જમણે ખેંચી શકાય.'],
+  ['Change the order of the pages: "Arrange pages" at the bottom of the left menu. Drag a page up or down and save. It changes only your own menu, on all your devices.','પેજનો ક્રમ બદલો: ડાબા મેનુની નીચે "પેજ ગોઠવો". પેજને ઉપર-નીચે ખેંચો અને સેવ કરો. ફક્ત તમારું મેનુ બદલાશે, તમારા બધા ડિવાઇસ પર.'],
   ['Green = up / rising, red = down / falling, across the whole site.','આખી વેબસાઇટમાં લીલો = વધ્યું, લાલ = ઘટ્યું.'],
   ['The "CSV download" button gives the table as a file that opens in Excel.','"CSV ડાઉનલોડ" બટન ટેબલને ફાઇલમાં આપે છે, જે Excel માં ખુલે છે.']],
  [['<b>Option sellers</b> look for high IV / high IVP (options costly) and calm movement.','<b>ઓપ્શન વેચનાર</b> IV / IVP ઊંચી (ઓપ્શન મોંઘા) અને શાંત મૂવમેન્ટ શોધે છે.'],
