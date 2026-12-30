@@ -14,7 +14,7 @@
 <header><div><h1 data-en="JODI sheet (monthly ATM straddle %)">જોડી શીટ (મહિનાની ATM જોડી %)</h1><div class="sub" id="upd"></div></div>
 <div class="tools"><span class="seg" id="jm" style="display:inline-flex"><button data-m="cur" onclick="location.href='jodi-sheet.html'" data-en="Current month">ચાલુ મહિનો</button><button data-m="far" onclick="location.href='jodi-sheet.html?far=1'" data-en="Far month">ફાર મંથ</button></span><select id="yr" title="વર્ષ" data-en-title="Year"></select><select id="sec"></select>
 <input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" style="width:140px">
-<label class="sub" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="live" checked><span data-en="Current F&amp;O only">હાલની F&amp;O જ</span></label>
+<select id="live"><option value="now" data-en="Current F&amp;O">હાલની F&amp;O</option><option value="old" data-en="Historical (left F&amp;O)">હિસ્ટોરિકલ (F&amp;O માંથી નીકળેલી)</option><option value="all" data-en="All">બધી</option></select>
 <button id="dl" data-en="Year CSV">વર્ષ CSV</button><button id="xl" class="on" data-en="⬇ Full Excel">⬇ આખી Excel</button></div></header>
 <main>
 <section class="card"><div class="box sub" id="cnt"></div><div class="wrap"><table id="t"></table></div>

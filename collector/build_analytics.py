@@ -136,11 +136,34 @@ def next_expiry(day, trading_days):
 
 # ---------------------------------------------------------------- loaders
 
-def load_iv():
+FO_EXTRA = ('INDIAVIX', 'SENSEX', 'BANKEX')   # followed too, but not in NSE's F&O list
+
+
+def fo_now():
+    """scripts in F&O now (data/fo_names.csv, kept up to date from NSE's list by fetch_news.py), or None when that
+    list cannot be read or is clearly not complete: then nothing is left out"""
+    path = os.path.join(ROOT, 'data', 'fo_names.csv')
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        syms = {(r.get('symbol') or '').strip().upper() for r in csv.DictReader(f)} - {''}
+    return syms | set(FO_EXTRA) if len(syms) >= 100 else None
+
+
+def in_fo(old=False):
+    """test for a symbol: is it used in the daily pages? A script that left F&O is historical data: its files in sym/
+    and px/ stay as they are and only the sheets (and the backtests, old=True) read them. Back in F&O = used again."""
+    fo = None if old else fo_now()
+    return lambda s: fo is None or s in fo
+
+
+def load_iv(old=False):
     """symbol -> {'daily': {date: close IV}, 'am': {date: 9:30 IV}, 'slots': {slot: [(date, iv)]}, raw}"""
-    out = {}
+    out, use = {}, in_fo(old)
     for p in glob.glob(os.path.join(DATA, 'sym', '*.json')):
         d = load_json(p)
+        if not use(d['symbol']):
+            continue
         daily, am, slots = {}, {}, defaultdict(dict)
         for ts, v in d.get('iv', []):
             day, sl = ts[:10], ts[11:]
@@ -152,10 +175,12 @@ def load_iv():
     return out
 
 
-def load_px():
-    out = {}
+def load_px(old=False):
+    out, use = {}, in_fo(old)
     for p in glob.glob(os.path.join(DATA, 'px', '*.json')):
         d = load_json(p)
+        if not use(d['symbol']):
+            continue
         rows = [r for r in d['d'] if r[4]]
         if rows:
             out[d['symbol']] = rows

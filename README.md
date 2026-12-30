@@ -17,6 +17,11 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - `docs/new_fo.csv` — F&O ma navi aaveli scripts ane tarikh. NSE ni list badlay etle `fetch_news.py` aapo-aap umere chhe; website 5 trading divas highlight kare chhe (`NEWFO_DAYS`, `docs/common.js`)
 - `data/sector_moves.csv` — sector prmane roj ni average movement, 2011 thi (darek sanje aapo-aap update thay, Excel ma khule)
 
+## F&O mathi nikli gayeli scripts (historical data)
+- `data/fo_names.csv` (NSE ni F&O list, `fetch_news.py` aapo-aap update kare) ma je script nathi te dashboard, scanner, Movement, Results, alerts ane bija roj na page ma nathi aavti. Niyam ek j jagyae: `in_fo()`, `collector/build_analytics.py`.
+- Teno juno data bhusato nathi: `sym/` ane `px/` ni file jem chhe tem rahe. VOL, JODI, Movement sheet par **Historical** pasand karo; badhi Excel ma **HISTORICAL** tab. Backtest pan aa data vapre chhe.
+- Script F&O ma pachhi aave to aapo-aap pachhi chalu thay, juna data sathe. NSE ni list adhuri aave (40 thi vadhu script ek sathe gayab) to juni list j vapray chhe.
+
 ## Ek vaar setup
 1. Angel One SmartAPI ma "Trading API" app banavo ane **API Key** lo.
 2. Angel One ma TOTP enable karo: authenticator QR niche je **secret code** dekhay e copy karo.

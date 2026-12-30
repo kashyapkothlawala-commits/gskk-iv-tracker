@@ -295,6 +295,9 @@ def fo_names():
             p = [x.strip() for x in line.split(',')]
             if len(p) > 1 and re.fullmatch(r'[A-Z0-9&-]+', p[1] or ''):
                 syms.add(p[1])
+    if syms and len(set(cached) - syms) > 40:   # 40+ gone at once is a broken list: they would all become historical data
+        print('F&O list from NSE not used: %d scripts, %d missing' % (len(syms), len(set(cached) - syms)))
+        syms = set()
     names = {}
     r = nse('https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv')
     if r:

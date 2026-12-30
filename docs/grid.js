@@ -27,9 +27,9 @@ async function year_(y){if(cache[y])return cache[y];
 function heat(v,avg,rs){const r=v==null||!avg?1:v/avg,q=r>=1.3?'q4':r>=1.12?'q3':r<=0.75?'q1':r<=0.88?'q2':'';
   if(rs)return ' class="rs '+q+'" title="'+L('Result day','રિઝલ્ટનો દિવસ')+'"';return q?' class="'+q+'"':''}
 async function draw(){
-  const d=await year_(year),q=$('q').value.trim().toUpperCase(),sec=$('sec').value,live=$('live').checked;
+  const d=await year_(year),q=$('q').value.trim().toUpperCase(),sec=$('sec').value,live=$('live').value;
   const lv=new Set(idx.live);
-  const rows=d.rows.filter(r=>(!q||r[0].includes(q))&&(!sec||segOf(r)===sec)&&(!live||lv.has(r[0])));
+  const rows=d.rows.filter(r=>(!q||r[0].includes(q))&&(!sec||segOf(r)===sec)&&(live==='all'||lv.has(r[0])===(live==='now')));
   // order: segment (set order) then peers; group-wise: business groups first (bigger on top), then the rest by segment
   const so={};d.rows.forEach(r=>so[segOf(r)]=Math.min(so[segOf(r)]??1e9,ordOf(r)));
   const gsz={};d.rows.forEach(r=>{const g=grpOf(r);if(g)gsz[g]=(gsz[g]||0)+1});
@@ -82,7 +82,9 @@ $('t').addEventListener('click',e=>{const t=e.target.closest('thead th[data-c]')
   if(c!==SK){SK=c;SD=c==='s'||c==='g'?1:-1}else if(SD===-1&&!(c==='s'||c==='g')){SD=1}else if(SD===1&&(c==='s'||c==='g')){SD=-1}else SK=null;
   const w=$('t').parentElement,sl=w.scrollLeft;draw().then(()=>{w.scrollLeft=sl})});
 let qT=0;$('q').oninput=()=>{clearTimeout(qT);qT=setTimeout(draw,150)};   // wait for a short pause in typing, so each key press stays instant
-$('sec').onchange=$('live').onchange=draw;
+$('sec').onchange=draw;
+// historical scripts have no data in the newest year(s): show every year side by side; back to the newest year for the others
+$('live').onchange=()=>{const y=$('live').value==='old'?'ALL':year==='ALL'?idx.years.at(-1):year;if(y!==year){year=y;$('yr').value=y}draw()};
 $('dl').onclick=async()=>{const d=await year_(year);   // CSV of the year shown (or of every year)
   saveCSV(G.k+'_'+year+'.csv',[['Script','Segment',...idx.sumh,...d.dates,'Result days']].concat(d.rows.map(r=>[r[0],segOf(r),...(idx.sum[r[0]]||[]),...r[2],(r[3]||[]).map(i=>d.dates[i]).join(' ')])))};
 $('xl').onclick=async()=>{if(!CANDL)return;const b=$('xl'),t=b.textContent;b.disabled=true;b.textContent=L('Downloading…','ડાઉનલોડ થાય છે…');
