@@ -109,6 +109,7 @@ jobs:
           # without Supabase the site reads the public data folder
           if [ -z "${{ secrets.SUPABASE_URL }}" ]; then git add -f docs/data/news.json; fi
           git add data/fo_names.csv 2>/dev/null || true
+          git add docs/new_fo.csv 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "News $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done

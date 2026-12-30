@@ -541,6 +541,44 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   load();setInterval(load,10*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 })();
 
+// ---- new in F&O: a "NEW" tag and a coloured name for NEWFO_DAYS trading days (weekdays) from the day a script joins F&O,
+// on every page, and a line with all of them on the IV dashboard (also those with no IV yet).
+// new_fo.csv (symbol,since) is filled by itself by collector/fetch_news.py when NSE's F&O list gets a new script.
+const NEWFO_DAYS=5;
+(function(){let NEW=new Map(),pend=0;
+  const st=document.createElement('style');
+  st.textContent='.newtag{display:inline-block;margin-left:5px;padding:0 4px;border-radius:4px;font-size:9.5px;font-weight:800;line-height:14px;vertical-align:middle;letter-spacing:.3px;color:#fff;background:#c2410c}'+
+    'tr.newfo>td:first-child{background:color-mix(in srgb,#f59e0b 22%,var(--card))!important}'+
+    '.newbar{margin-bottom:10px;padding:8px 12px;border-radius:8px;border:1px solid #f59e0b;background:color-mix(in srgb,#f59e0b 14%,var(--card));font-size:13px;line-height:1.5}';
+  document.head.appendChild(st);
+  const ist=()=>new Date(Date.now()+330*6e4).toISOString().slice(0,10);
+  // weekdays from a to b, both counted
+  const days=(a,b)=>{let n=0;for(let t=Date.parse(a),e=Date.parse(b);t<=e;t+=864e5){const w=new Date(t).getUTCDay();if(w&&w<6)n++}return n};
+  const dm=d=>d.slice(8,10)+'-'+d.slice(5,7);
+  function mark(){pend=0;
+    document.querySelectorAll('.newtag').forEach(t=>{const h=t.closest('[data-s]');if(!h||!NEW.has(h.dataset.s))t.remove()});
+    document.querySelectorAll('tr.newfo').forEach(r=>{if(!NEW.has(r.dataset.s))r.classList.remove('newfo')});
+    if(!NEW.size)return;
+    document.querySelectorAll('[data-s]').forEach(el=>{const s=el.dataset.s;if(!s||!NEW.has(s))return;
+      const tr=el.tagName==='TR',host=tr?el.cells[0]:el;if(!host)return;if(tr)el.classList.add('newfo');
+      if(host.querySelector('.newtag'))return;
+      const t=document.createElement('span');t.className='newtag';t.textContent='NEW';t.title=L('New in F&O from ','F&O માં નવી, ')+dm(NEW.get(s))+L('',' થી');host.appendChild(t)})}
+  const later=()=>{if(!pend)pend=requestAnimationFrame(mark)};
+  function bar(){const old=document.querySelector('.newbar');if(old)old.remove();
+    if(!NEW.size||!/(^|\/)(index(\.html)?)?$/.test(location.pathname))return;
+    const m=document.querySelector('main');if(!m)return;
+    const by={};[...NEW].forEach(([s,d])=>(by[d]??=[]).push(s));
+    const d=document.createElement('div');d.className='newbar';
+    d.innerHTML=Object.keys(by).sort().reverse().map(k=>'<b>🆕 '+L('New in F&amp;O from ','F&amp;O માં નવી સ્ક્રિપ્ટ, ')+dm(k)+L('',' થી')+' ('+by[k].length+'):</b> '+by[k].sort().map(s=>s.replace(/&/g,'&amp;')).join(', ')).join('<br>');
+    m.prepend(d)}
+  function load(){fetch('new_fo.csv?v='+Date.now()).then(r=>r.ok?r.text():null).then(t=>{if(t==null)return;const now=ist();NEW=new Map();
+    t.trim().split(/\r?\n/).slice(1).forEach(l=>{const [s,d]=l.split(',');if(!s||!/^\d{4}-\d\d-\d\d$/.test(d||''))return;
+      if(d<=now&&days(d,now)<=NEWFO_DAYS)NEW.set(s,d)});bar();later()}).catch(()=>{})}
+  new MutationObserver(ms=>{if(NEW.size&&ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&!n.classList.contains('newtag')&&!n.classList.contains('bantag'))))later()})
+    .observe(document.body,{childList:true,subtree:true});
+  ready.then(load);setInterval(load,60*60e3);
+})();
+
 // ---- out of the F&O ban: an alert on every page, twice on a trading morning (9:00 to 9:07 and 9:08 to 9:15 IST), with the
 // stocks that were in the ban list of the trading day before and are not in today's (news.json: ban.out).
 // The second one replaces the first in the alert panel and opens it again.

@@ -14,6 +14,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - `data/bse_map.csv` — F&O script ↔ BSE scrip code. Koi script khoti match thay to eni line sudhari ne `source` = `manual` lakho
 - `data/moves.csv`, `data/sectors.csv` — Excel mathi lidhela move ane sector
 - `data/sectors_extra.csv` — Excel ma sector vagar na navi F&O scripts na sector (badalvu hoy to aa file edit karo)
+- `docs/new_fo.csv` — F&O ma navi aaveli scripts ane tarikh. NSE ni list badlay etle `fetch_news.py` aapo-aap umere chhe; website 5 trading divas highlight kare chhe (`NEWFO_DAYS`, `docs/common.js`)
 - `data/sector_moves.csv` — sector prmane roj ni average movement, 2011 thi (darek sanje aapo-aap update thay, Excel ma khule)
 
 ## Ek vaar setup

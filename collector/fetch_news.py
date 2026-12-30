@@ -257,6 +257,30 @@ def nse(url):
     return r
 
 
+def note_new_fo(syms, now):
+    """docs/new_fo.csv (symbol,since): scripts that just joined F&O, highlighted on the website for a few
+    days (NEWFO_DAYS in docs/common.js). NSE's list changes the evening before, so after 15:30 the first
+    day is the next weekday. A script that comes back to F&O gets the new date."""
+    if not syms or len(syms) > 40:   # 40+ at once is a broken list, not new scripts
+        return
+    d = now.date()
+    if now.hour * 60 + now.minute >= 15 * 60 + 30:
+        d += dt.timedelta(days=1)
+    while d.weekday() >= 5:
+        d += dt.timedelta(days=1)
+    path = os.path.join(ROOT, 'docs', 'new_fo.csv')
+    rows = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            rows = {r['symbol']: r['since'] for r in csv.DictReader(f)}
+    rows.update({s: d.isoformat() for s in syms})
+    with open(path, 'w', newline='') as f:
+        w = csv.writer(f, lineterminator='\n')
+        w.writerow(['symbol', 'since'])
+        w.writerows(sorted(rows.items(), key=lambda x: (x[1], x[0])))
+    print('new in F&O from %s: %s' % (d, ', '.join(syms)))
+
+
 def fo_names():
     """F&O symbol -> company name. Refreshed from NSE, cached in data/fo_names.csv"""
     path = os.path.join(ROOT, 'data', 'fo_names.csv')
@@ -279,6 +303,7 @@ def fo_names():
     if syms and names:
         new = {s: names.get(s, '') for s in sorted(syms)}
         if new != cached and not DRY_RUN:
+            note_new_fo(sorted(set(new) - set(cached)) if cached else [], dt.datetime.now(IST))
             with open(path, 'w', newline='') as f:
                 w = csv.writer(f)
                 w.writerow(['symbol', 'name'])
