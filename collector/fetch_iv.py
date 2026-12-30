@@ -501,6 +501,30 @@ def price_check(iv, n, e, k, spot, opt_tok, quotes, now):
     return iv, ''
 
 
+def price_chain(api, n, e, spot, opt_tok):
+    """Angel's option greeks can be empty for a script that is new in F&O (30-12-2026: LENSKART, GROWW ...).
+    Then the IV is worked out from the option prices: the strikes around ATM whose CE and PE both trade
+    properly, in the same form as api.greeks() gives. [] when nothing trades properly (no IV is saved)."""
+    if not spot:
+        return []
+    ks = sorted({k for (m, x, k, _t) in opt_tok if m == n and x == e}, key=lambda k: abs(k - spot))[:2 * LIQ_SIDE + 1]
+    tok = {(k, cp): opt_tok.get((n, e, k, cp)) for k in ks for cp in ('CE', 'PE')}
+    q = api.full({'NFO': sorted(t for t in tok.values() if t)}) if any(tok.values()) else {}
+    now = dt.datetime.now(IST)
+    t = max((dt.datetime.combine(e, dt.time(15, 30), IST) - now).total_seconds() / (365 * 86400), 0.5 / 365)
+    out = []
+    for k in ks:
+        two = []
+        for cp in ('CE', 'PE'):
+            r = q.get(tok[(k, cp)] or '')
+            v = price_iv(opt_price(r), spot, k, t, cp) if liquid(r, now)[0] else None
+            if v and 3 <= v <= 250:
+                two.append({'strikePrice': k, 'optionType': cp, 'impliedVolatility': round(v, 2)})
+        if len(two) == 2:
+            out += two
+    return out
+
+
 def pick_volume(ivs, atm_k, n, e, opt_tok, quotes, now):
     """strike with the most traded volume (CE + PE) among the liquid strikes within LIQ_SIDE of ATM:
     used for the far month and for F&O ban scripts, where the ATM quotes often have a wide
@@ -696,6 +720,14 @@ def main():
         sp = quotes.get(spot_tok.get(n) or '')
         chain = api.greeks(n, exp.strftime('%d%b%Y').upper())
         iv, strike = atm_iv(chain, sp)
+        if not iv:
+            try:
+                chain = price_chain(api, n, exp, sp, opt_tok)
+                iv, strike = atm_iv(chain, sp)
+            except Exception as ex:  # noqa: BLE001
+                print('price IV failed:', n, repr(ex))
+            if iv:
+                print('IV from option prices (no greeks): %s %.2f at strike %g' % (n, iv, strike))
         if iv:   # saved after the liquidity check below
             atm[n] = (exp, strike)
             chains[n] = chain
@@ -789,7 +821,14 @@ def main():
     far = {}
     for n, e in later:
         chain = api.greeks(n, e.strftime('%d%b%Y').upper())
-        iv, k = atm_iv(chain, quotes.get(spot_tok.get(n) or ''))
+        sp = quotes.get(spot_tok.get(n) or '')
+        iv, k = atm_iv(chain, sp)
+        if not iv:
+            try:
+                chain = price_chain(api, n, e, sp, opt_tok)
+                iv, k = atm_iv(chain, sp)
+            except Exception as ex:  # noqa: BLE001
+                print('far price IV failed:', n, repr(ex))
         if iv:
             far[n] = (e, k, strike_ivs(chain), iv)
         else:
