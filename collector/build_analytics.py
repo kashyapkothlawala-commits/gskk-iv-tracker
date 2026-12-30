@@ -624,7 +624,46 @@ def result_iv(results, px, iv, tdays, today):
               % (len(dif), dif[len(dif) // 2], dif[int(len(dif) * .9)], rat[len(rat) // 2]))
     dump('result_iv.json', {'today': today.isoformat(), 'upd': dt.datetime.now(IST).strftime('%Y-%m-%d %H:%M'),
                             'slots': SLOTS, 'win': WIN, 'rows': rows})
+    dump('bep.json', {'today': today.isoformat(), 'cols': BEP_COLS, 'rows': bep_rows(rows, today)})
     return len(rows)
+
+
+# ---------------------------------------------------------------- B.E.P. IV (IV Cycle on ganndates.html)
+
+BEP_COLS = ['s', 'rd', 'an', 'ex', 'a', 'iva', 'joa', 'bep', 'n', 'ivn', 'need', 'jon']
+
+
+def bep_iv(iv, ex, a, b):
+    """the IV that keeps the ATM premium of day a unchanged on day b: premium is about IV x root of the days to expiry"""
+    left = (ex - b).days
+    return iv * math.sqrt((ex - a).days / left) if left > 0 else None
+
+
+def bep_rows(rows, today):
+    """rows of result_iv() whose announce day is known -> BEP_COLS. IVs are of the result's own expiry month (ex).
+    a, iva, joa = the announce day (or the first day after it with an IV of that month), its IV and its jodi %
+    bep         = B.E.P. IV on the result date (a holiday: the last trading day before it)
+    n, ivn, jon = the last close before the result date, its IV and jodi %; for a coming result: the last day with an IV
+    need        = B.E.P. IV on day n: ivn above it = the premium has grown since a"""
+    iso, out = dt.date.fromisoformat, []
+    for r in rows:
+        if not r['an']:
+            continue
+        ex, now = iso(r['ex']), today.isoformat()
+        have = [k for k, d in enumerate(r['days']) if d < r['rd'] and d <= now and r['iv'][k]]
+        held = [d for d in r['days'] if d <= r['rd']]
+        if not have or not held or held[-1] <= r['days'][have[0]]:
+            continue
+        a, n = have[0], have[-1]
+        if r['rd'] < now and r['days'][n] != [d for d in held if d < r['rd']][-1]:
+            continue                                      # no IV just before a past result: nothing to compare
+        da, dn = iso(r['days'][a]), iso(r['days'][n])
+        b = bep_iv(r['iv'][a], ex, da, iso(held[-1]))
+        if b is None:
+            continue
+        out.append([r['s'], r['rd'], r['an'], r['ex'], r['days'][a], r['iv'][a], r['jo'][a], round(b, 1),
+                    r['days'][n], r['iv'][n], round(bep_iv(r['iv'][a], ex, da, dn), 1), r['jo'][n]])
+    return out
 
 
 # ---------------------------------------------------------------- gap scanner (results outside market hours)
