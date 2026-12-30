@@ -2,10 +2,25 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Movement · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script></head>
+<style>.ndays{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;white-space:nowrap}.tools .ndays input{width:76px}.ndays input.bad{outline:2px solid #dc2626}
+/* same look as the IV dashboard: groups of columns, 2-decimal numbers lined up, colour only where it says something */
+#t th,#t td{padding:7px 11px} #t td{font-size:14px} #t th .mute{display:none}
+#t thead tr.tg th{top:0;height:28px;padding:4px 11px;font-size:11px;text-align:center;cursor:default;color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--soft));border-bottom:0;letter-spacing:.06em}
+#t thead tr:not(.tg) th{top:28px} #t thead th{z-index:3} #t thead th:first-child{z-index:5} #t tbody td:first-child{z-index:2;box-shadow:inset -1px 0 0 var(--line)}
+#t th.sorted{color:var(--acc)} #t th.sorted.asc::after{content:' ▲'} #t th.sorted.desc::after{content:' ▼'}
+#t .gs{border-left:2px solid color-mix(in srgb,var(--mute) 28%,var(--line))}
+#t td.own{font-weight:700;background:color-mix(in srgb,var(--acc) 7%,var(--card))!important} #t td.b{font-weight:700}
+#t .na{color:var(--mute);opacity:.55}
+.pv{display:inline-block;min-width:54px;padding:1px 7px;margin-right:-7px;border-radius:6px;font-weight:800;text-align:right}
+.pv.hi{background:color-mix(in srgb,var(--down) 15%,var(--card));color:var(--down)} .pv.lo{background:color-mix(in srgb,var(--up) 15%,var(--card));color:var(--up)}
+.rg{display:inline-flex;align-items:center;gap:7px} .rg .bar{width:76px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--acc) 22%,var(--line))} .rg .bar i{top:-3px;width:4px;height:14px;background:var(--ink)} .rg b{min-width:36px}
+.qf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)} .qf button{font-size:13px;font-weight:600;padding:5px 10px} .qf button b{margin-left:4px;font-weight:800} .qf .sub{margin-left:auto}
+#pi{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0} #pi span{border:1px solid var(--line);border-radius:8px;padding:3px 10px;background:var(--soft)} #pi b{color:var(--ink);font-size:14px;margin-left:5px}
+@media (max-width:860px){.qf{flex-wrap:nowrap;overflow-x:auto} .qf button{white-space:nowrap;flex:none} .qf .sub{white-space:nowrap}}</style>
 <body>
 <header><div><h1 data-en="Daily Movement (6 months)">ડેઇલી મૂવમેન્ટ (6 મહિના)</h1><div class="sub" id="upd"></div></div>
 <nav><a href="index.html" data-p="index">IV</a><a href="movement.html" class="on">Movement</a><a href="results.html" data-p="results">Results</a><a href="scanner.html" data-p="scanner">Scanner</a></nav>
-<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" title="સ્ક્રિપ્ટનું નામ લખો, ટેબલમાં ફક્ત તે જ સ્ક્રિપ્ટ દેખાશે." data-en-title="Type a script name to show only that script."><button id="dl" title="આખું ટેબલ CSV ફાઇલમાં ડાઉનલોડ થશે, જે Excel માં ખુલી શકે." data-en-title="Download the whole table as a CSV file that opens in Excel." data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
+<div class="tools"><label class="ndays" title="ટેબલની આ એક કૉલમ આટલા છેલ્લા ટ્રેડિંગ દિવસની સરેરાશ રેન્જ બતાવશે." data-en-title="This one column of the table shows the average range of this many last trading days."><span data-en="Avg column">Avg કૉલમ</span> <select id="nd"></select><input id="ndo" type="number" inputmode="numeric" min="1" max="500" step="1"></label><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" title="સ્ક્રિપ્ટનું નામ લખો, ટેબલમાં ફક્ત તે જ સ્ક્રિપ્ટ દેખાશે." data-en-title="Type a script name to show only that script."><button id="dl" title="આખું ટેબલ CSV ફાઇલમાં ડાઉનલોડ થશે, જે Excel માં ખુલી શકે." data-en-title="Download the whole table as a CSV file that opens in Excel." data-en="CSV download">CSV ડાઉનલોડ</button></div></header>
 <main>
 <section class="card" id="panel" style="display:none">
   <div class="box row"><div><h2 id="pt" style="margin:0;font-size:16px"></h2><div class="sub" id="pi"></div><div class="sub" id="pspan"></div></div><div class="tools" id="per"></div></div>
@@ -14,8 +29,8 @@
   <div class="wrap" style="max-height:420px"><table id="dt"></table></div>
   <div class="box"><button id="dl1" title="આ સ્ક્રિપ્ટના 6 મહિનાના રોજના Open, High, Low, Close, Chg % અને Range % CSV માં ડાઉનલોડ થશે." data-en-title="Download 6 months of daily Open, High, Low, Close, Chg % and Range % for this script." data-en="CSV of this script (selected period)">આ સ્ક્રિપ્ટનું CSV (પસંદ કરેલો સમય)</button></div>
 </section>
-<section class="card"><div class="wrap"><table id="t"></table></div>
-<div class="note" data-en="Range = True Range % = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100 (counts the overnight gap). Avg 5D/20D/6M = average range over that period. Avg |Chg| = average daily % move (up or down).">Range = True Range % = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100 (રાતનો ગેપ પણ ગણાય). Avg 5D/20D/6M = તે સમયની સરેરાશ રેન્જ. Avg |Chg| = રોજનો સરેરાશ % મૂવ (ઉપર કે નીચે).</div></section>
+<section class="card"><div class="qf" id="qf"></div><div class="wrap"><table id="t"></table></div>
+<div class="note" data-en="Range = True Range % = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100 (counts the overnight gap). Avg 5D/20D/6M = average range over that period. The Avg 6M column can be changed to your own number of trading days at the top; your choice is remembered on this device. Avg |Chg| = average daily % move (up or down).">Range = True Range % = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100 (રાતનો ગેપ પણ ગણાય). Avg 5D/20D/6M = તે સમયની સરેરાશ રેન્જ. Avg 6M કૉલમ ઉપરથી તમારા મનપસંદ ટ્રેડિંગ દિવસની કરી શકાય; પસંદગી આ ડિવાઇસ પર યાદ રહે છે. Avg |Chg| = રોજનો સરેરાશ % મૂવ (ઉપર કે નીચે).</div></section>
 </main>
 <script src="supabase.js"></script>
 <script src="config.js"></script>
@@ -24,18 +39,53 @@
 // True Range % = max(High-Low, High-prev Close, prev Close-Low) / Close x 100 (High-Low only without a usable previous close)
 const tr=(r,p)=>{const pc=p&&p[4];return pc&&Math.abs(r[4]/pc-1)<.3?Math.max(r[2]-r[3],r[2]-pc,pc-r[3])/r[4]*100:(r[2]-r[3])/r[4]*100};
 let all=[],tb,cur;
+const n2=v=>v==null||v===''?'<span class="na">–</span>':(+v).toFixed(2);
+const pill=(v,base,hi,lo)=>v==null?n2(v):base&&v>=base*hi?'<span class="pv hi">'+n2(v)+'</span>':base&&v<=base*lo?'<span class="pv lo">'+n2(v)+'</span>':n2(v);
+// place of the price between the 6-month low (0) and high (100)
+const posOf=r=>r.hi>r.lo?Math.max(0,Math.min(100,(r.c-r.lo)/(r.hi-r.lo)*100)):null;
+// quick filters above the table
+const QF=[['all',L('All','બધી'),()=>true,L('Every script','બધી સ્ક્રિપ્ટ')],
+ ['big',L('Big day','આજે મોટો મૂવ'),r=>r.r20&&r.rng>=r.r20*1.5,L('Last day\'s range is 1.5 times the 20-day average or more.','છેલ્લા દિવસની રેન્જ 20 દિવસની સરેરાશથી 1.5 ગણી કે વધુ.')],
+ ['hot',L('Moving more than normal','નોર્મલથી વધુ મૂવ'),r=>r.r6m&&r.r5>=r.r6m*1.25,L('5-day average range is 25% or more above the 6-month average.','5 દિવસની સરેરાશ રેન્જ 6 મહિનાની સરેરાશથી 25% કે વધુ ઉપર.')],
+ ['calm',L('Quiet','શાંત'),r=>r.r5!=null&&r.r6m&&r.r5<=r.r6m*.75,L('5-day average range is 25% or more below the 6-month average.','5 દિવસની સરેરાશ રેન્જ 6 મહિનાની સરેરાશથી 25% કે વધુ નીચે.')],
+ ['up',L('Price up','ભાવ વધ્યો'),r=>r.chg>0,L('Price rose on the last day.','છેલ્લા દિવસે ભાવ વધ્યો.')],
+ ['dn',L('Price down','ભાવ ઘટ્યો'),r=>r.chg<0,L('Price fell on the last day.','છેલ્લા દિવસે ભાવ ઘટ્યો.')],
+ ['nh',L('Near 6M high','6M High નજીક'),r=>r.pos!=null&&r.pos>=90,L('Price is in the top 10% of its 6-month low to high.','ભાવ 6 મહિનાના Low થી High ના ઉપરના 10% માં.')],
+ ['nl',L('Near 6M low','6M Low નજીક'),r=>r.pos!=null&&r.pos<=10,L('Price is in the bottom 10% of its 6-month low to high.','ભાવ 6 મહિનાના Low થી High ના નીચેના 10% માં.')]];
+let qf='all';
 const cols=[
  ['s',L('Script','સ્ક્રિપ્ટ'),null,'l',L('Script name. Click to open 6 months of daily prices and the range chart. Click a column name to sort by it.','સ્ક્રિપ્ટનું નામ. ક્લિક કરો તો તે સ્ક્રિપ્ટના છેલ્લા 6 મહિનાના રોજના ભાવ અને રેન્જનો ચાર્ટ ખુલશે. કૉલમના નામ પર ક્લિક કરો તો તે પ્રમાણે સૉર્ટ થશે.')],
- ['c','Close',f,'',L('Closing price of the last trading day.','છેલ્લા ટ્રેડિંગ દિવસનો ક્લોઝિંગ ભાવ.')],
- ['chg','Chg %',sgn,'',L('% price change on the last day (vs previous close). Green = up, red = down.','છેલ્લા દિવસે ભાવ કેટલા % બદલાયો (આગલા દિવસના ક્લોઝથી). લીલો = વધ્યો, લાલ = ઘટ્યો.')],
- ['rng','Range %',f,'',L('Last day True Range = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100 (includes the gap). How much the stock moved within the day. Higher = more volatile day.','છેલ્લા દિવસની True Range = max(High − Low, High − આગલો Close, આગલો Close − Low) ÷ Close × 100 (ગેપ સાથે). દિવસ દરમિયાન શેર કેટલો ઉપર-નીચે થયો. વધુ = વધુ વોલેટાઇલ દિવસ.')],
- ['r5','Avg 5D',f,'',L('Average range % of the last 5 days. Shows how much the stock moves now. Above 20D = movement has increased.','છેલ્લા 5 દિવસની સરેરાશ રેન્જ %. હાલ શેર કેટલો હાલે છે તે બતાવે. 20D કરતાં વધુ હોય તો હાલ મૂવમેન્ટ વધી છે.')],
- ['r20','Avg 20D',f,'',L('Average range % of the last 20 days (about 1 month). Useful to judge the daily move before selling options.','છેલ્લા 20 દિવસ (લગભગ 1 મહિનો) ની સરેરાશ રેન્જ %. ઓપ્શન વેચતા પહેલા રોજનો સરેરાશ મૂવ સમજવા ઉપયોગી.')],
- ['r6m','Avg 6M',f,'',L('Average daily range % over 6 months: the stock\'s "normal" movement. Compare 5D/20D with this.','છેલ્લા 6 મહિનાની સરેરાશ રોજની રેન્જ %. આ શેરનો "નોર્મલ" મૂવમેન્ટ છે. 5D/20D ને આની સાથે સરખાવો.')],
- ['rmax','Max 6M',f,'',L('Largest single-day range % in 6 months. Shows the risk on a bad day.','6 મહિનામાં સૌથી મોટી એક દિવસની રેન્જ %. ખરાબ દિવસે કેટલું જોખમ આવી શકે તે બતાવે.')],
- ['ac6m','Avg |Chg| 6M',f,'',L('Average daily % move over 6 months (close to close), counting up and down. Helps pick straddle/strangle strikes.','6 મહિનામાં રોજનો સરેરાશ % મૂવ (ક્લોઝથી ક્લોઝ), ઉપર કે નીચે બંને ગણીને. સ્ટ્રેડલ/સ્ટ્રેંગલની સ્ટ્રાઇક નક્કી કરવા મદદ કરે.')],
- ['hi','6M High',f,'',L('Highest price in the last 6 months.','છેલ્લા 6 મહિનાનો સૌથી ઊંચો ભાવ.')],
- ['lo','6M Low',f,'',L('Lowest price in the last 6 months.','છેલ્લા 6 મહિનાનો સૌથી નીચો ભાવ.')]];
+ ['c','Close',n2,'gs b',L('Closing price of the last trading day.','છેલ્લા ટ્રેડિંગ દિવસનો ક્લોઝિંગ ભાવ.')],
+ ['chg','Chg %',v=>v==null?n2(v):`<b class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${(+v).toFixed(2)}</b>`,'',L('% price change on the last day (vs previous close). Green = up, red = down.','છેલ્લા દિવસે ભાવ કેટલા % બદલાયો (આગલા દિવસના ક્લોઝથી). લીલો = વધ્યો, લાલ = ઘટ્યો.')],
+ ['rng','Range %',(v,r)=>pill(v,r.r20,1.5,.5),'',L('Red = 1.5 times the 20-day average or more, green = half of it or less. Last day True Range = max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100 (includes the gap). How much the stock moved within the day. Higher = more volatile day.','લાલ = 20 દિવસની સરેરાશથી 1.5 ગણી કે વધુ, લીલી = અડધી કે ઓછી. છેલ્લા દિવસની True Range = max(High − Low, High − આગલો Close, આગલો Close − Low) ÷ Close × 100 (ગેપ સાથે). દિવસ દરમિયાન શેર કેટલો ઉપર-નીચે થયો. વધુ = વધુ વોલેટાઇલ દિવસ.')],
+ ['r5','Avg 5D',(v,r)=>pill(v,r.r6m,1.25,.75),'gs',L('Red = 25% or more above the 6-month average, green = 25% or more below. Average range % of the last 5 days. Shows how much the stock moves now. Above 20D = movement has increased.','લાલ = 6 મહિનાની સરેરાશથી 25% કે વધુ ઉપર, લીલી = 25% કે વધુ નીચે. છેલ્લા 5 દિવસની સરેરાશ રેન્જ %. હાલ શેર કેટલો હાલે છે તે બતાવે. 20D કરતાં વધુ હોય તો હાલ મૂવમેન્ટ વધી છે.')],
+ ['r20','Avg 20D',n2,'',L('Average range % of the last 20 days (about 1 month). Useful to judge the daily move before selling options.','છેલ્લા 20 દિવસ (લગભગ 1 મહિનો) ની સરેરાશ રેન્જ %. ઓપ્શન વેચતા પહેલા રોજનો સરેરાશ મૂવ સમજવા ઉપયોગી.')],
+ ['rn','Avg 6M',n2,'own',L('Average daily range % over 6 months: the stock\'s "normal" movement. Compare 5D/20D with this.','છેલ્લા 6 મહિનાની સરેરાશ રોજની રેન્જ %. આ શેરનો "નોર્મલ" મૂવમેન્ટ છે. 5D/20D ને આની સાથે સરખાવો.')],
+ ['rmax',L('Max range','Max રેન્જ'),n2,'gs',L('Largest single-day range % in 6 months. Shows the risk on a bad day.','6 મહિનામાં સૌથી મોટી એક દિવસની રેન્જ %. ખરાબ દિવસે કેટલું જોખમ આવી શકે તે બતાવે.')],
+ ['ac6m','Avg |Chg|',n2,'',L('Average daily % move over 6 months (close to close), counting up and down. Helps pick straddle/strangle strikes.','6 મહિનામાં રોજનો સરેરાશ % મૂવ (ક્લોઝથી ક્લોઝ), ઉપર કે નીચે બંને ગણીને. સ્ટ્રેડલ/સ્ટ્રેંગલની સ્ટ્રાઇક નક્કી કરવા મદદ કરે.')],
+ ['lo','Low',n2,'',L('Lowest price in the last 6 months.','છેલ્લા 6 મહિનાનો સૌથી નીચો ભાવ.')],
+ ['pos',L('Low → High %','Low → High %'),v=>v==null?n2(v):`<span class="rg"><span class="bar"><i style="left:calc(${v.toFixed(0)}% - 2px)"></i></span><b>${v.toFixed(0)}%</b></span>`,'',L('Where the price is now between the 6-month low (0%) and high (100%).','હાલનો ભાવ 6 મહિનાના Low (0%) અને High (100%) ની વચ્ચે ક્યાં છે.')],
+ ['hi','High',n2,'',L('Highest price in the last 6 months.','છેલ્લા 6 મહિનાનો સૌથી ઊંચો ભાવ.')]];
+const GR=[['',1,''],[L('Last day','છેલ્લો દિવસ'),3,'gs'],[L('Average daily range %','રોજની સરેરાશ રેન્જ %'),3,'gs'],[L('Last 6 months','છેલ્લા 6 મહિના'),5,'gs']];
+// the Avg 6M column can show the average of the viewer's own number of days instead (0 = 6 months, from movement.json)
+const NC=cols.find(c=>c[0]==='rn'),NC0=[...NC],PRE=[0,5,10,20,30,45,60,90,120,252],MAXD=500,okN=n=>Number.isInteger(n)&&n>=0&&n<=MAXD;
+let N=okN(+localStorage.mvdays)?+localStorage.mvdays:0,want=N;
+const nTxt=n=>n===252?'1Y':n+'D';
+async function setN(n){want=n;let d=null;
+  if(n){try{d=(await getJSON('data/move_days.json')).r}catch(e){if(want===n){want=N;ndShow();alert(L('This data is not ready yet. Please try again later.','આ ડેટા હજુ તૈયાર નથી. થોડી વાર પછી ફરી પ્રયત્ન કરો.'))}return}}
+  if(want!==n)return;   // a newer choice was made while the data was on its way
+  all.forEach(r=>{const x=n?(d[r.s]||[]).slice(-n).filter(v=>v!=null):null;r.rn=!n?r.r6m:x.length?+(x.reduce((a,b)=>a+b,0)/x.length).toFixed(2):null});
+  NC[1]=n?'Avg '+nTxt(n):NC0[1];NC[4]=n?L('Average daily range % of the last '+n+' trading days (your choice at the top).','છેલ્લા '+n+' ટ્રેડિંગ દિવસની સરેરાશ રોજની રેન્જ % (ઉપર તમારી પસંદગી).'):NC0[4];
+  N=n;localStorage.mvdays=n;if(tb)draw()}
+function ndShow(own){own=own||!PRE.includes(N);$('nd').value=own?'own':N;$('ndo').style.display=own?'':'none';if(N)$('ndo').value=N;$('ndo').classList.remove('bad')}
+const shown=()=>{const q=$('q').value.trim().toUpperCase(),fn=QF.find(x=>x[0]===qf)[2];return all.filter(r=>r.s.includes(q)&&fn(r))};
+const chips=n=>{$('qf').innerHTML=QF.map(([k,l,fn,tip])=>`<button data-q="${k}" class="${k===qf?'on':''}" title="${tip}">${l}<b>${all.filter(fn).length}</b></button>`).join('')+`<span class="sub">${n} / ${all.length} ${L('scripts','સ્ક્રિપ્ટ')}</span>`};
+const draw=()=>{const x=shown();chips(x.length);tb.set(x)};
+$('qf').onclick=e=>{const b=e.target.closest('button');if(!b||!tb)return;qf=b.dataset.q==='all'||b.dataset.q===qf?'all':b.dataset.q;draw()};
+$('nd').innerHTML=PRE.map(n=>`<option value="${n}">${!n?L('6 months','6 મહિના'):n===252?L('1 year (252 days)','1 વર્ષ (252 દિવસ)'):n+L(' days',' દિવસ')}</option>`).join('')+`<option value="own">${L('My own days…','મારા દિવસ…')}</option>`;
+ndShow();
+$('nd').onchange=()=>{const v=$('nd').value;if(v==='own'){ndShow(true);$('ndo').focus();$('ndo').select()}else{$('ndo').style.display='none';setN(+v)}};
+let nT=0;$('ndo').oninput=()=>{clearTimeout(nT);const v=+$('ndo').value,ok=okN(v)&&v>0;$('ndo').classList.toggle('bad',!ok);if(ok)nT=setTimeout(()=>setN(v),400)};
 // live.json (saved with every hourly IV reading) makes today's row live until the 4 PM daily run
 let LV=null,LVD='';
 Promise.all([getJSON('data/movement.json'),getJSON('data/live.json').catch(()=>null)]).then(([d,lv])=>{all=d.rows;
@@ -44,10 +94,12 @@ Promise.all([getJSON('data/movement.json'),getJSON('data/live.json').catch(()=>n
     all.forEach(r=>{const x=LV[r.s];if(!x)return;Object.assign(r,{c:x.c,chg:x.chg,rng:x.rng,d:LVD,live:1});
       if(x.h>r.hi)r.hi=x.h;if(x.l&&x.l<r.lo)r.lo=x.l})}
   $('upd').innerHTML=all.length?(LV?'<b class="up">● LIVE</b> '+dmy(LVD)+' '+lv.t.slice(11)+' IST'+L(' (Close = live price; updates every hour, final at 4 PM)',' (Close = લાઇવ ભાવ; દર કલાકે અપડેટ, સાંજે 4 વાગ્યે ફાઇનલ)'):L('Last day: ','છેલ્લો દિવસ: ')+dmy(last))+' · '+all.length+L(' scripts',' સ્ક્રિપ્ટ'):L('No price data yet','ભાવનો ડેટા હજુ આવ્યો નથી');
-  tb=table($('t'),cols,all,{sort:'r20',dir:-1,click:open});
+  all.forEach(r=>{r.rn=r.r6m;r.pos=posOf(r)});const n0=N;N=0;chips(all.length);
+  tb=table($('t'),cols,all,{sort:'r20',dir:-1,click:open,groups:GR});
+  if(n0)setN(n0).then(()=>{if(!N)ndShow()});
   const h=decodeURIComponent(location.hash.slice(1));if(h)open(h)});
-$('q').oninput=()=>{const q=$('q').value.toUpperCase();tb.set(all.filter(r=>r.s.includes(q)))};
-$('dl').onclick=()=>saveCSV('movement.csv',[cols.map(c=>c[1])].concat(all.map(r=>cols.map(c=>r[c[0]]))));
+$('q').oninput=()=>tb&&draw();
+$('dl').onclick=()=>saveCSV('movement.csv',[cols.map(c=>/^(rmax|ac6m|lo|pos|hi)$/.test(c[0])?'6M '+c[1]:c[1])].concat(all.map(r=>cols.map(c=>c[0]==='pos'&&r.pos!=null?Math.round(r.pos):r[c[0]]))));
 let period='6M',pxData=null;
 const PER={'1M':31,'3M':92,'6M':183,'1Y':366,'3Y':1096,'5Y':1827,'10Y':3653,'15Y':5479};
 $('per').onclick=e=>{const p=e.target.dataset.p;if(p&&pxData){period=p;show(pxData.s,pxData.d)}};
@@ -62,7 +114,7 @@ function show(s,d){
   cur={s,rows};$('panel').style.display='block';
   const m=all.find(x=>x.s===s)||{};
   $('pt').textContent=s+' · Close '+f(m.c);
-  $('pi').textContent='Avg range: 5D '+f(m.r5)+'% · 20D '+f(m.r20)+'% · 6M '+f(m.r6m)+'% · Max '+f(m.rmax)+'%';
+  $('pi').innerHTML=[['Avg 5D',m.r5],['Avg 20D',m.r20],...(N?[['Avg '+nTxt(N),m.rn]]:[]),['Avg 6M',m.r6m],['Max 6M',m.rmax]].map(([l,v])=>`<span>${l}<b>${n2(v)}${v==null?'':'%'}</b></span>`).join('');
   const obj={};rows.forEach(r=>obj[r.dd]=r.chg<0?-r.rng:r.rng);
   bars($('rbar'),obj,{h:170,greenUp:true,unit:'%',lab:k=>PER[period]>400?k.slice(5,7)+'/'+k.slice(2,4):k.slice(8)+'/'+k.slice(5,7)});
   table($('dt'),[['dd',L('Date','તારીખ'),dmy,'l',L('Trading day','ટ્રેડિંગ દિવસ')],['o','Open',f,'',L('First price of the day (9:15)','દિવસનો પહેલો ભાવ (9:15)')],['h','High',f,'',L('Highest price of the day','દિવસનો સૌથી ઊંચો ભાવ')],['l','Low',f,'',L('Lowest price of the day','દિવસનો સૌથી નીચો ભાવ')],['c','Close',f,'',L('Closing price of the day','દિવસનો ક્લોઝિંગ ભાવ')],['chg','Chg %',sgn,'',L('% change from previous close','આગલા દિવસના ક્લોઝથી % ફરક')],['rng','True Range %',f,'',L('True Range of the day: max(High − Low, High − prev Close, prev Close − Low) ÷ Close × 100','તે દિવસની True Range: max(High − Low, High − આગલો Close, આગલો Close − Low) ÷ Close × 100')]],rows,{sort:'dd',dir:-1});

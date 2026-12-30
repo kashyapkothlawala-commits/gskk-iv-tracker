@@ -4,7 +4,7 @@ Inputs : docs/data/sym/*.json (IV history, plus spot 'px' / straddle 'st' from l
          docs/data/px/*.json  (daily OHLC from Angel One)
          data/result_history.csv (Excel, 2016+), data/results_online.csv (NSE)
          data/result_times.csv, data/results_live.csv (time of the result filing, for the gap scanner)
-Outputs: docs/data/movement.json, docs/data/results.json, docs/data/res/<S>.json, docs/data/gaps.json,
+Outputs: docs/data/movement.json, docs/data/move_days.json, docs/data/results.json, docs/data/res/<S>.json, docs/data/gaps.json,
          docs/data/result_iv.json (Result IV dashboard: IV from the announce day to 5 days after the result),
          docs/data/scanner.json, docs/data/sectors.json, docs/data/sec/<SECTOR>.json,
          data/sector_moves.csv (sector-wise daily average movement, full history, opens in Excel)
@@ -226,8 +226,11 @@ def load_results(today):
 
 # ---------------------------------------------------------------- movement
 
+MOVE_DAYS = 500    # daily ranges kept per script for the days choice on the Movement page
+
+
 def movement(px, today):
-    rows = []
+    rows, days = [], {}
     for s, d in px.items():
         start = (today - dt.timedelta(days=183)).isoformat()
         k0 = next((i for i, r in enumerate(d) if r[0] >= start), len(d))
@@ -243,7 +246,10 @@ def movement(px, today):
             'rmax': r2(max(rng)), 'ac6m': r2(mean([abs(x) for x in chg if x is not None])),
             'hi': max(r[2] for r in six), 'lo': min(r[3] for r in six),
         })
+        k1 = max(0, len(d) - MOVE_DAYS)
+        days[s] = [r2(true_range(r[2], r[3], r[4], d[i - 1][4] if i else None)) for i, r in enumerate(d[k1:], k1)]
     dump('movement.json', {'rows': rows})
+    dump('move_days.json', {'max': MOVE_DAYS, 'r': days})   # oldest first; fetched only when a viewer picks days
 
 
 # ---------------------------------------------------------------- sector-wise average movement
