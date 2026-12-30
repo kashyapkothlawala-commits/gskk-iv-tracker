@@ -13,6 +13,7 @@ both sides), and two or more counts together from the small ones (20 days).
 Files in the private bucket 'owner'. They are not in page_of_file (supabase/setup.sql part 11), so only the admin can read them:
   mcx_dates.json  the Gann dates and the seasonal weeks
   mcx_cycle.json, mcx_cycle.bin  like time_cycle.* (build_timecycle.py)
+  mcx_iv.json     the IV Cycle (build_mcx_iv.py)
 """
 import datetime as dt, json, sys, time
 from zoneinfo import ZoneInfo
@@ -236,6 +237,8 @@ def main():
     b.upload('mcx_cycle.json', js({'v': int(time.time()), 'asof': head['days'][-1]}), opts('application/json'))
     b.upload('mcx_dates.json', js({'asof': min(asof.values()), 'q': q, 'm': m}), opts('application/json'))
     print('mcx: saved, %d KB' % (len(blob) // 1024))
+    from build_mcx_iv import save
+    save(b, data)
 
 
 if __name__ == '__main__':
