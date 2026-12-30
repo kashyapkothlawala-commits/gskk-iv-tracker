@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - collector/build_mcx.py
+      - collector/build_mcx_iv.py
       - .github/workflows/build-mcx.yml
   workflow_dispatch:
 
