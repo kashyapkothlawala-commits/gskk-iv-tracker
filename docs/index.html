@@ -85,7 +85,7 @@
   <div class="tools">
     <input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off">
     <select id="sec"><option value="" data-en="All sectors">બધા સેક્ટર</option></select>
-    <button id="dl" data-en="Excel (CSV) download">Excel (CSV) ડાઉનલોડ</button>
+    <button id="dl" data-iv data-en="Excel (CSV) download">Excel (CSV) ડાઉનલોડ</button>
   </div>
 </header>
 <main>
@@ -346,8 +346,8 @@ $('body').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;
 $('dl').onclick=()=>{ 
   const head=['Script','IVMonth','IV','PrevDayIV','Change','Price','Price%','IVP','IVRank','GEX','VEX','NextMonthPrev','NextMonth','NextMonthDiff','NextMonthMostTraded','MostTradedStrike',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
   const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.mon||'',r.iv,r.prev,r.chg,r.lp,r.pc,r.ivp,r.ivrk,r.gex,r.vex,r.nxp,r.nx,r.nxd,r.nxv,r.nxvk,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map((v,i)=>v==null?'':i===head.indexOf('DOR')||typeof v!=='number'?v:t2(v)).join(',')));
-  save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
-function save(name,text){if(!CANDL)return;const a=document.createElement('a');
+  save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'),CANDL||!!ACCESS&&ACCESS.can_iv===true)};
+function save(name,text,ok=CANDL){if(!ok)return;const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
 
 function open(sym){

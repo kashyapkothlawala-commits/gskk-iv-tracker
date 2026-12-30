@@ -215,6 +215,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 
 ## Download no adhikar (CSV / Excel)
 - Download fakt admin ane Admin page par "ડાઉનલોડ છૂટ" tick karela members j kari shake. Biji badha members website par data joi shake, pan download na kari shake.
+- "ફક્ત IV ડેશબોર્ડ ડાઉનલોડ" tick (`can_iv_dl`): member ne fakt IV dashboard nu Excel (CSV) button male, biji koi file nahi (script ni history pan nahi). Setup: Admin page par "Copy the text" (`docs/setup-pages.sql`).
 - Pehli vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 5 Run karo. Aa Excel files (`sheets/`) ne storage ma pan lock kare chhe, etle fakt button chhupavvanu nathi.
 
 ## Trap ane News Alerts (`alerts.html`)
