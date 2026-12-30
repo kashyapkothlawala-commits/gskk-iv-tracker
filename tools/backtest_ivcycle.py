@@ -1,7 +1,7 @@
 """Did an IV week that went the same way in most past years do it again the next year? (IV Cycle on docs/ganndates.html)
 
   python tools/backtest_ivcycle.py <folder with the yearly csv.gz files of build_history.py>
-For every F&O script of today and every calendar date: the IV change of the 7 days from that date (one expiry held,
+For every F&O script of today and every calendar date: the IV change of the 7 days from that date (the same expiry on both days,
 collector/build_ivcycle.py) in up to 15 earlier years, at least 8 of them, against the same dates one year later.
 """
 import datetime as dt
@@ -9,6 +9,7 @@ import glob
 import os
 import sys
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
@@ -19,43 +20,35 @@ import build_ivcycle as C  # noqa: E402
 
 def read(folder):
     rows = [r for f in sorted(glob.glob(os.path.join(folder, '*.csv.gz'))) for r in H.read_raw(open(f, 'rb').read())]
-    name, by, tdays, ex = H.join_names(rows, H.renames()), defaultdict(list), sorted({r['d'] for r in rows}), H.ex_dates()
+    name, by = H.join_names(rows, H.renames()), defaultdict(list)
     for r in rows:
         by[name[r['s']]].append(r)
-    return {s: H.series(sorted(v, key=lambda r: r['d']), tdays, ex.get(s, ())) for s, v in by.items()}
+    end = max(r['d'] for r in rows)
+    return {s: sorted(v, key=lambda r: r['d']) for s, v in by.items() if max(r['d'] for r in v) == end}
 
 
-def chain(days, after):
-    """day numbers, IV index, part (nothing is compared between two parts)"""
-    P, last, part, out = 1.0, None, 0, []
-    for x, h, o in zip(days, *C.hold(days, after)):
-        if o:
-            P *= o / last
-        elif h and last:
-            part += 1
-        last = h or o or last
-        out.append((dt.date.fromisoformat(x[0]).toordinal(), P if h or o else np.nan, part))
-    return np.array(out)
+def table(job):
+    """IV change of the 7 days from every date (rows) of every year (columns) for one script"""
+    rows, cal, years, ex = job
+    days = C.clean(rows, cal, ex)
+    o = np.array([dt.date.fromisoformat(d).toordinal() for d, _ in days])
+    m = np.full((365, len(years)), np.nan)
+    for k, y in enumerate(years):
+        for n in range(365):
+            q = (dt.date(2023, 1, 1) + dt.timedelta(n)).replace(year=y).toordinal()
+            i, j = np.searchsorted(o, q) - 1, np.searchsorted(o, q + 7) - 1
+            if i >= 0 and j > i and q + 7 <= o[-1] + 1 and q - o[i] <= 6 and q + 7 - o[j] <= 6:
+                c = C.change(days, i, j, cal)
+                m[n, k] = np.nan if c is None else c
+    return m
 
 
 def main(folder):
-    data = read(folder)
-    end = max(v[-1][0] for v in data.values())
-    exp = sorted({x[13] for v in data.values() for x in v if x[13]})
-    after, years = dict(zip(exp, exp[1:])), range(H.FIRST + 1, int(end[:4]) + 1)
-    T = []
-    for s, v in data.items():
-        if v[-1][0] != end:
-            continue
-        a = chain(v, after)
-        m = np.full((365, len(years)), np.nan)
-        for k, y in enumerate(years):
-            q = np.array([dt.date(y, 1, 1).toordinal() + i for i in range(365)])
-            i, j = np.searchsorted(a[:, 0], q) - 1, np.searchsorted(a[:, 0], q + 7) - 1
-            ok = (i >= 0) & (j > i) & (q + 7 <= a[-1, 0] + 1)
-            ok &= (q - a[i, 0] <= 6) & (q + 7 - a[j, 0] <= 6) & (a[i, 2] == a[j, 2])
-            m[ok, k] = 100 * (a[j, 1] / a[i, 1] - 1)[ok]
-        T.append(m)
+    by = read(folder)
+    cal, ex = C.calendar(by), H.ex_dates()
+    years = list(range(H.FIRST + 1, int(max(cal)[:4]) + 1))
+    with ProcessPoolExecutor() as pool:
+        T = list(pool.map(table, [(v, cal, years, ex.get(s, ())) for s, v in by.items()], chunksize=8))
     for share in (0.7, 0.8, 0.9):
         for side, word in ((1, 'up'), (-1, 'down')):
             hit = n = base = nb = 0

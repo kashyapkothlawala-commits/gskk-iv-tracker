@@ -12,6 +12,7 @@
   .d2 small.now{color:var(--acc);font-weight:800}
   #gt td:last-child{white-space:normal;min-width:250px}
   #view{display:flex;gap:8px;padding:12px 14px;flex-wrap:wrap}#view button{font-size:14.5px;font-weight:700;padding:9px 16px}
+  .wn{display:block;font-size:12px;font-weight:600;color:var(--warn)}#il:empty{display:none}
   .ctl input[type=date]{width:148px}
   #pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
   #pop.open{display:flex}#pop #panel{display:block;width:min(760px,100%);margin:0;box-shadow:0 20px 60px rgba(0,0,0,.35)}
@@ -32,7 +33,7 @@
   <div><span class="lb" data-en="Years it happened">કેટલા વર્ષમાં થયું</span><div class="r" id="ih"></div></div>
   <div><span class="lb" data-en="Usual change at least">સામાન્ય ફેરફાર ઓછામાં ઓછો</span><div class="r" id="im"></div></div>
   <div><span class="lb" data-en="Script has data of">સ્ક્રિપ્ટનો ડેટા</span><div class="r" id="iy"></div></div></div>
-  <div class="say" id="is" aria-live="polite"></div><div class="wrap"><table id="it"></table></div><div class="note" id="in"></div></section>
+  <div class="say" id="is" aria-live="polite"></div><div class="say" id="il" style="padding-top:0;font-size:13px"></div><div class="wrap"><table id="it"></table></div><div class="note" id="in"></div></section>
 </div>
 <div id="pop"><section class="card" id="panel" role="dialog" aria-modal="true" aria-labelledby="pt"><button id="pclose" title="Close (Esc)" aria-label="Close">✕</button><h2 id="pt"></h2><div class="sub" id="pi"></div><div class="wrap" style="max-height:none;margin-top:10px"><table id="py"></table></div><div class="note" id="pn"></div></section></div>
 <div id="all" style="display:none;gap:16px;min-width:0">
@@ -103,49 +104,59 @@ $('dl').onclick=()=>view==='iv'?saveCSV('iv_cycle.csv',[[L('From','થી'),L('T
 const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
   const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
 
-// ---- IV Cycle: iv_cycle.bin (collector/build_ivcycle.py) has the IV of every script and day since 15 years, with one
-// expiry held. Everything here is worked out from it. Same right as the Gann dates.
+// ---- IV Cycle: iv_cycle.bin (collector/build_ivcycle.py) has the IV of every script and day since 15 years, of the running
+// and the next expiry month. Everything here is worked out from it. Same right as the Gann dates.
 let view='gann',X=null,il=[],xWait=null,NEXT={};
 const si=Object.assign({id:'45',ii:'A',ih:'80',im:'0',iy:'8'},JSON.parse(localStorage.ivcy||'{}')),DAY=864e5,NONE=-32768,PAST=15;
 const iso=t=>new Date(t*DAY).toISOString().slice(0,10),num=d=>Date.parse(d)/DAY;
 {const t=num(today());$('d1').value=iso(t+1);$('d2').value=iso(t+7);$('d1').min=$('d2').min=iso(t);$('d1').max=$('d2').max=iso(t+365)}
 function unpack(buf){const n=new DataView(buf).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))),v=new Int16Array(buf,4+n),total=h.s.reduce((a,x)=>a+x[2],0);let o=0;
   const O=h.days.map(num);
-  return h.s.map(([s,a,len,res])=>{const H=v.subarray(o,o+len),B=v.subarray(total+o,total+o+len),P=new Float64Array(len),G=new Int16Array(len),sw=new Int16Array(len);o+=len;
-    let p=1,last=0,g=0,w=0;       // P = IV index, G = part (nothing is compared between two parts), sw = month switches so far
-    for(let i=0;i<len;i++){const h1=H[i],b=B[i];if(b!==NONE){if(last)p*=b/last}else if(h1!==NONE&&last)g++;
-      if(h1!==NONE&&(b===NONE?last:b!==h1))w++;if(h1!==NONE)last=h1;else if(b!==NONE)last=b;P[i]=h1===NONE&&b===NONE?NaN:p;G[i]=g;sw[i]=w}
-    return {s,O:O.slice(a,a+len),H,B,P,G,sw,res,any:{}}})}
+  // K[0], K[1] = IV of the running and of the next expiry month; M = number of the running month, D = trading days left to it
+  return h.s.map(([s,a,len,res])=>{const K=[v.subarray(o,o+len),v.subarray(total+o,total+o+len)];o+=len;return {s,O:O.slice(a,a+len),M:h.m.slice(a,a+len),D:h.l.slice(a,a+len),K,res,any:{}}})}
+const ivOf=(x,i,m)=>{const k=m-x.M[i],v=k===0||k===1?x.K[k][i]:NONE;return v===NONE?0:v};
+const mainM=(x,i)=>x.D[i]<=3||x.D[i]<=5&&x.K[1][i]!==NONE?x.M[i]+1:x.M[i];
+// the same expiry month on both days (rules: collector/build_ivcycle.py): c = change in %, p and q = the two IVs, two = one month followed by the next
+function change(x,i,j){const m0=mainM(x,i),m1=mainM(x,j);
+  for(const m of [m1,m0]){const p=ivOf(x,i,m),q=ivOf(x,j,m);if(p&&q)return {c:100*(q/p-1),p,q}}
+  const p=ivOf(x,i,m0),q=ivOf(x,j,m1);
+  if(p&&q)for(let k=j-1;k>i;k--){const u=ivOf(x,k,m0),w=ivOf(x,k,m1);if(u&&w)return {c:100*(u/p*q/w-1),p,q,two:1}}
+  return null}
 const before=(O,d)=>{let a=0,b=O.length;while(a<b){const m=a+b>>1;O[m]<d?a=m+1:b=m}return a-1};      // last trading day before d
 // IV change from the close before day a to the close of day b (or the last trading day before it), or null
-function win(x,a,b){const i=before(x.O,a),j=before(x.O,b+1);if(i<0||j<=i||a-x.O[i]>6||b+1-x.O[j]>6||b>x.O.at(-1)||x.G[i]!==x.G[j])return null;const c=100*(x.P[j]/x.P[i]-1);return isNaN(c)?null:{c,i,j}}
+function win(x,a,b){const i=before(x.O,a),j=before(x.O,b+1);if(i<0||j<=i||a-x.O[i]>6||b+1-x.O[j]>6||b>x.O.at(-1))return null;const c=change(x,i,j);return c&&{...c,i,j}}
 const sameDay=(d,y)=>{const t=new Date(d*DAY),m=t.getUTCMonth(),k=t.getUTCDate();return Date.UTC(y,m,m===1&&k===29?28:k)/DAY};
 function years(x,a,b){const Y=new Date(a*DAY).getUTCFullYear(),out=[];for(let y=Y-1;y>=Y-PAST;y--){const f=sameDay(a,y),w=win(x,f,f+b-a);if(w)out.push({y,f,t:f+b-a,...w})}return out}
 const mid=v=>{v=[...v].sort((a,b)=>a-b);const n=v.length;return n%2?v[n>>1]:(v[n/2-1]+v[n/2])/2};
 // how often IV was higher after a period of this length, at any time of the last 15 years
 function anyUp(x,len){const n=Math.max(1,Math.round(len*5/7));if(x.any[n]!=null)return x.any[n];let u=0,c=0;const from=x.O.at(-1)-PAST*365.25;
-  for(let i=0;i+n<x.P.length;i++)if(x.O[i]>=from&&x.G[i]===x.G[i+n]){const q=x.P[i+n]/x.P[i];if(q===q){c++;u+=q>1}}return x.any[n]=c?100*u/c:50}
+  for(let i=0;i+n<x.O.length;i++)if(x.O[i]>=from){const w=change(x,i,i+n);if(w){c++;u+=w.c>0}}return x.any[n]=c?100*u/c:50}
 const hasRes=(x,f,t)=>x.res.some(d=>d>=f&&d<=t);
 function row(x,a,b){const v=years(x,a,b),up=v.filter(w=>w.c>0).length,dn=v.filter(w=>w.c<0).length;if(!v.length)return null;
-  const dir=si.ii==='U'?1:si.ii==='D'?0:up>dn?1:0,k=dir?up:dn,au=anyUp(x,b-a+1);
-  return {s:x.s,a:iso(a),b:iso(b),n:v.length,dir,k,rate:k/v.length,mid:mid(v.map(w=>w.c)),usual:Math.round(dir?au:100-au),res:v.filter(w=>hasRes(x,w.f,w.t)).length}}
+  const dir=up>dn?1:dn>up?0:null,k=Math.max(up,dn),au=anyUp(x,b-a+1);
+  return {s:x.s,a:iso(a),b:iso(b),n:v.length,dir,k,rate:k/v.length,mid:mid(v.map(w=>w.c)),usual:dir===null?null:Math.round(dir?au:100-au),res:v.filter(w=>hasRes(x,w.f,w.t)).length}}
 // a searched script is shown with all its weeks, whatever the filters say (as in the other tables)
-const pass=r=>r&&($('q').value.trim()?r.n>1&&(si.ii==='A'||r.dir===(si.ii==='U'?1:0)):r.n>=+si.iy&&r.rate>=+si.ih/100-1e-9&&(r.dir?r.mid:-r.mid)>=Math.max(+si.im,.05));
-const pc=v=>`<b class="${v>0?'up':'down'}">${v>0?'+':''}${v.toFixed(1)}%</b>`,arrow=d=>d?`<b class="up">▲ ${L('Rises','વધે')}</b>`:`<b class="down">▼ ${L('Drops','ઘટે')}</b>`;
+const way=r=>si.ii==='A'||r.dir===(si.ii==='U'?1:0);
+const strong=r=>r.dir!==null&&way(r)&&r.rate>=+si.ih/100-1e-9&&(r.dir?r.mid:-r.mid)>=Math.max(+si.im,.05);
+const pass=r=>r&&($('q').value.trim()?r.n>1&&way(r):r.n>=+si.iy&&strong(r));
+// why a searched week is not in the list without the search
+const whyNot=r=>r.n<+si.iy?L(`only ${r.n} years of data`,`ફક્ત ${r.n} વર્ષનો ડેટા`):!strong(r)?L('below the filters above','ઉપરના ફિલ્ટરથી ઓછું'):'';
+const pc=v=>`<b class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v.toFixed(1)}%</b>`,arrow=d=>d===null?`<b class="mute">= ${L('Even','સરખું')}</b>`:d?`<b class="up">▲ ${L('Rises','વધે')}</b>`:`<b class="down">▼ ${L('Drops','ઘટે')}</b>`;
 function drawIV(){localStorage.ivcy=JSON.stringify(si);for(const k of ['id','ii','ih','im','iy'])$(k).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===si[k]));
   $('own').style.display=si.id==='own'?'':'none';if(!X)return;
-  const q=$('q').value.trim().toUpperCase(),t=num(today()),list=X.filter(x=>!q||x.s.includes(q));il=[];
+  const q=$('q').value.trim().toUpperCase(),t=num(today()),list=X.filter(x=>!q||x.s.includes(q)),less=new Set();il=[];$('il').innerHTML='';
   if(si.id==='own'){const a=num($('d1').value),b=num($('d2').value);if(!(b>=a)){$('is').textContent=L('Choose the dates: "to" must not be before "from".','તારીખ પસંદ કરો: "સુધી" ની તારીખ "થી" પહેલાની ન હોય.');$('it').innerHTML='';return}
-    il=list.map(x=>row(x,a,b)).filter(pass)}
-  else for(const x of list){const c=[];for(let k=1;k<=+si.id;k++){const r=row(x,t+k,t+k+6);if(pass(r))c.push(r)}
+    il=list.map(x=>row(x,a,b)).filter(r=>{if(!q&&r&&r.n>=5&&r.n<+si.iy&&strong(r))less.add(r.s);return pass(r)})}
+  else for(const x of list){const c=[];for(let k=1;k<=+si.id;k++){const r=row(x,t+k,t+k+6);if(pass(r))c.push(r);else if(!q&&r&&r.n>=5&&r.n<+si.iy&&strong(r))less.add(r.s)}
     // the strongest weeks of a script, none overlapping
     const got=[];for(const r of c.sort((a,b)=>b.rate-a.rate||Math.abs(b.mid)-Math.abs(a.mid)))if(got.every(z=>Math.abs(num(z.a)-num(r.a))>=7))got.push(r);il.push(...got)}
   il.sort((a,b)=>b.rate-a.rate||Math.abs(b.mid)-Math.abs(a.mid));il.forEach(r=>r.id=r.s+' '+r.a);
-  const u=il.filter(r=>r.dir).length,one=si.id==='own';
-  $('is').innerHTML=L(`<b>${il.length}</b> ${one?'scripts':'weeks'}: IV rises in <b class="up">${u}</b>, drops in <b class="down">${il.length-u}</b>. Click a line to see every year.`,`<b>${il.length}</b> ${one?'સ્ક્રિપ્ટ':'અઠવાડિયા'}: <b class="up">${u}</b> માં IV વધે, <b class="down">${il.length-u}</b> માં ઘટે. દરેક વર્ષ જોવા લાઇન પર ક્લિક કરો.`);
-  table($('it'),[['a',one?L('Dates','તારીખ'):L('Week','અઠવાડિયું'),(v,r)=>`<span class="d2"><b>${dmy(v).slice(0,5)} → ${dmy(r.b).slice(0,5)}</b><small>${when(v)}</small></span>`,'l'],['s',L('Script','સ્ક્રિપ્ટ'),(v,r)=>`<b>${escH(v)}</b>${NEXT[v]&&NEXT[v]>=r.a&&NEXT[v]<=r.b?` <span class="pill">${L('Result','રિઝલ્ટ')} ${dmy(NEXT[v]).slice(0,5)}</span>`:''}`,'l'],
+  il.forEach(r=>less.delete(r.s));if(less.size)$('il').innerHTML=L(`Not shown because they have less than ${si.iy} years of data for these dates: `,`આ તારીખો માટે ${si.iy} વર્ષથી ઓછો ડેટા છે એટલે નથી બતાવ્યા: `)+`<b>${[...less].sort().slice(0,12).map(escH).join(', ')}</b>${less.size>12?L(` and ${less.size-12} more`,` અને બીજા ${less.size-12}`):''} <button id="ils">${L('Show them (5+ years)','બતાવો (5+ વર્ષ)')}</button>`;
+  const u=il.filter(r=>r.dir).length,ev=il.filter(r=>r.dir===null).length,one=si.id==='own';
+  $('is').innerHTML=L(`<b>${il.length}</b> ${one?'scripts':'weeks'}: IV rises in <b class="up">${u}</b>, drops in <b class="down">${il.length-u-ev}</b>${ev?`, even in <b>${ev}</b>`:''}. Click a line to see every year.`,`<b>${il.length}</b> ${one?'સ્ક્રિપ્ટ':'અઠવાડિયા'}: <b class="up">${u}</b> માં IV વધે, <b class="down">${il.length-u-ev}</b> માં ઘટે${ev?`, <b>${ev}</b> માં સરખું`:''}. દરેક વર્ષ જોવા લાઇન પર ક્લિક કરો.`);
+  table($('it'),[['a',one?L('Dates','તારીખ'):L('Week','અઠવાડિયું'),(v,r)=>`<span class="d2"><b>${dmy(v).slice(0,5)} → ${dmy(r.b).slice(0,5)}</b><small>${when(v)}</small></span>`,'l'],['s',L('Script','સ્ક્રિપ્ટ'),(v,r)=>`<b>${escH(v)}</b>${NEXT[v]&&NEXT[v]>=r.a&&NEXT[v]<=r.b?` <span class="pill">${L('Result','રિઝલ્ટ')} ${dmy(NEXT[v]).slice(0,5)}</span>`:''}${q&&whyNot(r)?`<small class="wn">${whyNot(r)}</small>`:''}`,'l'],
     ['dir','IV',arrow],['rate',L('Years it happened','કેટલા વર્ષમાં થયું'),(v,r)=>`<b>${r.k}</b> / ${r.n} (${Math.round(100*v)}%)`],
-    ['usual',L('Any time','કોઈ પણ સમયે'),v=>v+'%','',L('How often IV goes this way in a period of the same length at any time of the year','વર્ષના કોઈ પણ સમયે આટલા જ દિવસમાં IV આ દિશામાં કેટલી વાર જાય છે')],
+    ['usual',L('Any time','કોઈ પણ સમયે'),v=>v===null?'–':v+'%','',L('How often IV goes this way in a period of the same length at any time of the year','વર્ષના કોઈ પણ સમયે આટલા જ દિવસમાં IV આ દિશામાં કેટલી વાર જાય છે')],
     ['mid',L('Usual IV change','IV નો સામાન્ય ફેરફાર'),pc,'',L('Middle value of all years, in % of the IV: from 30 to 27 is -10%','બધા વર્ષની વચ્ચેની કિંમત, IV ના % માં: 30 થી 27 = -10%')],
     ['res',L('Result in these days','આ દિવસોમાં રિઝલ્ટ'),(v,r)=>v?`${v} / ${r.n}`:'<span class="mute">–</span>','',L('In how many of these years the company\'s result came in these days','આમાંથી કેટલા વર્ષમાં કંપનીનું રિઝલ્ટ આ દિવસોમાં આવ્યું')],
     ['x','',(v,r)=>`<a href="#" data-i="${escH(r.id)}">${L('Every year →','દરેક વર્ષ →')}</a>`]],il,{sort:one?'rate':'a',dir:one?-1:1});
@@ -154,11 +165,14 @@ $('it').addEventListener('click',e=>{const tr=e.target.closest('tbody tr');if(!t
 let from=null;
 function openY(r){const x=X.find(x=>x.s===r.s),v=years(x,num(r.a),num(r.b)),iv=n=>(n/10).toFixed(1);from=document.activeElement;
   $('pt').textContent=`${r.s} · ${dmy(r.a).slice(0,5)} → ${dmy(r.b).slice(0,5)}`;
-  $('pi').innerHTML=L(`IV ${r.dir?'rose':'fell'} in <b>${r.k}</b> of ${r.n} years. Usual change ${pc(r.mid)}.`,`${r.n} માંથી <b>${r.k}</b> વર્ષમાં IV ${r.dir?'વધી':'ઘટી'}. સામાન્ય ફેરફાર ${pc(r.mid)}.`);
+  $('pi').innerHTML=L(`IV ${r.dir===null?'rose and fell equally':r.dir?'rose':'fell'} in <b>${r.k}</b> of ${r.n} years. Usual change ${pc(r.mid)}.`,`${r.n} માંથી <b>${r.k}</b> વર્ષમાં IV ${r.dir===null?'વધી અને એટલા જ વર્ષમાં ઘટી':r.dir?'વધી':'ઘટી'}. સામાન્ય ફેરફાર ${pc(r.mid)}.`);
   table($('py'),[['y',L('Year','વર્ષ'),v=>`<b>${v}</b>`,'l'],['f',L('Trading days','ટ્રેડિંગ દિવસ'),(v,w)=>`${dmy(iso(x.O[w.i+1])).slice(0,5)} → ${dmy(iso(x.O[w.j]))}`,'l'],
-    ['i',L('IV before','પહેલાની IV'),(v,w)=>x.H[v]===NONE?'–':iv(x.H[v])],['j',L('IV after','પછીની IV'),(v,w)=>iv(x.B[v]!==NONE?x.B[v]:x.H[v])+(x.sw[v-1]>x.sw[w.i]?' *':'')],
+    ['p',L('IV before','પહેલાની IV'),v=>iv(v)],['q',L('IV after','પછીની IV'),(v,w)=>iv(v)+(w.two?' *':'')],
     ['c',L('IV change','IV ફેરફાર'),pc],['z',L('Result','રિઝલ્ટ'),(v,w)=>{const d=x.res.find(d=>d>=w.f&&d<=w.t);return d?dmy(iso(d)).slice(0,5):'<span class="mute">–</span>'}]],v,{sort:'y',dir:-1});
-  $('pn').textContent=L('Closing ATM IV from NSE prices. "Before" is the close of the last trading day before these dates. * = the current month became the next month in between: the change then adds up each month against itself, so it does not match the two IVs.','NSE ના ભાવ પરથી ક્લોઝિંગ ATM IV. "પહેલાની" = આ તારીખો પહેલાના છેલ્લા ટ્રેડિંગ દિવસની. * = વચ્ચે ચાલુ મહિનામાંથી આવતો મહિનો થયો: ફેરફાર દરેક મહિનાની IV ને તેની પોતાની સાથે સરખાવીને ગણ્યો છે, એટલે બે IV ના ફરક જેટલો નહીં હોય.');
+  const Y0=new Date(num(r.a)*DAY).getUTCFullYear(),no=[];for(let y=Y0-1;y>=Y0-PAST;y--)if(!v.some(w=>w.y===y))no.push(y);
+  $('pn').innerHTML=(no.length?L(`<b>No data for ${no.join(', ')}</b>: not in F&O that year, or the option did not trade enough for a reliable IV.<br>`,`<b>${no.join(', ')} નો ડેટા નથી</b>: તે વર્ષે F&O માં ન હતી, અથવા ભરોસાપાત્ર IV મળે એટલો ઓપ્શનમાં સોદો ન હતો.<br>`):'')+
+    L('Closing ATM IV from NSE prices, of the same expiry month on both days. "Before" is the close of the last trading day before these dates. The IV Dashboard may show another month near expiry.','NSE ના ભાવ પરથી ક્લોઝિંગ ATM IV, બંને દિવસે એક જ એક્સપાયરી મહિનાની. "પહેલાની" = આ તારીખો પહેલાના છેલ્લા ટ્રેડિંગ દિવસની. એક્સપાયરી નજીક IV ડેશબોર્ડ બીજા મહિનાની IV બતાવતું હોઈ શકે.')+
+    (v.some(w=>w.two)?L(' * = two different months; the change is added up month by month, so it does not match the two IVs.',' * = બે અલગ મહિના; ફેરફાર મહિના પ્રમાણે જોડીને ગણ્યો છે, એટલે બે IV ના ફરક જેટલો નહીં હોય.'):'');
   $('pop').classList.add('open');$('pop').scrollTop=0;$('pclose').focus({preventScroll:true})}
 const closeY=()=>{$('pop').classList.remove('open');if(from&&from.isConnected)from.focus({preventScroll:true})};
 $('pclose').onclick=closeY;$('pop').onclick=e=>{if(e.target===$('pop'))closeY()};addEventListener('keydown',e=>{if(e.key==='Escape'&&$('pop').classList.contains('open'))closeY()});
@@ -166,12 +180,14 @@ const segI=(id,l)=>{$(id).innerHTML=l.map(([v,t])=>`<button data-v="${v}">${t}</
 segI('id',[...[15,45,90].map(n=>[n,L('Next '+n+' days','આગલા '+n+' દિવસ')]),['own',L('Choose dates','તારીખ પસંદ કરો')]]);
 segI('ii',[['A',L('Rises or drops','વધે કે ઘટે')],['U',L('Only rises','ફક્ત વધે')],['D',L('Only drops','ફક્ત ઘટે')]]);
 segI('ih',[70,80,90].map(n=>[n,n+'%+']));segI('im',[['0',L('any','ગમે તેટલો')],['5','5%+'],['10','10%+'],['20','20%+']]);segI('iy',[5,8,10].map(n=>[n,n+L('+ years','+ વર્ષ')]));
+$('il').onclick=e=>{if(e.target.id==='ils'){si.iy='5';drawIV()}};
 $('d1').onchange=()=>{const a=num($('d1').value);if(a&&!(num($('d2').value)>=a))$('d2').value=iso(a+6);drawIV()};$('d2').onchange=drawIV;
 // numbers: tools/backtest_ivcycle.py, today's F&O scripts, next year 2017-2026
-$('in').innerHTML=L('Last 15 years. One expiry is compared with itself, so the change of month does not count as a rise or drop. <b>Our test (2017-2026):</b> weeks where IV fell in 80%+ of the years fell again the next year 60.6% of the time; any week 53.2%. Weeks where it rose: 58.8%, any week 46.3%. With 90%+: 63.3% and 65.7%. So it helps a little, but about 4 in 10 times it goes the other way. Results are often the reason, and their dates move from year to year: check this year\'s date. Indices are not in this list. Past data, not advice.',
-  'છેલ્લા 15 વર્ષ. એક એક્સપાયરીની IV તેની પોતાની સાથે જ સરખાવાય છે, એટલે મહિનો બદલાય તે વધારો કે ઘટાડો ગણાતો નથી. <b>અમારો ટેસ્ટ (2017-2026):</b> જે અઠવાડિયામાં 80%+ વર્ષમાં IV ઘટી હતી તેમાં પછીના વર્ષે 60.6% વાર ફરી ઘટી; કોઈ પણ અઠવાડિયે 53.2%. જેમાં વધી હતી: 58.8%, કોઈ પણ અઠવાડિયે 46.3%. 90%+ માં: 63.3% અને 65.7%. એટલે થોડી મદદ મળે, પણ 10 માંથી લગભગ 4 વાર ઊલટું થાય છે. ઘણી વાર કારણ રિઝલ્ટ હોય છે અને તેની તારીખ દર વર્ષે બદલાય છે: આ વર્ષની તારીખ ચેક કરો. ઇન્ડેક્સ આ લિસ્ટમાં નથી. ભૂતકાળનો ડેટા છે, સલાહ નથી.');
+$('in').innerHTML=L('Last 15 years. One expiry is compared with itself, so the change of month does not count as a rise or drop. <b>Our test (2017-2026):</b> weeks where IV fell in 80%+ of the years fell again the next year 60.2% of the time; any week 52.9%. Weeks where it rose: 59.5%, any week 46.9%. With 90%+: 61.7% and 65.7%. So it helps a little, but about 4 in 10 times it goes the other way. Results are often the reason, and their dates move from year to year: check this year\'s date. Indices are not in this list. Past data, not advice.',
+  'છેલ્લા 15 વર્ષ. એક એક્સપાયરીની IV તેની પોતાની સાથે જ સરખાવાય છે, એટલે મહિનો બદલાય તે વધારો કે ઘટાડો ગણાતો નથી. <b>અમારો ટેસ્ટ (2017-2026):</b> જે અઠવાડિયામાં 80%+ વર્ષમાં IV ઘટી હતી તેમાં પછીના વર્ષે 60.2% વાર ફરી ઘટી; કોઈ પણ અઠવાડિયે 52.9%. જેમાં વધી હતી: 59.5%, કોઈ પણ અઠવાડિયે 46.9%. 90%+ માં: 61.7% અને 65.7%. એટલે થોડી મદદ મળે, પણ 10 માંથી લગભગ 4 વાર ઊલટું થાય છે. ઘણી વાર કારણ રિઝલ્ટ હોય છે અને તેની તારીખ દર વર્ષે બદલાય છે: આ વર્ષની તારીખ ચેક કરો. ઇન્ડેક્સ આ લિસ્ટમાં નથી. ભૂતકાળનો ડેટા છે, સલાહ નથી.');
 // the big file is loaded when the option is opened the first time, and kept in the browser until its version changes
 async function loadIV(){let meta;try{meta=JSON.parse(await (await file('iv_cycle.json')).text())}catch(e){throw SB&&ACCESS&&ACCESS.plan!=='admin'?L('IV Cycle is not open for you yet. Please ask the admin.','IV સાયકલ હજુ તમારા માટે ખુલ્યું નથી. એડમિનનો સંપર્ક કરો.'):L('No data yet. Run "F&O history since 2008" in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "F&O history since 2008" રન કરો.')}
+  if(meta.fmt!==2)throw L('The IV data is being made again. Please open this in about 10 minutes.','IV નો ડેટા ફરી બની રહ્યો છે. લગભગ 10 મિનિટ પછી ખોલો.');
   const n='iv_cycle.bin',key=dcKey(n);let c=null,b=null;try{c=window.caches&&await caches.open(DC.box);const r=c&&await c.match(key);if(r&&r.headers.get('x-v')===String(meta.v))b=await r.blob()}catch(e){}
   if(!b){b=await file(n);try{if(c)await c.put(key,new Response(b,{headers:{'x-v':String(meta.v)}}))}catch(e){}}
   const x=unpack(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());

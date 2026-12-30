@@ -355,7 +355,7 @@ def full(store, raw, today):
         store.put('history/xl/FO_%s_SINCE_2008.xlsx' % key, excel(key, title, col, data, index, tdays))
     save(store, idx, {})
     from build_ivcycle import save as save_ivcycle
-    save_ivcycle(store, data, index)
+    save_ivcycle(store, by, index, ex)
     print('history: %d scripts, %s to %s, %d days' % (len(index), tdays[0], tdays[-1], len(tdays)))
 
 
