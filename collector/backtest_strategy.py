@@ -33,7 +33,7 @@ def mean(x):
 
 def panel():
     """one record per script-day with everything the rules look at (nothing from after that day)"""
-    iv, px = load_iv(), load_px()
+    iv, px = load_iv(old=True), load_px(old=True)
     path = os.path.join(DATA, 'old', 'vol.json')
     old = load_json(path) if os.path.exists(path) else {}
     end = dt.date.fromisoformat(px['NIFTY'][-1][0])

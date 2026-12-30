@@ -14,6 +14,8 @@ import glob
 import json
 import os
 
+from build_analytics import in_fo
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -27,11 +29,11 @@ def load(path):
 
 
 def main():
-    syms = {}
+    syms, use = {}, in_fo()
     for p in glob.glob(os.path.join(DATA, 'px', '*.json')):
         d = load(p)
         rows = [r for r in d.get('d', []) if r[4]]
-        if len(rows) >= 3:
+        if len(rows) >= 3 and use(d['symbol']):
             syms[d['symbol']] = {'s': d['symbol'], 'd': [r[:5] for r in rows[-DAYS:]]}
     for p in glob.glob(os.path.join(DATA, 'sym', '*.json')):
         d = load(p)

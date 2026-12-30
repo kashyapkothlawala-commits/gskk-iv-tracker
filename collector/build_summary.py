@@ -163,6 +163,12 @@ def main():
                 on = (e - day).days <= 10 and switch_day(e, off or set()) <= day
                 roll_cache[day_s] = (on, month_of(e), nxm)
         return roll_cache[day_s]
+    try:
+        from build_analytics import in_fo
+        use = in_fo()
+    except Exception as e:      # never let this stop the IV table
+        print('summary: F&O list not read', type(e).__name__)
+        use = lambda s: True
     ivday = {}   # sym -> today's IV numbers for live.json
     for path in sorted(glob.glob(os.path.join(ROOT, 'docs', 'data', 'sym', '*.json'))):
         with open(path) as f:
@@ -171,9 +177,11 @@ def main():
         if not iv:
             continue
         sym = d['symbol']
+        if not use(sym):
+            continue  # left F&O: historical data, only in the sheets
         last_day = iv[-1][0][:10]
         if (today - dt.date.fromisoformat(last_day)).days > 30:
-            continue  # no longer in F&O
+            continue  # no IV for a month
         last_ts = max(last_ts, iv[-1][0])
         # which strike each reading came from: A = ATM, F = nearby liquid strike, L = nothing liquid
         qf = {t: (k, fl) for t, k, fl in d.get('q', [])}

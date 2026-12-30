@@ -18,12 +18,13 @@ import bisect, datetime as dt, glob, json, os
 
 import xlsxwriter
 
-from build_analytics import load_results, true_range
+from build_analytics import fo_now, load_results, true_range
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 MOVE_FROM = '2019-01-01'
+OLD_SHEET = 'HISTORICAL'   # Excel tab with the scripts that left F&O
 KINDS = {
     'vol': {'title': 'VOL', 'sum': [('Last', 'last'), ('Avg 60', ('avg', 60)), ('Min 60', ('min', 60)), ('Max 60', ('max', 60))]},
     'jodi': {'title': 'JODI', 'sum': [('Last', 'last'), ('Avg 20', ('avg', 20)), ('Min 60', ('min', 60)), ('Max 60', ('max', 60))]},
@@ -132,10 +133,11 @@ def build_kind(k, ser, sec, res=None):
         return None
     last_day = days[-1]
     recent = (dt.date.fromisoformat(last_day) - dt.timedelta(days=45)).isoformat()
-    # current scripts first (same order as the Excel: indices on top), scripts that left F&O after them
+    # current scripts first (same order as the Excel: indices on top), scripts that left F&O (historical) after them
+    fo = fo_now()
+    live = {s for s in ser if (s in fo if fo else max(ser[s]) >= recent)}
     def order(s):
-        live = max(ser[s]) >= recent
-        return (not live, sec.get(s) != 'INDX', s)
+        return (s not in live, sec.get(s) != 'INDX', s)
     syms = sorted(ser, key=order)
     years = sorted({d[:4] for d in days})
     rday = result_days(days, res)
@@ -148,20 +150,21 @@ def build_kind(k, ser, sec, res=None):
         changed += write_if_changed(os.path.join(DATA, 'grid', '%s_%s.json' % (k, y)), txt)
     sums = {s: summary([ser[s][d] for d in sorted(ser[s])], spec['sum']) for s in syms}
     idx = {'k': k, 'years': years, 'from': days[0], 'to': last_day, 'sumh': [h for h, _ in spec['sum']], 'sum': sums,
-           'live': [s for s in syms if max(ser[s]) >= recent]}
+           'live': [s for s in syms if s in live]}
     old_idx = load_json(os.path.join(DATA, 'grid', k + '.json'), {})
     if changed or {x: y for x, y in old_idx.items() if x != 'upd'} != idx:
         idx['upd'] = dt.datetime.now(IST).strftime('%Y-%m-%d %H:%M')
         write_if_changed(os.path.join(DATA, 'grid', k + '.json'), json.dumps(idx, separators=(',', ':')))
-        excel(k, ser, syms, days, sec, sums, rday)
+        excel(k, ser, syms, days, sec, sums, rday, live)
     elif not os.path.exists(os.path.join(DATA, 'sheets', '%s_Sheet.xlsx' % spec['title'])):
-        excel(k, ser, syms, days, sec, sums, rday)
+        excel(k, ser, syms, days, sec, sums, rday, live)
     print('grid %s: %d scripts, %d dates (%s to %s), %d year files changed' % (k, len(syms), len(days), days[0], last_day, changed))
     return {'file': '%s_Sheet.xlsx' % spec['title'], 'rows': len(syms), 'scripts': len(syms), 'from': days[0], 'to': last_day,
             'dates': len(days)}
 
 
-def excel(k, ser, syms, days, sec, sums, rday=None):
+def excel(k, ser, syms, days, sec, sums, rday=None, live=None):
+    """first sheet = scripts in F&O now, second sheet HISTORICAL = scripts that left F&O"""
     spec = KINDS[k]
     name = '%s_Sheet.xlsx' % spec['title']
     out = os.path.join(DATA, 'sheets')
@@ -175,32 +178,37 @@ def excel(k, ser, syms, days, sec, sums, rday=None):
     # result day of that script: purple box, so the downloaded sheet shows on which date the result came
     rs = wb.add_format({'num_format': '0.00', 'bg_color': '#D9C3F0', 'bold': True, 'border': 2, 'border_color': '#7030A0'})
     rday = rday or {}
-    ws = wb.add_worksheet(spec['title'])
     nsum = len(spec['sum'])
     c0 = 2 + nsum
-    ws.set_column(0, 0, 15)
-    ws.set_column(1, 1, 11)
-    ws.set_column(2, c0 - 1, 8)
-    ws.set_column(c0, c0 + len(days), 7.5)
-    ws.write_row(0, 0, ['Script', 'Sector'] + [h for h, _ in spec['sum']], hd)
-    for j, d in enumerate(days):
-        ws.write_datetime(0, c0 + j, dt.datetime.strptime(d, '%Y-%m-%d'), hdd)
-    ws.freeze_panes(1, c0)
-    for i, s in enumerate(syms, start=1):
-        ws.write_string(i, 0, s)
-        if sec.get(s):
-            ws.write_string(i, 1, sec[s])
-        for j, v in enumerate(sums[s]):
-            if v is not None:
-                ws.write_number(i, 2 + j, v, sm)
-        row, rd = ser[s], rday.get(s, ())
+    parts = [(spec['title'], [s for s in syms if live is None or s in live])]
+    parts.append((OLD_SHEET, [s for s in syms if s not in set(parts[0][1])]))
+    for title, part in parts:
+        if not part and title == OLD_SHEET:
+            continue
+        ws = wb.add_worksheet(title)
+        ws.set_column(0, 0, 15)
+        ws.set_column(1, 1, 11)
+        ws.set_column(2, c0 - 1, 8)
+        ws.set_column(c0, c0 + len(days), 7.5)
+        ws.write_row(0, 0, ['Script', 'Sector'] + [h for h, _ in spec['sum']], hd)
         for j, d in enumerate(days):
-            v = row.get(d)
-            if v is not None:
-                ws.write_number(i, c0 + j, v, rs if d in rd else num)
-            elif d in rd:
-                ws.write_blank(i, c0 + j, None, rs)
-    ws.autofilter(0, 0, len(syms), c0 - 1)
+            ws.write_datetime(0, c0 + j, dt.datetime.strptime(d, '%Y-%m-%d'), hdd)
+        ws.freeze_panes(1, c0)
+        for i, s in enumerate(part, start=1):
+            ws.write_string(i, 0, s)
+            if sec.get(s):
+                ws.write_string(i, 1, sec[s])
+            for j, v in enumerate(sums[s]):
+                if v is not None:
+                    ws.write_number(i, 2 + j, v, sm)
+            row, rd = ser[s], rday.get(s, ())
+            for j, d in enumerate(days):
+                v = row.get(d)
+                if v is not None:
+                    ws.write_number(i, c0 + j, v, rs if d in rd else num)
+                elif d in rd:
+                    ws.write_blank(i, c0 + j, None, rs)
+        ws.autofilter(0, 0, len(part), c0 - 1)
     info = wb.add_worksheet('Info')
     info.set_column(0, 0, 120)
     for i, line in enumerate(NOTES[k]):
@@ -212,29 +220,31 @@ def excel(k, ser, syms, days, sec, sums, rday=None):
 RES_NOTE = ('Purple box with a thick border = result day of that script (NSE / BSE / your Excel result dates; '
             'a result on a holiday marks the next trading day).')
 
+OLD_NOTE = 'Tab HISTORICAL = scripts that are no longer in F&O, with all their saved data.'
+
 NOTES = {
     'vol': ['GSKK VolEdge - VOL sheet: closing ATM IV of every script, date-wise (same layout as your Excel).',
             'Up to 06-11-2026: your AIO Excel VOLL sheet (bhavcopy closing IV).',
             'Other days: closing IV saved by the site (your Excel 3:30 PM entry; from 21-12-2026 the live 3:25 PM reading).',
             'Yellow columns: Last value and the Avg / Min / Max of the last 60 values. Rebuilt after every IV run.',
-            RES_NOTE],
+            RES_NOTE, OLD_NOTE],
     'jodi': ['GSKK VolEdge - JODI sheet: current-month ATM straddle (CE + PE) as % of the price, date-wise.',
              'Up to 06-11-2026: your AIO Excel JODI sheet (x 100, so 2.10 = 2.10 % of the price).',
              'From 21-12-2026: ATM straddle and price saved by the live collector at 3:25 PM.',
              'Blank = not saved for that day (07-11-2026 to 18-12-2026 has no straddle data).',
              'Yellow columns: Last value, Avg of the last 20, Min / Max of the last 60. Rebuilt after every IV run.',
-             RES_NOTE],
+             RES_NOTE, OLD_NOTE],
     'jodif': ['GSKK VolEdge - FAR MONTH JODI sheet: next-month straddle (CE + PE) as % of the price, date-wise.',
               'Saved by the live collector from 21-12-2026, only in the last 15 days before the current-month expiry.',
               'The strike is the most traded one near ATM (round figure strikes usually), so the IV / straddle is a real traded price.',
               'Yellow columns: Last value, Avg of the last 20, Min / Max of the last 60. Rebuilt after every IV run.',
-              RES_NOTE],
+              RES_NOTE, OLD_NOTE],
     'move': ['GSKK VolEdge - MOVEMENT sheet: daily movement % of every script, date-wise, from 2019.',
              'Up to 06-11-2026: your AIO Excel Sheet2.',
              'Other days: true range = max(High - Low, High - prev Close, prev Close - Low) / Close x 100 from the daily candles',
              '(same formula as your Excel VOL sheet; your Excel used futures prices, the site uses the cash price).',
              'Yellow columns: Last value and the average of the last 2 / 5 / 10 / 20 days. Rebuilt after the 4 PM daily run.',
-             RES_NOTE],
+             RES_NOTE, OLD_NOTE],
 }
 
 

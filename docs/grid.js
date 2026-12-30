@@ -27,9 +27,9 @@ async function year_(y){if(cache[y])return cache[y];
 function heat(v,avg,rs){const r=v==null||!avg?1:v/avg,q=r>=1.3?'q4':r>=1.12?'q3':r<=0.75?'q1':r<=0.88?'q2':'';
   if(rs)return ' class="rs '+q+'" title="'+L('Result day','રિઝલ્ટનો દિવસ')+'"';return q?' class="'+q+'"':''}
 async function draw(){
-  const d=await year_(year),q=$('q').value.trim().toUpperCase(),sec=$('sec').value,live=$('live').checked;
+  const d=await year_(year),q=$('q').value.trim().toUpperCase(),sec=$('sec').value,live=$('live').value;
   const lv=new Set(idx.live);
-  const rows=d.rows.filter(r=>(!q||r[0].includes(q))&&(!sec||segOf(r)===sec)&&(!live||lv.has(r[0])));
+  const rows=d.rows.filter(r=>(!q||r[0].includes(q))&&(!sec||segOf(r)===sec)&&(live==='all'||lv.has(r[0])===(live==='now')));
   // order: segment (set order) then peers; group-wise: business groups first (bigger on top), then the rest by segment
   const so={};d.rows.forEach(r=>so[segOf(r)]=Math.min(so[segOf(r)]??1e9,ordOf(r)));
   const gsz={};d.rows.forEach(r=>{const g=grpOf(r);if(g)gsz[g]=(gsz[g]||0)+1});
@@ -52,7 +52,10 @@ async function draw(){
   const pieces=rows.map(r=>{let p='';const s=idx.sum[r[0]]||[],xs=r[2].filter(v=>v!=null),avg=xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;   // colour vs the script's average in this year
     const k=key(r);if(view!=='list'&&!SK&&k!==last)p+='<tr class="secrow"><td colspan="'+ncol+'"><span>'+k+'<small>'+cnt[k]+L(' scripts',' સ્ક્રિપ્ટ')+'</small></span></td></tr>';last=k;
     return {r,s,avg,p}});
-  const piece=({r,s,avg,p})=>p+'<tr><td class="l"><b>'+r[0]+'</b></td><td class="l mute">'+segOf(r)+'</td>'+s.map(v=>'<td class="sm">'+f(v)+'</td>').join('')+
+  // historical view: the last date with data under the name; a click on the name goes to that date
+  const upto=r=>{if(live!=='old')return '><b>'+r[0]+'</b>';let i=r[2].length-1;while(i>=0&&r[2][i]==null)i--;
+    return i<0?'><b>'+r[0]+'</b>':' data-to="'+i+'" style="cursor:pointer" title="'+L('Click: go to its last date','ક્લિક: તેની છેલ્લી તારીખ પર જાઓ')+'"><b>'+r[0]+'</b><br><small class="mute">'+L('till ','')+dmy(dd[i])+L('',' સુધી')+'</small>'};
+  const piece=({r,s,avg,p})=>p+'<tr><td class="l"'+upto(r)+'</td><td class="l mute">'+segOf(r)+'</td>'+s.map(v=>'<td class="sm">'+f(v)+'</td>').join('')+
       r[2].map((v,i)=>'<td'+heat(v,avg,rset(r).has(i))+'>'+f(v)+'</td>').join('')+'</tr>';
   const FIRST=40;
   $('t').innerHTML=h+pieces.slice(0,FIRST).map(piece).join('')+'</tbody>';
@@ -62,9 +65,13 @@ async function draw(){
     for(let i=0;i<2+sh.length;i++){css+=`#t th:nth-child(${i+1}),#t td:nth-child(${i+1}){position:sticky;left:${x}px;z-index:2}#t thead th:nth-child(${i+1}){z-index:4}`;x+=ths[i].offsetWidth}
     css+=`#t th:nth-child(${2+sh.length}),#t td:nth-child(${2+sh.length}){box-shadow:3px 0 4px -2px rgba(0,0,0,.25)}`;if($('frz').textContent!==css)$('frz').textContent=css};
   freeze();
-  const w=$('t').parentElement;w.scrollLeft=w.scrollWidth;const setL=w.scrollLeft;   // latest date on the right, like the Excel
+  const w=$('t').parentElement;
+  // historical scripts: up to the last date many of them have, not the newest dates, which are empty for most
+  let endC=dd.length-1;if(live==='old'&&rows.length){const n=dd.map((_,i)=>rows.reduce((a,r)=>a+(r[2][i]!=null),0));while(endC>0&&n[endC]<rows.length/4)endC--}
+  const toEnd=()=>{const c=$('t').querySelectorAll('thead th')[2+sh.length+endC];w.scrollLeft=endC===dd.length-1||!c?w.scrollWidth:c.offsetLeft+c.offsetWidth-w.clientWidth};
+  toEnd();const setL=w.scrollLeft;   // latest date on the right, like the Excel
   // once all rows are in, keep the latest date in view (unless the user has already scrolled sideways)
-  moreRows($('t'),pieces.slice(FIRST),piece,()=>{const keep=Math.abs(w.scrollLeft-setL)<2;freeze();if(keep)w.scrollLeft=w.scrollWidth},25)}
+  moreRows($('t'),pieces.slice(FIRST),piece,()=>{const keep=Math.abs(w.scrollLeft-setL)<2;freeze();if(keep)toEnd()},25)}
 getJSON('data/grid/'+G.k+'.json').then(async i=>{idx=i;year=i.years.at(-1);
   $('upd').textContent=dmy(i.from)+' → '+dmy(i.to)+' · '+L('Updated ','અપડેટ ')+dmy(i.upd)+' '+(i.upd||'').slice(11);
   $('yr').innerHTML=i.years.slice().reverse().map(y=>'<option value="'+y+'">'+L('Year ','વર્ષ ')+y+'</option>').join('')+
@@ -78,11 +85,15 @@ getJSON('data/grid/'+G.k+'.json').then(async i=>{idx=i;year=i.years.at(-1);
   $('view').onchange=()=>{view=$('view').value;localStorage.ivview=view;draw()};
   draw()}).catch(()=>{$('upd').textContent=L('Sheet not made yet. It is made after the next run.','શીટ હજુ બની નથી. આગલા રન પછી બનશે.')});
 $('yr').onchange=()=>{year=$('yr').value;draw()};
+$('t').addEventListener('click',e=>{const c=e.target.closest('td[data-to]');if(!c)return;
+  const h=$('t').querySelectorAll('thead th')[2+idx.sumh.length+ +c.dataset.to],w=$('t').parentElement;if(h)w.scrollLeft=h.offsetLeft+h.offsetWidth-w.clientWidth});
 $('t').addEventListener('click',e=>{const t=e.target.closest('thead th[data-c]');if(!t)return;const c=t.dataset.c;
   if(c!==SK){SK=c;SD=c==='s'||c==='g'?1:-1}else if(SD===-1&&!(c==='s'||c==='g')){SD=1}else if(SD===1&&(c==='s'||c==='g')){SD=-1}else SK=null;
   const w=$('t').parentElement,sl=w.scrollLeft;draw().then(()=>{w.scrollLeft=sl})});
 let qT=0;$('q').oninput=()=>{clearTimeout(qT);qT=setTimeout(draw,150)};   // wait for a short pause in typing, so each key press stays instant
-$('sec').onchange=$('live').onchange=draw;
+$('sec').onchange=draw;
+// historical scripts have no data in the newest year(s): show every year side by side; back to the newest year for the others
+$('live').onchange=()=>{const y=$('live').value==='old'?'ALL':year==='ALL'?idx.years.at(-1):year;if(y!==year){year=y;$('yr').value=y}draw()};
 $('dl').onclick=async()=>{const d=await year_(year);   // CSV of the year shown (or of every year)
   saveCSV(G.k+'_'+year+'.csv',[['Script','Segment',...idx.sumh,...d.dates,'Result days']].concat(d.rows.map(r=>[r[0],segOf(r),...(idx.sum[r[0]]||[]),...r[2],(r[3]||[]).map(i=>d.dates[i]).join(' ')])))};
 $('xl').onclick=async()=>{if(!CANDL)return;const b=$('xl'),t=b.textContent;b.disabled=true;b.textContent=L('Downloading…','ડાઉનલોડ થાય છે…');
