@@ -312,7 +312,9 @@ def main():
                       'iva': round(sum(gd) / len(gd), 2) if gd else None, 'n': len(gd),
                       'ce': cp[-1][0] if cp else None, 'pe': cp[-1][1] if cp else None,
                       'ivr': iv_ranges(good, today)}
-    out = {'updated': last_ts, 'rows': rows}
+    # coming NSE holidays, for the page's "Upcoming result" (up to the next trading day)
+    hol = sorted(d.isoformat() for d in (off or nse_holidays()) if d >= today)
+    out = {'updated': last_ts, 'rows': rows, 'off': hol}
     with open(os.path.join(ROOT, 'docs', 'data', 'latest.json'), 'w') as f:
         json.dump(out, f, separators=(',', ':'))
     print('summary rows', len(rows), 'last', last_ts)
