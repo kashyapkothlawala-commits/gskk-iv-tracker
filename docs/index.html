@@ -44,6 +44,7 @@
   .qf .vmenu button{text-align:left;border:0;font-weight:600}
   .qf .vmenu button small{display:block;color:var(--mute);font-weight:500;font-size:11.5px}
   .qf .vmenu button.on small{color:inherit;opacity:.85}
+  .qf .vmenu .own{display:flex;align-items:center;gap:6px;padding:6px 10px;font-size:13px;font-weight:600;border-top:1px solid var(--line)}.qf .vmenu .own input{width:72px;padding:4px 6px}.qf .vmenu .own input.bad{outline:2px solid #dc2626}
   .qf .sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
   #t.iv2 tr.grp th:nth-child(2){position:sticky;left:var(--c1);z-index:5}
   #t tr.secrow td{position:static;max-width:none;width:auto;overflow:visible;background:color-mix(in srgb,var(--acc) 13%,var(--card))!important;color:var(--acc);font-weight:800;font-size:13px;letter-spacing:.04em;padding:6px 12px;cursor:default;box-shadow:none;text-align:left}
@@ -280,6 +281,10 @@ const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when I
   mv2:L('Average daily movement % (True Range) of the last 10 trading days.','છેલ્લા 10 ટ્રેડિંગ દિવસનો રોજનો સરેરાશ મૂવ % (True Range).'),
   mv3:L('Average daily movement % (True Range) of the last 120 trading days.','છેલ્લા 120 ટ્રેડિંગ દિવસનો રોજનો સરેરાશ મૂવ % (True Range).')};
 TIPS.min+=' '+L('Typing / feed slips (e.g. 311 for 31.1) are left out.','ટાઇપ ભૂલ (જેમ કે 31.1 ની જગ્યાએ 311) ગણતરીમાં નથી લીધી.');
+// the result filter's days: a ready choice from its menu or the member's own number (remembered on this device)
+const RDS=[1,3,7,10,15,30],okRD=n=>Number.isInteger(n)&&n>=1&&n<=90;
+let RD=okRD(+localStorage.resdays)?+localStorage.resdays:7;
+const resIn=(r,n)=>r.dor!=null&&r.dor>=0&&r.dor<=n,resTxt=n=>n===1?L('Result today / tomorrow','આજે / કાલે રિઝલ્ટ'):L('Result in '+n+' days',n+' દિવસમાં રિઝલ્ટ');
 // quick filters above the table
 // [key, label, test, what it means (shown when the mouse is over the button)]
 const QF=[['all',L('All','બધી'),()=>true,L('Every script.','બધી સ્ક્રિપ્ટ.')],
@@ -291,7 +296,7 @@ const QF=[['all',L('All','બધી'),()=>true,L('Every script.','બધી સ�
   ['dn',L('IV down today','આજે IV ઘટી'),r=>r.chg<0,L('Today\'s IV is lower than the last IV of the previous trading day (Change is minus).','આજની IV ગયા ટ્રેડિંગ દિવસની છેલ્લી IV કરતાં ઓછી છે (ફેરફાર માઇનસ).')],
   ['nx3',L('Next M IV up 2+ pts','નેક્સ્ટ M IV 2+ પોઇન્ટ વધી'),r=>r.nxd>=NXA,L('Next-month IV is 2 IV points or more above the previous day.','નેક્સ્ટ મહિનાની IV આગલા દિવસ કરતાં 2 પોઇન્ટ કે વધુ છે.')],
   ['nx3d',L('Next M IV down 2+ pts','નેક્સ્ટ M IV 2+ પોઇન્ટ ઘટી'),r=>r.nxd<=-NXA,L('Next-month IV is 2 IV points or more below the previous day.','નેક્સ્ટ મહિનાની IV આગલા દિવસ કરતાં 2 પોઇન્ટ કે વધુ ઓછી છે.')],
-  ['res7',L('Result in 7 days','7 દિવસમાં રિઝલ્ટ'),r=>r.dor!=null&&r.dor>=0&&r.dor<=7,L('The company\'s result comes in the next 7 days (DOR 0 to 7).','કંપનીનું રિઝલ્ટ આવતા 7 દિવસમાં છે (DOR 0 થી 7).')]];
+  ['res7',()=>resTxt(RD),r=>resIn(r,RD),()=>L('The company\'s result comes in the next '+RD+' days (DOR 0 to '+RD+'). Click to choose the days.','કંપનીનું રિઝલ્ટ આવતા '+RD+' દિવસમાં છે (DOR 0 થી '+RD+'). દિવસ પસંદ કરવા ક્લિક કરો.')]];
 const NXA=2;   // alert when next-month IV is up or down this many IV points or more from the previous day
 const esc=t=>String(t).replace(/"/g,'&quot;');
 // Min / Avg / Max / Range for the chosen window of trading days (from the summary's 'w'; older summaries only have 90 / 30)
@@ -320,8 +325,14 @@ function drawQF(base){
   const vn=VIEWS.find(v=>v[0]===view)||VIEWS[0];
   $('qf').innerHTML=qfOrder().map(([k,l,fn,tip])=>k==='all'
     ?`<span class="allw"><button data-q="all" class="${qf==='all'?'on':''}" title="${esc(L('All scripts. Click to choose: sector-wise, group-wise or a plain list.','બધી સ્ક્રિપ્ટ. ક્લિક કરો: સેક્ટર પ્રમાણે, ગ્રુપ પ્રમાણે કે સાદી લિસ્ટ.'))}">${l}<b>${base.length}</b> · ${vn[1]} ▾</button>`+
-      (menu?`<span class="vmenu">${VIEWS.map(([v,n,d])=>`<button data-v="${v}" class="${v===view?'on':''}">${n}<small>${d}</small></button>`).join('')}</span>`:'')+'</span>'
+      (menu==='all'?`<span class="vmenu">${VIEWS.map(([v,n,d])=>`<button data-v="${v}" class="${v===view?'on':''}">${n}<small>${d}</small></button>`).join('')}</span>`:'')+'</span>'
+    :k==='res7'?`<span class="allw"><button data-q="res7" class="${k===qf?'on':''}" title="${esc(tip())}">${l()}<b>${base.filter(fn).length}</b> ▾</button>`+
+      (menu==='res'?`<span class="vmenu">${RDS.map(n=>`<button data-rd="${n}" class="${n===RD?'on':''}">${resTxt(n)}<b>${base.filter(r=>resIn(r,n)).length}</b></button>`).join('')}<span class="own">${L('My own days','મારા દિવસ')} <input id="rdown" type="number" min="1" max="90" value="${RDS.includes(RD)?'':RD}" placeholder="1–90"><button data-rdok="1">OK</button></span></span>`:'')+'</span>'
     :`<button data-q="${k}" class="${k===qf?'on':''}" title="${esc(typeof tip==='function'?tip():tip)}">${typeof l==='function'?l():l}<b>${base.filter(fn).length}</b></button>`).join('');
+  // keep an open menu inside the screen; on a phone the button row scrolls sideways and would cut it, so there it is fixed to the screen
+  const m=$('qf').querySelector('.vmenu');if(!m)return;
+  const b=m.parentNode.getBoundingClientRect(),vw=document.documentElement.clientWidth,x=Math.max(8,Math.min(b.left,vw-m.offsetWidth-8));
+  if(matchMedia('(max-width:860px)').matches){m.style.position='fixed';m.style.top=b.bottom+4+'px';m.style.left=x+'px'}else m.style.left=x-b.left+'px';
 }
 function render(){
   const q=$('q').value.trim().toUpperCase(),sec=$('sec').value;
@@ -356,9 +367,14 @@ function render(){
       td('res',r.res?dmy(r.res):n2(null));td('dor',dor);
     return sh+`<tr data-s="${r.s}"><td>${r.s}${resTag(r)}</td>`+COLS.slice(1).map(x=>cell[x[0]]).join('')+'</tr>'}).join('');
 }
+function setRD(n){if(!okRD(n)){$('rdown').classList.add('bad');return false}RD=n;localStorage.resdays=n;qf='res7';menu=false;return true}
+$('qf').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='rdown'){e.preventDefault();if(setRD(+e.target.value))render()}});
+['scroll','resize'].forEach(t=>addEventListener(t,()=>{if(menu&&$('qf').querySelector('.vmenu')?.style.position==='fixed'&&document.activeElement?.id!=='rdown'){menu=false;drawQF(lastBase)}}));
 $('qf').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.v){view=b.dataset.v;localStorage.ivview=view;menu=false}
-  else if(b.dataset.q==='all'){if(qf==='all'){menu=!menu;drawQF(lastBase);return}menu=true;qf='all'}
+  else if(b.dataset.rd)setRD(+b.dataset.rd);
+  else if(b.dataset.rdok){if(!setRD(+$('rdown').value))return}
+  else if(b.dataset.q==='all'||b.dataset.q==='res7'){const m=b.dataset.q==='all'?'all':'res';if(qf===b.dataset.q){menu=menu===m?false:m;drawQF(lastBase);return}menu=m;qf=b.dataset.q}
   else{qf=b.dataset.q;menu=false}render()};
 document.addEventListener('click',e=>{if(menu&&!e.target.closest('.allw')){menu=false;drawQF(lastBase)}});
 $('q').oninput=render; $('sec').onchange=render;
@@ -451,8 +467,8 @@ $('dl1').onclick=()=>cur&&save(cur.symbol+'_IV.csv','Date,Time,IV\n'+cur.iv.map(
 // readings where neither the ATM strike nor a nearby strike traded properly ('L' in the q series)
 const lowOf=d=>new Set((d.q||[]).filter(x=>x[2]==='L').map(x=>x[0]));
 // IV source marker: F = ATM had no proper trading, IV from a nearby liquid strike; L = nothing liquid
-// result in the next 7 days: a small tag beside the script (the full date is also in the Result column at the right end)
-const resTag=r=>r.res&&r.dor!=null&&r.dor>=0&&r.dor<=7?`<span class="restag" title="${L('Result on '+dmy(r.res)+(r.dor?' (in '+r.dor+' days)':' (today)'),'રિઝલ્ટ '+dmy(r.res)+(r.dor?' ('+r.dor+' દિવસમાં)':' (આજે)'))}">R ${dmy(r.res).slice(0,5)}</span>`:'';
+// result in the next 7 days (or the longer choice of the result filter, while it is on): a small tag beside the script (the full date is also in the Result column at the right end)
+const resTag=r=>r.res&&r.dor!=null&&r.dor>=0&&r.dor<=(qf==='res7'?Math.max(7,RD):7)?`<span class="restag" title="${L('Result on '+dmy(r.res)+(r.dor?' (in '+r.dor+' days)':' (today)'),'રિઝલ્ટ '+dmy(r.res)+(r.dor?' ('+r.dor+' દિવસમાં)':' (આજે)'))}">R ${dmy(r.res).slice(0,5)}</span>`:'';
 const qMark=(fl,k)=>fl==='F'?`<span class="qb qf" title="${L('ATM strike did not trade properly (no volume, wide bid-ask gap or old last trade). This IV is from strike '+k+', the most traded strike next to it.','ATM સ્ટ્રાઇકમાં બરાબર ટ્રેડ નહોતું (વોલ્યુમ નહીં, બાય-સેલ ગેપ મોટો કે છેલ્લો ટ્રેડ જૂનો). આ IV બાજુની સૌથી વધુ ટ્રેડ થતી સ્ટ્રાઇક '+k+' ની છે.')}">F</span>`
   :fl==='L'?`<span class="qb ql" title="${L('Neither the ATM strike nor the strikes next to it traded properly, or the strike next to ATM gave an IV more than 20% away from the last good IV. This IV may be wrong, so it is not counted in Change, Min / Avg / Max / IVP, alerts or the chart.','ATM કે બાજુની સ્ટ્રાઇકમાં બરાબર ટ્રેડ નહોતું, અથવા બાજુની સ્ટ્રાઇકની IV છેલ્લી સાચી IV થી 20% થી વધુ દૂર હતી. આ IV ખોટી હોઈ શકે, એટલે Change, Min / Avg / Max / IVP, એલર્ટ અને ચાર્ટમાં ગણી નથી.')}">!</span>`:'';
 function noSpikes(a,low){const v=a.map(p=>p[1]);return a.filter((p,i)=>{if(i===a.length-1)return true;if(low&&low.has(p[0]))return false;
