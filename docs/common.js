@@ -167,7 +167,7 @@ const NAVO=(function(){const side=document.querySelector('.side');
 applyLang();
 // ---- small logo in the page title (shown on phones, where the sidebar is hidden); after applyLang so English text doesn't wipe it
 document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class="mlogo" src="logo.svg?v=5" alt="GSKK">');
-// ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day;
+// ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day in each visible tab;
 // 15:45, when stock options close: Har Har Mahadev with an animated picture, 3 seconds. The words are part of the picture, so a tab still running older code shows them too. Preview: ?bappa or ?bappa=mahadev
 (function(){
   const HOLIDAYS=['2026-12-25']; // NSE trading holidays (YYYY-MM-DD); add next year's list when NSE publishes it
@@ -178,11 +178,16 @@ document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class
     // wait for the picture (4 seconds at most), so a slow connection does not use up the time
     Promise.race([el.querySelector('img').decode().catch(()=>{}),new Promise(r=>setTimeout(r,4000))]).then(()=>{
       document.body.appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)},hhm?3200:1000)})}
+  const seen={},get=(s,k)=>{try{return s.getItem(k)}catch{}},put=(s,k)=>{try{s.setItem(k,1)}catch{}};
   function tick(){const t=ist();if(t.day===0||t.day===6||HOLIDAYS.includes(t.ymd))return;
-    for(const [m,lbl,hhm] of EV){const k='bappa'+t.ymd+m;if(t.min>=m&&t.min<m+2&&!localStorage[k]){localStorage[k]=1;show(lbl,hhm)}}}
+    // only in a tab that is on screen: a tab in the background must not use up the flash. In the first 2 minutes every such tab shows it once;
+    // after that, up to 10 minutes, it shows on coming back to the site if no tab has shown it yet. Storage can be full or blocked: seen{} covers that
+    if(document.hidden)return;
+    for(const [m,lbl,hhm] of EV){const k='bappa'+t.ymd+m;if(t.min<m||t.min>=m+10||seen[k]||get(sessionStorage,k)||(t.min>=m+2&&get(localStorage,k)))continue;
+      seen[k]=1;put(sessionStorage,k);put(localStorage,k);show(lbl,hhm)}}
   const pv=new URLSearchParams(location.search).get('bappa');
   if(pv!==null){const e=EV[pv==='mahadev'?2:0];setTimeout(()=>show(e[1],e[2]),1400)}
-  setTimeout(tick,1400);setInterval(tick,15000);
+  setTimeout(tick,1400);setInterval(tick,15000);document.addEventListener('visibilitychange',tick);
 })();
 // ---- opening splash: logo shows briefly, then the site
 if(document.documentElement.classList.contains('splash')){sessionStorage.sp=1;setTimeout(()=>{document.documentElement.classList.add('out');setTimeout(()=>document.documentElement.classList.remove('splash','out'),400)},900)}
