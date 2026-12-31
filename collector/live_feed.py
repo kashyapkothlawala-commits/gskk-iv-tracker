@@ -31,6 +31,7 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -182,22 +183,32 @@ class AngelQuotes:
         self.tok = None
         self.tried = 0
         self.vol = {}       # symbol -> running volume today (Volume Spiker)
+        self.fut = {}       # (symbol, expiry) -> futures token (live ban %)
+        self.lock = threading.Lock()    # the ban % is asked from its own thread
+
+    def ready(self):
+        """log in once; False when Angel One cannot be used now"""
+        if not os.environ.get('ANGEL_API_KEY'):
+            return False
+        if self.api is None:
+            if time.time() - self.tried < 600:      # a failed login is tried again after 10 min only
+                return False
+            self.tried = time.time()
+            from fetch_iv import Angel, load_master
+            m = load_master()
+            spot, self.fut = m[2], m[5]
+            api = Angel()
+            api.login()
+            self.api = api
+            self.tok = {t: n for n, t in spot.items() if t and not t.startswith('999')}
+        return True
 
     def quotes(self):
-        if not os.environ.get('ANGEL_API_KEY'):
-            return {}
         try:
-            if self.api is None:
-                if time.time() - self.tried < 600:      # a failed login is tried again after 10 min only
+            with self.lock:
+                if not self.ready():
                     return {}
-                self.tried = time.time()
-                from fetch_iv import Angel, load_master
-                names, _, spot = load_master()[:3]
-                api = Angel()
-                api.login()
-                self.api = api
-                self.tok = {t: n for n, t in spot.items() if t and not t.startswith('999')}
-            fq = self.api.full({'NSE': sorted(self.tok)})
+                fq = self.api.full({'NSE': sorted(self.tok)})
             out = {}
             for t, r in fq.items():
                 q = [num(r.get(k)) for k in ('ltp', 'open', 'high', 'low', 'close')]
@@ -211,6 +222,24 @@ class AngelQuotes:
             log('angel quotes failed:', repr(ex)[:200])
             self.api = None
             return {}
+
+    def fut_oi(self, syms):
+        """{symbol: OI of all its stock futures right now, in shares}; a symbol with a missing quote is left out.
+        From 15:00 on expiry day the expiring contract is not counted, as in NSE's end-of-day file."""
+        now, syms = now_ist(), set(syms)
+        with self.lock:
+            if not self.ready():
+                return {}
+            tok = {t: s for (s, e), t in self.fut.items() if s in syms and (e > now.date() or now.hour < 15)}
+            fq = self.api.full({'NFO': sorted(tok)})
+        out, bad = {}, set()
+        for t, s in tok.items():
+            oi = num((fq.get(t) or {}).get('opnInterest'))
+            if oi is None:
+                bad.add(s)
+            else:
+                out[s] = out.get(s, 0) + oi
+        return {s: v for s, v in out.items() if v > 0 and s not in bad}
 
 
 def load_px(symbols, today):
@@ -712,16 +741,17 @@ def server_live():
     return ok
 
 
-def ban_update():
+def ban_update(angel):
     """F&O ban list and live ban % -> ban_live.json. Runs in its own thread, so a slow NSE never holds up the prices."""
     try:
         import fetch_news
-        d = fetch_news.ban_now(now_ist())
+        d = fetch_news.ban_now(now_ist(), angel.fut_oi)
         if not d:
-            log('ban: no list or no live OI from NSE this time')
+            log('ban: no list from NSE or no live futures OI this time')
             return
         save(BAN, d)
-        log('ban: %d in ban, %d watched, NSE OI of %s' % (len(d['ban']['syms']), len(d['mwpl']['rows']), d['mwpl']['live_t']))
+        log('ban: %d in ban, %d watched, futures OI of %s' % (len(d['ban']['syms']), len(d['mwpl']['rows']), d['mwpl']['live_t']),
+            ' '.join('%s %s>%s' % (r['s'], r['u'], r['lu']) for r in d['mwpl']['rows']))
     except Exception as ex:  # noqa: BLE001
         log('ban failed:', repr(ex)[:200])
 
@@ -927,7 +957,7 @@ def main():
             rounds += 1
         if (9 * 60 + 15 <= mins or test) and time.time() - ban_at >= BAN_GAP and (ban_job is None or ban_job.done()):
             ban_at = time.time()
-            ban_job = ban_pool.submit(ban_update)
+            ban_job = ban_pool.submit(ban_update, angel)
         # headlines: every RSS_GAP seconds in their own thread; results join the news at the next news round
         if time.time() - rss_at >= RSS_GAP and (rss_job is None or rss_job.done()):
             rss_at = time.time()
