@@ -47,6 +47,10 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Strategy builder** (`strategy.html`): legs (Buy/Sell, CE/PE/FUT, strike, lot, premium) nakho ke taiyar strategy pasand karo. Expiry ane koi pan divas no payoff graph, max profit/loss, breakeven, nafa ni sambhavna ane greeks. Premium aapni IV parthi Black-Scholes thi; sacho bhav type kari shakay. Lot size ane strike gap `docs/data/contracts.json` mathi (IV run banave chhe).
 - **Option chain** (`chain.html`) ane **OI buildup** (`oi.html`): `collector/oi_snapshot.py` darek IV slot e ATM ni banne baju 15 strike na OI, volume, LTP ane current month future no bhav/OI Angel thi le chhe. PCR, max pain, support/resistance, long/short buildup, short covering, long unwinding, top gainers/losers ane unusual option volume. OI ferfar gaikal na chhella snapshot sathe (pehla divase khali). Aa bhag fail thay to pan IV save thay j chhe. `OI_STRIKES` ane `OI_GAP_SEC` env thi badlay.
 
+## F&O ban % (Alerts page, Ban tab)
+- Ban list ane bandh % NSE ni official file mathi (`fo_secban.csv`, `combineoi`). NSE ni list ma hoy e j script "ban ma" ganay.
+- Live % andaj chhe: NSE nu gaikal nu bandh % + 0.82 × stock future OI no ferfar ÷ MWPL (`live_pct`, `collector/fetch_news.py`). Future OI Angel One thi dar 3 minute. Option OI ganvu nahi: expiry pachhi e % ne khotu vadhare chhe.
+
 ## GEX / VEX scanner (`gex.html`)
 - `collector/build_gex.py` (darek IV run pachhi) option chain snapshot na OI ane IV parthi darek strike nu gamma ane vega gani `docs/data/gex.json` banave chhe.
 - **GEX** = gamma × OI × bhav² × 1 % (₹ Cr, bhav 1 % chale tyare). **VEX** = vega × OI (₹ Cr, IV 1 point badlay tyare). Net ma call plus ane put minus: dealer call long ane put short chhe evi dharana, etle sign **andaj** chhe. Motu gamma strike call + put bhega kari ne chhe.
