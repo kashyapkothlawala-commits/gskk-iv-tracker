@@ -162,7 +162,7 @@ let rows=[],sortKey='ord',sortDir=1,cur=null,curRange='1Y',qf='all',view=localSt
 
 // segment + peer order straight from segments.csv (public file on the site), so a change shows without waiting for a data run
 const SEGS=segMap();
-function useLatest(d,SEG){OFF=d.off||[];LUPD=d.updated||'';UPDTXT=L('IV: ','IV: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
+function useLatest(d,SEG){LUPD=d.updated||'';UPDTXT=L('IV: ','IV: ')+d.updated+' IST · '+d.rows.length+L(' scripts',' સ્ક્રિપ્ટ');
   {const rm=d.rows.filter(r=>r.roll).map(r=>r.mon),m=rm[0];if(m)UPDTXT+=' · '+L(`IV of ${m} expiry (next month from the Friday before expiry)`,`${m} એક્સપાયરીની IV (એક્સપાયરી પહેલાના શુક્રવારથી આવતો મહિનો)`)}
   $('upd').textContent=UPDTXT;
   rows=d.rows.map(r=>{
@@ -287,13 +287,9 @@ const RDMAX=30;
 let RD=+localStorage.resdays;if(!(Number.isInteger(RD)&&RD>=1&&RD<=RDMAX))RD=7;
 const resIn=(r,n=RD)=>r.dor!=null&&r.dor>=0&&r.dor<=n;
 const resTxt=()=>RD===1?L('Result in 1 day','1 દિવસમાં રિઝલ્ટ'):L('Result in '+RD+' days',RD+' દિવસમાં રિઝલ્ટ');
-// 'Upcoming result': from today (IST) up to the next trading day, weekend and holidays in between included. OFF = NSE holidays of latest.json
-let OFF=[];
-const isoAdd=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10),today=()=>istNow().toISOString().slice(0,10);
-const shut=d=>[0,6].includes(new Date(d+'T00:00:00Z').getUTCDay())||OFF.includes(d)||['01-26','05-01','08-15','10-02','12-25'].includes(d.slice(5));
-function upTo(){let d=isoAdd(today(),1);while(shut(d))d=isoAdd(d,1);return d}
-const upIn=r=>!!r.res&&r.res>=today()&&r.res<=upTo();
-const upHead=r=>{const t=today(),d=r.res;return (d===t?L('TODAY','આજે'):d===isoAdd(t,1)?L('TOMORROW','કાલે'):[L('SUNDAY','રવિવાર'),L('MONDAY','સોમવાર'),L('TUESDAY','મંગળવાર'),L('WEDNESDAY','બુધવાર'),L('THURSDAY','ગુરુવાર'),L('FRIDAY','શુક્રવાર'),L('SATURDAY','શનિવાર')][new Date(d+'T00:00:00Z').getUTCDay()])+' · '+dmy(d)};
+// 'Upcoming result': every known result date from today (IST) on, one heading per date
+const today=()=>istNow().toISOString().slice(0,10),upIn=r=>!!r.res&&r.res>=today();
+const upHead=r=>{const t=today(),d=r.res;return (d===t?L('TODAY','આજે'):Date.parse(d)-Date.parse(t)===864e5?L('TOMORROW','કાલે'):[L('SUNDAY','રવિવાર'),L('MONDAY','સોમવાર'),L('TUESDAY','મંગળવાર'),L('WEDNESDAY','બુધવાર'),L('THURSDAY','ગુરુવાર'),L('FRIDAY','શુક્રવાર'),L('SATURDAY','શનિવાર')][new Date(d+'T00:00:00Z').getUTCDay()])+' · '+dmy(d)};
 // quick filters above the table
 // [key, label, test, what it means (shown when the mouse is over the button)]
 const QF=[['all',L('All','બધી'),()=>true,L('Every script.','બધી સ્ક્રિપ્ટ.')],
@@ -306,7 +302,7 @@ const QF=[['all',L('All','બધી'),()=>true,L('Every script.','બધી સ�
   ['nx3',L('Next M IV up 2+ pts','નેક્સ્ટ M IV 2+ પોઇન્ટ વધી'),r=>r.nxd>=NXA,L('Next-month IV is 2 IV points or more above the previous day.','નેક્સ્ટ મહિનાની IV આગલા દિવસ કરતાં 2 પોઇન્ટ કે વધુ છે.')],
   ['nx3d',L('Next M IV down 2+ pts','નેક્સ્ટ M IV 2+ પોઇન્ટ ઘટી'),r=>r.nxd<=-NXA,L('Next-month IV is 2 IV points or more below the previous day.','નેક્સ્ટ મહિનાની IV આગલા દિવસ કરતાં 2 પોઇન્ટ કે વધુ ઓછી છે.')],
   ['res7',resTxt,r=>resIn(r),()=>L('The company\'s result comes in the next '+RD+' days (DOR 0 to '+RD+'). Click to choose the days.','કંપનીનું રિઝલ્ટ આવતા '+RD+' દિવસમાં છે (DOR 0 થી '+RD+'). દિવસ પસંદ કરવા ક્લિક કરો.')],
-  ['resup',L('Upcoming result: today + next day','આવનારા રિઝલ્ટ: આજે + કાલે'),r=>upIn(r),()=>L('Results of today and of the next trading day, date by date. When the next day is a weekend or holiday, the results of those days are listed too. Now up to '+dmy(upTo())+'.','આજના અને પછીના ટ્રેડિંગ દિવસના રિઝલ્ટ, તારીખ પ્રમાણે. વચ્ચે શનિ-રવિ કે રજા હોય તો એ દિવસોના રિઝલ્ટ પણ આવે. અત્યારે '+dmy(upTo())+' સુધી.')]];
+  ['resup',L('Upcoming results','આવનારા રિઝલ્ટ'),upIn,L('Every known result date from today on, date by date, with the scripts of each date.','આજથી આગળની બધી જાહેર થયેલી રિઝલ્ટ તારીખ, તારીખ પ્રમાણે, દરેક તારીખની સ્ક્રિપ્ટ સાથે.')]];
 const NXA=2;   // alert when next-month IV is up or down this many IV points or more from the previous day
 const esc=t=>String(t).replace(/"/g,'&quot;');
 // Min / Avg / Max / Range for the chosen window of trading days (from the summary's 'w'; older summaries only have 90 / 30)
