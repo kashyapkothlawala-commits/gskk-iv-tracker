@@ -257,7 +257,7 @@ const GUIDE=[
  ['Which stocks publish sales, loans or production in the first days of a quarter, and when next? Only the admin and allowed members can see it.','ક્વાર્ટરના પહેલા દિવસોમાં વેચાણ, લોન કે ઉત્પાદનના આંકડા કયા શેર આપે છે, અને હવે ક્યારે? ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
  [['<b>Next updates</b>: the expected day of every stock. Companies do not announce it, so it is an estimate from the last 6 updates.','<b>આગલા અપડેટ</b>: દરેક શેરનો અંદાજિત દિવસ. કંપની જાહેર કરતી નથી, એટલે છેલ્લા 6 અપડેટ પરથી અંદાજ છે.'],
   ['<b>Move that day</b> against the usual day, IV before and on the day, zigzag and range from the 1st to the 10th.','<b>તે દિવસનો મૂવ</b> સામાન્ય દિવસ સામે, પહેલા અને તે દિવસે IV, 1 થી 10 તારીખનું ઝિગઝેગ અને રેન્જ.'],
-  ['Click a stock: every past quarter, day by day.','શેર પર ક્લિક કરો: દરેક જૂનું ક્વાર્ટર, રોજે રોજ.']],
+  ['Click a stock: every past update, day by day. Car makers publish every month, so every month is shown.','શેર પર ક્લિક કરો: દરેક જૂનું અપડેટ, રોજે રોજ. ઓટો કંપનીઓ દર મહિને આંકડા આપે છે, એટલે દરેક મહિનો દેખાય છે.']],
  [['Orange = this day usually moves the stock at least 1.8 times as much as a normal day.','નારંગી = આ દિવસે શેર સામાન્ય દિવસ કરતાં ઓછામાં ઓછો 1.8 ગણો હાલે છે.'],
   ['"Decide before the close" = the last close before the first day on which the update can come.','"આ બંધ પહેલા નિર્ણય" = જે પહેલા દિવસે અપડેટ આવી શકે તેની આગલી સાંજ.']],
  [['Option sellers: close or hedge these stocks before that evening. Buyers: see the test at the end of the page first.','ઓપ્શન વેચનાર: એ સાંજ પહેલા આ શેરની પોઝિશન બંધ કે હેજ કરો. ખરીદનાર: પહેલા પેજના અંતે ટેસ્ટ જુઓ.']],

@@ -1,5 +1,6 @@
 """Business Update Alert page (docs/updates.html): stocks that publish sales, loans, production ... in the first days of a
-quarter, when the next update is expected, and what IV, movement and zigzag did on days 1 to 10 of every past quarter.
+quarter, or of every month (car makers and a few others), when the next update is expected, and what IV, movement and zigzag
+did on days 1 to 10 after every past one.
 
 Source: the filing days in data/business_updates.csv (business_updates.py) and the daily history of build_history.py
 (NSE files). No exchange publishes these days ahead, so the next one is an estimate from the last six quarters.
@@ -31,7 +32,7 @@ BIG = 4                             # % move of one day that counts as big
 # same = the same days and the same length in stocks without such updates
 STATS = {'sales': [[48, 44, 9.2, -1.9], [108, 46, 8.9, -1.6]], 'same': [[202, 22, -3.0, -6.0], [976, 34, -0.6, -4.5]],
          'bank': [[11, 27, -0.6, -5.4], [141, 41, 2.7, -2.1]], 'rest': [[77, 25, -1.8, -5.2], [146, 29, 1.4, -4.5]],
-         'auto': [[325, 19, -3.7, -5.8], [296, 27, -2.5, -5.0]]}
+         'auto': [[346, 18, -4.4, -5.9], [313, 26, -2.7, -5.3]]}
 
 
 # ---------------------------------------------------------------- one stock
@@ -77,8 +78,8 @@ def mean(v):
     return round(sum(v) / len(v), 2) if v else None
 
 
-def stock(rows, times, tdays, today):
-    """past quarters of one stock and their averages"""
+def stock(rows, times, tdays, today, monthly=False):
+    """past updates of one stock (each quarter, or each month) and their averages"""
     pos = [r['d'] for r in rows]
     by = {t.strftime('%Y-%m'): t for t in times}
     hist, quiet = [], []
@@ -86,14 +87,14 @@ def stock(rows, times, tdays, today):
         for m in range(1, 13):
             key = '%d-%02d' % (y, m)
             end = '%s-%02d' % (key, TILL)
-            if m in U.QUARTER and key in by:
+            if (monthly or m in U.QUARTER) and key in by:
                 i = U.reaction(by[key], tdays)
                 day = tdays[i] if i < len(tdays) else None
                 w = window(rows, pos, key, max(end, day or end))
                 k = next((j for j, r in enumerate(w or []) if r[0] == day and j), None)
                 if k:
                     hist.append({'q': key, 'f': by[key].strftime('%Y-%m-%d %H:%M'), 'k': k, 'w': w})
-            elif m % 3 == 0:                             # March, June ...: no update and no result, the usual state of the stock
+            elif m % 3 == 0 and not monthly:                             # March, June ...: no update and no result, the usual state of the stock
                 w = window(rows, pos, key, end)
                 if w and len(w) > 4:
                     quiet.append(w)
@@ -105,6 +106,9 @@ def stock(rows, times, tdays, today):
         o.update(mv=mean([abs(v) for v in mv]), up=sum(v > 0 for v in mv), mx=max(mv, key=abs), big=sum(abs(v) >= BIG for v in mv),
                  ivb=mean([ch(x, 0, x['k'] - 1) for x in hist if x['k'] > 1]), iva=mean([ch(x, x['k'] - 1, x['k']) for x in hist]),
                  zz=mean([sum(r[4] for r in x['w']) for x in hist]), rg=mean([r[2] for x in hist for r in x['w'][1:]]))
+    if hist and monthly:                                 # no quiet month to compare with: the other days of the same windows
+        other = [r for x in hist for j, r in enumerate(x['w']) if j and j != x['k']]
+        o.update(um=mean([abs(r[1]) for r in other]), ur=mean([r[2] for r in other]))
     if quiet:
         o.update(um=mean([abs(r[1]) for w in quiet for r in w[1:]]), uz=mean([sum(r[4] for r in w) for w in quiet]), ur=mean([r[2] for w in quiet for r in w[1:]]))
     return o
@@ -134,7 +138,7 @@ def build(raw, off, now):
             o['e'] = [e['first'], e['usual'], e['last'], e['eve']]
         else:
             o['m'] = month
-        o.update(stock(rows, times, tdays, today))
+        o.update(stock(rows, times, tdays, today, monthly))
         out.append(o)
     return {'t': now.strftime('%Y-%m-%d %H:%M'), 'asof': asof, 'trade': trade, 'q': out, 'stats': STATS, 'big': BIG}
 
@@ -204,7 +208,7 @@ def main():
             if telegram(text):
                 d['told'] = d['trade']
         b.upload(FILE, json.dumps(d, separators=(',', ':')).encode(), {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
-    print('business updates: %d scripts, %d past quarters, prices till %s' % (len(d['q']), sum(r['n'] for r in d['q']), d['asof']))
+    print('business updates: %d scripts, %d past updates, prices till %s' % (len(d['q']), sum(r['n'] for r in d['q']), d['asof']))
 
 
 if __name__ == '__main__':

@@ -45,12 +45,12 @@ WORDS = re.compile(
     r'production (release|and off-?take|performance)|(crude steel|steel).{0,40}(production|deliver|volume)|production and delivery|details of production|sales volume|physical volume|'
     r'(gross |sales |pre-?sales )bookings? (of|value|worth|at)|cargo (volume|handl)|handles? .{0,30}(mmt|cargo)', re.I)
 NAMES = re.compile(r'provis|prov_fig|initial_?(financial|final)?_?discl|initialfinancial|pre_?-?(result|earn|business)|key_?-?num|quarterly_?-?up|financial_?update|business_?up|'
-                   r'(?<![a-z])pv_?(sep|dec|mar|jun|\d)|q[1-4]_?(fy\d*)?_?(update|preview)|finance_?(q[1-4]|signed)|sebilodrq[1-4]|kmblfupdate', re.I)
+                   r'(?<![a-z])pv_?(sep|dec|mar|jun|\d)|q[1-4]_?(fy\d*)?_?(update|preview)|prodn_?sales|^_q[1-4]\.pdf$|finance_?(q[1-4]|signed)|sebilodrq[1-4]|kmblfupdate', re.I)
 NOISE = re.compile(r'financial results|results? for the|\baudited|earnings (call|conf)|conference|investor meet|analyst|record date|dividend|\besg\b|annual report|brsr|responsibility|postal|appoint|resign|'
                    r'cessation|certificate|redemption|commercial paper|reconciliation|governance|shareholding|complaint|credit rating|allot|debenture|debt securit|trading window|book closure|'
                    r'clarification|scrutini|general meeting|\bagm\b|tax ded|deduction of tax|transcript|audio|recording|newspaper|litigation|penalt|related party|sustainab|interest rate|mclr|'
                    r'lending rate|e-?auction|bidder|\bmou\b|corrigendum|annexure to|revis|acquisition|merger|work order|orders? worth|secures|esop|stock option', re.I)
-SALES = re.compile(r'sales|monthly business update|press release being issued|titled "press release|copy of the press release|total month|production volume|wholesale|auto volume|report for the month', re.I)
+SALES = re.compile(r'sales|monthly business update|press release being issued|titled "?press release|copy of (the )?press release|\b(two|three|four) press releases|\bsells [\d.,]+ (lakh )?units|titled "(january|february|march|april|may|june|july|august|september|october|november|december) 20\d\d"|total month|production volume|wholesale|auto volume|report for the month', re.I)
 SKIP = ('Outcome of Board Meeting', 'Investor Presentation', 'Shareholders meeting', 'Credit Rating', 'Record Date', 'Dividend', 'Change in Management', 'Appointment')
 BANKS = re.compile(r'BANK$|BNK$|^SBIN$|^PNB$|FIRSTB$|SFB$')
 
