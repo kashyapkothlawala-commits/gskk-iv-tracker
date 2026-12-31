@@ -4,7 +4,7 @@ GitHub's schedule can be more than an hour late: on 28-12-2026 the 9:30 run came
 at 10:41, so the 09:30 IV was not saved. A dispatched run starts within seconds. This job is started in the
 early morning (morning-start.yml: its own schedule, and the hourly news run from 05:00 IST), waits here, and
   from 08:35 IST starts collect-iv.yml (that run waits for 09:30 itself),
-  from 08:55 IST starts live.yml (Market Eye).
+  from 08:55 IST starts live.yml (Market Eye) and mcx-live.yml (MCX Live IV; its 08:47 and 09:07 did not come on 31-12-2026).
 It then looks every 2 minutes until 09:44, and starts a run again when none is going.
 Only the standard library is used. Needs GH_TOKEN (actions: write) and GITHUB_REPOSITORY. DRY_RUN=1: print only.
 """
@@ -80,6 +80,8 @@ def step(now):
             start('collect-iv.yml')
     if m >= EYE_FROM and not going(runs('live.yml')):
         start('live.yml')
+    if m >= EYE_FROM and not going(runs('mcx-live.yml')):
+        start('mcx-live.yml')
     return False
 
 
