@@ -75,6 +75,7 @@ FEEDS = [
     ('Google News', GN % quote('sensex OR nifty when:1d')),
     ('Google News', GN % quote('stock market india when:1d')),
     ('Google News', GN % quote('shares fall OR shares plunge OR shares surge NSE when:1d')),
+    ('Google News', GN % quote('"same store sales" OR SSSG OR "business update" OR "quarterly update" shares when:1d')),
     ('Google News', GN % quote('SEBI OR RBI when:2d')),
     ('Google News', GN % quote('war OR missile OR attack OR sanctions OR tariff when:1d')),
     ('Google News', GN % quote('Federal Reserve OR Wall Street OR crude oil when:1d')),
@@ -192,6 +193,11 @@ def read_feed(src, url):
 MARKET_WORDS = re.compile(r'\b(sensex|nifty|stocks?|shares?|markets?|investors?|dalal street|wall street|equit\w*|indices|index)\b', re.I)
 
 
+# numbers of a company before its result. They can come in the news first, days before any filing: on 31-12-2026
+# KALYANKJIL and VMM had such a headline at about 10:00 and nothing at NSE or BSE
+SALES = re.compile(r'same[- ]store sales|\bsssg\b|\b(business|quarterly|operational|sales|q[1-4]( fy ?\d+)?) updates?\b|(below|above|beats?|miss(es)?|cuts?|lowers?|raises?) .{0,20}guidance', re.I)
+
+
 def news_level(tags, syms, title):
     """3 = can move the market now, 2 = important, 1 = for information"""
     market = bool(MARKET_WORDS.search(title)) or bool(syms)
@@ -203,7 +209,7 @@ def news_level(tags, syms, title):
         return 3
     if any(t in tags for t in ('WAR', 'TRADE', 'RATES', 'FNO_RULES', 'OIL_FX', 'ELECTION')) or ('CRASH' in tags) or ('COMPANY_RISK' in tags and market):
         return 2
-    return 1
+    return 2 if syms and SALES.search(title) else 1
 
 
 def norm_key(t):

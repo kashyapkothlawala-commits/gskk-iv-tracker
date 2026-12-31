@@ -89,6 +89,8 @@ jobs:
           SHOW: ${{ inputs.show }}
           LIVE_TEST: ${{ inputs.dry_run && '5' || '' }}
           EYE_GAP: '15'
+          TELEGRAM_BOT_TOKEN: ${{ !inputs.dry_run && secrets.TELEGRAM_BOT_TOKEN || '' }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           # Market Eye falls back to Angel One when NSE does not answer (test run only here)
           ANGEL_API_KEY: ${{ inputs.dry_run && secrets.ANGEL_API_KEY || '' }}
           ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
