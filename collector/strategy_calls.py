@@ -566,7 +566,7 @@ FIXED = {(1, 26), (5, 1), (8, 15), (10, 2), (12, 25)}      # NSE is always shut;
 
 
 def holidays(now):
-    """NSE trading holidays of the year, for "the next trading day" """
+    """NSE trading holidays of this year and, when known, the next, for "the next trading day" """
     out = set()
     try:
         import live_feed
@@ -574,7 +574,8 @@ def holidays(now):
             out.add(dt.datetime.strptime(x['tradingDate'], '%d-%b-%Y').date())
     except Exception as e:  # noqa: BLE001
         print('strategy calls: no holiday list', type(e).__name__)
-    return out
+    import nse_holidays
+    return nse_holidays.fill(out, now.year, now.year + 1)
 
 
 def update(book, now):

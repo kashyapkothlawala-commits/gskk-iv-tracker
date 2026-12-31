@@ -88,6 +88,8 @@ def load_holidays():
                     pass
     except Exception as e:  # noqa: BLE001
         print('holidays: NSE did not answer', type(e).__name__)
+    import nse_holidays
+    nse_holidays.fill(HOLIDAYS, dt.datetime.now(IST).year)
     print('holidays this year:', len(HOLIDAYS))
 
 

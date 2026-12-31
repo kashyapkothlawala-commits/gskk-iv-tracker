@@ -257,7 +257,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 Workflow *Health check (early alerts)*: dar working day **savare 08:00** (pehla IV slot 9:30 pehla) ane roj **sanje 18:30**.
 - **Angel One**: API key, client code, PIN, TOTP thi login karine NIFTY no bhav le chhe. Login na thay to 9:30 pehla Telegram par 🔴 alert, sathe shu badalvu (kayo secret) e lakhelu.
 - **NSE / BSE**: ban list, F&O lot file, event calendar ane BSE results API haju juna format ma jawab aape chhe ke nahi.
-- **Data taazo chhe?** IV (chhella trading day na 8 slot), daily bhav, news (3 kalak), Market Eye, ban list. NSE ni holiday list thi raja na divas chhodi de chhe.
+- **Data taazo chhe?** IV (chhella trading day na 8 slot), daily bhav, news (3 kalak), Market Eye, ban list. NSE ni holiday list thi raja na divas chhodi de chhe. NSE list na aape to `collector/nse_holidays.py` ni yaadi vapray; dar varshe December na ant ma navu varsh tya ane `docs/common.js` na `HOLIDAYS` ma umerva.
 - **Supabase**: chalu chhe (pause nathi), storage 1 GB mathi ketlu vaparyu (70% = 🟡, 90% = 🔴), ane chalu member pramane download no andaj (5 GB / mahino). Health check roj Supabase vapre chhe etle 7 divas vagar use thi pause nahi thay. Saacho egress aankdo fakt Supabase → Usage ma dekhay chhe.
 - **GitHub**: koi workflow bandh to nathi, IV / daily / news / keep-alive samay sar safal chalya ke nahi.
 - **Navi expiry / navi F&O script**: badhi script ma aavta mahina ni expiry chhe ke nahi, ane F&O list ma navi script aavi ke nikli gai (navi script no sector `data/sectors.csv` ma na hoy to e pan kahe).
