@@ -170,7 +170,8 @@ document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class
 // ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day in each visible tab;
 // 15:45, when stock options close: Har Har Mahadev with an animated picture, 3 seconds. The words are part of the picture, so a tab still running older code shows them too. Preview: ?bappa or ?bappa=mahadev
 (function(){
-  const HOLIDAYS=['2026-12-25']; // NSE trading holidays (YYYY-MM-DD); add next year's list when NSE publishes it
+  // NSE trading holidays on weekdays (YYYY-MM-DD). 2027: circular NSE/FAOP/78112. Add the next year here and in collector/nse_holidays.py
+  const HOLIDAYS=['2026-12-25',...'01-26 03-10 03-22 03-26 04-14 04-15 04-19 05-17 06-16 10-29'.split(' ').map(x=>'2027-'+x)];
   const EV=[[9*60+15,L('Market open','માર્કેટ ખુલ્યું')],[15*60+30,L('Market close','માર્કેટ બંધ')],[15*60+45,L('Stock options close','સ્ટોક ઑપ્શન બંધ'),1]];
   function ist(){const d=new Date(Date.now()+(330+new Date().getTimezoneOffset())*60000);return{day:d.getDay(),min:d.getHours()*60+d.getMinutes(),ymd:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}
   function show(lbl,hhm){const el=document.createElement('div');el.id='bappa';el.setAttribute('aria-live','polite');
