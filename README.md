@@ -102,8 +102,8 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 ## Business Update Alert (`updates.html`: admin + jene adhikar aapo e member)
 - Quarter na pehla divaso ma (1 thi 10 Jan, Apr, Jul, Oct) result pehla vechan, loan, utpadan na aankda aapta F&O stock, ane dar mahine auto sales. Aagli tarikh andaj chhe (chhella 6 update parthi), karan ke company pehlethi jaher karti nathi.
 - **Yaadi**: `data/business_updates.csv` (2015 thi, NSE filings mathi, `collector/business_updates.py`). *Live results watch* nava update dar 10 minute e umere ane Telegram mokle. Kai rahi gayu hoy to file ma ek line umero.
-- **Page** (`collector/build_updates.py`): dar quarter na 1 thi 10 divas no move, range, IV ane zigzag, shant mahina sathe sarkhamni. Roj 21:05 ane 8:25 e bane. Turant: *Actions → Build Business Update Alert → Run workflow*. Pehla andajit divas ni aagli rate admin ne Telegram.
-- **Test (NSE na sacha option bhav 2018-26, `tools/backtest_updates.py`)**: update pehla ATM call + put kharidva ma fakt vechan na aankda ma sarerash nafo (+9 % premium na), pan adadha thi vadhu trade ma nuksan. Etle Strategy Calls ma `UPD` fakt trial chhe. Auto sales ma nuksan (-2 thi -4 %).
+- **Page** (`collector/build_updates.py`): dar quarter na (auto ane bija monthly stock ma dar mahina na) 1 thi 10 divas no move, range, IV ane zigzag, shant mahina sathe sarkhamni. Roj 21:05 ane 8:25 e bane. Turant: *Actions → Build Business Update Alert → Run workflow*. Pehla andajit divas ni aagli rate admin ne Telegram.
+- **Test (NSE na sacha option bhav 2018-26, `tools/backtest_updates.py`)**: update pehla ATM call + put kharidva ma fakt vechan na aankda ma sarerash nafo (+9 % premium na), pan adadha thi vadhu trade ma nuksan. Etle Strategy Calls ma `UPD` fakt trial chhe. Auto sales ma nuksan (-3 thi -4 %).
 
 ## IV vs Movement (`ivmove.html`)
 - IV roj ni ketli movement dhare chhe (IV × 1.596 ÷ √252, lagbhag IV ÷ 10) ane share kharekhar ketlo halyo (True Range %, 20D / 60D, result no divas ane pachhi no divas chhodi ne) e sarkhave chhe.
