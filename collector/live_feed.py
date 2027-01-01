@@ -809,6 +809,19 @@ def rss_update(fo):
         return None
 
 
+def tell_sales(news, items, now):
+    """one Telegram message for each new headline with sales numbers of an F&O stock, at most one per stock and day"""
+    import alert
+    import fetch_news
+    day = now.strftime('%Y-%m-%d')
+    told = {s for x in news.items.values() if x['c'] == 'mkt' and x['t'][:10] == day and fetch_news.SALES.search(x['h']) for s in x.get('ss') or []}
+    for x in items:
+        new = [s for s in x.get('ss') or [] if s in news.fo and s not in told]
+        if new and x['id'] not in news.items and x['t'][:10] == day and fetch_news.SALES.search(x['h']):
+            told.update(new)
+            alert.send('%s: %s\n%s, %s\nNews headline, not checked with a filing.\n%s' % (', '.join(new), x['h'], x['src'], x['t'][11:16], x['u']), '📊 ')
+
+
 def spike_search(sym, fo):
     """a stock just jumped or fell: look for its news on Google News and BSE right away"""
     import fetch_news
@@ -860,7 +873,10 @@ def main():
     if '--news-only' in sys.argv:
         n = News()
         added = n.update(nse, now, pages=6)
-        for x in rss_update(n.fo) or []:
+        got = rss_update(n.fo) or []
+        if not 9 * 60 + 15 <= now.hour * 60 + now.minute <= 15 * 60 + 31 or not market_day(now.date()):      # else the live run tells it
+            tell_sales(n, got, now)
+        for x in got:
             n.put(x, now)
         log('news: +%d, %d kept' % (added, len(n.items)), n.ok)
         save(NEWS, n.dump(now_ist()))
@@ -974,6 +990,7 @@ def main():
             ready_items += j.result()
         if ready_items:
             n0 = len(news.items)
+            tell_sales(news, ready_items, now)
             for x in ready_items:
                 news.put(x, now)
             if len(news.items) > n0:

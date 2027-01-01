@@ -69,6 +69,8 @@ jobs:
           LIVE_TEST: ${{ inputs.test_rounds != '0' && inputs.test_rounds || '' }}
           DRY_RUN: ${{ inputs.test_rounds != '0' && inputs.test_rounds && '1' || '' }}
           FORCE: ${{ inputs.force && '1' || '' }}
+          TELEGRAM_BOT_TOKEN: ${{ (inputs.test_rounds == '' || inputs.test_rounds == '0') && secrets.TELEGRAM_BOT_TOKEN || '' }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PYTHONUNBUFFERED: '1'
         run: python collector/live_feed.py
       - name: Start the next run

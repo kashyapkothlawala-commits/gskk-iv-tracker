@@ -51,6 +51,8 @@ NOISE = re.compile(r'financial results|results? for the|\baudited|earnings (call
                    r'clarification|scrutini|general meeting|\bagm\b|tax ded|deduction of tax|transcript|audio|recording|newspaper|litigation|penalt|related party|sustainab|interest rate|mclr|'
                    r'lending rate|e-?auction|bidder|\bmou\b|corrigendum|annexure to|revis|acquisition|merger|work order|orders? worth|secures|esop|stock option', re.I)
 SALES = re.compile(r'sales|monthly business update|press release being issued|titled "?press release|copy of (the )?press release|\b(two|three|four) press releases|\bsells [\d.,]+ (lakh )?units|titled "(january|february|march|april|may|june|july|august|september|october|november|december) 20\d\d"|total month|production volume|wholesale|auto volume|report for the month', re.I)
+# a few publish on the last days of the quarter itself (CUPID on 31-12-2026): only a title that says so
+EARLY = re.compile(r'\bq[1-4]\W*(fy)?\W*\d*\W*(business|operational|sales|quarterly) updates?|quarterly (business |operational |sales )?update', re.I)
 SKIP = ('Outcome of Board Meeting', 'Investor Presentation', 'Shareholders meeting', 'Credit Rating', 'Record Date', 'Dividend', 'Change in Management', 'Appointment')
 BANKS = re.compile(r'BANK$|BNK$|^SBIN$|^PNB$|FIRSTB$|SFB$')
 
@@ -58,7 +60,11 @@ BANKS = re.compile(r'BANK$|BNK$|^SBIN$|^PNB$|FIRSTB$|SFB$')
 def classify(sym, day, desc, text, file=''):
     """type of the update, or None. day = date of the filing"""
     desc, text, name = desc or '', text or '', re.sub(r'^.*?_\d{8,14}_', '_', os.path.basename(file or ''))
-    if day.day > LAST_DAY or desc.startswith(SKIP) or NOISE.search(text):
+    if desc.startswith(SKIP) or NOISE.search(text):
+        return None
+    if day.day >= 28 and day.month + 1 in (4, 7, 10, 13) and sym not in MONTHLY and EARLY.search(text):
+        return KIND.get(sym) or ('bank' if BANKS.search(sym) else 'oper')
+    if day.day > LAST_DAY:
         return None
     if sym in AUTO:
         if sym in ('TMPV', 'TMCV') and re.search(r'jaguar|jlr', text, re.I):
