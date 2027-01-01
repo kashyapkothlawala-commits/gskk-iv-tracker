@@ -1,6 +1,6 @@
 name: MTF pivot engine
 
-# GSKK MTF SMART PIVOT ENGINE (staging, admin only): the day's 5-minute candles, then the data of docs/mtf.html.
+# GSKK MTF SMART PIVOT ENGINE: the day's 5-minute candles, then the data of docs/mtf.html.
 # Runs after the Trade Planner results, because both read candles with the same Angel One account.
 on:
   push:

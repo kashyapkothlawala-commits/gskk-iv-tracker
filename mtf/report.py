@@ -106,10 +106,10 @@ def show(path):
 
 
 def publish(path):
-    """the result with the words of mtf/verdict.json -> private bucket, read by the page"""
+    """the result with the words of mtf/verdict.json -> bucket 'data', read by the page"""
     import os
     import data  # noqa: F401  (collector on the path)
-    from paper_calls import storage
+    import store
     with open(path) as f:
         o = json.load(f)
     v = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'verdict.json')
@@ -118,7 +118,7 @@ def publish(path):
         return
     with open(v) as f:
         o |= json.load(f)
-    storage().upload('mtf_backtest.json', json.dumps(o, separators=(',', ':')).encode(),
+    store.client().upload('mtf_backtest.json', json.dumps(o, separators=(',', ':')).encode(),
                      {'content-type': 'application/json', 'upsert': 'true', 'cache-control': '0'})
 
 
