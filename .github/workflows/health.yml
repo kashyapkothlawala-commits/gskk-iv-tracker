@@ -33,7 +33,7 @@ concurrency:
 jobs:
   # this run comes before 09:00 IST: it starts the Market Eye run early, in case GitHub skips that schedule
   live-watchdog:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 3
     permissions:
       actions: write
@@ -53,7 +53,7 @@ jobs:
           gh api -X POST "repos/$REPO/actions/workflows/live.yml/dispatches" -f ref=main && echo "started Market Eye"
 
   health:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

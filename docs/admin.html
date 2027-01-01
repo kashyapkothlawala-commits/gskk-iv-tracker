@@ -62,7 +62,7 @@
       <li><button id="aiSql" data-en="Copy the SQL">SQL કૉપી કરો</button> <a id="aiL1" target="_blank" rel="noopener" data-en="Open SQL Editor, paste, press Run">SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a></li>
       <li><a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a>: <span data-en="make an account, add credit in Billing (keep auto-reload OFF), then make a key in API keys.">એકાઉન્ટ બનાવો, Billing માં ક્રેડિટ ઉમેરો (auto-reload બંધ રાખો), પછી API keys માં કી બનાવો.</span></li>
       <li><a id="aiL2" target="_blank" rel="noopener" data-en="Open Supabase secrets">Supabase સિક્રેટ ખોલો</a>: <span data-en="name ANTHROPIC_API_KEY, value = your key, Save. Never put the key in chat, email or GitHub.">નામ ANTHROPIC_API_KEY, વેલ્યુ = તમારી કી, Save. કી ક્યારેય ચેટ, ઈમેલ કે GitHub માં ન મૂકો.</span></li>
-      <li><button id="aiFn" data-en="Copy the function code">ફંક્શન કોડ કૉપી કરો</button> <a id="aiL3" target="_blank" rel="noopener" data-en="Open Edge Functions → Deploy a new function → Via Editor">Edge Functions ખોલો → Deploy a new function → Via Editor</a>: <span data-en="name it exactly ask, replace all the code with the copied code, press Deploy.">નામ બરાબર ask રાખો, બધો કોડ કાઢી કૉપી કરેલો કોડ મૂકો, Deploy દબાવો.</span></li>
+      <li><button id="aiFn" data-en="Open the function code (GitHub)">ફંક્શન કોડ ખોલો (GitHub)</button> <a id="aiL3" target="_blank" rel="noopener" data-en="Open Edge Functions → Deploy a new function → Via Editor">Edge Functions ખોલો → Deploy a new function → Via Editor</a>: <span data-en="name it exactly ask, replace all the code with the copied code, press Deploy.">નામ બરાબર ask રાખો, બધો કોડ કાઢી કૉપી કરેલો કોડ મૂકો, Deploy દબાવો.</span></li>
     </ol></details></div>
 </section>
 <section class="card box">
@@ -219,7 +219,8 @@ const AIM={'claude-haiku-5-5':L('Claude Haiku 5.5 (cheapest)','Claude Haiku 5.5 
 $('aiM').innerHTML=Object.entries(AIM).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
 (b=>{$('aiL1').href=b+'/sql/new';$('aiL2').href=b+'/functions/secrets';$('aiL3').href=b+'/functions'})($('pgOpen').href.replace(/\/sql\/new$/,''));
 const aiCopy=(id,url)=>$(id).onclick=async()=>{try{const r=await fetch(url+'?v='+Date.now());if(!r.ok)throw 0;await navigator.clipboard.writeText(await r.text());$(id).textContent='✓ '+L('Copied','કૉપી થયું')}catch(e){$(id).textContent=L('Not copied, try again','કૉપી ન થયું, ફરી પ્રયત્ન કરો')}};
-aiCopy('aiSql','setup-pages.sql');aiCopy('aiFn','https://raw.githubusercontent.com/kashyapkothlawala-commits/gskk-iv-tracker/main/supabase/functions/ask/index.ts');
+aiCopy('aiSql','setup-pages.sql');// the repository is private, so the code opens on GitHub (your own login) and is copied there
+$('aiFn').onclick=()=>open('https://github.com/kashyapkothlawala-commits/gskk-iv-tracker/blob/main/supabase/functions/ask/index.ts','_blank','noopener');
 async function loadAI(){const {data:s,error}=await SB.from('ai_settings').select('*').maybeSingle();
   if(error||!s){$('aiT').textContent=L('· setup not done','· સેટઅપ બાકી');$('aiD').open=true;return}
   const m=new Date(Date.now()+330*6e4).toISOString().slice(0,7)+'-01T00:00:00+05:30';let n=0,usd=0;

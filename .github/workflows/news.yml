@@ -30,7 +30,7 @@ jobs:
   # GitHub often starts scheduled runs late or not at all (on 22 Dec none of the Market Eye times ran).
   # This run comes every 15 minutes in market hours: if no Market Eye run is going, it starts one.
   live-watchdog:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 3
     steps:
       # the hourly runs of the night come even when the morning schedule is late: from 05:00 to 09:40 IST
@@ -63,7 +63,7 @@ jobs:
           gh api -X POST "repos/$REPO/actions/workflows/live.yml/dispatches" -f ref=main
 
   news:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
