@@ -672,6 +672,20 @@ def early_push():
         print('early push failed (data goes up at the end of the run):', repr(ex))
 
 
+def spot_strikes(no_iv, opt_tok, quotes, spot_tok):
+    """{name: (expiry, strike nearest to the price)} for scripts without an IV: OI does not need one"""
+    ks = defaultdict(set)
+    for (n, e, k, _cp) in opt_tok:
+        if no_iv.get(n) == e:
+            ks[n].add(k)
+    out = {}
+    for n, s in ks.items():
+        sp = quotes.get(spot_tok.get(n) or '')
+        if sp:
+            out[n] = (no_iv[n], min(s, key=lambda k: abs(k - sp)))
+    return out
+
+
 def main():
     now = dt.datetime.now(IST)
     if now.weekday() >= 5 and not os.environ.get('FORCE'):
@@ -710,6 +724,7 @@ def main():
     atm = {}   # name -> (expiry, strike) of the main series
     first_iv = {}  # name -> plain ATM IV (used if the liquidity check cannot run)
     chains = {}  # name -> option greeks of the main expiry (IV / delta per strike, for the option chain page)
+    no_iv = {}   # name -> expiry of the scripts without an IV now; their option chain is still saved
     later = []   # (name, next expiry): read after the main IV is on the website
     for n in names:
         exp, nxt = pick_expiries(monthly[n], today)
@@ -734,6 +749,7 @@ def main():
             first_iv[n] = iv
         else:
             print('no IV for', n, exp)
+            no_iv[n] = exp
     print('main expiry greeks: %d scripts in %.0f s' % (len(atm), time.monotonic() - t0))
     # liquidity check: FULL quotes (volume, bid / ask, last trade time) of the ATM strike and
     # LIQ_SIDE strikes each side, then the IV of the strike that really trades is saved
@@ -882,7 +898,7 @@ def main():
     if not DRY_RUN or os.environ.get('OI_DRY'):
         try:   # option chain OI + futures OI buildup; a failure here never stops the IV run
             import oi_snapshot
-            oi_snapshot.collect(api, ts, atm, opt_tok, fut_tok, chains, quotes, spot_tok, dry=DRY_RUN)
+            oi_snapshot.collect(api, ts, {**atm, **spot_strikes(no_iv, opt_tok, quotes, spot_tok)}, opt_tok, fut_tok, chains, quotes, spot_tok, dry=DRY_RUN)
         except Exception as ex:  # noqa: BLE001
             print('OI snapshot failed:', repr(ex))
     print('saved %d scripts for %s, straddles %d' % (ok, ts, len(want)))
