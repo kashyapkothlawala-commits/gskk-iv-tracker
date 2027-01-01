@@ -1,11 +1,11 @@
-"""Data of the Support / Resistance staging page (docs/mtf.html), made after the market closes.
+"""Data of the Support / Resistance page (docs/mtf.html), made after the market closes.
 
   python mtf/build.py <candle folder> [--dry <out folder>]
 
-Private bucket 'owner' (no page right is set for these files, so only the admin can read them):
+Private bucket 'data' (every member with access can read it):
   mtf.json.gz          all scripts: levels of the last complete candle of every timeframe, zones, trend, CPR
   mtf/<SCRIPT>.json.gz candles for the chart: 5 minutes of the last 12 days, and days of the last 2 years
-  mtf_backtest.json    written by mtf/backtest.py
+  mtf_backtest.json    written by mtf/report.py
 Levels stay as they are until the next evening; the page says from which candle each one comes.
 """
 import datetime as dt
@@ -149,10 +149,9 @@ def main():
         for s, b in files.items():
             open('%s/mtf/%s.json.gz' % (dry, s.replace('&', '_')), 'wb').write(b)
         return
-    from paper_calls import storage
-    b = storage()
-    opt = {'content-type': 'application/gzip', 'upsert': 'true', 'cache-control': '0'}
     import store
+    b = store.client()
+    opt = {'content-type': 'application/gzip', 'upsert': 'true', 'cache-control': '0'}
     for s, x in files.items():
         store.retry(b.upload, 'mtf/%s.json.gz' % s.replace('&', '_'), x, opt)
     b.upload('mtf.json.gz', head, opt)

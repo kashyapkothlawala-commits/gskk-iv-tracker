@@ -222,6 +222,16 @@ const GUIDE=[
   ['Buyers: use it to find ideas, then check the chart, IV, news and result date.','ખરીદનાર: આઇડિયા શોધવા વાપરો, પછી ચાર્ટ, IV, ન્યૂઝ અને રિઝલ્ટ તારીખ ચેક કરો.']],
  ['A date that worked in the past is no guarantee: in our check it repeated only a little more often than any other date.','ભૂતકાળમાં ચાલેલી તારીખ ગેરંટી નથી: અમારા ચેકમાં તે બીજી તારીખો કરતાં થોડી જ વધારે વાર ફરી ચાલી.']],
 
+['mtf','mtf.html',['Support / Resistance','સપોર્ટ / રેઝિસ્ટન્સ'],
+ ['Where did many kinds of support and resistance fall at the same price? Hourly, 75 minute, 4 hour, daily, weekly and monthly levels of every F&O script.','ઘણી જાતના સપોર્ટ અને રેઝિસ્ટન્સ એક જ ભાવે ક્યાં આવે છે? દરેક F&O સ્ક્રિપ્ટના કલાક, 75 મિનિટ, 4 કલાક, રોજ, અઠવાડિયા અને મહિનાના લેવલ.'],
+ [['The list shows the nearest zone below (support) and above (resistance) the price of every script.','લિસ્ટમાં દરેક સ્ક્રિપ્ટના ભાવની નીચેનો (સપોર્ટ) અને ઉપરનો (રેઝિસ્ટન્સ) સૌથી નજીકનો ઝોન છે.'],
+  ['Click a script for its chart, all zones and a table of all six timeframes.','સ્ક્રિપ્ટ પર ક્લિક કરો એટલે ચાર્ટ, બધા ઝોન અને છએ ટાઇમફ્રેમનું ટેબલ ખુલશે.'],
+  ['On the chart choose the timeframes and methods you want to see.','ચાર્ટ પર તમને જોઈતી ટાઇમફ્રેમ અને મેથડ પસંદ કરો.']],
+ [['<b>Score</b> (0 to 100): how many different methods and timeframes agree at that price. It is not the chance of a profit.','<b>સ્કોર</b> (0 થી 100): તે ભાવે કેટલી અલગ મેથડ અને ટાઇમફ્રેમ સાથે છે. તે નફાની શક્યતા નથી.'],
+  ['<b>Fresh</b>: price has not touched the zone. <b>Tested</b>: it touched. <b>Broken</b>: it crossed. <b>Retested</b>: it crossed and came back.','<b>ફ્રેશ</b>: ભાવ ઝોનને અડ્યો નથી. <b>ટેસ્ટેડ</b>: અડ્યો છે. <b>બ્રોકન</b>: પાર કર્યો. <b>રીટેસ્ટેડ</b>: પાર કરીને પાછો આવ્યો.']],
+ [['Use a zone to mark places on your chart, for example for a target or a stop. Decide the trade from other signs.','ઝોન ચાર્ટ પર જગ્યા નક્કી કરવા વાપરો, જેમ કે ટાર્ગેટ કે સ્ટોપ. ટ્રેડ બીજા સંકેત પરથી નક્કી કરો.']],
+ ['Levels are made once, after the market closes, and do not change during the next day. Read the test result at the top of the page first. Not a buy or sell signal.','લેવલ બજાર બંધ થયા પછી એક વાર બને છે અને બીજા દિવસે બદલાતા નથી. પહેલા પેજમાં ટેસ્ટનું પરિણામ વાંચો. ખરીદ-વેચાણનો સિગ્નલ નથી.']],
+
 ['trapcheck','trapcheck.html',['Breakout Trap Check','બ્રેકઆઉટ ટ્રેપ ચેક'],
  ['Which breakouts of the last 5 days can fall back (trap), and how far can price go tomorrow? Only the admin and allowed members can see it.','છેલ્લા 5 દિવસના કયા બ્રેકઆઉટ પાછા પડી શકે (ટ્રેપ), અને કાલે ભાવ ક્યાં સુધી જઈ શકે? ફક્ત એડમિન અને છૂટ આપેલા મેમ્બર જોઈ શકે.'],
  [['<b>Breakout</b>: the script closed above the high, or below the low, of the last 20 trading days.','<b>બ્રેકઆઉટ</b>: સ્ક્રિપ્ટ છેલ્લા 20 ટ્રેડિંગ દિવસના હાઈની ઉપર કે લોની નીચે બંધ થઈ.'],

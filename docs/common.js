@@ -70,8 +70,8 @@ function applyLang(root=document){
     `<a class="nl mcx${mcx&&!mcxiv?' on':''}" href="mcx.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 3c3.5 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 2.5-6.5 6-11z"/><path d="M12 11v4l2.5 1.5"/></svg>${L('MCX Cycle & Gann Dates','MCX સાયકલ અને ગાન તારીખ')}</a>`);
   // Company Desk: only the admin, like MCX
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl dsk${page==='desk'?' on':''}" href="desk.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M9 20v-6h6v6"/></svg>${L('Company Desk','કંપની ડેસ્ક')}</a>`);
-  // Support / Resistance (MTF pivot engine): only the admin, like MCX
-  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl mtp${page==='mtf'?' on':''}" href="mtf.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 18h18" stroke-dasharray="3 3"/><path d="M4 15l4-6 4 5 4-6 4 4"/></svg>${L('Support / Resistance','સપોર્ટ / રેઝિસ્ટન્સ')}</a>`);
+  // Support / Resistance (MTF pivot engine): every member
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl${page==='mtf'?' on':''}" href="mtf.html"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 18h18" stroke-dasharray="3 3"/><path d="M4 15l4-6 4 5 4-6 4 4"/></svg>${L('Support / Resistance','સપોર્ટ / રેઝિસ્ટન્સ')}</a>`);
   // F&O History since 2008: private, with its own tick on the Admin page
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl his${page==='history'?' on':''}" href="history.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 5v14h16"/><path d="M7 15l3-5 3 3 6-8"/></svg>${L('F&O History 2008+','F&O હિસ્ટ્રી 2008+')}</a>`);
   // Ask AI: shown to members only while the admin has it switched on (addUserBar); the server checks again on every question
@@ -378,7 +378,7 @@ function addUserBar(a){const w=document.getElementById('who');if(!w)return;
   w.querySelector('#logout').onclick=e=>{e.preventDefault();dcWipe();SB.auth.signOut().then(()=>location.reload())}}
 // Private pages: each has its own tick on the Admin page and its own link class here. The storage rule (setup.sql part 11)
 // protects the data; this only shows the links. pageRights gives the keys of the pages this user may open.
-const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his',longshort:'lst',decay:'dcy',updates:'bup',planner:'tpl',mcx:'mcx',desk:'dsk',mtf:'mtp'};
+const PAGE_LINK={calls:'scl',cycle:'tcy',gann:'gan',trap:'trp',plan:'pln',history:'his',longshort:'lst',decay:'dcy',updates:'bup',planner:'tpl',mcx:'mcx',desk:'dsk'};
 let RIGHTS=null;
 function pageRights(a){return RIGHTS=RIGHTS||(async()=>{
   if(a.plan==='admin')return [...Object.keys(PAGE_LINK),'history_xl'];

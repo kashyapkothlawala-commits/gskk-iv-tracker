@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GSKK MTF Smart Pivot Engine (staging)</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<title>GSKK MTF Smart Pivot Engine · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
 <link rel="icon" type="image/svg+xml" href="logo.svg?v=5">
 <style>
   .ctl{display:flex;flex-wrap:wrap;gap:12px 22px;padding:14px;align-items:flex-end}
@@ -22,7 +22,7 @@
   @media(max-width:600px){#pop{padding:6px}#pop #panel{display:flex;flex-direction:column}#pop .hd{order:-2}#ch{order:-1;height:360px;margin:0 6px 8px}}
 </style></head>
 <body>
-<header><div><h1 data-en="Support & Resistance (staging)">સપોર્ટ અને રેઝિસ્ટન્સ (સ્ટેજિંગ)</h1><div class="sub" id="upd"></div></div>
+<header><div><h1 data-en="Support / Resistance">સપોર્ટ / રેઝિસ્ટન્સ</h1><div class="sub" id="upd"></div></div>
 <div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off"></div></header>
 <main>
 <div id="pop"><section class="card" id="panel"><div class="hd"><h2 id="pt"></h2><div class="sub" id="pi"></div><button class="px" id="pclose" aria-label="Close">✕</button></div>
@@ -45,7 +45,7 @@
 </main>
 <script src="supabase.js"></script><script src="config.js"></script><script src="common.js"></script><script src="lightweight-charts.js"></script>
 <script>
-// GSKK MTF SMART PIVOT ENGINE, menu link and data only for the admin. Made by mtf/build.py (bucket 'owner': mtf.json.gz, mtf/<SCRIPT>.json.gz),
+// GSKK MTF SMART PIVOT ENGINE, for every member. Made by mtf/build.py (bucket 'data': mtf.json.gz, mtf/<SCRIPT>.json.gz),
 // tested by mtf/backtest.py (mtf_backtest.json). z = [low, high, score, logic, timeframe score, timeframe bits, method bits, levels, state, touches]
 const TF=['1H','75m','4H','D','W','M'],FM=['pivot','volume','vwap','swing','atr'];
 const TN={'1H':L('Hourly','કલાક'),'75m':L('75 Minute','75 મિનિટ'),'4H':L('4 Hour','4 કલાક'),D:L('Daily','રોજ'),W:L('Weekly','અઠવાડિયું'),M:L('Monthly','મહિનો')};
@@ -144,7 +144,7 @@ async function open_(s){if(!G.q[s])return;cur=s;const g=G.q[s],p=live(s,g);$('po
 const close_=()=>{$('pop').classList.remove('open');cur=null};$('pclose').onclick=close_;$('pop').onclick=e=>{if(e.target===$('pop'))close_()};addEventListener('keydown',e=>{if(e.key==='Escape')close_()});window.onTheme=()=>paint(1);
 
 // ---- the test
-function test(){const b=BT;if(!b){$('bt').innerHTML=L('<b>Test version, only you can see it.</b> The backtest is still running. Until its result is here, do not trade on these levels.','<b>ટેસ્ટ વર્ઝન, ફક્ત તમને દેખાય છે.</b> બેકટેસ્ટ હજુ ચાલે છે. તેનું પરિણામ અહીં આવે ત્યાં સુધી આ લેવલ પર ટ્રેડ ન કરતા.');return}
+function test(){const b=BT;if(!b){$('bt').innerHTML=L('<b>Test version.</b> The backtest is still running. Until its result is here, do not trade on these levels.','<b>ટેસ્ટ વર્ઝન.</b> બેકટેસ્ટ હજુ ચાલે છે. તેનું પરિણામ અહીં આવે ત્યાં સુધી આ લેવલ પર ટ્રેડ ન કરતા.');return}
   $('bt').innerHTML=L(b.en||'',b.gu||b.en||'');$('btw').style.display='';
   table($('btt'),[['o',L('Backtest','બેકટેસ્ટ'),(v,r)=>TN[r.s],'l'],['n',L('Times touched','કેટલી વાર અડ્યો'),v=>v.toLocaleString('en-IN')],['turn',L('Turned at the level','લેવલથી પાછો ફર્યો'),v=>v+'%'],['base',L('Turned at a random price','ગમે તે ભાવથી પાછો ફર્યો'),v=>v+'%'],['edge',L('Real benefit','સાચો ફાયદો'),v=>`<b class="${v>0?'up':'down'}">${v>0?'+':''}${v}</b>`],['false',L('False breakouts','ખોટા બ્રેકઆઉટ'),v=>v+'%'],['net',L('Average trade after costs','ખર્ચ પછી સરેરાશ ટ્રેડ'),v=>`<span class="${v>0?'up':'down'}">${v>0?'+':''}${v}%</span>`]],
     TF.filter(k=>b.tf[k]).map(k=>({s:k,o:TF.indexOf(k),...b.tf[k].all})),{sort:'o'})}
@@ -152,10 +152,10 @@ function test(){const b=BT;if(!b){$('bt').innerHTML=L('<b>Test version, only you
 // ---- load
 const unz=async b=>JSON.parse(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text());
 const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
-  const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
+  const {data,error}=await SB.storage.from('data').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
 const price=()=>netText('data/live_q.json').then(x=>{Q=JSON.parse(x);draw()}).catch(()=>{});
 (async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
-  try{G=await unz(await file('mtf.json.gz'))}catch(e){say(SB&&ACCESS&&ACCESS.plan!=='admin'?L('This page is only for the admin.','આ પેજ ફક્ત એડમિન માટે છે.'):L('No data yet. The first data comes after "MTF pivot engine" runs in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "MTF pivot engine" ચાલે પછી ડેટા આવશે.'));return}
+  try{G=await unz(await file('mtf.json.gz'))}catch(e){say(L('The data could not be read. Please refresh the page.','ડેટા વાંચી શકાયો નહીં. પેજ રિફ્રેશ કરો.'));return}
   $('all').style.display='grid';controls();draw();try{BT=JSON.parse(await (await file('mtf_backtest.json')).text())}catch(e){}test();price();
   const h=decodeURIComponent(location.hash.slice(1));if(h)open_(h);
   setInterval(()=>{if(document.hidden)return;const t=new Date(Date.now()+330*6e4),m=t.getUTCHours()*60+t.getUTCMinutes(),d=t.getUTCDay();if(d>0&&d<6&&m>=550&&m<=940)price()},6e4)})();
