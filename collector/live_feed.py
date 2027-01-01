@@ -830,14 +830,17 @@ def start_updates(news, now, told):
         told.update((s, t.strftime('%Y-%m')) for (s, _), v in U.load().items() for t in v)
         told.add(None)
     day = (now.date() - dt.timedelta(days=1)).isoformat()
-    new = {(s, t.strftime('%Y-%m')) for s, t, _ in U.pick_items([x for x in news.items.values() if x['t'] >= day], news.fo)} - told
+    new = {}
+    for s, t, k in sorted(U.pick_items([x for x in news.items.values() if x['t'] >= day], news.fo), key=lambda r: r[1]):
+        if (s, t.strftime('%Y-%m')) not in told:
+            new.setdefault((s, t.strftime('%Y-%m')), '%s,%s,%s' % (s, t.strftime('%Y-%m-%d %H:%M'), k))
     if not new:
         return
-    told |= new
-    log('business update filed:', ', '.join(sorted(s for s, _ in new)))
+    told.update(new)
+    log('business update filed:', '; '.join(new.values()))
     tok, repo = os.environ.get('GH_TOKEN'), os.environ.get('GITHUB_REPOSITORY')
     if tok and repo and not DRY_RUN:
-        r = requests.post('https://api.github.com/repos/%s/actions/workflows/results-live.yml/dispatches' % repo, json={'ref': 'main'}, timeout=20,
+        r = requests.post('https://api.github.com/repos/%s/actions/workflows/results-live.yml/dispatches' % repo, json={'ref': 'main', 'inputs': {'updates': ';'.join(new.values())}}, timeout=20,
                           headers={'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json'})
         log('results watch started:', r.status_code)
 
@@ -896,6 +899,10 @@ def main():
         got = rss_update(n.fo) or []
         if not 9 * 60 + 15 <= now.hour * 60 + now.minute <= 15 * 60 + 31 or not market_day(now.date()):      # else the live run tells it
             tell_sales(n, got, now)
+            try:
+                start_updates(n, now, set())
+            except Exception as ex:  # noqa: BLE001
+                log('business updates:', repr(ex)[:120])
         for x in got:
             n.put(x, now)
         log('news: +%d, %d kept' % (added, len(n.items)), n.ok)

@@ -23,6 +23,10 @@ on:
         description: 'Only show this script''s NSE + BSE announcements of the last 7 days (e.g. APOLLOHOSP)'
         type: string
         default: ''
+      updates:
+        description: 'Filled by the Live news run: business updates it saw (SYMBOL,YYYY-MM-DD HH:MM,type;...)'
+        type: string
+        default: ''
       rebuild:
         description: 'Rebuild the result pages even when nothing new came'
         type: boolean
@@ -60,6 +64,7 @@ jobs:
           DRY_RUN: ${{ (inputs.dry_run || inputs.test_telegram || inputs.symbol != '') && '1' || '' }}
           TEST_TELEGRAM: ${{ inputs.test_telegram && '1' || '' }}
           SHOW_SYMBOL: ${{ inputs.symbol }}
+          UPDATES: ${{ inputs.updates }}
         run: python collector/results_live.py
       - name: Upload to private storage
         if: ${{ !inputs.dry_run && !inputs.test_telegram && inputs.symbol == '' }}

@@ -89,6 +89,7 @@ jobs:
           SHOW: ${{ inputs.show }}
           LIVE_TEST: ${{ inputs.dry_run && '5' || '' }}
           EYE_GAP: '15'
+          GH_TOKEN: ${{ github.token }}     # starts the results watch when a business update is filed
           TELEGRAM_BOT_TOKEN: ${{ !inputs.dry_run && secrets.TELEGRAM_BOT_TOKEN || '' }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           # Market Eye falls back to Angel One when NSE does not answer (test run only here)

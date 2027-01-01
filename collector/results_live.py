@@ -95,22 +95,17 @@ def bse_part(fo, now):
     return filings, dates
 
 
-def bse_updates(fo, now):
-    """business updates filed at BSE since yesterday: COALINDIA files there first, and not always at NSE"""
-    if business_updates.LAST_DAY + 1 < now.day < 28:
-        return []
-    try:
-        import live_feed
-        c2s = bse.code_to_symbol(bse.load_map())
-        rows, day = [], now.date()          # BSE answers an empty list for all companies over more than one day
-        for d in (day - dt.timedelta(days=1), day):
-            rows += live_feed.bse_news(bse.session(), d, d, c2s, pages=40)
-        ups = business_updates.pick_items(rows, fo)
-        print('bse: %d announcements, business updates: %s' % (len(rows), ', '.join('%s %s' % (s, t) for s, t, _ in ups)))
-        return ups
-    except Exception as e:  # noqa: BLE001
-        print('bse business updates failed', repr(e)[:160])
-        return []
+def given_updates(text, fo):
+    """"COALINDIA,2027-01-01 12:00,prod;..." from live_feed.py, which also reads BSE (reading all of BSE here takes 10 minutes)"""
+    out = []
+    for x in filter(None, (text or '').split(';')):
+        try:
+            s, t, k = x.split(',')
+            if s in fo and k in business_updates.TYPES:
+                out.append((s, dt.datetime.strptime(t, '%Y-%m-%d %H:%M'), k))
+        except ValueError:
+            print('not an update:', x[:60])
+    return out
 
 
 def tg_token():
@@ -225,7 +220,7 @@ def main():
             pass
     nf, nd, ups = nse_part(fo, now)
     bf, bd = bse_part(fo, now)
-    ups += bse_updates(fo, now)
+    ups += given_updates(os.environ.get('UPDATES'), fo)
     if not (nf or nd or bf or bd):
         raise SystemExit('NSE and BSE gave no data')
     # one item per company per day, with the source(s) where it was filed
