@@ -1,4 +1,5 @@
 """W.D. Gann page (docs/gann.html): price levels and coming dates of every script, from its daily candles.
+The dates are also on the F&O Cycle & Gann Dates page (docs/ganndates.html).
 
 Levels for the next trading day, from the last big top and bottom (highest / lowest of 60 trading days on both sides):
   S  Square of 9   the root of the top / bottom price, moved by whole steps (90 degrees = 0.5). The step is the smallest of
@@ -33,7 +34,7 @@ PARTS = [(1 / 8, '1/8'), (1 / 4, '1/4'), (1 / 3, '1/3'), (3 / 8, '3/8'), (1 / 2,
 BEYOND = [(1.25, '1.25'), (1.5, '1.5'), (2, '2')]
 ANGLES = [(0.5, '1x2'), (1, '1x1'), (2, '2x1')]
 UNIT = 0.1            # 1x1 = this part of a usual day per trading day
-AHEAD = 45            # calendar days of coming dates
+AHEAD = 60            # calendar days of coming dates
 JUMP = 0.08           # an opening gap this big on an ex-date (demerger, small bonus) is not a move of the market
 
 

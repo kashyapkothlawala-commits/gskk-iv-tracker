@@ -45,12 +45,16 @@ WORDS = re.compile(
     r'production (release|and off-?take|performance)|(crude steel|steel).{0,40}(production|deliver|volume)|production and delivery|details of production|sales volume|physical volume|'
     r'(gross |sales |pre-?sales )bookings? (of|value|worth|at)|cargo (volume|handl)|handles? .{0,30}(mmt|cargo)', re.I)
 NAMES = re.compile(r'provis|prov_fig|initial_?(financial|final)?_?discl|initialfinancial|pre_?-?(result|earn|business)|key_?-?num|quarterly_?-?up|financial_?update|business_?up|'
-                   r'(?<![a-z])pv_?(sep|dec|mar|jun|\d)|q[1-4]_?(fy\d*)?_?(update|preview)|finance_?(q[1-4]|signed)|sebilodrq[1-4]|kmblfupdate', re.I)
+                   r'(?<![a-z])pv_?(sep|dec|mar|jun|\d)|q[1-4]_?(fy\d*)?_?(update|preview)|prodn_?sales|^_q[1-4]\.pdf$|finance_?(q[1-4]|signed)|sebilodrq[1-4]|kmblfupdate', re.I)
 NOISE = re.compile(r'financial results|results? for the|\baudited|earnings (call|conf)|conference|investor meet|analyst|record date|dividend|\besg\b|annual report|brsr|responsibility|postal|appoint|resign|'
                    r'cessation|certificate|redemption|commercial paper|reconciliation|governance|shareholding|complaint|credit rating|allot|debenture|debt securit|trading window|book closure|'
                    r'clarification|scrutini|general meeting|\bagm\b|tax ded|deduction of tax|transcript|audio|recording|newspaper|litigation|penalt|related party|sustainab|interest rate|mclr|'
                    r'lending rate|e-?auction|bidder|\bmou\b|corrigendum|annexure to|revis|acquisition|merger|work order|orders? worth|secures|esop|stock option', re.I)
-SALES = re.compile(r'sales|monthly business update|press release being issued|titled "press release|copy of the press release|total month|production volume|wholesale|auto volume|report for the month', re.I)
+SALES = re.compile(r'sales|monthly business update|press release being issued|titled "?press release|copy of (the )?press release|\b(two|three|four) press releases|\bsells [\d.,]+ (lakh )?units|titled "(january|february|march|april|may|june|july|august|september|october|november|december) 20\d\d"|total month|production volume|wholesale|auto volume|report for the month', re.I)
+# a few publish on the last days of the quarter itself (CUPID on 31-12-2026): only a title that says so
+EARLY = re.compile(r'\bq[1-4]\W*(fy)?\W*\d*\W*(business|operational|sales|quarterly) updates?|quarterly (business |operational |sales )?update', re.I)
+# APLAPOLLO on 01-01-2027: titled "Q3FY27 Performance"
+TITLE = re.compile(r'\bq[1-4]\W*(fy)?\W*\d*\W*(sales )?performance', re.I)
 SKIP = ('Outcome of Board Meeting', 'Investor Presentation', 'Shareholders meeting', 'Credit Rating', 'Record Date', 'Dividend', 'Change in Management', 'Appointment')
 BANKS = re.compile(r'BANK$|BNK$|^SBIN$|^PNB$|FIRSTB$|SFB$')
 
@@ -58,7 +62,11 @@ BANKS = re.compile(r'BANK$|BNK$|^SBIN$|^PNB$|FIRSTB$|SFB$')
 def classify(sym, day, desc, text, file=''):
     """type of the update, or None. day = date of the filing"""
     desc, text, name = desc or '', text or '', re.sub(r'^.*?_\d{8,14}_', '_', os.path.basename(file or ''))
-    if day.day > LAST_DAY or desc.startswith(SKIP) or NOISE.search(text):
+    if desc.startswith(SKIP) or NOISE.search(text):
+        return None
+    if day.day >= 28 and day.month + 1 in (4, 7, 10, 13) and sym not in MONTHLY and EARLY.search(text):
+        return KIND.get(sym) or ('bank' if BANKS.search(sym) else 'oper')
+    if day.day > LAST_DAY:
         return None
     if sym in AUTO:
         if sym in ('TMPV', 'TMCV') and re.search(r'jaguar|jlr', text, re.I):
@@ -68,7 +76,7 @@ def classify(sym, day, desc, text, file=''):
         return None
     if sym == 'GODREJPROP':          # the title rarely says more than "Press Release"
         return 'book' if day.day >= 5 and desc == 'Press Release' and re.search(r'press release"|quarter|booking', text, re.I) else None
-    if not (WORDS.search(text) or NAMES.search(name) or desc == 'Monthly Business Updates'):
+    if not (WORDS.search(text) or NAMES.search(name) or desc == 'Monthly Business Updates' or KIND.get(sym) == 'prod' and TITLE.search(text)):
         return None
     return KIND.get(sym) or ('bank' if BANKS.search(sym) else 'oper')
 
@@ -191,6 +199,18 @@ def pick(rows, fo):
         k = classify(s, t.date(), x.get('desc'), x.get('attchmntText'), x.get('attchmntFile')) if s in fo else None
         if k:
             out.append((s, t, k))
+    return out
+
+
+def pick_items(items, fo):
+    """the same among the announcements as live_feed.py reads them (NSE and BSE): COALINDIA filed at BSE only on 01-01-2027"""
+    out = []
+    for x in items or []:
+        if x['s'] in fo and x.get('src') in ('NSE', 'BSE'):
+            t = dt.datetime.strptime(x['t'][:16], '%Y-%m-%d %H:%M')
+            k = classify(x['s'], t.date(), x.get('sub'), x['h'], x.get('u'))
+            if k:
+                out.append((x['s'], t, k))
     return out
 
 

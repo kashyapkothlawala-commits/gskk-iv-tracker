@@ -16,15 +16,16 @@
   #t thead tr.cols th{top:28px}
   #t thead th.sorted{color:var(--acc)}
   /* header always above the cells (the Range bar used to slide over it while scrolling) */
-  #t thead th{z-index:3} #t thead th:first-child,#t tr.cols th:nth-child(2){z-index:5}
+  #t thead th{z-index:3} #t thead th:first-child,#t.iv2 tr.cols th:nth-child(2){z-index:5}
   #t .gs{border-left:2px solid color-mix(in srgb,var(--mute) 28%,var(--line))}
-  #t{--c1:166px} #t .bantag{margin-left:3px;padding:0 3px} #t td:first-child,#t th:first-child{width:var(--c1);min-width:var(--c1);max-width:var(--c1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:inset -1px 0 0 var(--line)}
-  #t td:nth-child(2){z-index:1} #t td:first-child{z-index:2}
-  #t td:nth-child(2),#t tr.cols th:nth-child(2){position:sticky;left:var(--c1);box-shadow:inset -2px 0 0 color-mix(in srgb,var(--mute) 28%,var(--line))}
+  #t{--c1:196px} #t .restag{display:inline-block;margin-left:4px;padding:0 3px;border-radius:4px;font-size:9.5px;font-weight:800;line-height:14px;vertical-align:middle;color:#fff;background:#2563eb;cursor:help} #t .bantag{margin-left:3px;padding:0 3px} #t td:first-child,#t th:first-child{width:var(--c1);min-width:var(--c1);max-width:var(--c1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:inset -1px 0 0 var(--line)}
+  #t.iv2 td:nth-child(2){z-index:1} #t td:first-child{z-index:2}
+  /* IV stays frozen beside the script name while it is the second column (a member can move it) */
+  #t.iv2 td:nth-child(2),#t.iv2 tr.cols th:nth-child(2){position:sticky;left:var(--c1);box-shadow:inset -2px 0 0 color-mix(in srgb,var(--mute) 28%,var(--line))}
     #t td.iv{font-size:15px;font-weight:800}
   #t td.iv:not(.nearhi):not(.nearlo){background:color-mix(in srgb,var(--acc) 6%,var(--card))}
   #t .na{color:var(--mute);opacity:.55}
-  #t td.dhi{color:var(--down);font-weight:700} #t td.dlo{color:var(--up);font-weight:700}
+  #t td.dhi{color:var(--up);font-weight:700} #t td.dlo{color:var(--down);font-weight:700}
   .ivp{display:inline-block;min-width:54px;padding:1px 7px;border-radius:6px;font-weight:800;text-align:right}
   .ivp.hi{background:color-mix(in srgb,var(--down) 15%,var(--card));color:var(--down)}
   .ivp.lo{background:color-mix(in srgb,var(--up) 15%,var(--card));color:var(--up)}
@@ -36,15 +37,17 @@
   .qf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
   .qf button{font-size:13px;font-weight:600;padding:5px 10px}
   .qf button b{margin-left:4px;font-weight:800}
-  #hours td.dhi{color:var(--down);font-weight:700} #hours td.dlo{color:var(--up);font-weight:700}
+  #hours td.dhi{color:var(--up);font-weight:700} #hours td.dlo{color:var(--down);font-weight:700}
   .qf button[title]{cursor:help}
   .qf .allw{position:relative}
   .qf .vmenu{position:absolute;top:calc(100% + 4px);left:0;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:5px;display:grid;gap:2px;min-width:230px}
   .qf .vmenu button{text-align:left;border:0;font-weight:600}
   .qf .vmenu button small{display:block;color:var(--mute);font-weight:500;font-size:11.5px}
   .qf .vmenu button.on small{color:inherit;opacity:.85}
+  .qf .rdh{padding:4px 6px;font-size:12.5px;font-weight:600;color:var(--mute)}.qf .rdg{display:grid;grid-template-columns:repeat(6,44px);gap:4px;padding:2px 4px}
+  .qf .vmenu .rdg button{border:1px solid var(--line);padding:4px 0;text-align:center;font-weight:700}.qf .vmenu .rdg button small{font-size:10.5px;line-height:1.1}
   .qf .sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
-  #t tr.grp th:nth-child(2){position:sticky;left:var(--c1);z-index:5}
+  #t.iv2 tr.grp th:nth-child(2){position:sticky;left:var(--c1);z-index:5}
   #t tr.secrow td{position:static;max-width:none;width:auto;overflow:visible;background:color-mix(in srgb,var(--acc) 13%,var(--card))!important;color:var(--acc);font-weight:800;font-size:13px;letter-spacing:.04em;padding:6px 12px;cursor:default;box-shadow:none;text-align:left}
   #t tr.secrow td span{position:sticky;left:12px;display:inline-block}
   #t tr.secrow td small{color:var(--mute);font-weight:600;letter-spacing:0;margin-left:8px}
@@ -72,6 +75,13 @@
   #ixbox{flex:1 1 auto} @media (max-width:600px){#ixw{margin-left:0;width:100%} .ixc{padding:2px 6px;font-size:11px} .ixc b{font-size:12px}}
   #ixmenu{position:absolute;top:100%;left:0;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.12);z-index:20;font-size:12.5px;white-space:nowrap}
   #ixmenu label{display:flex;gap:6px;align-items:center;padding:3px 0;cursor:pointer} #ixmenu hr{border:0;border-top:1px solid var(--line);margin:5px 0}
+  /* Arrange dashboard window (the list look comes from .navo in common.css) */
+  .navo.arr{width:min(500px,94vw);height:min(720px,88dvh)}
+  .arr .tabs{padding:0;border:0;display:flex;gap:6px;flex-wrap:wrap} .arr .tabs button{font-weight:700;font-size:13px}
+  .arr li{display:block;padding:0} .arr .r{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 0} .arr .r b small{color:var(--mute);font-weight:500;margin-left:6px}
+  .arr ol ol{border:0;border-top:1px solid var(--line);border-radius:0;overflow:visible;padding-left:26px;background:var(--soft)} .arr ol ol li{background:var(--soft)}
+  .navo.arr li .r button{opacity:1} .navo.arr li:first-child>.r button:is([data-a=up],[data-a=top]),.navo.arr li:last-child>.r button[data-a=dn]{opacity:.3}
+  .arr .r button.ex{width:auto;padding:0 8px}
 </style>
 </head>
 <body>
@@ -85,7 +95,8 @@
   <div class="tools">
     <input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off">
     <select id="sec"><option value="" data-en="All sectors">બધા સેક્ટર</option></select>
-    <button id="dl" data-en="Excel (CSV) download">Excel (CSV) ડાઉનલોડ</button>
+    <button id="arrB" data-en="↕ Arrange dashboard">↕ ડેશબોર્ડ ગોઠવો</button>
+    <button id="dl" data-iv data-en="Excel (CSV) download">Excel (CSV) ડાઉનલોડ</button>
   </div>
 </header>
 <main>
@@ -127,13 +138,24 @@ let WIN=WINS.includes(+localStorage.ivwin)?+localStorage.ivwin:+localStorage.ivw
 const winTxt=w=>w===YR?L('1 year','1 વર્ષ'):L(w+' days',w+' દિવસ');
 const GROUPS={a:'',i:'',v:L('IV vs previous day','IV: આગલા દિવસ સામે'),p:L('Price','ભાવ'),b:L('IV Rank · GEX / VEX','IV રેન્ક · GEX / VEX'),d:()=>L('IV Last ','IV છેલ્લા ')+winTxt(WIN)+WINS.map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${w===YR?L('1 Year','1 વર્ષ'):w}</button>`).join(''),
   n:L('Next month IV','નેક્સ્ટ મહિનાની IV'),f:L('Average daily move % (days)','રોજનો સરેરાશ મૂવ % (દિવસ)'),c:L('Today, every hour','આજે, દરેક કલાક'),e:L('Result','રિઝલ્ટ')};
-const COLS=[
+const DCOLS=[
   ['s',L('Script','સ્ક્રિપ્ટ'),'a'],['iv','IV','i'],['prev',L('Prev day','આગલો દિવસ'),'v'],['chg',L('Change','ફેરફાર'),'v'],['lp',L('Price','ભાવ'),'p'],['pc','%','p'],['ivp','IVP','b'],['ivrk','IV Rank','b'],['gex','GEX','b'],['vex','VEX','b'],
   ['min','Min','d'],['avg','Avg','d'],['max','Max','d'],['pos',L('Range','રેન્જ'),'d'],
   ['nxp',L('Prev day','આગલો દિવસ'),'n'],['nx',L('Today','આજે'),'n'],['nxd',L('Diff','ફરક'),'n'],['nxv',L('Most traded','વધુ વોલ્યુમ'),'n'],
   ['mv0','2','f'],['mv1','5','f'],['mv2','10','f'],['mv3','120','f'],
   ...SLOTS.map(s=>['h'+s,s,'c']),['res',L('Date','તારીખ'),'e'],['dor','DOR','e']];
-const GS=new Set(COLS.filter((c,i)=>i&&c[2]!==COLS[i-1][2]).map(c=>c[0]));   // first column of each group
+// ---- every member's own arrangement ("Arrange dashboard"): blocks of columns, columns inside a block, sector / group headings and
+// filter buttons. ORD = {c: column keys, sec / grp: headings of that view, q: filter buttons}; a part that is not there = normal order.
+// Script always stays first. Saved with acctPref (user_metadata.iv_order), nobody else's dashboard changes.
+let ORD={},COLS=DCOLS,GS=new Set();   // GS: first column of each group
+const DKEYS=DCOLS.map(c=>c[0]).slice(1),COLBY=Object.fromEntries(DCOLS.map(c=>[c[0],c]));
+// columns of one block always stay together, in the order in which the blocks first appear
+const colOrder=saved=>{const o=mergeOrd(DKEYS,saved),g=[...new Set(o.map(k=>COLBY[k][2]))];return g.flatMap(x=>o.filter(k=>COLBY[k][2]===x))};
+function setOrd(v){let o={};try{o=JSON.parse(v||'{}')||{}}catch(e){}ORD={};['c','sec','grp','q'].forEach(k=>{if(Array.isArray(o[k]))ORD[k]=o[k]});
+  COLS=[DCOLS[0],...colOrder(ORD.c).map(k=>COLBY[k])];GS=new Set(COLS.filter((c,i)=>i&&c[2]!==COLS[i-1][2]).map(c=>c[0]));
+  $('t').classList.toggle('iv2',COLS[1][0]==='iv')}
+const IVO=acctPref('iv_order','ivOrd',v=>{const was=JSON.stringify(ORD);setOrd(v);if(rows.length&&JSON.stringify(ORD)!==was){fillSec();render()}});
+setOrd((IVO.read()||{}).o);ready.then(()=>IVO.sync()).catch(()=>{});
 const n2=v=>v==null||v===''||isNaN(+v)?'<span class="na">–</span>':(+v).toFixed(2);   // every figure as 12.00 / 30.00
 const t2=v=>v==null||v===''||isNaN(+v)?'':(+v).toFixed(2);   // same, plain text (CSV, chart)
 let rows=[],sortKey='ord',sortDir=1,cur=null,curRange='1Y',qf='all',view=localStorage.ivview||(localStorage.ivbysec==='0'?'list':'sec'),menu=false;   // view: sec / grp / list
@@ -225,12 +247,20 @@ window.onNewData=()=>Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SE
   useLatest(d,SEG);loadGX();nxAlert();setWin(WIN);if(w){w.scrollTop=st;w.scrollLeft=sl}scrollTo(0,sy)}).catch(()=>{});
 Promise.all([getJSON('data/latest.json'),SEGS]).then(([d,SEG])=>{
   useLatest(d,SEG);
-  // segments in their set order (indices first), not A-Z
-  const so={};rows.forEach(r=>so[r.sec]=Math.min(so[r.sec]??1e9,r.ord));
-  [...new Set(rows.map(r=>r.sec).filter(Boolean))].sort((a,b)=>so[a]-so[b]||(a<b?-1:1)).forEach(s=>$('sec').add(new Option(s+' ('+rows.filter(r=>r.sec===s).length+')',s)));
+  fillSec();
   setWin(WIN);
   const h=decodeURIComponent(location.hash.slice(1)); nxAlert();if(h==='nxalert')nxShow();else if(h)open(h);
 });
+
+// headings of a view in their normal order. Sectors: set order (indices first); group-wise: business groups first (bigger on top),
+// then the scripts without a group by sector
+const headKey=(r,v)=>v==='grp'&&r.grp?r.grp:r.sec;
+function normHeads(v){const so={},gsz={};rows.forEach(r=>{so[r.sec]=Math.min(so[r.sec]??1e9,r.ord);if(r.grp)gsz[r.grp]=(gsz[r.grp]||0)+1});
+  const rank=r=>v==='grp'&&r.grp?-gsz[r.grp]:1e6+so[r.sec],m=new Map();rows.forEach(r=>{const k=headKey(r,v);m.set(k,Math.min(m.get(k)??Infinity,rank(r)))});
+  return [...m.keys()].sort((a,b)=>m.get(a)-m.get(b)||(a<b?-1:1))}
+const heads=v=>mergeOrd(normHeads(v),ORD[v]);
+function fillSec(){const s=$('sec'),was=s.value,n={};rows.forEach(r=>n[r.sec]=(n[r.sec]||0)+1);while(s.options.length>1)s.remove(1);
+  heads('sec').filter(Boolean).forEach(k=>s.add(new Option(k+' ('+n[k]+')',k)));s.value=was;if(s.selectedIndex<0)s.value=''}
 
 const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when IV was lower than today. 80+ = IV expensive (consider selling options), below 20 = IV cheap (consider buying options).','IV પર્સેન્ટાઇલ (1 વર્ષ): છેલ્લા 252 ટ્રેડિંગ દિવસમાં કેટલા % દિવસે IV આજ કરતાં ઓછી હતી. 80+ = IV મોંઘી (ઓપ્શન વેચવાનો વિચાર), 20 થી ઓછી = IV સસ્તી (ઓપ્શન ખરીદવાનો વિચાર).'),
   gex:GXTIP.gex,
@@ -252,6 +282,14 @@ const TIPS={ivp:L('IV Percentile (1 year): % of the last 252 trading days when I
   mv2:L('Average daily movement % (True Range) of the last 10 trading days.','છેલ્લા 10 ટ્રેડિંગ દિવસનો રોજનો સરેરાશ મૂવ % (True Range).'),
   mv3:L('Average daily movement % (True Range) of the last 120 trading days.','છેલ્લા 120 ટ્રેડિંગ દિવસનો રોજનો સરેરાશ મૂવ % (True Range).')};
 TIPS.min+=' '+L('Typing / feed slips (e.g. 311 for 31.1) are left out.','ટાઇપ ભૂલ (જેમ કે 31.1 ની જગ્યાએ 311) ગણતરીમાં નથી લીધી.');
+// the result filter: result within RD days; any number from 1 to 30 is picked in its menu and remembered on this device
+const RDMAX=30;
+let RD=+localStorage.resdays;if(!(Number.isInteger(RD)&&RD>=1&&RD<=RDMAX))RD=7;
+const resIn=(r,n=RD)=>r.dor!=null&&r.dor>=0&&r.dor<=n;
+const resTxt=()=>RD===1?L('Result in 1 day','1 દિવસમાં રિઝલ્ટ'):L('Result in '+RD+' days',RD+' દિવસમાં રિઝલ્ટ');
+// 'Upcoming result': every known result date from today (IST) on, one heading per date
+const today=()=>istNow().toISOString().slice(0,10),upIn=r=>!!r.res&&r.res>=today();
+const upHead=r=>{const t=today(),d=r.res;return (d===t?L('TODAY','આજે'):Date.parse(d)-Date.parse(t)===864e5?L('TOMORROW','કાલે'):[L('SUNDAY','રવિવાર'),L('MONDAY','સોમવાર'),L('TUESDAY','મંગળવાર'),L('WEDNESDAY','બુધવાર'),L('THURSDAY','ગુરુવાર'),L('FRIDAY','શુક્રવાર'),L('SATURDAY','શનિવાર')][new Date(d+'T00:00:00Z').getUTCDay()])+' · '+dmy(d)};
 // quick filters above the table
 // [key, label, test, what it means (shown when the mouse is over the button)]
 const QF=[['all',L('All','બધી'),()=>true,L('Every script.','બધી સ્ક્રિપ્ટ.')],
@@ -263,7 +301,8 @@ const QF=[['all',L('All','બધી'),()=>true,L('Every script.','બધી સ�
   ['dn',L('IV down today','આજે IV ઘટી'),r=>r.chg<0,L('Today\'s IV is lower than the last IV of the previous trading day (Change is minus).','આજની IV ગયા ટ્રેડિંગ દિવસની છેલ્લી IV કરતાં ઓછી છે (ફેરફાર માઇનસ).')],
   ['nx3',L('Next M IV up 2+ pts','નેક્સ્ટ M IV 2+ પોઇન્ટ વધી'),r=>r.nxd>=NXA,L('Next-month IV is 2 IV points or more above the previous day.','નેક્સ્ટ મહિનાની IV આગલા દિવસ કરતાં 2 પોઇન્ટ કે વધુ છે.')],
   ['nx3d',L('Next M IV down 2+ pts','નેક્સ્ટ M IV 2+ પોઇન્ટ ઘટી'),r=>r.nxd<=-NXA,L('Next-month IV is 2 IV points or more below the previous day.','નેક્સ્ટ મહિનાની IV આગલા દિવસ કરતાં 2 પોઇન્ટ કે વધુ ઓછી છે.')],
-  ['res7',L('Result in 7 days','7 દિવસમાં રિઝલ્ટ'),r=>r.dor!=null&&r.dor>=0&&r.dor<=7,L('The company\'s result comes in the next 7 days (DOR 0 to 7).','કંપનીનું રિઝલ્ટ આવતા 7 દિવસમાં છે (DOR 0 થી 7).')]];
+  ['res7',resTxt,r=>resIn(r),()=>L('The company\'s result comes in the next '+RD+' days (DOR 0 to '+RD+'). Click to choose the days.','કંપનીનું રિઝલ્ટ આવતા '+RD+' દિવસમાં છે (DOR 0 થી '+RD+'). દિવસ પસંદ કરવા ક્લિક કરો.')],
+  ['resup',L('Upcoming results','આવનારા રિઝલ્ટ'),upIn,L('Every known result date from today on, date by date, with the scripts of each date.','આજથી આગળની બધી જાહેર થયેલી રિઝલ્ટ તારીખ, તારીખ પ્રમાણે, દરેક તારીખની સ્ક્રિપ્ટ સાથે.')]];
 const NXA=2;   // alert when next-month IV is up or down this many IV points or more from the previous day
 const esc=t=>String(t).replace(/"/g,'&quot;');
 // Min / Avg / Max / Range for the chosen window of trading days (from the summary's 'w'; older summaries only have 90 / 30)
@@ -287,12 +326,22 @@ const VIEWS=[['sec',L('Sector-wise','સેક્ટર પ્રમાણે'),
   ['list',L('Plain list','સાદી લિસ્ટ'),L('One list, no headings','એક જ લિસ્ટ, હેડિંગ વગર')]];
 // the filter buttons on their own: opening or closing the small 'All' menu redraws only these, not the whole table
 let lastBase=[];
+const QKEYS=QF.map(x=>x[0]).slice(1),QBY=Object.fromEntries(QF.map(x=>[x[0],x])),qfOrder=()=>[QF[0],...mergeOrd(QKEYS,ORD.q).map(k=>QBY[k])];
 function drawQF(base){
   const vn=VIEWS.find(v=>v[0]===view)||VIEWS[0];
-  $('qf').innerHTML=QF.map(([k,l,fn,tip])=>k==='all'
+  $('qf').innerHTML=qfOrder().map(([k,l,fn,tip])=>k==='all'
     ?`<span class="allw"><button data-q="all" class="${qf==='all'?'on':''}" title="${esc(L('All scripts. Click to choose: sector-wise, group-wise or a plain list.','બધી સ્ક્રિપ્ટ. ક્લિક કરો: સેક્ટર પ્રમાણે, ગ્રુપ પ્રમાણે કે સાદી લિસ્ટ.'))}">${l}<b>${base.length}</b> · ${vn[1]} ▾</button>`+
-      (menu?`<span class="vmenu">${VIEWS.map(([v,n,d])=>`<button data-v="${v}" class="${v===view?'on':''}">${n}<small>${d}</small></button>`).join('')}</span>`:'')+'</span>'
+      (menu==='all'?`<span class="vmenu">${VIEWS.map(([v,n,d])=>`<button data-v="${v}" class="${v===view?'on':''}">${n}<small>${d}</small></button>`).join('')}</span>`:'')+'</span>'
+    :k==='res7'?`<span class="allw"><button data-q="res7" class="${k===qf?'on':''}" title="${esc(tip())}">${l()}<b>${base.filter(fn).length}</b> ▾</button>`+
+      (menu==='res'?`<span class="vmenu"><span class="rdh">${L('Result in how many days?','કેટલા દિવસમાં રિઝલ્ટ?')}</span><span class="rdg">${Array.from({length:RDMAX},(_,i)=>i+1).map(n=>{const c=base.filter(r=>resIn(r,n)).length;return `<button data-rd="${n}" class="${n===RD?'on':''}" title="${esc(L('Result in '+n+' days: '+c+' scripts',n+' દિવસમાં રિઝલ્ટ: '+c+' સ્ક્રિપ્ટ'))}">${n}<small>${c}</small></button>`}).join('')}</span></span>`:'')+'</span>'
     :`<button data-q="${k}" class="${k===qf?'on':''}" title="${esc(typeof tip==='function'?tip():tip)}">${typeof l==='function'?l():l}<b>${base.filter(fn).length}</b></button>`).join('');
+  placeMenu();
+}
+function placeMenu(){
+  // keep an open menu inside the screen; on a phone the button row scrolls sideways and would cut it, so there it is fixed to the screen
+  const m=$('qf').querySelector('.vmenu');if(!m)return;
+  const b=m.parentNode.getBoundingClientRect(),vw=document.documentElement.clientWidth,x=Math.max(8,Math.min(b.left,vw-m.offsetWidth-8));
+  if(matchMedia('(max-width:860px)').matches){m.style.position='fixed';m.style.top=b.bottom+4+'px';m.style.left=x+'px'}else m.style.left=x-b.left+'px';
 }
 function render(){
   const q=$('q').value.trim().toUpperCase(),sec=$('sec').value;
@@ -304,34 +353,36 @@ function render(){
   list.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];
     if(x==null||x==='')return 1; if(y==null||y==='')return -1;
     return (x>y?1:x<y?-1:0)*sortDir});
-  // sector-wise: segments in their set order (indices first); inside a segment, peers stay next to each other
+  // sector-wise / group-wise: headings in their set order, or the member's own; inside a heading, peers stay next to each other
   // (or the column you sorted by)
-  const so={};rows.forEach(r=>so[r.sec]=Math.min(so[r.sec]??1e9,r.ord));
-  // group-wise: business groups first (bigger groups on top), then the scripts without a group by sector
-  const gsz={};rows.forEach(r=>{if(r.grp)gsz[r.grp]=(gsz[r.grp]||0)+1});
-  const key=r=>view==='grp'&&r.grp?r.grp:r.sec,rank=r=>view==='grp'&&r.grp?-gsz[r.grp]:1e6+so[r.sec];
-  if(view!=='list')list.sort((a,b)=>rank(a)-rank(b)||(key(a)<key(b)?-1:key(a)>key(b)?1:0));
+  const up=qf==='resup',heading=up||view!=='list',key=r=>up?upHead(r):headKey(r,view);   // upcoming results: one heading per date
+  if(up)list.sort((a,b)=>a.res<b.res?-1:a.res>b.res?1:0);
+  else if(view!=='list'){const at=Object.fromEntries(heads(view).map((k,i)=>[k,i]));list.sort((a,b)=>at[key(a)]-at[key(b)])}
   const cnt={};list.forEach(r=>cnt[key(r)]=(cnt[key(r)]||0)+1);let lastSec=null;
-  const td=(k,html,c='')=>`<td class="${GS.has(k)?'gs ':''}${c}">${html}</td>`;
   $('body').innerHTML=list.map(r=>{
     const cls=r.pos==null?'':r.pos>=.9?'nearhi':r.pos<=.1?'nearlo':'';
     const chg=(r.chg==null?n2(null):`<b class="${r.chg>0?'up':r.chg<0?'down':'mute'}">${r.chg>0?'+':''}${n2(r.chg)}</b> <small class="mute">${r.chgpc>0?'+':''}${n2(r.chgpc)}%</small>`)+(r.dbt?` <span title="${L('IV moved 50%+ in one day with no result near: most likely a bad reading. Check the option chain.','રિઝલ્ટ વગર એક દિવસમાં IV 50%+ બદલાઈ: મોટે ભાગે ખોટી રીડિંગ. ઓપ્શન ચેઇન તપાસો.')}" style="cursor:help">⚠</span>`:'');
     const p=r.pos==null?null:Math.max(0,Math.min(1,r.pos));
     const bar=p==null?n2(null):`<span class="rng"><span class="bar"><i style="left:calc(${(p*100).toFixed(1)}% - 2px)"></i></span><b>${(p*100).toFixed(2)}%</b></span>`;
     const dor=r.dor==null?n2(null):r.dor<0?`<span class="mute">${r.dor}</span>`:r.dor<=7?`<span class="soon">${r.dor}</span>`:r.dor;
-    // the day's highest / lowest hourly IV in red / green (only when there are 3+ readings)
+    // the day's highest / lowest hourly IV in green / red (only when there are 3+ readings)
     const hv=SLOTS.filter(s=>((r.qd||{})[s]||[])[1]!=='L').map(s=>r['h'+s]).filter(v=>v!=null),dh=hv.length>2?Math.max(...hv):null,dl=hv.length>2?Math.min(...hv):null;
-    const kk=key(r),sh=view!=='list'&&kk!==lastSec?`<tr class="secrow" data-sec="${esc(kk)}"><td colspan="${COLS.length}"><span>${kk}<small>${cnt[kk]} ${L('scripts','સ્ક્રિપ્ટ')}</small></span></td></tr>`:'';lastSec=kk;
-    return sh+`<tr data-s="${r.s}"><td>${r.s}</td>`+td('iv',n2(r.iv)+qMark(r.q,r.qk)+(r.roll?`<span class="qb qm" title="${L(`From the Friday before the monthly expiry (Thursday if Friday is a holiday) this IV is the ${r.mon} expiry. Prev day, Change and every hour are ${r.mon} IV too.`,`માસિક એક્સપાયરી પહેલાના શુક્રવારથી (શુક્રવારે રજા હોય તો ગુરુવારથી) આ IV ${r.mon} એક્સપાયરીની છે. આગલો દિવસ, ફેરફાર અને દર કલાકની IV પણ ${r.mon} ની છે.`)}">${r.mon}</span>`:''),'iv '+cls)+td('prev',n2(r.prev))+td('chg',chg)+td('lp',r.lp==null?n2(null):(+r.lp).toFixed(2))+td('pc',r.pc==null?n2(null):`<b class="${r.pc>0?'up':r.pc<0?'down':'mute'}">${r.pc>0?'+':''}${n2(r.pc)}%</b>`)+td('ivp',ivpCell(r.ivp))+td('ivrk',n2(r.ivrk))+td('gex',gxCell(r.gex))+td('vex',gxCell(r.vex))+
-      td('min',n2(r.min))+td('avg',n2(r.avg))+td('max',n2(r.max))+td('pos',bar)+
-      td('nxp',n2(r.nxp))+td('nx',n2(r.nx))+td('nxd',nxCell(r))+td('nxv',r.nxv==null?n2(null):n2(r.nxv)+(r.nxvk!=null?` <small class="mute">@${+r.nxvk}</small>`:''))+
-      [0,1,2,3].map(i=>td('mv'+i,n2(r['mv'+i]))).join('')+
-      SLOTS.map(s=>{const v=r['h'+s],qx=(r.qd||{})[s];return td('h'+s,n2(v)+(qx?qMark(qx[1],qx[0]):''),dh!==dl&&v!=null?(v===dh?'dhi':v===dl?'dlo':''):'')}).join('')+
-      td('res',r.res?dmy(r.res):n2(null))+td('dor',dor)+'</tr>'}).join('');
+    const kk=key(r),sh=heading&&kk!==lastSec?`<tr class="secrow" data-sec="${esc(kk)}"><td colspan="${COLS.length}"><span>${kk}<small>${cnt[kk]} ${L('scripts','સ્ક્રિપ્ટ')}</small></span></td></tr>`:'';lastSec=kk;
+    const cell={},td=(k,html,c='')=>{cell[k]=`<td class="${GS.has(k)?'gs ':''}${c}">${html}</td>`};   // one cell per column, put together in the member's order
+    td('iv',n2(r.iv)+qMark(r.q,r.qk)+(r.roll?`<span class="qb qm" title="${L(`From the Friday before the monthly expiry (Thursday if Friday is a holiday) this IV is the ${r.mon} expiry. Prev day, Change and every hour are ${r.mon} IV too.`,`માસિક એક્સપાયરી પહેલાના શુક્રવારથી (શુક્રવારે રજા હોય તો ગુરુવારથી) આ IV ${r.mon} એક્સપાયરીની છે. આગલો દિવસ, ફેરફાર અને દર કલાકની IV પણ ${r.mon} ની છે.`)}">${r.mon}</span>`:''),'iv '+cls);td('prev',n2(r.prev));td('chg',chg);td('lp',r.lp==null?n2(null):(+r.lp).toFixed(2));td('pc',r.pc==null?n2(null):`<b class="${r.pc>0?'up':r.pc<0?'down':'mute'}">${r.pc>0?'+':''}${n2(r.pc)}%</b>`);td('ivp',ivpCell(r.ivp));td('ivrk',n2(r.ivrk));td('gex',gxCell(r.gex));td('vex',gxCell(r.vex));
+      td('min',n2(r.min));td('avg',n2(r.avg));td('max',n2(r.max));td('pos',bar);
+      td('nxp',n2(r.nxp));td('nx',n2(r.nx));td('nxd',nxCell(r));td('nxv',r.nxv==null?n2(null):n2(r.nxv)+(r.nxvk!=null?` <small class="mute">@${+r.nxvk}</small>`:''));
+      [0,1,2,3].forEach(i=>td('mv'+i,n2(r['mv'+i])));
+      SLOTS.forEach(s=>{const v=r['h'+s],qx=(r.qd||{})[s];td('h'+s,n2(v)+(qx?qMark(qx[1],qx[0]):''),dh!==dl&&v!=null?(v===dh?'dhi':v===dl?'dlo':''):'')});
+      td('res',r.res?dmy(r.res):n2(null));td('dor',dor);
+    return sh+`<tr data-s="${r.s}"><td>${r.s}${resTag(r)}</td>`+COLS.slice(1).map(x=>cell[x[0]]).join('')+'</tr>'}).join('');
 }
+['scroll','resize'].forEach(t=>addEventListener(t,()=>{if(menu)placeMenu()},{passive:true}));
+$('qf').addEventListener('scroll',()=>{if(menu)placeMenu()},{passive:true});
 $('qf').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.v){view=b.dataset.v;localStorage.ivview=view;menu=false}
-  else if(b.dataset.q==='all'){if(qf==='all'){menu=!menu;drawQF(lastBase);return}menu=true;qf='all'}
+  else if(b.dataset.rd){RD=+b.dataset.rd;localStorage.resdays=RD;qf='res7';menu=false}
+  else if(b.dataset.q==='all'||b.dataset.q==='res7'){const m=b.dataset.q==='all'?'all':'res';if(qf===b.dataset.q){menu=menu===m?false:m;drawQF(lastBase);return}menu=m;qf=b.dataset.q}
   else{qf=b.dataset.q;menu=false}render()};
 document.addEventListener('click',e=>{if(menu&&!e.target.closest('.allw')){menu=false;drawQF(lastBase)}});
 $('q').oninput=render; $('sec').onchange=render;
@@ -343,11 +394,50 @@ $('body').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;
   if(tr.dataset.sec!=null)return;   // sector heading: a label only (pick a sector from the sector list at the top)
   open(tr.dataset.s)};
 
+// ---- the "Arrange dashboard" window: three lists (columns, sectors, filter buttons), drag ⠿ or use the arrows, then Save
+function arrange(){if(document.querySelector('dialog.arr'))return;menu=false;
+  const d=document.createElement('dialog');d.className='navo arr';const hv=view==='grp'?'grp':'sec';
+  const GN={i:'IV',v:GROUPS.v,p:GROUPS.p,b:GROUPS.b,d:L('IV Last days (Min / Avg / Max)','IV છેલ્લા દિવસ (Min / Avg / Max)'),n:GROUPS.n,f:GROUPS.f,c:GROUPS.c,e:GROUPS.e};
+  const TABS=[['c',L('Columns','કૉલમ')],['h',hv==='grp'?L('Groups & sectors','ગ્રુપ અને સેક્ટર'):L('Sectors','સેક્ટર')],['q',L('Filter buttons','ફિલ્ટર બટન')]];
+  d.innerHTML=`<h2>↕ ${L('Arrange dashboard','ડેશબોર્ડ ગોઠવો')}</h2><p class="sub">${L('Drag a line by ⠿, or use the arrows. This changes only your own dashboard.','⠿ પકડીને લાઇનને ઉપર-નીચે ખેંચો, અથવા તીર વાપરો. ફક્ત તમારું ડેશબોર્ડ બદલાશે.')}</p>
+    <div class="tabs">${TABS.map(([k,n])=>`<button type="button" data-t="${k}">${n}</button>`).join('')}</div>${TABS.map(([k])=>`<ol data-l="${k}"></ol>`).join('')}<div class="err" role="alert"></div>
+    <div class="acts"><button type="button" data-a="def">${L('Normal order','મૂળ ક્રમ')}</button><span></span><button type="button" data-a="x">${L('Cancel','રદ કરો')}</button><button type="button" data-a="ok" class="on">${L('Save','સેવ કરો')}</button></div>`;
+  const ol=k=>d.querySelector(`ol[data-l="${k}"]`),err=d.querySelector('.err');
+  const btn=(c,t,s)=>`<button type="button" data-a="${c}" title="${t}" aria-label="${t}">${s}</button>`;
+  const li=(k,name,sub='')=>`<li data-k="${esc(k)}"><div class="r"><span class="grip" aria-hidden="true">⠿</span><b>${name}</b>${sub?`<button type="button" class="ex" data-a="ex" aria-expanded="false">${L('Columns','કૉલમ')} ▾</button>`:''}${btn('top',L('Move to the top','સૌથી ઉપર લો'),'⤒')+btn('up',L('Move up','ઉપર લો'),'▲')+btn('dn',L('Move down','નીચે લો'),'▼')}</div>${sub}</li>`;
+  const fill={
+    c:o=>{const ks=colOrder(o);ol('c').innerHTML=[...new Set(ks.map(k=>COLBY[k][2]))].map(g=>{const c=ks.filter(k=>COLBY[k][2]===g);
+      return li(g,GN[g],c.length>1?`<ol hidden>${c.map(k=>li(k,COLBY[k][1])).join('')}</ol>`:'')}).join('')},
+    h:o=>{const n={};rows.forEach(r=>{const k=headKey(r,hv);n[k]=(n[k]||0)+1});ol('h').innerHTML=mergeOrd(normHeads(hv),o).map(k=>li(k,`${escH(k)}<small>${n[k]}</small>`)).join('')},
+    q:o=>{ol('q').innerHTML=mergeOrd(QKEYS,o).map(k=>{const l=QBY[k][1];return li(k,typeof l==='function'?l():l)}).join('')}};
+  const tab=k=>{d.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===k));TABS.forEach(([x])=>ol(x).hidden=x!==k)};
+  const kids=l=>[...l.children].map(x=>x.dataset.k);
+  fill.c(ORD.c);fill.h(ORD[hv]);fill.q(ORD.q);tab('c');
+  d.onclick=async e=>{if(e.target===d){const r=d.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();return}
+    const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,l=b.closest('li');
+    if(b.dataset.t)tab(b.dataset.t);
+    else if(a==='x')d.close();
+    else if(a==='def')fill[d.querySelector('.tabs .on').dataset.t]();   // only the list that is open
+    else if(a==='ex'){const o=l.querySelector('ol');o.hidden=!o.hidden;b.setAttribute('aria-expanded',!o.hidden)}
+    else if(a==='ok'){const o={...ORD},put=(k,v,def)=>{if(v.join('\n')===def.join('\n'))delete o[k];else o[k]=v};
+      put('c',[...ol('c').children].flatMap(x=>{const s=x.querySelector('ol');return s?kids(s):DKEYS.filter(k=>COLBY[k][2]===x.dataset.k)}),DKEYS);
+      if(rows.length)put(hv,kids(ol('h')),normHeads(hv));
+      put('q',kids(ol('q')),QKEYS);
+      b.disabled=true;err.textContent='';
+      try{await IVO.save(Object.keys(o).length?JSON.stringify(o):'');d.close()}catch(x){b.disabled=false;err.textContent=L('Could not save. Check the internet and try again.','સેવ થયું નહીં. ઇન્ટરનેટ ચેક કરીને ફરી પ્રયત્ન કરો.')}}
+    else if(l){if(a==='top')l.parentNode.prepend(l);else if(a==='up')l.previousElementSibling?.before(l);else l.nextElementSibling?.after(l);
+      b.focus();l.scrollIntoView({block:'nearest'})}};
+  TABS.forEach(([k])=>dragRows(ol(k)));
+  d.addEventListener('keydown',e=>e.stopPropagation());   // page shortcuts stay off while it is open
+  d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal()}
+$('arrB').onclick=arrange;
+
 $('dl').onclick=()=>{ 
   const head=['Script','IVMonth','IV','PrevDayIV','Change','Price','Price%','IVP','IVRank','GEX','VEX','NextMonthPrev','NextMonth','NextMonthDiff','NextMonthMostTraded','MostTradedStrike',...SLOTS,'Min','Avg','Max','Result','DOR','Move2','Move5','Move10','Move120'];
   const lines=[head.join(',')].concat(rows.map(r=>[r.s,r.mon||'',r.iv,r.prev,r.chg,r.lp,r.pc,r.ivp,r.ivrk,r.gex,r.vex,r.nxp,r.nx,r.nxd,r.nxv,r.nxvk,...SLOTS.map(s=>r['h'+s]),r.min,r.avg,r.max,r.res,r.dor,r.mv0,r.mv1,r.mv2,r.mv3].map((v,i)=>v==null?'':i===head.indexOf('DOR')||typeof v!=='number'?v:t2(v)).join(',')));
-  save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'))};
-function save(name,text){if(!CANDL)return;const a=document.createElement('a');
+  save('IV_'+(rows[0]?.t||'').slice(0,10)+'.csv',lines.join('\n'),CANDL||!!ACCESS&&ACCESS.can_iv===true)};
+function save(name,text,ok=CANDL){if(!ok)return;const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click()}
 
 function open(sym){
@@ -385,6 +475,8 @@ $('dl1').onclick=()=>cur&&save(cur.symbol+'_IV.csv','Date,Time,IV\n'+cur.iv.map(
 // readings where neither the ATM strike nor a nearby strike traded properly ('L' in the q series)
 const lowOf=d=>new Set((d.q||[]).filter(x=>x[2]==='L').map(x=>x[0]));
 // IV source marker: F = ATM had no proper trading, IV from a nearby liquid strike; L = nothing liquid
+// result in the next 7 days (or the longer choice of the result filter, while it is on): a small tag beside the script (the full date is also in the Result column at the right end)
+const resTag=r=>r.res&&r.dor!=null&&r.dor>=0&&r.dor<=(qf==='res7'?Math.max(7,RD):7)?`<span class="restag" title="${L('Result on '+dmy(r.res)+(r.dor?' (in '+r.dor+' days)':' (today)'),'રિઝલ્ટ '+dmy(r.res)+(r.dor?' ('+r.dor+' દિવસમાં)':' (આજે)'))}">R ${dmy(r.res).slice(0,5)}</span>`:'';
 const qMark=(fl,k)=>fl==='F'?`<span class="qb qf" title="${L('ATM strike did not trade properly (no volume, wide bid-ask gap or old last trade). This IV is from strike '+k+', the most traded strike next to it.','ATM સ્ટ્રાઇકમાં બરાબર ટ્રેડ નહોતું (વોલ્યુમ નહીં, બાય-સેલ ગેપ મોટો કે છેલ્લો ટ્રેડ જૂનો). આ IV બાજુની સૌથી વધુ ટ્રેડ થતી સ્ટ્રાઇક '+k+' ની છે.')}">F</span>`
   :fl==='L'?`<span class="qb ql" title="${L('Neither the ATM strike nor the strikes next to it traded properly, or the strike next to ATM gave an IV more than 20% away from the last good IV. This IV may be wrong, so it is not counted in Change, Min / Avg / Max / IVP, alerts or the chart.','ATM કે બાજુની સ્ટ્રાઇકમાં બરાબર ટ્રેડ નહોતું, અથવા બાજુની સ્ટ્રાઇકની IV છેલ્લી સાચી IV થી 20% થી વધુ દૂર હતી. આ IV ખોટી હોઈ શકે, એટલે Change, Min / Avg / Max / IVP, એલર્ટ અને ચાર્ટમાં ગણી નથી.')}">!</span>`:'';
 function noSpikes(a,low){const v=a.map(p=>p[1]);return a.filter((p,i)=>{if(i===a.length-1)return true;if(low&&low.has(p[0]))return false;

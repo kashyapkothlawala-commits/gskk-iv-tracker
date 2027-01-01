@@ -4,7 +4,7 @@ Inputs : docs/data/sym/*.json (IV history, plus spot 'px' / straddle 'st' from l
          docs/data/px/*.json  (daily OHLC from Angel One)
          data/result_history.csv (Excel, 2016+), data/results_online.csv (NSE)
          data/result_times.csv, data/results_live.csv (time of the result filing, for the gap scanner)
-Outputs: docs/data/movement.json, docs/data/results.json, docs/data/res/<S>.json, docs/data/gaps.json,
+Outputs: docs/data/movement.json, docs/data/move_days.json, docs/data/results.json, docs/data/res/<S>.json, docs/data/gaps.json,
          docs/data/result_iv.json (Result IV dashboard: IV from the announce day to 5 days after the result),
          docs/data/scanner.json, docs/data/sectors.json, docs/data/sec/<SECTOR>.json,
          data/sector_moves.csv (sector-wise daily average movement, full history, opens in Excel)
@@ -136,11 +136,34 @@ def next_expiry(day, trading_days):
 
 # ---------------------------------------------------------------- loaders
 
-def load_iv():
+FO_EXTRA = ('INDIAVIX', 'SENSEX', 'BANKEX')   # followed too, but not in NSE's F&O list
+
+
+def fo_now():
+    """scripts in F&O now (data/fo_names.csv, kept up to date from NSE's list by fetch_news.py), or None when that
+    list cannot be read or is clearly not complete: then nothing is left out"""
+    path = os.path.join(ROOT, 'data', 'fo_names.csv')
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        syms = {(r.get('symbol') or '').strip().upper() for r in csv.DictReader(f)} - {''}
+    return syms | set(FO_EXTRA) if len(syms) >= 100 else None
+
+
+def in_fo(old=False):
+    """test for a symbol: is it used in the daily pages? A script that left F&O is historical data: its files in sym/
+    and px/ stay as they are and only the sheets (and the backtests, old=True) read them. Back in F&O = used again."""
+    fo = None if old else fo_now()
+    return lambda s: fo is None or s in fo
+
+
+def load_iv(old=False):
     """symbol -> {'daily': {date: close IV}, 'am': {date: 9:30 IV}, 'slots': {slot: [(date, iv)]}, raw}"""
-    out = {}
+    out, use = {}, in_fo(old)
     for p in glob.glob(os.path.join(DATA, 'sym', '*.json')):
         d = load_json(p)
+        if not use(d['symbol']):
+            continue
         daily, am, slots = {}, {}, defaultdict(dict)
         for ts, v in d.get('iv', []):
             day, sl = ts[:10], ts[11:]
@@ -152,10 +175,12 @@ def load_iv():
     return out
 
 
-def load_px():
-    out = {}
+def load_px(old=False):
+    out, use = {}, in_fo(old)
     for p in glob.glob(os.path.join(DATA, 'px', '*.json')):
         d = load_json(p)
+        if not use(d['symbol']):
+            continue
         rows = [r for r in d['d'] if r[4]]
         if rows:
             out[d['symbol']] = rows
@@ -173,7 +198,8 @@ def load_results(today):
                 del ev[sym][k]
         ev[sym][d] = (note, prio)
     # NSE first: when NSE and BSE both have the date (same prio), the NSE one is kept
-    for name, prio in (('result_history.csv', 1), ('results_online.csv', 2), ('results_bse.csv', 2), ('results_live.csv', 2)):
+    for name, prio in (('result_history.csv', 1), ('results_online.csv', 2), ('results_bse.csv', 2), ('results_live.csv', 2),
+                       ('results_upcoming.csv', 2)):
         path = os.path.join(ROOT, 'data', name)
         if not os.path.exists(path):
             continue
@@ -200,8 +226,11 @@ def load_results(today):
 
 # ---------------------------------------------------------------- movement
 
+MOVE_DAYS = 500    # daily ranges kept per script for the days choice on the Movement page
+
+
 def movement(px, today):
-    rows = []
+    rows, days = [], {}
     for s, d in px.items():
         start = (today - dt.timedelta(days=183)).isoformat()
         k0 = next((i for i, r in enumerate(d) if r[0] >= start), len(d))
@@ -217,7 +246,10 @@ def movement(px, today):
             'rmax': r2(max(rng)), 'ac6m': r2(mean([abs(x) for x in chg if x is not None])),
             'hi': max(r[2] for r in six), 'lo': min(r[3] for r in six),
         })
+        k1 = max(0, len(d) - MOVE_DAYS)
+        days[s] = [r2(true_range(r[2], r[3], r[4], d[i - 1][4] if i else None)) for i, r in enumerate(d[k1:], k1)]
     dump('movement.json', {'rows': rows})
+    dump('move_days.json', {'max': MOVE_DAYS, 'r': days})   # oldest first; fetched only when a viewer picks days
 
 
 # ---------------------------------------------------------------- sector-wise average movement
@@ -353,14 +385,14 @@ def result_events(sym, results, px, iv, tdays):
     return events
 
 
-def result_dates(name):
+def result_dates(name, col='date'):
     out = defaultdict(set)
     path = os.path.join(ROOT, 'data', name)
     if os.path.exists(path):
         with open(path) as f:
             for r in csv.DictReader(f):
                 try:
-                    out[r['symbol'].strip().upper()].add(dt.date.fromisoformat(r['date']))
+                    out[r['symbol'].strip().upper()].add(dt.date.fromisoformat(r[col]))
                 except ValueError:
                     pass
     return out
@@ -382,6 +414,10 @@ def results_pages(results, px, iv, tdays, today, gsum=None):
     gsum = gsum or {}
     upcoming, old_rows, summary = [], [], {}
     ex, on, bs = result_dates('result_history.csv'), result_dates('results_online.csv'), result_dates('results_bse.csv')
+    # dates seen by the live watch since the last daily run
+    for have, col in ((on, 'nse'), (bs, 'bse')):
+        for s, v in result_dates('results_upcoming.csv', col).items():
+            have[s] |= v
     for sym, evs in results.items():
         past = [(d, n) for d, n in evs if d < today]
         fut = [(d, n) for d, n in evs if d >= today]
@@ -624,7 +660,46 @@ def result_iv(results, px, iv, tdays, today):
               % (len(dif), dif[len(dif) // 2], dif[int(len(dif) * .9)], rat[len(rat) // 2]))
     dump('result_iv.json', {'today': today.isoformat(), 'upd': dt.datetime.now(IST).strftime('%Y-%m-%d %H:%M'),
                             'slots': SLOTS, 'win': WIN, 'rows': rows})
+    dump('bep.json', {'today': today.isoformat(), 'cols': BEP_COLS, 'rows': bep_rows(rows, today)})
     return len(rows)
+
+
+# ---------------------------------------------------------------- B.E.P. IV (IV Cycle on ganndates.html)
+
+BEP_COLS = ['s', 'rd', 'an', 'ex', 'a', 'iva', 'joa', 'bep', 'n', 'ivn', 'need', 'jon']
+
+
+def bep_iv(iv, ex, a, b):
+    """the IV that keeps the ATM premium of day a unchanged on day b: premium is about IV x root of the days to expiry"""
+    left = (ex - b).days
+    return iv * math.sqrt((ex - a).days / left) if left > 0 else None
+
+
+def bep_rows(rows, today):
+    """rows of result_iv() whose announce day is known -> BEP_COLS. IVs are of the result's own expiry month (ex).
+    a, iva, joa = the announce day (or the first day after it with an IV of that month), its IV and its jodi %
+    bep         = B.E.P. IV on the result date (a holiday: the last trading day before it)
+    n, ivn, jon = the last close before the result date, its IV and jodi %; for a coming result: the last day with an IV
+    need        = B.E.P. IV on day n: ivn above it = the premium has grown since a"""
+    iso, out = dt.date.fromisoformat, []
+    for r in rows:
+        if not r['an']:
+            continue
+        ex, now = iso(r['ex']), today.isoformat()
+        have = [k for k, d in enumerate(r['days']) if d < r['rd'] and d <= now and r['iv'][k]]
+        held = [d for d in r['days'] if d <= r['rd']]
+        if not have or not held or held[-1] <= r['days'][have[0]]:
+            continue
+        a, n = have[0], have[-1]
+        if r['rd'] < now and r['days'][n] != [d for d in held if d < r['rd']][-1]:
+            continue                                      # no IV just before a past result: nothing to compare
+        da, dn = iso(r['days'][a]), iso(r['days'][n])
+        b = bep_iv(r['iv'][a], ex, da, iso(held[-1]))
+        if b is None:
+            continue
+        out.append([r['s'], r['rd'], r['an'], r['ex'], r['days'][a], r['iv'][a], r['jo'][a], round(b, 1),
+                    r['days'][n], r['iv'][n], round(bep_iv(r['iv'][a], ex, da, dn), 1), r['jo'][n]])
+    return out
 
 
 # ---------------------------------------------------------------- gap scanner (results outside market hours)

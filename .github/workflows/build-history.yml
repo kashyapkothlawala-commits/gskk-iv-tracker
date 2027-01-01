@@ -12,6 +12,7 @@ on:
     paths:
       - collector/build_history.py
       - collector/history_days.py
+      - collector/build_ivcycle.py
       - .github/workflows/build-history.yml
   workflow_dispatch:
     inputs:
@@ -29,7 +30,7 @@ concurrency:
 
 jobs:
   history:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4

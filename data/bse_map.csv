@@ -53,6 +53,7 @@ COROMANDEL,506395,COROMANDEL,Coromandel International Limited,isin
 CROMPTON,539876,CROMPTON,Crompton Greaves Consumer Electricals Limited,isin
 CUB,532210,CUB,CITY UNION BANK LIMITED,isin
 CUMMINSIND,500480,CUMMINSIND,Cummins India Ltd.,isin
+CUPID,530843,CUPID,Cupid Limited,isin
 DABUR,500096,DABUR,Dabur India Ltd.,isin
 DATAPATTNS,543428,DATAPATTNS,Data Patterns (India) Limited,isin
 DELHIVERY,543529,DELHIVERY,Delhivery Limited,isin
@@ -74,9 +75,11 @@ GODFRYPHLP,500163,GODFRYPHLP,Godfrey Phillips India Ltd.,isin
 GODREJCP,532424,GODREJCP,Godrej Consumer Products Ltd.,isin
 GODREJPROP,533150,GODREJPROP,Godrej Properties Limited,isin
 GRASIM,500300,GRASIM,Grasim Industries Ltd,isin
+GROWW,544603,GROWW,Billionbrains Garage Ventures Limited,isin
 GVT&D,522275,GVT&D,GE Vernova T&D India Limited,isin
 HAL,541154,HAL,Hindustan Aeronautics Limited,isin
 HAVELLS,517354,HAVELLS,Havells India Limited,isin
+HBLENGINE,517271,HBLENGINE,HBL ENGINEERING LIMITED,isin
 HCLTECH,532281,HCLTECH,HCL Technologies Ltd,isin
 HDFCAMC,541729,HDFCAMC,HDFC Asset Management Company Limited,isin
 HDFCBANK,500180,HDFCBANK,HDFC Bank Ltd.,isin
@@ -98,7 +101,6 @@ INDIGO,539448,INDIGO,InterGlobe Aviation Limited,isin
 INDUSINDBK,532187,INDUSINDBK,IndusInd Bank Ltd.,isin
 INDUSTOWER,534816,INDUSTOWER,INDUS TOWERS LIMITED,isin
 INFY,500209,INFY,Infosys Ltd,isin
-INOXWIND,539083,INOXWIND,Inox Wind Limited,isin
 IOC,530965,IOC,Indian Oil Corporation Ltd.,isin
 IRFC,543257,IRFC,Indian Railway Finance Corporation,isin
 ITC,500875,ITC,ITC Ltd,isin
@@ -115,8 +117,10 @@ KFINTECH,543720,KFINTECH,KFin Technologies Limited,isin
 KOTAKBANK,500247,KOTAKBANK,Kotak Mahindra Bank Ltd.,isin
 KPITTECH,542651,KPITTECH,KPIT Technologies Ltd,isin
 LAURUSLABS,540222,LAURUSLABS,Laurus Labs Limited,isin
+LENSKART,544600,LENSKART,Lenskart Solutions Limited,isin
 LICHSGFIN,500253,LICHSGFIN,Lic Housing Finance Ltd.,isin
 LICI,543526,LICI,LIFE INSURANCE CORPORATION OF INDIA,isin
+LLOYDSME,512455,LLOYDSME,Lloyds Metals and Energy Limited,isin
 LODHA,543287,LODHA,Lodha Developers Limited,isin
 LT,500510,LT,Larsen & Toubro Limited,isin
 LTF,533519,LTF,L&T Finance Limited,isin
@@ -194,6 +198,7 @@ TATAELXSI,500408,TATAELXSI,Tata Elxsi Ltd,isin
 TATAPOWER,500400,TATAPOWER,Tata Power Co. Ltd,isin
 TATASTEEL,500470,TATASTEEL,TATA STEEL LIMITED,isin
 TCS,532540,TCS,Tata Consultancy Services Ltd.,isin
+TDPOWERSYS,533553,TDPOWERSYS,TD Power Systems Ltd,isin
 TECHM,532755,TECHM,Tech Mahindra Limited,isin
 TIINDIA,540762,TIINDIA,Tube Investments of India Ltd,isin
 TITAN,500114,TITAN,Titan Company Limited,isin
@@ -213,5 +218,6 @@ VMM,544307,VMM,Vishal Mega Mart Limited,isin
 VOLTAS,500575,VOLTAS,Voltas Ltd.,isin
 WAAREEENER,544277,WAAREEENER,Waaree Energies Limited,isin
 WIPRO,507685,WIPRO,Wipro  Ltd.,isin
+WOCKPHARMA,532300,WOCKPHARMA,Wockhardt Ltd,isin
 YESBANK,532648,YESBANK,Yes Bank Ltd.,isin
 ZYDUSLIFE,532321,ZYDUSLIFE,Zydus Lifesciences Limited,isin

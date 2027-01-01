@@ -61,10 +61,13 @@ function applyLang(root=document){
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl bup${page==='updates'?' on':''}" href="updates.html" style="display:none"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M12 12.5v3M12 17.5v.1"/></svg>${L('Business Update Alert','બિઝનેસ અપડેટ એલર્ટ')}</a>`);
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl scl${page==='calls'?' on':''}" href="calls.html" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>${L('Strategy Calls','સ્ટ્રેટેજી કૉલ')}</a>`);
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl tcy${page==='timecycle'?' on':''}" href="timecycle.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4M12 8v4l3 2"/></svg>${L('Time Cycle','ટાઇમ સાયકલ')}</a>`+
-    `<a class="nl gan${page==='gann'?' on':''}" href="gann.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M4 20L20 4M4 20L12 4M4 20l16-8"/></svg>${L('W.D. Gann Levels','W.D. ગાન લેવલ')}</a>`);
-  // MCX Gann dates and time cycle: only the admin (my_pages never names it, and the storage rule has no page for its files)
-  const mcx=page==='mcx'||page==='timecycle'&&/[?&]mcx/.test(location.search);if(mcx)side.querySelector('.tcy').classList.remove('on');
-  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl mcx${mcx?' on':''}" href="mcx.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 3c3.5 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 2.5-6.5 6-11z"/><path d="M12 11v4l2.5 1.5"/></svg>${L('MCX Cycle & Gann Dates','MCX સાયકલ અને ગાન તારીખ')}</a>`);
+    `<a class="nl gan${page==='gann'?' on':''}" href="gann.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M4 20L20 4M4 20L12 4M4 20l16-8"/></svg>${L('W.D. Gann Levels','W.D. ગાન લેવલ')}</a>`+
+    // same right as W.D. Gann Levels; its weekly table also needs the Time Cycle right
+    `<a class="nl gan${page==='ganndates'?' on':''}" href="ganndates.html" style="display:none"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8 17l3-3 2 2 3-3"/></svg>${L('F&O Cycle & Gann Dates','F&O સાયકલ અને ગાન તારીખ')}</a>`);
+  // MCX live IV, Gann dates and time cycle: only the admin (my_pages never names it, and the storage rule has no page for its files)
+  const mcxiv=page==='mcxiv',mcx=mcxiv||page==='mcx'||page==='timecycle'&&/[?&]mcx/.test(location.search);if(mcx)side.querySelector('.tcy').classList.remove('on');
+  side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl mcx${mcxiv?' on':''}" href="mcxiv.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 7-9"/><path d="M3 21h18"/><circle cx="19" cy="6" r="2"/></svg>${L('MCX Live IV','MCX લાઇવ IV')}</a>`+
+    `<a class="nl mcx${mcx&&!mcxiv?' on':''}" href="mcx.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 3c3.5 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 2.5-6.5 6-11z"/><path d="M12 11v4l2.5 1.5"/></svg>${L('MCX Cycle & Gann Dates','MCX સાયકલ અને ગાન તારીખ')}</a>`);
   // Company Desk: only the admin, like MCX
   side.querySelector('.adm').insertAdjacentHTML('beforebegin',`<a class="nl dsk${page==='desk'?' on':''}" href="desk.html" style="display:none"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M9 20v-6h6v6"/></svg>${L('Company Desk','કંપની ડેસ્ક')}</a>`);
   // F&O History since 2008: private, with its own tick on the Admin page
@@ -88,25 +91,104 @@ function applyLang(root=document){
   side.querySelector('#langBtn').onclick=()=>{localStorage.lang=LANG==='en'?'gu':'en';location.reload()};
   ts.onchange=()=>{setT(ts.value);if(window.onTheme)window.onTheme()};
 })();
+// ---- a member's own arrangement (menu pages, IV dashboard): shared helpers
+// saved order first; an item added to the website later is not in it: it goes right after the one it follows in the normal order
+function mergeOrd(DEF,saved){const o=[...new Set(saved||[])].filter(k=>DEF.includes(k));if(!o.length)return [...DEF];
+  DEF.forEach((k,i)=>{if(!o.includes(k))o.splice(i?o.indexOf(DEF[i-1])+1:0,0,k)});return o}
+// one text value kept in the member's own login account (user_metadata[field]), so it follows them to every device and never
+// changes anyone else's view. This device keeps a copy (localStorage[lk]), so the page is right before the first paint.
+function acctPref(field,lk,apply){let rev=0;
+  const read=()=>{try{return JSON.parse(localStorage[lk]||'null')}catch(e){return null}};
+  const keep=(u,o)=>{localStorage[lk]=JSON.stringify({u,o:o||'',t:Date.now()})};
+  const uid=async()=>{if(!SB)return '';const {data:{session}}=await SB.auth.getSession();return session?session.user.id:''};
+  // after login: another member's copy on this device is dropped; the account is asked again when the copy is older than 5 minutes
+  async function sync(){const u=await uid(),c=read(),mine=c&&c.u===u;if(!mine&&c){localStorage.removeItem(lk);apply('')}
+    if(!SB||mine&&Date.now()-c.t<5*6e4)return;
+    const r=rev,{data,error}=await SB.auth.getUser();if(error||!data.user||data.user.id!==u||r!==rev)return;
+    const o=(data.user.user_metadata||{})[field]||'';keep(u,o);apply(o)}
+  async function save(o){rev++;const u=await uid();
+    if(SB){const {error}=await SB.auth.updateUser({data:{[field]:o||null}});if(error)throw error}
+    rev++;keep(u,o);apply(o)}
+  return {read,sync,save}}
+// drag a line of a list by its ⠿ with mouse or finger. box = the part that scrolls. The dragged line itself never leaves the page
+// (its neighbours move around it), so a finger does not lose it
+function dragRows(box){box.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g||e.button)return;e.preventDefault();
+  const li=g.closest('li');let y=e.clientY,raf=0;li.classList.add('drag');g.setPointerCapture(e.pointerId);
+  const step=()=>{const r=box.getBoundingClientRect();if(y<r.top+30)box.scrollTop-=8;else if(y>r.bottom-30)box.scrollTop+=8;
+    const mid=x=>{const q=x.getBoundingClientRect();return q.top+q.height/2};let n;
+    while((n=li.previousElementSibling)&&y<mid(n))li.after(n);
+    while((n=li.nextElementSibling)&&y>mid(n))li.before(n);
+    raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step);
+  const mv=ev=>{y=ev.clientY},up=()=>{cancelAnimationFrame(raf);li.classList.remove('drag');['pointermove','pointerup','pointercancel'].forEach((t,i)=>g.removeEventListener(t,i?up:mv))};
+  g.addEventListener('pointermove',mv);g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up)})}
+// ---- menu order: every member arranges the pages of the menu in the order they like (button "Arrange pages" at the bottom of the
+// menu, also on My Profile). Kept with acctPref (user_metadata.nav_order, localStorage.navOrd).
+const NAVO=(function(){const side=document.querySelector('.side');
+  const links=()=>[...side.querySelectorAll('a.nl')],key=a=>a.getAttribute('href').replace('.html','');
+  const DEF=links().map(key);
+  const full=v=>mergeOrd(DEF,typeof v==='string'?v.split(','):[]);
+  const apply=v=>{const o=full(v);if(links().map(key).join()===o.join())return;
+    const by=Object.fromEntries(links().map(a=>[key(a),a])),end=side.querySelector('.grow'),f=document.activeElement;
+    o.forEach(k=>side.insertBefore(by[k],end));if(side.contains(f)&&f!==document.activeElement)f.focus({preventScroll:true});
+    side.dispatchEvent(new Event('navorder'))};
+  const {read,sync,save}=acctPref('nav_order','navOrd',apply);
+  // the window: drag ⠿ with mouse or finger, or use the arrows. Only pages this member can see are listed.
+  function open(){if(document.querySelector('dialog.navo'))return;document.body.classList.remove('navopen');
+    const d=document.createElement('dialog');d.className='navo';
+    const name=a=>[...a.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
+    const seen=links().filter(a=>getComputedStyle(a).display!=='none'),by=Object.fromEntries(seen.map(a=>[key(a),a]));
+    const btn=(c,t,s)=>`<button type="button" data-a="${c}" title="${t}" aria-label="${t}">${s}</button>`;
+    d.innerHTML=`<h2>↕ ${L('Arrange pages','પેજ ગોઠવો')}</h2><p class="sub">${L('Drag a page by ⠿, or use the arrows. This changes only your own menu.','⠿ પકડીને પેજને ઉપર-નીચે ખેંચો, અથવા તીર વાપરો. ફક્ત તમારું મેનુ બદલાશે.')}</p><ol></ol><div class="err" role="alert"></div>
+      <div class="acts"><button type="button" data-a="def">${L('Normal order','મૂળ ક્રમ')}</button><span></span><button type="button" data-a="x">${L('Cancel','રદ કરો')}</button><button type="button" data-a="ok" class="on">${L('Save','સેવ કરો')}</button></div>`;
+    const ol=d.querySelector('ol'),err=d.querySelector('.err');
+    const draw=ks=>{ol.innerHTML='';ks.forEach(k=>{const li=document.createElement('li');li.dataset.k=k;
+      li.innerHTML='<span class="grip" aria-hidden="true">⠿</span>'+by[k].querySelector('svg').outerHTML+'<b></b>'+btn('top',L('Move to the top','સૌથી ઉપર લો'),'⤒')+btn('up',L('Move up','ઉપર લો'),'▲')+btn('dn',L('Move down','નીચે લો'),'▼');
+      li.querySelector('b').textContent=name(by[k]);ol.append(li)})};
+    draw(seen.map(key));
+    d.onclick=async e=>{if(e.target===d){const r=d.getBoundingClientRect();
+        if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();return}
+      const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,li=b.closest('li');
+      if(a==='x')d.close();
+      else if(a==='def')draw(DEF.filter(k=>by[k]));
+      else if(a==='ok'){const ks=[...ol.children].map(x=>x.dataset.k);let i=0;
+        // hidden pages keep their place, so a right given later does not disturb the order
+        let o=links().map(key).map(k=>by[k]?ks[i++]:k);
+        if(ks.join()===DEF.filter(k=>by[k]).join())o=[];
+        b.disabled=true;err.textContent='';
+        try{await save(o.join());d.close()}catch(x){b.disabled=false;err.textContent=L('Could not save. Check the internet and try again.','સેવ થયું નહીં. ઇન્ટરનેટ ચેક કરીને ફરી પ્રયત્ન કરો.')}}
+      else if(li){if(a==='top')ol.prepend(li);else if(a==='up')li.previousElementSibling?.before(li);else li.nextElementSibling?.after(li);
+        b.focus();li.scrollIntoView({block:'nearest'})}};
+    dragRows(ol);
+    d.addEventListener('keydown',e=>e.stopPropagation());   // page shortcuts ([ / M ?) stay off while it is open
+    d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal()}
+  const b=document.createElement('button');b.id='navOrdB';b.textContent='↕  '+L('Arrange pages','પેજ ગોઠવો');b.onclick=open;side.querySelector('#langBtn').before(b);
+  const c=read();if(c)apply(c.o);
+  return {open,sync}})();
 applyLang();
 // ---- small logo in the page title (shown on phones, where the sidebar is hidden); after applyLang so English text doesn't wipe it
 document.querySelector('header h1')?.insertAdjacentHTML('afterbegin','<img class="mlogo" src="logo.svg?v=5" alt="GSKK">');
-// ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day;
-// 15:45, when stock options close: the same flash with Har Har Mahadev (the words are part of the picture). Preview: ?bappa or ?bappa=mahadev
+// ---- market open (9:15) and close (15:30) IST on trading days: Ganpati Bappa Morya flash for 1 second, once per event per day in each visible tab;
+// 15:45, when stock options close: Har Har Mahadev with an animated picture, 3 seconds. The words are part of the picture, so a tab still running older code shows them too. Preview: ?bappa or ?bappa=mahadev
 (function(){
-  const HOLIDAYS=['2026-12-25']; // NSE trading holidays (YYYY-MM-DD); add next year's list when NSE publishes it
+  // NSE trading holidays on weekdays (YYYY-MM-DD). 2027: circular NSE/FAOP/78112. Add the next year here and in collector/nse_holidays.py
+  const HOLIDAYS=['2026-12-25',...'01-26 03-10 03-22 03-26 04-14 04-15 04-19 05-17 06-16 10-29'.split(' ').map(x=>'2027-'+x)];
   const EV=[[9*60+15,L('Market open','માર્કેટ ખુલ્યું')],[15*60+30,L('Market close','માર્કેટ બંધ')],[15*60+45,L('Stock options close','સ્ટોક ઑપ્શન બંધ'),1]];
   function ist(){const d=new Date(Date.now()+(330+new Date().getTimezoneOffset())*60000);return{day:d.getDay(),min:d.getHours()*60+d.getMinutes(),ymd:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}
   function show(lbl,hhm){const el=document.createElement('div');el.id='bappa';el.setAttribute('aria-live','polite');
-    el.innerHTML=(hhm?'<img class="hhm" src="mahadev.webp?v=1" alt="હર હર મહાદેવ">':'<img src="ganpati.webp?v=4" alt=""><b>ગણપતિ બાપ્પા મોરયા</b>')+'<small>'+lbl+'</small>';
-    // wait for the picture (4 seconds at most), so a slow connection does not use up the 1 second
+    el.innerHTML=(hhm?'<div class="hh"><div class="hz"><img class="hhm" src="mahadev.webp?v=3" alt="હર હર મહાદેવ"><div class="hp"><i class="bolt"></i><i class="fire"></i><i class="ring"></i><i class="eye"></i>'+[8,20,33,47,60,71,82,93].map((x,i)=>'<i class="em" style="left:'+x+'%;animation-delay:'+(i*37%80)/100+'s"></i>').join('')+'</div></div></div>':'<img src="ganpati.webp?v=4" alt=""><b>ગણપતિ બાપ્પા મોરયા</b>')+'<small>'+lbl+'</small>';
+    // wait for the picture (4 seconds at most), so a slow connection does not use up the time
     Promise.race([el.querySelector('img').decode().catch(()=>{}),new Promise(r=>setTimeout(r,4000))]).then(()=>{
-      document.body.appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)},1000)})}
+      document.body.appendChild(el);setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),250)},hhm?3200:1000)})}
+  const seen={},get=(s,k)=>{try{return s.getItem(k)}catch{}},put=(s,k)=>{try{s.setItem(k,1)}catch{}};
   function tick(){const t=ist();if(t.day===0||t.day===6||HOLIDAYS.includes(t.ymd))return;
-    for(const [m,lbl,hhm] of EV){const k='bappa'+t.ymd+m;if(t.min>=m&&t.min<m+2&&!localStorage[k]){localStorage[k]=1;show(lbl,hhm)}}}
+    // only in a tab that is on screen: a tab in the background must not use up the flash. In the first 2 minutes every such tab shows it once;
+    // after that, up to 10 minutes, it shows on coming back to the site if no tab has shown it yet. Storage can be full or blocked: seen{} covers that
+    if(document.hidden)return;
+    for(const [m,lbl,hhm] of EV){const k='bappa'+t.ymd+m;if(t.min<m||t.min>=m+10||seen[k]||get(sessionStorage,k)||(t.min>=m+2&&get(localStorage,k)))continue;
+      seen[k]=1;put(sessionStorage,k);put(localStorage,k);show(lbl,hhm)}}
   const pv=new URLSearchParams(location.search).get('bappa');
   if(pv!==null){const e=EV[pv==='mahadev'?2:0];setTimeout(()=>show(e[1],e[2]),1400)}
-  setTimeout(tick,1400);setInterval(tick,15000);
+  setTimeout(tick,1400);setInterval(tick,15000);document.addEventListener('visibilitychange',tick);
 })();
 // ---- opening splash: logo shows briefly, then the site
 if(document.documentElement.classList.contains('splash')){sessionStorage.sp=1;setTimeout(()=>{document.documentElement.classList.add('out');setTimeout(()=>document.documentElement.classList.remove('splash','out'),400)},900)}
@@ -130,11 +212,13 @@ const LINKERR=/error_code=|error=/.test(URLH)?decodeURIComponent((URLH.match(/er
 const SB=(CFG.SUPABASE_URL&&window.supabase)?window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY):null;
 let ACCESS=null;
 // downloads (CSV / Excel) only for the admin and members the admin allows; storage rules enforce the Excel part too
+// "Only IV dashboard download" tick (ACCESS.can_iv): opens just the button marked data-iv on index.html, no other file
 let CANDL=!SB;
-function dlUI(){document.documentElement.classList.toggle('nodl',!CANDL)}
-(function(){const st=document.createElement('style');st.textContent='html.nodl button[id^="dl"],html.nodl #xl,html.nodl button[data-f],html.nodl .side a[href="sheets.html"]{display:none!important}';document.head.appendChild(st)})();
+function dlUI(){const c=document.documentElement.classList;c.toggle('nodl',!CANDL);c.toggle('ivdl',!!ACCESS&&ACCESS.can_iv===true)}
+(function(){const st=document.createElement('style');st.textContent='html.nodl button[id^="dl"]:not([data-iv]),html.nodl:not(.ivdl) button[data-iv],html.nodl #xl,html.nodl button[data-f],html.nodl .side a[href="sheets.html"]{display:none!important}';document.head.appendChild(st)})();
 if(SB)document.documentElement.classList.add('nodl');
 const ready=SB?gate():Promise.resolve();
+ready.then(()=>NAVO.sync()).catch(()=>{});
 // ---- data cache: a file already downloaded is reused on the next page or click instead of waiting for the network.
 // It is reused while the data stamp (changed by every collector push) is the same; files sent on their own
 // (news, live results, backtest, old sheets) and everything else are reused for 60 seconds at most without a check.
@@ -146,7 +230,7 @@ const dcKey=u=>new URL('/__data_cache__/'+u,location.origin).href;
 async function dcGet(u){try{if(!window.caches)return null;const r=await (await caches.open(DC.box)).match(dcKey(u));
   return r?{t:+r.headers.get('x-t')||0,s:r.headers.get('x-s')||'',text:await r.text()}:null}catch(e){return null}}
 function dcPut(u,text,s){try{if(window.caches)caches.open(DC.box).then(c=>c.put(dcKey(u),new Response(text,{headers:{'content-type':'application/json','x-t':String(Date.now()),'x-s':s||''}}))).catch(()=>{})}catch(e){}}
-function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});sessionStorage.removeItem('dstamp');RIGHTS=null}
+function dcWipe(){try{window.caches&&caches.delete(DC.box)}catch(e){}Object.keys(localStorage).forEach(k=>{if(k.startsWith('gacc_'))localStorage.removeItem(k)});localStorage.removeItem('navOrd');localStorage.removeItem('ivOrd');sessionStorage.removeItem('dstamp');RIGHTS=null}
 // the data stamp: checked at most every 30 seconds, shared by all pages of the tab
 let _stamp=null;
 function stampNow(){if(_stamp&&_stamp.v!=null&&Date.now()-_stamp.t<30e3)return _stamp.v;
@@ -355,7 +439,7 @@ function table(el,cols,rows,opts={}){
     const first=list.length>400?250:list.length;
     // opts.groups = [[label, number of columns, class], ...]: a band of group names above the column names
     const tg=opts.groups?'<tr class="tg">'+opts.groups.map(([l,n,c])=>`<th colspan="${n}" class="${c||''}">${l}</th>`).join('')+'</tr>':'';
-    el.innerHTML='<thead>'+tg+'<tr>'+cols.map(([k,l,,c,tip])=>`<th data-k="${k}" class="${c||''}"${tip?` title="${tip}" style="cursor:help"`:''}>${l}${tip?' <span class="mute" style="font-size:10px">ⓘ</span>':''}</th>`).join('')+'</tr></thead><tbody>'+
+    el.innerHTML='<thead>'+tg+'<tr>'+cols.map(([k,l,,c,tip])=>`<th data-k="${k}" class="${c||''}${k===key?' sorted '+(dir>0?'asc':'desc'):''}"${tip?` title="${tip}" style="cursor:help"`:''}>${l}${tip?' <span class="mute" style="font-size:10px">ⓘ</span>':''}</th>`).join('')+'</tr></thead><tbody>'+
       list.slice(0,first).map(row).join('')+'</tbody>';
     moreRows(el,list.slice(first),row);
   };
@@ -459,6 +543,7 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   const mark=()=>links().forEach((a,i)=>{let k=a.querySelector('kbd');if(i>=KEYS.length){if(k)k.remove();return}
     if(!k){k=document.createElement('kbd');a.append(k)}k.textContent=KEYS[i];k.title='Alt+'+KEYS[i]});
   mark();setTimeout(mark,1500);// Admin link can appear after login
+  side.addEventListener('navorder',mark);
   const typing=e=>e.target.closest&&e.target.closest('input,textarea,select,[contenteditable=""],[contenteditable=true]');
   const go=a=>{if(a)location.href=a.getAttribute('href')};
   const cur=()=>{const l=links();return Math.max(0,l.findIndex(a=>a.classList.contains('on')))};
@@ -537,6 +622,44 @@ ready.then(()=>{rlPoll();setInterval(rlPoll,3*60e3);document.addEventListener('v
   new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&!n.classList.contains('bantag'))))later()})
     .observe(document.body,{childList:true,subtree:true});
   load();setInterval(load,10*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+})();
+
+// ---- new in F&O: a "NEW" tag and a coloured name for NEWFO_DAYS trading days (weekdays) from the day a script joins F&O,
+// on every page, and a line with all of them on the IV dashboard (also those with no IV yet).
+// new_fo.csv (symbol,since) is filled by itself by collector/fetch_news.py when NSE's F&O list gets a new script.
+const NEWFO_DAYS=5;
+(function(){let NEW=new Map(),pend=0;
+  const st=document.createElement('style');
+  st.textContent='.newtag{display:inline-block;margin-left:5px;padding:0 4px;border-radius:4px;font-size:9.5px;font-weight:800;line-height:14px;vertical-align:middle;letter-spacing:.3px;color:#fff;background:#c2410c}'+
+    'tr.newfo>td:first-child{background:color-mix(in srgb,#f59e0b 22%,var(--card))!important}'+
+    '.newbar{margin-bottom:10px;padding:8px 12px;border-radius:8px;border:1px solid #f59e0b;background:color-mix(in srgb,#f59e0b 14%,var(--card));font-size:13px;line-height:1.5}';
+  document.head.appendChild(st);
+  const ist=()=>new Date(Date.now()+330*6e4).toISOString().slice(0,10);
+  // weekdays from a to b, both counted
+  const days=(a,b)=>{let n=0;for(let t=Date.parse(a),e=Date.parse(b);t<=e;t+=864e5){const w=new Date(t).getUTCDay();if(w&&w<6)n++}return n};
+  const dm=d=>d.slice(8,10)+'-'+d.slice(5,7);
+  function mark(){pend=0;
+    document.querySelectorAll('.newtag').forEach(t=>{const h=t.closest('[data-s]');if(!h||!NEW.has(h.dataset.s))t.remove()});
+    document.querySelectorAll('tr.newfo').forEach(r=>{if(!NEW.has(r.dataset.s))r.classList.remove('newfo')});
+    if(!NEW.size)return;
+    document.querySelectorAll('[data-s]').forEach(el=>{const s=el.dataset.s;if(!s||!NEW.has(s))return;
+      const tr=el.tagName==='TR',host=tr?el.cells[0]:el;if(!host)return;if(tr)el.classList.add('newfo');
+      if(host.querySelector('.newtag'))return;
+      const t=document.createElement('span');t.className='newtag';t.textContent='NEW';t.title=L('New in F&O from ','F&O માં નવી, ')+dm(NEW.get(s))+L('',' થી');host.appendChild(t)})}
+  const later=()=>{if(!pend)pend=requestAnimationFrame(mark)};
+  function bar(){const old=document.querySelector('.newbar');if(old)old.remove();
+    if(!NEW.size||!/(^|\/)(index(\.html)?)?$/.test(location.pathname))return;
+    const m=document.querySelector('main');if(!m)return;
+    const by={};[...NEW].forEach(([s,d])=>(by[d]??=[]).push(s));
+    const d=document.createElement('div');d.className='newbar';
+    d.innerHTML=Object.keys(by).sort().reverse().map(k=>'<b>🆕 '+L('New in F&amp;O from ','F&amp;O માં નવી સ્ક્રિપ્ટ, ')+dm(k)+L('',' થી')+' ('+by[k].length+'):</b> '+by[k].sort().map(s=>s.replace(/&/g,'&amp;')).join(', ')).join('<br>');
+    m.prepend(d)}
+  function load(){fetch('new_fo.csv?v='+Date.now()).then(r=>r.ok?r.text():null).then(t=>{if(t==null)return;const now=ist();NEW=new Map();
+    t.trim().split(/\r?\n/).slice(1).forEach(l=>{const [s,d]=l.split(',');if(!s||!/^\d{4}-\d\d-\d\d$/.test(d||''))return;
+      if(d<=now&&days(d,now)<=NEWFO_DAYS)NEW.set(s,d)});bar();later()}).catch(()=>{})}
+  new MutationObserver(ms=>{if(NEW.size&&ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&!n.classList.contains('newtag')&&!n.classList.contains('bantag'))))later()})
+    .observe(document.body,{childList:true,subtree:true});
+  ready.then(load);setInterval(load,60*60e3);
 })();
 
 // ---- out of the F&O ban: an alert on every page, twice on a trading morning (9:00 to 9:07 and 9:08 to 9:15 IST), with the

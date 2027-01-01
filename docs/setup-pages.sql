@@ -11,6 +11,7 @@ alter table public.members
   add column if not exists can_decay   boolean not null default false,
   add column if not exists can_updates boolean not null default false,
   add column if not exists can_planner boolean not null default false,
+  add column if not exists can_iv_dl   boolean not null default false,   -- only the IV dashboard's own Excel (CSV) button
   add column if not exists can_download boolean not null default false;   -- Excel files need this tick too (part 5)
 
 -- who may download Excel / CSV (same as part 5)
@@ -55,7 +56,7 @@ language sql immutable set search_path = public as $$
   select case
     when p_name = 'strategy_calls.json' then 'calls'
     when p_name in ('time_cycle.json','time_cycle.bin') then 'cycle'
-    when p_name = 'gann.json' then 'gann'
+    when p_name in ('gann.json','iv_cycle.json','iv_cycle.bin') then 'gann'
     when p_name = 'trapcheck.json' then 'trap'
     when p_name = 'plan.json' then 'plan'
     when p_name = 'long_short.json' then 'longshort'
@@ -144,9 +145,10 @@ grant execute on function public.ai_on() to authenticated;
 
 -- the menu shows "Ask AI" to members only while it is on
 drop function if exists public.my_access();
-create function public.my_access() returns table(email text, plan text, expires_on date, ok boolean, can_dl boolean, can_calls boolean, ai boolean)
+create function public.my_access() returns table(email text, plan text, expires_on date, ok boolean, can_dl boolean, can_calls boolean, ai boolean, can_iv boolean)
 language sql stable security definer set search_path = public as $$
-  select my_email(), m.plan, m.expires_on, public.has_access(), public.can_download(), 'calls' = any (public.my_pages()), public.ai_on()
+  select my_email(), m.plan, m.expires_on, public.has_access(), public.can_download(), 'calls' = any (public.my_pages()), public.ai_on(),
+         public.has_access() and coalesce(m.can_iv_dl, false)
   from (select 1) x left join members m on lower(m.email) = my_email()
 $$;
 grant execute on function public.my_access() to authenticated;

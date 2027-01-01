@@ -168,6 +168,7 @@ alter table public.members
   add column if not exists can_decay   boolean not null default false,
   add column if not exists can_updates boolean not null default false,
   add column if not exists can_planner boolean not null default false,
+  add column if not exists can_iv_dl   boolean not null default false,   -- only the IV dashboard's own Excel (CSV) button
   add column if not exists can_download boolean not null default false;   -- Excel files need this tick too (part 5)
 
 -- who may download Excel / CSV (same as part 5)
@@ -212,7 +213,7 @@ language sql immutable set search_path = public as $$
   select case
     when p_name = 'strategy_calls.json' then 'calls'
     when p_name in ('time_cycle.json','time_cycle.bin') then 'cycle'
-    when p_name = 'gann.json' then 'gann'
+    when p_name in ('gann.json','iv_cycle.json','iv_cycle.bin') then 'gann'
     when p_name = 'trapcheck.json' then 'trap'
     when p_name = 'plan.json' then 'plan'
     when p_name = 'long_short.json' then 'longshort'
@@ -301,9 +302,124 @@ grant execute on function public.ai_on() to authenticated;
 
 -- the menu shows "Ask AI" to members only while it is on
 drop function if exists public.my_access();
-create function public.my_access() returns table(email text, plan text, expires_on date, ok boolean, can_dl boolean, can_calls boolean, ai boolean)
+create function public.my_access() returns table(email text, plan text, expires_on date, ok boolean, can_dl boolean, can_calls boolean, ai boolean, can_iv boolean)
 language sql stable security definer set search_path = public as $$
-  select my_email(), m.plan, m.expires_on, public.has_access(), public.can_download(), 'calls' = any (public.my_pages()), public.ai_on()
+  select my_email(), m.plan, m.expires_on, public.has_access(), public.can_download(), 'calls' = any (public.my_pages()), public.ai_on(),
+         public.has_access() and coalesce(m.can_iv_dl, false)
   from (select 1) x left join members m on lower(m.email) = my_email()
 $$;
 grant execute on function public.my_access() to authenticated;
+
+-- 12) Watchdog: a Telegram alert a few minutes after website data is NOT saved, even when GitHub is late or down.
+--     It runs inside Supabase every minute (pg_cron), so it does not wait for GitHub's schedule. It only reads the
+--     time each data file was last saved; it changes nothing. Run this part once, any time (safe to run again).
+--     Then run the 2 lines at the end with YOUR Telegram bot token and chat id (the same as the GitHub secrets
+--     TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID), and the test line: a "watchdog on" message comes on Telegram.
+--     Alerts (each once a day, on NSE trading days):
+--       IV slot     : 12 minutes after a slot (09:30 ... 15:25) its IV is not saved yet; ✅ when it comes late
+--       Market Eye  : 09:25 to 15:25, not updated for 10 minutes
+--       Daily prices: not saved by 17:15
+--       Health check: the 08:00 GitHub check did not run by 09:15 (GitHub itself is late or down)
+--       News        : not updated for 90 minutes (any day)
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+-- settings, what was sent, and the NSE holidays (filled every day by collector/health.py). Nobody can read these
+-- from the website: RLS is on with no rule; only the database itself and the GitHub secret key can.
+create table if not exists public.wd_config (k text primary key, v text);
+create table if not exists public.wd_sent (k text primary key, at timestamptz not null default now(), fixed boolean not null default false);
+create table if not exists public.wd_holidays (d date primary key);
+alter table public.wd_config enable row level security;
+alter table public.wd_sent enable row level security;
+alter table public.wd_holidays enable row level security;
+insert into public.wd_config values ('repo', 'kashyapkothlawala-commits/gskk-iv-tracker') on conflict (k) do nothing;
+
+create or replace function public.wd_send(msg text) returns void
+language plpgsql security definer set search_path = public as $$
+declare tok text; chat text;
+begin
+  select v into tok from wd_config where k = 'tg_token';
+  select v into chat from wd_config where k = 'tg_chat';
+  if coalesce(tok, '') = '' or coalesce(chat, '') = '' then return; end if;
+  perform net.http_post(
+    url := 'https://api.telegram.org/bot' || regexp_replace(tok, '^bot', '', 'i') || '/sendMessage',
+    body := jsonb_build_object('chat_id', chat, 'text', '⏰ GSKK VolEdge: ' || msg, 'disable_web_page_preview', true));
+end $$;
+
+-- send once per key (a key holds the day, so each problem comes once a day)
+create or replace function public.wd_once(key text, msg text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into wd_sent (k) values (key) on conflict (k) do nothing;
+  if found then perform wd_send(msg); end if;
+end $$;
+
+-- when the data was last saved (time of the file in the private bucket)
+create or replace function public.wd_saved(file text) returns timestamptz
+language sql stable security definer set search_path = public, storage as $$
+  select coalesce(updated_at, created_at) from storage.objects where bucket_id = 'data' and name = file
+$$;
+
+drop function if exists public.wd_check();
+-- test_at: only for a test ("what would it send at this time"); the schedule calls it without
+create or replace function public.wd_check(test_at timestamptz default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  nw timestamptz := coalesce(test_at, now());
+  ist timestamp := nw at time zone 'Asia/Kolkata';
+  today date := ist::date;
+  m int := extract(hour from ist)::int * 60 + extract(minute from ist)::int;
+  trading boolean := extract(isodow from ist) < 6 and not exists (select 1 from wd_holidays where d = today);
+  runs text := 'https://github.com/' || coalesce((select v from wd_config where k = 'repo'), '') || '/actions';
+  s text; sm int; due timestamptz; t timestamptz;
+begin
+  insert into wd_config values ('last_run', now()::text) on conflict (k) do update set v = excluded.v;
+  delete from wd_sent where at < nw - interval '10 days';
+  -- news runs every hour, every day
+  t := wd_saved('news.json');
+  if t is null or t < nw - interval '90 minutes' then
+    perform wd_once('news:' || today, 'News ' || coalesce(round(extract(epoch from nw - t) / 60) || ' minute', 'ghana samay') ||
+      ' thi update nathi thai. GitHub par "News" run juo: ' || runs);
+  end if;
+  if not trading then return; end if;
+  -- IV: every slot, 12 minutes after its time
+  t := wd_saved('sym/NIFTY.json');
+  foreach s in array array['09:30', '10:30', '11:30', '12:00', '12:30', '13:30', '14:30', '15:25'] loop
+    sm := split_part(s, ':', 1)::int * 60 + split_part(s, ':', 2)::int;
+    due := (today + s::time) at time zone 'Asia/Kolkata';
+    if m >= sm + 12 and m < sm + 60 and (t is null or t < due) then
+      perform wd_once('iv:' || today || ' ' || s, s || ' ni IV haju save nathi thai (' || to_char(ist, 'HH24:MI') ||
+        '). GitHub no run modo chhe ke atakyo chhe. 15 minute ma save na thay to aa slot chhuti jase. Actions juo: ' || runs);
+    elsif t >= due and exists (select 1 from wd_sent where k = 'iv:' || today || ' ' || s and not fixed) then
+      update wd_sent set fixed = true where k = 'iv:' || today || ' ' || s;
+      perform wd_send('✅ ' || s || ' ni IV have save thai gai (' || to_char(t at time zone 'Asia/Kolkata', 'HH24:MI') || ').');
+    end if;
+  end loop;
+  -- Market Eye
+  t := wd_saved('live_eye_d.json');
+  if m between 9 * 60 + 25 and 15 * 60 + 25 and (t is null or t < nw - interval '10 minutes') then
+    perform wd_once('eye:' || today, 'Market Eye ' || coalesce(round(extract(epoch from nw - t) / 60) || ' minute', 'aaje') ||
+      ' thi update nathi thayu. GitHub par "Live news and Market Eye" juo (Oracle server hoy to te pan): ' || runs);
+  end if;
+  -- daily prices (the 16:00 run)
+  t := wd_saved('px/NIFTY.json');
+  if m >= 17 * 60 + 15 and (t is null or t < (today + time '15:30') at time zone 'Asia/Kolkata') then
+    perform wd_once('px:' || today, 'Aaj na daily bhav 17:15 sudhi save nathi thaya. GitHub par "Daily prices, results, analytics" juo: ' || runs);
+  end if;
+  -- the morning health check is the sign that GitHub runs at all
+  t := wd_saved('health.json');
+  if m >= 9 * 60 + 15 and (t is null or t < today::timestamp at time zone 'Asia/Kolkata') then
+    perform wd_once('health:' || today, 'Savar no Health check 09:15 sudhi nathi chalyo: GitHub no schedule modo ke bandh chhe. ' ||
+      'githubstatus.com ane ' || runs || ' juo.');
+  end if;
+end $$;
+
+-- only the database runs these, never the website
+revoke execute on function public.wd_send(text), public.wd_once(text, text), public.wd_saved(text), public.wd_check(timestamptz) from public, anon, authenticated;
+
+select cron.unschedule(jobid) from cron.job where jobname = 'gskk-watchdog';
+select cron.schedule('gskk-watchdog', '* * * * *', 'select public.wd_check()');
+
+-- YOUR Telegram details (same as the GitHub secrets), then the test line:
+-- insert into public.wd_config values ('tg_token', 'PASTE-BOT-TOKEN'), ('tg_chat', 'PASTE-CHAT-ID') on conflict (k) do update set v = excluded.v;
+-- select public.wd_send('watchdog on: data save alerts every minute from Supabase');

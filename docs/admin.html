@@ -27,10 +27,11 @@
     <input id="am" type="number" placeholder="રકમ ₹" data-en-ph="Amount ₹" style="width:110px">
     <input id="nt" placeholder="નોંધ (નામ, ફોન…)" data-en-ph="Note (name, phone…)" style="min-width:200px">
     <label class="sub" style="display:flex;gap:4px;align-items:center" title="ટિક કરો તો આ મેમ્બર CSV / Excel ડાઉનલોડ કરી શકે. ટિક ન હોય તો ફક્ત વેબસાઇટ પર જોઈ શકે." data-en-title="Tick to let this member download CSV / Excel. Untick = view on the website only."><input type="checkbox" id="cd"><span data-en="Can download">ડાઉનલોડ છૂટ</span></label>
+    <label class="sub" style="display:flex;gap:4px;align-items:center" title="ટિક કરો તો આ મેમ્બર ફક્ત IV ડેશબોર્ડની Excel (CSV) ડાઉનલોડ કરી શકે, બીજી કોઈ નહીં. બધી ફાઇલ આપવી હોય તો &quot;ડાઉનલોડ છૂટ&quot; ટિક કરો." data-en-title="Tick to let this member download only the IV dashboard Excel (CSV) and no other file. For all files tick &quot;Can download&quot;."><input type="checkbox" id="can_iv_dl"><span data-en="Only IV Dashboard download">ફક્ત IV ડેશબોર્ડ ડાઉનલોડ</span></label>
     <button id="save" class="on" data-en="Save">સેવ</button><span id="msg" class="sub"></span><span id="mailBox"></span>
   </div>
   <div class="f" style="margin-top:8px"><b class="sub" data-en="Private pages this member may open:">આ મેમ્બર કયા પ્રાઇવેટ પેજ ખોલી શકે:</b><span id="pg" class="f"></span></div>
-  <div class="note" id="pgSql" style="display:none;padding:8px 0 0"><b data-en="One-time setup for the private pages and Ask AI:">પ્રાઇવેટ પેજ અને Ask AI માટે એક વારનું સેટઅપ:</b>
+  <div class="note" id="pgSql" style="display:none;padding:8px 0 0"><b data-en="One-time setup for the private pages, download ticks and Ask AI:">પ્રાઇવેટ પેજ, ડાઉનલોડ ટિક અને Ask AI માટે એક વારનું સેટઅપ:</b>
     <button id="pgCopy" data-en="1. Copy the text">1. લખાણ કૉપી કરો</button> <a id="pgOpen" target="_blank" rel="noopener" data-en="2. Open Supabase SQL Editor, paste, press Run">2. Supabase SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a> · <span data-en="3. Refresh this page">3. આ પેજ રિફ્રેશ કરો</span></div>
   <div class="note" style="padding:8px 0 0" data-en="The member creates a &quot;New account&quot; on the website with this same email. Access starts as soon as you add the email here, and stops automatically at expiry.">મેમ્બર પોતે વેબસાઇટ પર આ જ ઈમેલથી "નવું એકાઉન્ટ" બનાવે. તમે અહીં ઈમેલ ઉમેરો એટલે તરત ઍક્સેસ મળશે. એક્સપાયરી પૂરી થાય એટલે ઍક્સેસ આપોઆપ બંધ.</div>
 </section>
@@ -61,7 +62,7 @@
       <li><button id="aiSql" data-en="Copy the SQL">SQL કૉપી કરો</button> <a id="aiL1" target="_blank" rel="noopener" data-en="Open SQL Editor, paste, press Run">SQL Editor ખોલો, પેસ્ટ કરો, Run દબાવો</a></li>
       <li><a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a>: <span data-en="make an account, add credit in Billing (keep auto-reload OFF), then make a key in API keys.">એકાઉન્ટ બનાવો, Billing માં ક્રેડિટ ઉમેરો (auto-reload બંધ રાખો), પછી API keys માં કી બનાવો.</span></li>
       <li><a id="aiL2" target="_blank" rel="noopener" data-en="Open Supabase secrets">Supabase સિક્રેટ ખોલો</a>: <span data-en="name ANTHROPIC_API_KEY, value = your key, Save. Never put the key in chat, email or GitHub.">નામ ANTHROPIC_API_KEY, વેલ્યુ = તમારી કી, Save. કી ક્યારેય ચેટ, ઈમેલ કે GitHub માં ન મૂકો.</span></li>
-      <li><button id="aiFn" data-en="Copy the function code">ફંક્શન કોડ કૉપી કરો</button> <a id="aiL3" target="_blank" rel="noopener" data-en="Open Edge Functions → Deploy a new function → Via Editor">Edge Functions ખોલો → Deploy a new function → Via Editor</a>: <span data-en="name it exactly ask, replace all the code with the copied code, press Deploy.">નામ બરાબર ask રાખો, બધો કોડ કાઢી કૉપી કરેલો કોડ મૂકો, Deploy દબાવો.</span></li>
+      <li><button id="aiFn" data-en="Open the function code (GitHub)">ફંક્શન કોડ ખોલો (GitHub)</button> <a id="aiL3" target="_blank" rel="noopener" data-en="Open Edge Functions → Deploy a new function → Via Editor">Edge Functions ખોલો → Deploy a new function → Via Editor</a>: <span data-en="name it exactly ask, replace all the code with the copied code, press Deploy.">નામ બરાબર ask રાખો, બધો કોડ કાઢી કૉપી કરેલો કોડ મૂકો, Deploy દબાવો.</span></li>
     </ol></details></div>
 </section>
 <section class="card box">
@@ -87,12 +88,13 @@ const PAGES=[['can_calls',L('Strategy Calls','સ્ટ્રેટેજી ક
   ['can_history',L('F&O History','F&O હિસ્ટ્રી')],['can_longshort',L('Long-Short Trial','લોંગ-શોર્ટ ટ્રાયલ')],['can_decay',L('Next Month Decay','નેક્સ્ટ મંથ ડીકે')],
   ['can_updates',L('Business Update Alert','બિઝનેસ અપડેટ એલર્ટ')],['can_planner',L('Trade Planner','ટ્રેડ પ્લાનર')]];
 $('pg').innerHTML=PAGES.map(([c,n])=>`<label class="sub" style="display:flex;gap:4px;align-items:center" title="${L('Tick = this member can open this page. Untick stops it at once.','ટિક = આ મેમ્બર આ પેજ ખોલી શકે. ટિક કાઢો એટલે તરત બંધ.')}"><input type="checkbox" id="${c}">${n}</label>`).join('');
-const noCol=()=>rows.length?PAGES.filter(([c])=>!(c in rows[0])):[];      // columns that the setup has not made yet
+const IVDL=['can_iv_dl',L('Only IV Dashboard download','ફક્ત IV ડેશબોર્ડ ડાઉનલોડ')];   // the IV dashboard's own Excel (CSV) button and no other file
+const noCol=()=>rows.length?[...PAGES,IVDL].filter(([c])=>!(c in rows[0])):[];      // columns that the setup has not made yet
 $('pgOpen').href='https://supabase.com/dashboard/project/'+((CFG.SUPABASE_URL||'').match(/\/\/([^.]+)/)||[])[1]+'/sql/new';
 $('pgCopy').onclick=async()=>{try{const r=await fetch('setup-pages.sql?v='+Date.now());if(!r.ok)throw 0;await navigator.clipboard.writeText(await r.text());$('pgCopy').textContent='✓ '+L('Copied','કૉપી થયું')}
   catch(e){$('pgCopy').textContent=L('Not copied, try again','કૉપી ન થયું, ફરી પ્રયત્ન કરો')}};
 // many members at once: ticked + pasted emails, ticked tools. Uses PAGES, so a new private page shows up here by itself
-const BK=[...PAGES,['can_download',L('Can download','ડાઉનલોડ છૂટ')]],bkSel=new Set();
+const BK=[...PAGES,['can_download',L('Can download','ડાઉનલોડ છૂટ')],IVDL],bkSel=new Set();
 $('bkP').innerHTML=BK.map(([c,n])=>`<label><input type="checkbox" value="${c}"><span>${n}</span></label>`).join('');
 const bkTools=()=>[...document.querySelectorAll('#bkP input:checked')].map(i=>i.value);
 const bkPeople=()=>[...rows.filter(r=>r.plan!=='admin').map(r=>({email:r.email,name:r.note||'',st:r.st})),...sups.map(r=>({email:r.email,name:r.name||'',st:'N'}))];
@@ -178,10 +180,10 @@ $('su').addEventListener('click',e=>{if(!e.target.classList.contains('give'))ret
   $('em').value=r.email;$('pl').value='free';$('nt').value=[r.name,r.mobile].filter(Boolean).join(' · ');scrollTo(0,0);$('ex').focus()});
 function draw(){const q=$('q').value.toLowerCase();
   table($('t'),[['email',L('Email','ઈમેલ'),null,'l'],['plan',L('Plan','પ્લાન'),v=>v.toUpperCase()],['st',L('Status','સ્થિતિ'),v=>v==='A'?'<span class="up">'+L('Active','ચાલુ')+'</span>':'<span class="down">'+(v==='B'?L('Blocked','બ્લોક'):L('Expired','પૂરું'))+'</span>'],
-    ['expires_on',L('Expiry','એક્સપાયરી'),v=>v?dmy(v):'—'],['amount','₹',f],['can_download',L('Download','ડાઉનલોડ'),(v,r)=>r.plan==='admin'||v?'<span class="up">✓</span>':'—'],...PAGES.map(([c,n])=>[c,n,(v,r)=>r.plan==='admin'||v?'<span class="up">✓</span>':'—']),['note',L('Note','નોંધ'),null,'l'],['added_on',L('Added','ઉમેર્યું'),dmy],
+    ['expires_on',L('Expiry','એક્સપાયરી'),v=>v?dmy(v):'—'],['amount','₹',f],['can_download',L('Download','ડાઉનલોડ'),(v,r)=>r.plan==='admin'||v?'<span class="up">✓</span>':r.can_iv_dl?'<span class="up">'+L('IV only','ફક્ત IV')+'</span>':'—'],...PAGES.map(([c,n])=>[c,n,(v,r)=>r.plan==='admin'||v?'<span class="up">✓</span>':'—']),['note',L('Note','નોંધ'),null,'l'],['added_on',L('Added','ઉમેર્યું'),dmy],
     ['email','',()=>'<button class="ed">'+L('Edit','બદલો')+'</button> <button class="rm">'+L('Remove','કાઢો')+'</button>']],rows.filter(r=>r.email.includes(q)),{sort:'added_on',dir:-1})}
 $('t').addEventListener('click',async e=>{const tr=e.target.closest('tr');if(!tr)return;const r=rows.find(x=>x.email===tr.dataset.s);if(!r)return;
-  if(e.target.classList.contains('ed')){$('em').value=r.email;$('pl').value=r.plan;$('ex').value=r.expires_on||'';$('am').value=r.amount??'';$('nt').value=r.note||'';$('cd').checked=!!r.can_download;PAGES.forEach(([c])=>$(c).checked=!!r[c]);scrollTo(0,0)}
+  if(e.target.classList.contains('ed')){$('em').value=r.email;$('pl').value=r.plan;$('ex').value=r.expires_on||'';$('am').value=r.amount??'';$('nt').value=r.note||'';$('cd').checked=!!r.can_download;[...PAGES,IVDL].forEach(([c])=>$(c).checked=!!r[c]);scrollTo(0,0)}
   if(e.target.classList.contains('rm')&&!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent=L('Sure?','પાકું?');return}
   if(e.target.classList.contains('rm')){await SB.from('members').delete().eq('email',r.email);load()}});
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;
@@ -191,10 +193,10 @@ $('save').onclick=async()=>{const email=$('em').value.trim().toLowerCase();if(!e
   const rec={email,plan:$('pl').value,expires_on:$('ex').value||null,amount:$('am').value===''?null:+$('am').value,note:$('nt').value||null};
   if(!rows.length||'can_download' in rows[0])rec.can_download=$('cd').checked;   // column exists after part 5 of supabase/setup.sql
   const miss=noCol().map(([c])=>c);
-  if(miss.some(c=>$(c).checked)){$('msg').textContent=L('Not saved. The private pages need a one-time setup, see below.','સેવ નથી થયું. પ્રાઇવેટ પેજ માટે એક વારનું સેટઅપ બાકી છે, નીચે જુઓ.');return}
-  PAGES.forEach(([c])=>{if(rows.length&&!miss.includes(c))rec[c]=$(c).checked});
+  if(miss.some(c=>$(c).checked)){$('msg').textContent=L('Not saved. This tick needs a one-time setup, see below.','સેવ નથી થયું. આ ટિક માટે એક વારનું સેટઅપ બાકી છે, નીચે જુઓ.');return}
+  [...PAGES,IVDL].forEach(([c])=>{if(rows.length&&!miss.includes(c))rec[c]=$(c).checked});
   const {error}=await SB.from('members').upsert(rec);$('msg').textContent=error?error.message:L('Saved: ','સેવ થયું: ')+email;
-  if(!error){mailBtn(rec);['em','ex','am','nt'].forEach(i=>$(i).value='');$('cd').checked=false;PAGES.forEach(([c])=>$(c).checked=false);load()}};
+  if(!error){mailBtn(rec);['em','ex','am','nt'].forEach(i=>$(i).value='');$('cd').checked=false;[...PAGES,IVDL].forEach(([c])=>$(c).checked=false);load()}};
 // after access is given: one click opens the admin's Gmail with a ready welcome mail (plan, dates, how to log in)
 function accessMail(r){const s=sups.find(x=>x.email===r.email)||{},name=s.name||(r.note||'').split(' · ')[0]||'';
   const fd=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'});
@@ -205,7 +207,7 @@ function accessMail(r){const s=sups.find(x=>x.email===r.email)||{},name=s.name||
   const lines=r.plan==='blocked'?['Dear '+(name||'member')+',','','Your access to GSKK VolEdge has been stopped.','For any question, please reply to this email.','','Regards,','KASHYAP KOTHLAWALA','GSKK VolEdge']:
     ['Dear '+(name||'member')+',','','Your GSKK VolEdge access is now active. Your subscription details:','',
      'Plan: '+plan,'Duration: '+dur,'Start date: '+fd(start),'Valid till: '+(r.expires_on?fd(r.expires_on):'No end date'),
-     'Excel / CSV download: '+(r.can_download?'Allowed':'Not included')+(r.amount!=null?'\nAmount: Rs. '+r.amount:''),'Login email: '+r.email,'',
+     'Excel / CSV download: '+(r.can_download?'Allowed':r.can_iv_dl?'IV dashboard only':'Not included')+(r.amount!=null?'\nAmount: Rs. '+r.amount:''),'Login email: '+r.email,'',
      'How to start:','1. Open '+site,'2. Log in with this email and your password (use "Forgot password?" if needed).','3. Click "My Profile" in the menu to see your subscription any time.','',
      'Your access stops automatically on the end date. Contact us before that to renew.','','Regards,','KASHYAP KOTHLAWALA','GSKK VolEdge'];
   const sub=r.plan==='blocked'?'GSKK VolEdge: access stopped':'GSKK VolEdge: your '+plan+' access is active'+(r.expires_on?' till '+fd(r.expires_on):'');
@@ -217,7 +219,8 @@ const AIM={'claude-haiku-5-5':L('Claude Haiku 5.5 (cheapest)','Claude Haiku 5.5 
 $('aiM').innerHTML=Object.entries(AIM).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
 (b=>{$('aiL1').href=b+'/sql/new';$('aiL2').href=b+'/functions/secrets';$('aiL3').href=b+'/functions'})($('pgOpen').href.replace(/\/sql\/new$/,''));
 const aiCopy=(id,url)=>$(id).onclick=async()=>{try{const r=await fetch(url+'?v='+Date.now());if(!r.ok)throw 0;await navigator.clipboard.writeText(await r.text());$(id).textContent='✓ '+L('Copied','કૉપી થયું')}catch(e){$(id).textContent=L('Not copied, try again','કૉપી ન થયું, ફરી પ્રયત્ન કરો')}};
-aiCopy('aiSql','setup-pages.sql');aiCopy('aiFn','https://raw.githubusercontent.com/kashyapkothlawala-commits/gskk-iv-tracker/main/supabase/functions/ask/index.ts');
+aiCopy('aiSql','setup-pages.sql');// the repository is private, so the code opens on GitHub (your own login) and is copied there
+$('aiFn').onclick=()=>open('https://github.com/kashyapkothlawala-commits/gskk-iv-tracker/blob/main/supabase/functions/ask/index.ts','_blank','noopener');
 async function loadAI(){const {data:s,error}=await SB.from('ai_settings').select('*').maybeSingle();
   if(error||!s){$('aiT').textContent=L('· setup not done','· સેટઅપ બાકી');$('aiD').open=true;return}
   const m=new Date(Date.now()+330*6e4).toISOString().slice(0,7)+'-01T00:00:00+05:30';let n=0,usd=0;

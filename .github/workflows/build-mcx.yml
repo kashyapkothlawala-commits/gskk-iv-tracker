@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - collector/build_mcx.py
+      - collector/build_mcx_iv.py
       - .github/workflows/build-mcx.yml
   workflow_dispatch:
 
@@ -21,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4

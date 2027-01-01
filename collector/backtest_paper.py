@@ -40,7 +40,7 @@ def value(legs, s, t, iv):
 
 
 def signals():
-    iv, px = load_iv(), load_px()
+    iv, px = load_iv(old=True), load_px(old=True)
     path = os.path.join(DATA, 'old', 'vol.json')
     old = load_json(path) if os.path.exists(path) else {}
     end = dt.date.fromisoformat(px['NIFTY'][-1][0])

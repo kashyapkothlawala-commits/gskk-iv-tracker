@@ -75,6 +75,8 @@ FEEDS = [
     ('Google News', GN % quote('sensex OR nifty when:1d')),
     ('Google News', GN % quote('stock market india when:1d')),
     ('Google News', GN % quote('shares fall OR shares plunge OR shares surge NSE when:1d')),
+    ('Google News', GN % quote('"same store sales" OR SSSG OR "business update" OR "quarterly update" shares when:1d')),
+    ('Google News', GN % quote('"BSE Ltd" OR "BSE shares" OR ADTO OR "derivatives turnover" OR "premium turnover" OR "options turnover" when:1d')),
     ('Google News', GN % quote('SEBI OR RBI when:2d')),
     ('Google News', GN % quote('war OR missile OR attack OR sanctions OR tariff when:1d')),
     ('Google News', GN % quote('Federal Reserve OR Wall Street OR crude oil when:1d')),
@@ -192,6 +194,11 @@ def read_feed(src, url):
 MARKET_WORDS = re.compile(r'\b(sensex|nifty|stocks?|shares?|markets?|investors?|dalal street|wall street|equit\w*|indices|index)\b', re.I)
 
 
+# numbers of a company before its result. They can come in the news first, days before any filing: on 31-12-2026
+# KALYANKJIL and VMM had such a headline at about 10:00 and nothing at NSE or BSE. The turnover of BSE Ltd (ADTO) is never filed
+SALES = re.compile(r'same[- ]store sales|\badto\b|average daily turnover|\b(derivatives?|options?|premium) (premium )?turnover|\bsssg\b|\b(business|quarterly|operational|sales|q[1-4]( fy ?\d+)?) updates?\b|(below|above|beats?|miss(es)?|cuts?|lowers?|raises?) .{0,20}guidance', re.I)
+
+
 def news_level(tags, syms, title):
     """3 = can move the market now, 2 = important, 1 = for information"""
     market = bool(MARKET_WORDS.search(title)) or bool(syms)
@@ -203,7 +210,7 @@ def news_level(tags, syms, title):
         return 3
     if any(t in tags for t in ('WAR', 'TRADE', 'RATES', 'FNO_RULES', 'OIL_FX', 'ELECTION')) or ('CRASH' in tags) or ('COMPANY_RISK' in tags and market):
         return 2
-    return 1
+    return 2 if syms and SALES.search(title) else 1
 
 
 def norm_key(t):
@@ -257,6 +264,30 @@ def nse(url):
     return r
 
 
+def note_new_fo(syms, now):
+    """docs/new_fo.csv (symbol,since): scripts that just joined F&O, highlighted on the website for a few
+    days (NEWFO_DAYS in docs/common.js). NSE's list changes the evening before, so after 15:30 the first
+    day is the next weekday. A script that comes back to F&O gets the new date."""
+    if not syms or len(syms) > 40:   # 40+ at once is a broken list, not new scripts
+        return
+    d = now.date()
+    if now.hour * 60 + now.minute >= 15 * 60 + 30:
+        d += dt.timedelta(days=1)
+    while d.weekday() >= 5:
+        d += dt.timedelta(days=1)
+    path = os.path.join(ROOT, 'docs', 'new_fo.csv')
+    rows = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            rows = {r['symbol']: r['since'] for r in csv.DictReader(f)}
+    rows.update({s: d.isoformat() for s in syms})
+    with open(path, 'w', newline='') as f:
+        w = csv.writer(f, lineterminator='\n')
+        w.writerow(['symbol', 'since'])
+        w.writerows(sorted(rows.items(), key=lambda x: (x[1], x[0])))
+    print('new in F&O from %s: %s' % (d, ', '.join(syms)))
+
+
 def fo_names():
     """F&O symbol -> company name. Refreshed from NSE, cached in data/fo_names.csv"""
     path = os.path.join(ROOT, 'data', 'fo_names.csv')
@@ -271,6 +302,9 @@ def fo_names():
             p = [x.strip() for x in line.split(',')]
             if len(p) > 1 and re.fullmatch(r'[A-Z0-9&-]+', p[1] or ''):
                 syms.add(p[1])
+    if syms and len(set(cached) - syms) > 40:   # 40+ gone at once is a broken list: they would all become historical data
+        print('F&O list from NSE not used: %d scripts, %d missing' % (len(syms), len(set(cached) - syms)))
+        syms = set()
     names = {}
     r = nse('https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv')
     if r:
@@ -279,6 +313,7 @@ def fo_names():
     if syms and names:
         new = {s: names.get(s, '') for s in sorted(syms)}
         if new != cached and not DRY_RUN:
+            note_new_fo(sorted(set(new) - set(cached)) if cached else [], dt.datetime.now(IST))
             with open(path, 'w', newline='') as f:
                 w = csv.writer(f)
                 w.writerow(['symbol', 'name'])
@@ -350,7 +385,7 @@ BAN_IN, BAN_OUT = 95.0, 80.0   # NSE: ban above 95% of MWPL, released below 80%
 
 
 def mwpl_file(day):
-    """NSE combined OI vs market-wide position limit for one day -> {symbol: (usage %, name)}"""
+    """NSE combined OI vs market-wide position limit for one day -> {symbol: (usage %, MWPL in shares)}"""
     r = nse('https://nsearchives.nseindia.com/archives/nsccl/mwpl/combineoi_%s.zip' % day.strftime('%d%m%Y'))
     if not r or not r.content.startswith(b'PK'):
         return None
@@ -375,7 +410,7 @@ def mwpl_file(day):
         except (ValueError, IndexError, TypeError):
             continue
         if mw > 0:
-            out[r_[c_sym].strip()] = round(oi / mw * 100, 1)
+            out[r_[c_sym].strip()] = (round(oi / mw * 100, 1), mw)
     return out or None
 
 
@@ -391,8 +426,10 @@ def mwpl_day(day):
     return x
 
 
-def mwpl(today, ban_syms):
-    """latest two MWPL files -> watch lists for entering / leaving the F&O ban"""
+def mwpl(now, ban_syms, fut_oi=None):
+    """latest two MWPL files -> watch lists for entering / leaving the F&O ban.
+    fut_oi: function(symbols) -> {symbol: futures OI right now}; without it only NSE's end-of-day % is given"""
+    today = now.date()
     got = []
     d = today
     for _ in range(10):
@@ -407,16 +444,15 @@ def mwpl(today, ban_syms):
         return None
     day, cur = got[0]
     prev = got[1][1] if len(got) > 1 else {}
-    live, live_t = live_oi(day)
+    live = live_pct(day, today, cur, ban_syms, fut_oi) if fut_oi else {}
+    live_t = now.strftime('%Y-%m-%d %H:%M') if live else None
     rows = []
-    for s_, u in cur.items():
+    for s_, (u, _) in cur.items():
         inban = s_ in ban_syms
-        lu = None
-        if s_ in live:
-            lu = round(u * live[s_], 1)
+        lu = live.get(s_)
         if max(u, lu or 0) < 75 and not inban:
             continue
-        p = prev.get(s_)
+        p = prev[s_][0] if s_ in prev else None
         rows.append({'s': s_, 'u': u, 'p': p, 'chg': round(u - p, 1) if p is not None else None, 'ban': inban, 'lu': lu})
     rows.sort(key=lambda r: -(r['lu'] if r['lu'] is not None else r['u']))
     print('MWPL', day, 'rows', len(cur), 'watch', len(rows), 'live', len(live), live_t)
@@ -424,46 +460,55 @@ def mwpl(today, ban_syms):
             'in': BAN_IN, 'out': BAN_OUT, 'rows': rows, 'live_t': live_t}
 
 
-def ban_now(now):
+def ban_now(now, fut_oi):
     """ban list + live ban % for the Market Eye run (live_feed.py -> ban_live.json).
     None when NSE did not give the list or the live OI: the last good file then stays on the website."""
     b = ban_list()
     if not b or not b['date']:
         return None
-    m = mwpl(now.date(), set(b['syms']))
+    m = mwpl(now, set(b['syms']), fut_oi)
     if not m or not m['live_t']:
         return None
     return {'updated': now.strftime('%Y-%m-%d %H:%M'), 'ban': b, 'mwpl': m}
 
 
-def live_oi(file_day):
-    """Live OI from NSE (OI spurts). Returns {symbol: latest OI / OI at the close of file_day}, time.
-    Used only while the NSE end-of-day file is from the previous trading day, i.e. during the market.
-    NSE's file uses delta-based (future-equivalent) OI; this live ratio uses plain OI, so it is an estimate."""
-    nse('https://nsearchives.nseindia.com/content/fo/fo_secban.csv')   # make sure the cookies are set
-    try:
-        r = S.get('https://www.nseindia.com/api/live-analysis-oi-spurts-underlyings', timeout=25,
-                  headers={'Accept': 'application/json', 'Referer': 'https://www.nseindia.com/market-data/oi-spurts'})
-        j = r.json()
-        prev_day = dt.datetime.strptime(j['prevTradingDate'], '%d-%b-%Y').date()
-    except (requests.RequestException, ValueError, KeyError, TypeError):
-        print('live OI: not available')
-        return {}, None
-    if prev_day != file_day:       # after the close the file is already today's: nothing to add
-        return {}, None
+# Live ban % = NSE's end-of-day % + FUT_WEIGHT x change in the stock's FUTURES OI since then / MWPL.
+# NSE counts future-equivalent OI, netted for each client, so new option contracts hardly move the ban %. (Scaling the %
+# by total OI, options included, showed PATANJALI at 104 % on 30-Dec-2026, the day after expiry; NSE's file had 80.1 %.)
+# Checked on 764 stock-days above 60 % (26 Oct to 30 Dec 2026): average error 0.65 points, 95 % of days within 2.1;
+# with total OI it was 2.4 and 13.5. The weight was fitted on Oct-Nov only and gave the same error in December.
+FUT_WEIGHT = 0.82
+LIVE_FROM = 55.0          # stocks below this end-of-day % cannot come near the ban in a day: not asked
+_fut_prev = {}            # day -> {symbol: futures OI at the close}
+
+
+def fut_close(day):
+    """{symbol: futures OI (shares, all expiries still alive) at the close of `day`} from NSE's F&O bhavcopy"""
+    if day not in _fut_prev:
+        r = nse('https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_%s_F_0000.csv.zip' % day.strftime('%Y%m%d'))
+        if not r or not r.content.startswith(b'PK'):
+            return {}
+        out = {}
+        z = zipfile.ZipFile(io.BytesIO(r.content))
+        for x in csv.DictReader(io.TextIOWrapper(z.open(z.namelist()[0]), 'latin1')):
+            if x['FinInstrmTp'] == 'STF' and x['XpryDt'] > day.isoformat():
+                out[x['TckrSymb']] = out.get(x['TckrSymb'], 0) + float(x['OpnIntrst'] or 0)
+        _fut_prev[day] = out
+    return _fut_prev[day]
+
+
+def live_pct(day, today, cur, ban_syms, fut_oi):
+    """{symbol: estimated ban % right now} of the stocks near the limit; empty once NSE's file of today is out"""
+    if day >= today:
+        return {}
+    base = fut_close(day)
+    want = [s for s, (u, _) in cur.items() if base.get(s) and (u >= LIVE_FROM or s in ban_syms)]
     out = {}
-    for x in j.get('data') or []:
-        try:
-            if float(x['prevOI']) > 0:
-                out[x['symbol']] = float(x['latestOI']) / float(x['prevOI'])
-        except (KeyError, TypeError, ValueError):
-            pass
-    t = j.get('timestamp', '')
-    try:
-        t = dt.datetime.strptime(t, '%d-%b-%Y %H:%M:%S').strftime('%Y-%m-%d %H:%M')
-    except ValueError:
-        pass
-    return out, t
+    for s, oi in (fut_oi(want) if want else {}).items():
+        u, mw = cur[s]
+        if 0.5 < oi / base[s] < 1.9:      # outside: a split / bonus today or a bad quote, the old close is not comparable
+            out[s] = round(max(0.0, u + FUT_WEIGHT * (oi - base[s]) / mw * 100), 1)
+    return out
 
 
 # ---------------------------------------------------------------- events
@@ -571,7 +616,7 @@ def main():
         alias_map[s] = name_aliases(s, '', extra.get(s, ()))
     items = news(alias_map, now)
     bans = ban_list()
-    mw = mwpl(today, set((bans or {}).get('syms') or []))
+    mw = mwpl(now, set((bans or {}).get('syms') or []))
     evs = events(today)
     idx = []
     for k in INDEXES:

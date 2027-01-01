@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   collect:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
@@ -87,6 +87,12 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           PYTHONUNBUFFERED: '1'
         run: python collector/fetch_iv.py
+      # this run may have waited an hour for its slot: take result dates saved meanwhile by the live result
+      # watch, or the pages built below would drop them again until the next slot
+      - name: Newest result dates
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        run: git pull --ff-only || echo "using the files from the start of this run"
       # build_analytics: Scanner (and the strategy builder's scanner data) with the new IV after every slot
       # build_analytics reads the NSE closing file (private 'owner' bucket, history_raw/) to fill Result IV
       # dashboard days the site did not save; only the picked IV/Jodi numbers go into result_iv.json

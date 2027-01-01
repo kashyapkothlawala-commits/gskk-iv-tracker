@@ -15,13 +15,14 @@ import csv, datetime as dt, glob, hashlib, json, os, sys
 
 import xlsxwriter
 
-from build_analytics import true_range
+from build_analytics import in_fo, true_range
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'docs', 'data')
 OUT = os.path.join(DATA, 'sheets')
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 LIVE_START = '2026-12-21'   # days before this come from the Excel: morning IV at 10:00 AM, closing ATM IV at 3:30 PM
+OLD_NOTE = 'Sheet HISTORICAL = scripts that are no longer in F&O, with all their saved data.'
 SPLIT_CHG = 30   # a close-to-close move this big is almost always a split/bonus: Chg % left blank (same as Sector page)
 
 
@@ -93,30 +94,35 @@ def move_rows():
 
 
 def write(name, title, note, head, widths, rows, fmt_cols):
-    """fmt_cols: column index -> 'num' | 'pct' | 'int' | 'date'"""
+    """fmt_cols: column index -> 'num' | 'pct' | 'int' | 'date'. Scripts that left F&O go to a second sheet, HISTORICAL"""
     os.makedirs(OUT, exist_ok=True)
     tmp = os.path.join(OUT, name + '.tmp')
     wb = xlsxwriter.Workbook(tmp, {'constant_memory': True, 'strings_to_numbers': False})
     bold = wb.add_format({'bold': True, 'bg_color': '#1F4E78', 'font_color': '#FFFFFF', 'border': 1, 'align': 'center'})
     fm = {'num': wb.add_format({'num_format': '0.00'}), 'pct': wb.add_format({'num_format': '0.00'}),
           'int': wb.add_format({'num_format': '#,##0'}), 'date': wb.add_format({'num_format': 'dd-mm-yyyy'})}
-    ws = wb.add_worksheet(title[:31])
-    for i, w in enumerate(widths):
-        ws.set_column(i, i, w)
-    ws.write_row(0, 0, head, bold)
-    ws.freeze_panes(1, 2)
-    for ri, r in enumerate(rows, start=1):
-        for ci, v in enumerate(r):
-            if v is None or v == '':
-                continue
-            kind = fmt_cols.get(ci)
-            if kind == 'date':
-                ws.write_datetime(ri, ci, dt.datetime.strptime(v, '%Y-%m-%d'), fm['date'])
-            elif kind:
-                ws.write_number(ri, ci, v, fm[kind])
-            else:
-                ws.write_string(ri, ci, v)
-    ws.autofilter(0, 0, max(1, len(rows)), len(head) - 1)
+    use = in_fo()
+    parts = [(title[:31], [r for r in rows if use(r[1])]), ('HISTORICAL', [r for r in rows if not use(r[1])])]
+    for tab, part in parts:
+        if not part and tab == 'HISTORICAL':
+            continue
+        ws = wb.add_worksheet(tab)
+        for i, w in enumerate(widths):
+            ws.set_column(i, i, w)
+        ws.write_row(0, 0, head, bold)
+        ws.freeze_panes(1, 2)
+        for ri, r in enumerate(part, start=1):
+            for ci, v in enumerate(r):
+                if v is None or v == '':
+                    continue
+                kind = fmt_cols.get(ci)
+                if kind == 'date':
+                    ws.write_datetime(ri, ci, dt.datetime.strptime(v, '%Y-%m-%d'), fm['date'])
+                elif kind:
+                    ws.write_number(ri, ci, v, fm[kind])
+                else:
+                    ws.write_string(ri, ci, v)
+        ws.autofilter(0, 0, max(1, len(part)), len(head) - 1)
     info = wb.add_worksheet('Info')
     info.set_column(0, 0, 110)
     for i, line in enumerate(note):
@@ -138,6 +144,7 @@ def build_iv(sec):
                   'From 21-12-2026: Angel One live collector. Morning = 9:30 AM, 12 PM = 12:00, Closing = 3:25 PM.',
                   'Column "Times" shows the times of each row. On a live day without a 12:00 reading the 12:30 reading is used.',
                   'Blank = no reading saved for that time. Change = Closing IV - Morning IV.',
+                  OLD_NOTE,
                   'Rebuilt automatically after every IV run. Newest day on top; use the filter arrows on row 1.'],
                  ['Date', 'Script', 'Sector', 'Morning IV', '12 PM IV', 'Closing IV', 'Change (Close - Morning)', 'Times'],
                  [12, 16, 12, 11, 11, 11, 20, 24], data,
@@ -149,11 +156,13 @@ def build_moves(sec, old):
     by_year = {}
     for r in move_rows():
         by_year.setdefault(r[0][:4], []).append((r[0], r[1], sec.get(r[1], '')) + r[2:])
+    use = in_fo()
     prev = {x['year']: x for x in old or [] if isinstance(x, dict) and 'year' in x}
     out = []
     for year in sorted(by_year, reverse=True):
         data = by_year[year]
-        h = hashlib.md5(repr(data).encode()).hexdigest()
+        left = sorted({r[1] for r in data if not use(r[1])})
+        h = hashlib.md5(repr((data, left) if left else data).encode()).hexdigest()
         name = 'Movement_%s.xlsx' % year
         p = prev.get(year)
         if p and p.get('hash') == h and os.path.exists(os.path.join(OUT, name)):
@@ -163,6 +172,7 @@ def build_moves(sec, old):
                      ['GSKK VolEdge - daily movement of every NSE F&O script in %s (Angel One daily candles)' % year,
                       'Chg % = Close / previous Close - 1. True Range % = max(High - Low, High - prev Close, prev Close - Low) / Close x 100 (same as the Movement page).',
                       'Chg % is left blank on a day with a 30 % or bigger jump (almost always a split or bonus).',
+                      OLD_NOTE,
                       'One file per year from 2011. The current year is rebuilt after the 4 PM daily run.',
                       'Newest day on top; use the filter arrows on row 1.'],
                      ['Date', 'Script', 'Sector', 'Open', 'High', 'Low', 'Close', 'Prev Close', 'Chg %', 'True Range %', 'Volume'],

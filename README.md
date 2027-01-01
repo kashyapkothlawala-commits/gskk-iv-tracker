@@ -14,7 +14,13 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - `data/bse_map.csv` — F&O script ↔ BSE scrip code. Koi script khoti match thay to eni line sudhari ne `source` = `manual` lakho
 - `data/moves.csv`, `data/sectors.csv` — Excel mathi lidhela move ane sector
 - `data/sectors_extra.csv` — Excel ma sector vagar na navi F&O scripts na sector (badalvu hoy to aa file edit karo)
+- `docs/new_fo.csv` — F&O ma navi aaveli scripts ane tarikh. NSE ni list badlay etle `fetch_news.py` aapo-aap umere chhe; website 5 trading divas highlight kare chhe (`NEWFO_DAYS`, `docs/common.js`)
 - `data/sector_moves.csv` — sector prmane roj ni average movement, 2011 thi (darek sanje aapo-aap update thay, Excel ma khule)
+
+## F&O mathi nikli gayeli scripts (historical data)
+- `data/fo_names.csv` (NSE ni F&O list, `fetch_news.py` aapo-aap update kare) ma je script nathi te dashboard, scanner, Movement, Results, alerts ane bija roj na page ma nathi aavti. Niyam ek j jagyae: `in_fo()`, `collector/build_analytics.py`.
+- Teno juno data bhusato nathi: `sym/` ane `px/` ni file jem chhe tem rahe. VOL, JODI, Movement sheet par **Historical** pasand karo; badhi Excel ma **HISTORICAL** tab. Backtest pan aa data vapre chhe.
+- Script F&O ma pachhi aave to aapo-aap pachhi chalu thay, juna data sathe. NSE ni list adhuri aave (40 thi vadhu script ek sathe gayab) to juni list j vapray chhe.
 
 ## Ek vaar setup
 1. Angel One SmartAPI ma "Trading API" app banavo ane **API Key** lo.
@@ -32,10 +38,18 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Expiry niyam (Excel jevo j): expiry na chhella 5 trading days ma current ane next month banne ni IV save thay chhe. Expiry na divase current month ni IV nathi levati, fakt next month ni. 5 divas badalva hoy to workflow ma `NEXT_DAYS` env set karo.
 - Result date badalvi hoy to `data/results.csv` edit karo.
 
+## Page no kram (darek member no potano)
+- Menu ma niche **Arrange pages** (My Profile par pan): page khenchi ne ke tir thi gothvo ane Save. Kram member na login account ma rahe chhe (`user_metadata.nav_order`), etle tena badha device par aave ane bija koi nu menu badlatu nathi. Supabase ma kai Run karvanu nathi.
+- Navu page umeray to te juna kram ma potani mul jagya pachhi aapo-aap aave chhe. Code: `NAVO`, `docs/common.js`.
+
 ## Option tools (Straddle, Strategy, Option Chain, OI Buildup)
 - **Straddle chart** (`straddle.html`): darek script nu ATM CE+PE premium darek slot e, bhav sathe chart, aaj no ane gaikal sathe ferfar, ane bhav ± straddle range.
 - **Strategy builder** (`strategy.html`): legs (Buy/Sell, CE/PE/FUT, strike, lot, premium) nakho ke taiyar strategy pasand karo. Expiry ane koi pan divas no payoff graph, max profit/loss, breakeven, nafa ni sambhavna ane greeks. Premium aapni IV parthi Black-Scholes thi; sacho bhav type kari shakay. Lot size ane strike gap `docs/data/contracts.json` mathi (IV run banave chhe).
 - **Option chain** (`chain.html`) ane **OI buildup** (`oi.html`): `collector/oi_snapshot.py` darek IV slot e ATM ni banne baju 15 strike na OI, volume, LTP ane current month future no bhav/OI Angel thi le chhe. PCR, max pain, support/resistance, long/short buildup, short covering, long unwinding, top gainers/losers ane unusual option volume. OI ferfar gaikal na chhella snapshot sathe (pehla divase khali). Aa bhag fail thay to pan IV save thay j chhe. `OI_STRIKES` ane `OI_GAP_SEC` env thi badlay.
+
+## F&O ban % (Alerts page, Ban tab)
+- Ban list ane bandh % NSE ni official file mathi (`fo_secban.csv`, `combineoi`). NSE ni list ma hoy e j script "ban ma" ganay.
+- Live % andaj chhe: NSE nu gaikal nu bandh % + 0.82 × stock future OI no ferfar ÷ MWPL (`live_pct`, `collector/fetch_news.py`). Future OI Angel One thi dar 3 minute. Option OI ganvu nahi: expiry pachhi e % ne khotu vadhare chhe.
 
 ## GEX / VEX scanner (`gex.html`)
 - `collector/build_gex.py` (darek IV run pachhi) option chain snapshot na OI ane IV parthi darek strike nu gamma ane vega gani `docs/data/gex.json` banave chhe.
@@ -88,8 +102,9 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 ## Business Update Alert (`updates.html`: admin + jene adhikar aapo e member)
 - Quarter na pehla divaso ma (1 thi 10 Jan, Apr, Jul, Oct) result pehla vechan, loan, utpadan na aankda aapta F&O stock, ane dar mahine auto sales. Aagli tarikh andaj chhe (chhella 6 update parthi), karan ke company pehlethi jaher karti nathi.
 - **Yaadi**: `data/business_updates.csv` (2015 thi, NSE filings mathi, `collector/business_updates.py`). *Live results watch* nava update dar 10 minute e umere ane Telegram mokle. Kai rahi gayu hoy to file ma ek line umero.
-- **Page** (`collector/build_updates.py`): dar quarter na 1 thi 10 divas no move, range, IV ane zigzag, shant mahina sathe sarkhamni. Roj 21:05 ane 8:25 e bane. Turant: *Actions → Build Business Update Alert → Run workflow*. Pehla andajit divas ni aagli rate admin ne Telegram.
-- **Test (NSE na sacha option bhav 2018-26, `tools/backtest_updates.py`)**: update pehla ATM call + put kharidva ma fakt vechan na aankda ma sarerash nafo (+9 % premium na), pan adadha thi vadhu trade ma nuksan. Etle Strategy Calls ma `UPD` fakt trial chhe. Auto sales ma nuksan (-2 thi -4 %).
+- **News mathi vahelo data**: same store sales, business update ke guidance ni headline ma F&O stock nu naam hoy to *Live News* ma dekhay ane Telegram aave (stock dith divas ma ek vaar). Headline filing sathe tapaseli nathi hoti.
+- **Page** (`collector/build_updates.py`): dar quarter na (auto ane bija monthly stock ma dar mahina na) 1 thi 10 divas no move, range, IV ane zigzag, shant mahina sathe sarkhamni. Roj 21:05 ane 8:25 e bane. Turant: *Actions → Build Business Update Alert → Run workflow*. Pehla andajit divas ni aagli rate admin ne Telegram.
+- **Test (NSE na sacha option bhav 2018-26, `tools/backtest_updates.py`)**: update pehla ATM call + put kharidva ma fakt vechan na aankda ma sarerash nafo (+9 % premium na), pan adadha thi vadhu trade ma nuksan. Etle Strategy Calls ma `UPD` fakt trial chhe. Auto sales ma nuksan (-3 thi -4 %).
 
 ## IV vs Movement (`ivmove.html`)
 - IV roj ni ketli movement dhare chhe (IV × 1.596 ÷ √252, lagbhag IV ÷ 10) ane share kharekhar ketlo halyo (True Range %, 20D / 60D, result no divas ane pachhi no divas chhodi ne) e sarkhave chhe.
@@ -161,9 +176,18 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Member ne adhikar aapva**: ek vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 11 Run karo (badha private page mate ek j setup), pachhi Admin page par "Time Cycle" tick karo.
 
 ## W.D. Gann Levels (`gann.html`: admin + jene adhikar aapo e member)
-- Darek script na aagla trading divas na level: Square of 9, top-bottom range na bhag, Gann angle (1x1, 1x2, 2x1), juna top / bottom. Aagla 45 divas ni Gann tarikh pan. Niyam: `collector/build_gann.py`.
+- Darek script na aagla trading divas na level: Square of 9, top-bottom range na bhag, Gann angle (1x1, 1x2, 2x1), juna top / bottom. Aagla 60 divas ni Gann tarikh pan. Niyam: `collector/build_gann.py`.
 - **Test (2011-2026, `tools/backtest_gann.py`)**: bhav aa level par random level jetli j vaar atkyo (2025-26: 50.6% same 50.4%). Etle level fakt jova mate chhe, buy / sell signal nathi.
 - Data khangi bucket `owner` ma `gann.json`. Adhikar: Admin page par "W.D. Gann Levels" tick. Roj daily run ma bane chhe. Turant: *Actions → Build Time Cycle → Run workflow*.
+
+## F&O Cycle ane Gann dates (`ganndates.html`: admin + "W.D. Gann Levels" tick)
+- MCX page jevu j, badhi F&O script mate: aagla 60 divas ni Gann tarikh, ane aagla 45 divas na e athvadiya je 15 mathi 70 %+ varsh ek j disha ma gaya. Athvadiya nu table "Time Cycle" tick hoy to j dekhay.
+- Navi file nathi: tarikh `gann.json` mathi, athvadiya `time_cycle.json` na `w` mathi (roj daily run ma nava). Etle Supabase ma kai navu run karvanu nathi. Turant: *Actions → Build Time Cycle → Run workflow*.
+- **Test (`tools/backtest_gann_dates.py`, NSE 2008-2026, 383 stock, 1,09,108 Gann tarikh)**: Gann tarikhe top / bottom 36.3 %, koi pan divase 36.0 %. Ek j disha na athvadiya: 80 %+ vala 3,414 case ma pachhina varshe 54.3 %, koi pan athvadiye 50.8 %. Etle signal nathi.
+- **IV Cycle** (page par upar biju button, `ganndates.html#iv`): kai tarikhe kai script ni IV chhella 15 mathi 70 / 80 / 90 %+ varsh ma ghati ke vadhi. Aagla 15 / 45 / 90 divas na athvadiya ke potani tarikh. Line par click = darek varsh. Banne divase ek j expiry mahina ni IV sarkhavay chhe. Expiry na 3 ke ochha trading divas baki hoy tyare chalu mahina ni, fakt call ke put parthi ganeli, ane ek divas na kudka vali IV ganati nathi.
+  - Data `iv_cycle.bin` (`collector/build_ivcycle.py`), *F&O history since 2008* na run ma mahina ma ek vaar bane chhe. Adhikar: page jevo j, "W.D. Gann Levels" tick (bhag 11 fari ek vaar Run karvo; tya sudhi fakt admin ne dekhay). Turant: *Actions → F&O history since 2008 → Run workflow* (full tick).
+  - **B.E.P. IV** column: result ni tarikh jaher thai te divas nu ATM premium result sudhi etlu j rahe te mate joiti IV = te divas ni IV x root(tyare expiry na divas / result e expiry na divas). `bep_rows()` (`collector/build_analytics.py`) darek IV run ma `bep.json` banave chhe; Results page (Upcoming ane Result IV) ma pan dekhay chhe. Test (2022-26, 3,154 result): 84 % ma result pehla IV vadhi, B.E.P. sudhi 18 % ma pahonchi.
+  - **Test (`tools/backtest_ivcycle.py`, 2017-2026)**: 80 %+ vala athvadiya ma IV pachhina varshe 60.2 % vaar fari ghati (koi pan athvadiye 52.9 %), 59.5 % vaar fari vadhi (46.9 %). Etle thodi madad, pakko signal nahi.
 
 ## MCX Cycle ane Gann dates (`mcx.html`, `timecycle.html?mcx`: fakt admin)
 - NATURALGAS, CRUDEOIL, GOLD, SILVER, COPPER: aagla 60 divas ni Gann tarikh ane aagla 45 divas na e athvadiya je 15 mathi 70 %+ varsh ek j disha ma gaya. "Time Cycle: any date" button thi koi pan tarikh.
@@ -171,7 +195,21 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - Top / bottom US future parthi (2000 thi, Yahoo), karan ke MCX teni pachhal chale chhe. Gann tarikh MCX na bhav parthi pan (Angel One, 5 varsh), page par button chhe. 2021-26 ma MCX na mota top / bottom (20 divas) mathi crude ma 78 %, natural gas ma 69 %, sona ma 61 %, chandi ma 52 % US thi 1 divas ni andar hata.
 - Natural gas ane crude no navo mahino sharu thay te divas no bhav no kudko `rolls()` kadhi nakhe chhe.
 - **Test (US future, `tools/backtest_mcx.py`)**: Gann tarikhe top / bottom 34.7 %, koi pan divase 35.0 %. Ek j disha na athvadiya: pachhina varshe 49.7 %, koi pan athvadiye 51.6 %. Etle signal nathi.
+- **IV Cycle** (page par upar button, `mcx.html#iv`): kaya mahina ma ane kai tarikhe IV chhella 15 varsh ma ketli vadhi ke ghati. Khana par click = darek varsh. Data `mcx_iv.json` (`collector/build_mcx_iv.py`), fakt admin.
+  - MCX option ni juni IV malti nathi, etle US no 30 divas no IV index: crude OVX, sonu GVZ, chandi VXSLV (FRED + Yahoo). Natural gas ane copper no koi free IV itihas nathi: tya US future nu 20 divas nu sachu movement chhe, IV nahi (page par lakhelu chhe).
+  - Button "MCX ni potani IV": KASHYAP ni MCX AIO Excel (2022 thi) + live, `mcx_live_hist.json` mathi page pote vanche chhe. 2 varsh thi ocho data hoy to button chhupayelu rahe. US index sathe sarkhamni (30 divas, ek j disha): crude 85 %, chandi 82 %, sonu 74 %; movement: gas 66 %, copper 61 %.
+  - MCX na potana option ni ATM IV (Angel One) have thi darek session pachhi save thay chhe (`own`). Aa fari banavi shakay nahi, etle file na vanchay to run atki jay chhe.
+  - **Test (`tools/backtest_mcx_iv.py`)**: 70 %+ varsh ma vadheli IV na athvadiya pachhina varshe 53.6 % vaar fari vadhya (koi pan 44.5 %), ghatela 57.7 % (52.7 %). Etle thodi madad, signal nahi.
 - `collector/build_mcx.py`, workflow *Build MCX dates* (Mangal thi Shani savare 5:53 ane 7:53). Turant: *Actions → Build MCX dates → Run workflow*.
+
+## MCX Live IV (`mcxiv.html`: fakt admin)
+- MCX na badha option (crude, natural gas, sonu, chandi, copper, zinc ane mini, je Angel One ni list ma hoy) ni ATM IV, savare 9:00 thi 23:30 / 23:55 sudhi dar minute. Page 20 second e navo data jue chhe.
+- IV = ATM call ane put ni sarerash, Black-76 thi MCX future par (`build_mcx_iv.py` na `contracts`, `implied`). Bhav = buyer-seller no vachlo bhav, gap 10 % thi vadhu hoy to chhelli 10 minute no trade. Bhav na male to IV save thati nathi; page par chhelli sachi IV ane teno samay dekhay.
+- Expiry na 4 divas pehla thi aagli expiry mukhya bane chhe. "Aaglo divas" hammesha e j expiry ni IV chhe.
+- Dar kalake (9:30 ... 22:30, 23:25) history `mcx_live_hist.json` ma save thay chhe; aa fari banavi shakay nahi. Min / Avg / Max, IVP, IV Rank 20 divas pachhi chalu thay.
+- **Strike-wise table** (`mcxiv.html#strike`): KASHYAP ni MCX AIO Excel jevu, darek strike ni call ane put IV, ek reading = ek column, navi reading dabi baju. Data `mcx_smile_<NAME>.json`.
+- **Juni Excel**: `tools/import_mcx_excel.py` password vagar ni Excel mathi `mcx_excel.json` banave chhe (2022 thi). Page par "Juni IV nakho" button thi private `uploads/` ma jay, pachhi *MCX live IV* run ene umere ne file kadhi nakhe. Juni reading par kadi lakhatu nathi. **Excel ke `mcx_excel.json` repo ma kyarey na nakhvi.**
+- `collector/live_mcx.py`, workflow *MCX live IV* (ek run puro thay etle biju sharu kare). Turant: *Actions → MCX live IV → Run workflow*. Log ma koi bhav ke IV lakhati nathi.
 
 ## Private page na adhikar (darek page no alag tick)
 - Strategy Calls, Time Cycle, W.D. Gann, Breakout Trap Check, Aajno Plan, F&O History, Long-Short Trial, Next Month Decay: Admin page par darek no potano tick. Badha tick sharu ma bandh hoy chhe, etle tick na aapo tya sudhi fakt admin joi shake. History ni Excel (`history/xl/`) mate Download tick pan joie. Ek tick thi biju page ke teno data khulto nathi (Supabase na niyam thi lock).
@@ -196,6 +234,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 
 ## Download no adhikar (CSV / Excel)
 - Download fakt admin ane Admin page par "ડાઉનલોડ છૂટ" tick karela members j kari shake. Biji badha members website par data joi shake, pan download na kari shake.
+- "ફક્ત IV ડેશબોર્ડ ડાઉનલોડ" tick (`can_iv_dl`): member ne fakt IV dashboard nu Excel (CSV) button male, biji koi file nahi (script ni history pan nahi). Setup: Admin page par "Copy the text" (`docs/setup-pages.sql`).
 - Pehli vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 5 Run karo. Aa Excel files (`sheets/`) ne storage ma pan lock kare chhe, etle fakt button chhupavvanu nathi.
 
 ## Trap ane News Alerts (`alerts.html`)
@@ -213,18 +252,19 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Supabase free limit (5 GB download / mahino)**: website aakhi file ek j vaar le chhe (browser ma rakhe chhe), pachhi fakt nani update file: chhella 90 second na event dar 30 second e, chhella 5 minute ni news dar 90 second e, bhav dar 3 minute e. Window bandh hoy ke tab chhupayeli hoy to kai download nathi thatu. Andaj: ek member aakho divas window khuli rakhe to ~3-4 MB/divas, etle 30 member = ~2-2.5 GB/mahino. Supabase → Usage ma Egress jota rehjo.
 - **F&O ban list live**: Market Eye no run dar 3 minute e NSE ni ban list ane live ban % lai ne `docs/data/ban_live.json` banave chhe. Alerts page khulu hoy to ban tab dar ~1 minute e aa nani file (~2 KB) jue chhe. News run (`news.json`) backup chhe.
 - **Ban mathi bahar pop-up**: je stock aagla trading divas ni ban list ma hato ane aaj ni ma nathi (`news.json` → `ban.out`), teno pop-up darek page par savare 2 vaar aave chhe: 9:00-9:07 ane 9:08-9:15. Website khuli hovi joie.
-- **GitHub Actions**: repo public chhe etle minutes free. Repo private karo to aa live job ekla j ~8,400 minute/mahino vapre, je free 2,000 minute karta vadhu chhe.
+- **GitHub Actions**: repo public hoy tya sudhi minutes free. Private karya pachhi free 2,000 minute mahine puri na thay, etle badha job potana Oracle server par chale chhe (variable `RUNNER` = `gskk`, `server/README.md` no bhag 5). Variable kadhi nakho to job pachha GitHub na computer par chale.
 
 ## Health check: takleef aave te pehla alert (`collector/health.py`)
 Workflow *Health check (early alerts)*: dar working day **savare 08:00** (pehla IV slot 9:30 pehla) ane roj **sanje 18:30**.
 - **Angel One**: API key, client code, PIN, TOTP thi login karine NIFTY no bhav le chhe. Login na thay to 9:30 pehla Telegram par 🔴 alert, sathe shu badalvu (kayo secret) e lakhelu.
 - **NSE / BSE**: ban list, F&O lot file, event calendar ane BSE results API haju juna format ma jawab aape chhe ke nahi.
-- **Data taazo chhe?** IV (chhella trading day na 8 slot), daily bhav, news (3 kalak), Market Eye, ban list. NSE ni holiday list thi raja na divas chhodi de chhe.
+- **Data taazo chhe?** IV (chhella trading day na 8 slot), daily bhav, news (3 kalak), Market Eye, ban list. NSE ni holiday list thi raja na divas chhodi de chhe. NSE list na aape to `collector/nse_holidays.py` ni yaadi vapray; dar varshe December na ant ma navu varsh tya ane `docs/common.js` na `HOLIDAYS` ma umerva.
 - **Supabase**: chalu chhe (pause nathi), storage 1 GB mathi ketlu vaparyu (70% = 🟡, 90% = 🔴), ane chalu member pramane download no andaj (5 GB / mahino). Health check roj Supabase vapre chhe etle 7 divas vagar use thi pause nahi thay. Saacho egress aankdo fakt Supabase → Usage ma dekhay chhe.
 - **GitHub**: koi workflow bandh to nathi, IV / daily / news / keep-alive samay sar safal chalya ke nahi.
 - **Navi expiry / navi F&O script**: badhi script ma aavta mahina ni expiry chhe ke nahi, ane F&O list ma navi script aavi ke nikli gai (navi script no sector `data/sectors.csv` ma na hoy to e pan kahe).
 - **Telegram**: savare roj ek message aave (✅ badhu barabar, ke 🔴/🟡 problem nu list). **Savare message na aave to j samajvu ke GitHub ma j takleef chhe.** Sanje fakt navo problem hoy to j message.
 - **Admin page** par upar *System health* box ma pan aa j list dekhay. Chhello check 30 kalak thi juno hoy to tya laal chetavni.
+- **Dar minute nu save alert (Supabase watchdog)**: GitHub modu chale ke bandh hoy to pan alert time par aave, etle aa check Supabase ni andar j dar minute chale chhe (`supabase/setup.sql` bhag 12, pg_cron). Slot pachhi 12 minute ma IV save na thai hoy to Telegram par ⏰ message (moda save thay to ✅), Market Eye 10 minute thi atke, daily bhav 17:15 sudhi na aave, savar no Health check 09:15 sudhi na chale, news 90 minute thi juni hoy. Darek vaat divas ma ek j vaar. Setup: Supabase → SQL Editor ma bhag 12 Run karo, pachhi tena ant ni 2 Telegram line (token ane chat id GitHub secret jevi j) ane test line. Health check roj NSE ni raja ni list Supabase ma muke chhe ane jove chhe ke watchdog chale chhe.
 - Hathe chalavvu: *Actions → Health check (early alerts) → Run workflow* (dry_run = fakt log ma juo, kai mokle nahi).
 
 ## Sector Movement (`sector.html`)
@@ -245,6 +285,7 @@ Workflow *Health check (early alerts)*: dar working day **savare 08:00** (pehla 
 - Script line ma, tarikh column ma (navi tarikh jamni baju), varsh pasand karo. Pili column = Last ane average. "⬇ Aakhi Excel" thi badha varsh ni Excel (tamari Excel jevu j layout).
 - **VOL** = closing ATM IV, **JODI** = current month ATM straddle (CE + PE) bhav na % ma, **Movement** = roj ni movement % (true range), 2019 thi.
 - Juno data tamari AIO Excel (VOLL, JODI, Sheet2) mathi, 06-11-2026 sudhi. Navo data: VOL = closing IV (live 3:25), JODI = live 3:25 straddle / bhav, Movement = daily candle mathi max(H−L, H−prev C, prev C−L) / C × 100.
+- VOL sheet page par **Avg / Min / Max na divas** jate pasand thay (5 thi 252, ke potano aankdo): `GRID.days`, `docs/grid.js`. Excel file ma 60 divas j rahe chhe.
 - `collector/build_grids.py` darek IV run ane daily run ma banave chhe.
 - **Juni Excel upload**: pehli vaar Supabase → SQL Editor ma `supabase/setup.sql` no bhag 4 Run karo. Pachhi Admin page → "Juni Excel upload". Aagla daily run ma `tools/import_old_aio.py` import kari ne upload kareli file kadhi nakhe chhe.
 
@@ -254,7 +295,7 @@ Workflow *Health check (early alerts)*: dar working day **savare 08:00** (pehla 
 - **Live watch** (`collector/results_live.py`, workflow *Live results watch (NSE + BSE)*): result season (Jan, Feb, Apr, May, Jul, Aug, Oct, Nov) ma dar 10 minute 9:00 thi 22:30 IST, baki na mahina ma dar 2 kalake. Navu result ke navi result date aave etle **darek page par pop-up** ane Results page na **🔔 Live** tab ma highlight. Koi pan vakhte *Actions → Live results watch → Run workflow* thi turant chalavi shakay.
 - Navu result pakdai jay etle e `data/results_live.csv` ma save thay chhe, ane e j run ma Results, Scanner, Alerts, IV table (DOR) ane Zigzag page fari bane chhe. Biji site update mate sanje na daily run ni raah nathi jovi padti.
 - IV table ma result date (DOR) have NSE, BSE ane live watch mathi aave chhe. `data/results.csv` ma tame lakheli date hoy to e j vapray chhe.
-- GitHub scheduled run kyarek 5-15 minute modu chalave chhe.
+- GitHub scheduled run kyarek 5-15 minute, ane kyarek 1 kalak thi vadhu modu chalave chhe (28 ane 29-12-2026 e 9:30 ni IV aa karane chuki gai). Etle *Morning start (9:30 IV)* workflow (`collector/morning_start.py`) savare 5 vagya pachhi chalu thai ne 8:35 e IV run ane 8:55 e Market Eye pote chalu kare chhe.
 
 ## Gap scanner (market pachhi aavela result) — Results page → *Gap scanner* tab
 - Je result market bandh hoy tyare aavya (3:30 PM pachhi, 9:15 AM pehla ke raja na divase), emno bija divas no **gap up / gap down %**, result pehla na chhella close thi.

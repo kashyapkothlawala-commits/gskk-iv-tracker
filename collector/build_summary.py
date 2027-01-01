@@ -163,6 +163,12 @@ def main():
                 on = (e - day).days <= 10 and switch_day(e, off or set()) <= day
                 roll_cache[day_s] = (on, month_of(e), nxm)
         return roll_cache[day_s]
+    try:
+        from build_analytics import in_fo
+        use = in_fo()
+    except Exception as e:      # never let this stop the IV table
+        print('summary: F&O list not read', type(e).__name__)
+        use = lambda s: True
     ivday = {}   # sym -> today's IV numbers for live.json
     for path in sorted(glob.glob(os.path.join(ROOT, 'docs', 'data', 'sym', '*.json'))):
         with open(path) as f:
@@ -171,9 +177,11 @@ def main():
         if not iv:
             continue
         sym = d['symbol']
+        if not use(sym):
+            continue  # left F&O: historical data, only in the sheets
         last_day = iv[-1][0][:10]
         if (today - dt.date.fromisoformat(last_day)).days > 30:
-            continue  # no longer in F&O
+            continue  # no IV for a month
         last_ts = max(last_ts, iv[-1][0])
         # which strike each reading came from: A = ATM, F = nearby liquid strike, L = nothing liquid
         qf = {t: (k, fl) for t, k, fl in d.get('q', [])}
@@ -202,8 +210,9 @@ def main():
         # less than half the current-month IV at the same time (a stale far-month quote)
         nxl = {t for t, v in d.get('nxq', []) if isinstance(v, list) and len(v) > 1 and v[1] == 'L'}
         ivat = dict(iv)
+        # (from the switch day to expiry the current month is about to expire and its IV jumps: no 2x check)
         nxok = [(t, v) for t, v in d.get('nx', []) if t not in nxl and v and
-                not (ivat.get(t) and (v > 2 * ivat[t] or v < 0.5 * ivat[t]))]
+                (roll_for(t[:10])[0] or not (ivat.get(t) and (v > 2 * ivat[t] or v < 0.5 * ivat[t])))]
         nx = [v for t, v in nxok if t[:10] == last_day]
         # next month IV of the most traded strike (beside the ATM one): [iv, strike] of today's last reading
         nxv = [v for t, v in d.get('nxv', []) if t[:10] == last_day and isinstance(v, list)]
@@ -216,14 +225,25 @@ def main():
         qd = {t[11:]: [k, fl] for t, (k, fl) in qf.items() if t[:10] == last_day and fl != 'A'}
         q_now = qf.get(iv[-1][0], (None, ''))
         iv_now, t_now = iv[-1][1], iv[-1][0]
-        if roll and nx:
+        if roll:
+            # every one of today's next-month readings is shown (the expiring month's IV is not: a day or two
+            # before expiry it is thin and jumps, KAYNES 74 against 29 on 28-12-2026). Readings with no liquid
+            # strike ('L') get the ! mark and are not used for Change / IVP; with none at all the IV is blank.
             nxqf = {t: v for t, v in d.get('nxq', []) if isinstance(v, list) and len(v) > 1}
-            nxt_today = [(t, v) for t, v in nxok if t[:10] == last_day]
-            day = {t[11:]: v for t, v in nxt_today}
-            qd = {t[11:]: nxqf[t] for t, _ in nxt_today if t in nxqf and nxqf[t][1] != 'A'}
-            iv_now, t_now = nxt_today[-1][1], nxt_today[-1][0]
-            q_now = tuple(nxqf.get(t_now, (None, '')))
-            ivg = iv_now
+            good_t = {t for t, _ in nxok}
+            nxt_all = [(t, v) for t, v in d.get('nx', []) if t[:10] == last_day and v]
+            day = {t[11:]: v for t, v in nxt_all}
+            qd = {t[11:]: list(nxqf[t]) for t, _ in nxt_all if t in nxqf and nxqf[t][1] != 'A'}
+            for t, _ in nxt_all:
+                if t not in good_t:
+                    qd[t[11:]] = [(nxqf.get(t) or [None])[0], 'L']
+            if nxt_all:
+                t_now, iv_now = nxt_all[-1]
+                q_now = tuple(qd.get(t_now[11:]) or nxqf.get(t_now) or (None, 'A'))
+            else:
+                iv_now, q_now = None, (None, '')
+            nxg = [v for t, v in nxt_all if t in good_t]
+            ivg = nxg[-1] if nxg else None
             mon = nx_mon
             prev_close = nxprev[-1] if nxprev else None   # yesterday's next-month IV: like with like
         else:
@@ -235,9 +255,14 @@ def main():
         for t, v in good:
             daily[t[:10]] = v
         if roll:
-            daily[last_day] = ivg
+            if ivg:
+                daily[last_day] = ivg
+            else:
+                daily.pop(last_day, None)
         yr = [daily[k] for k in sorted(daily)[-252:]]
         cur = ivg
+        if cur is None:
+            yr = []
         ivp = round(100.0 * sum(1 for x in yr[:-1] if x < cur) / max(1, len(yr) - 1), 1) if len(yr) > 20 else None
         lo, hi = (min(yr), max(yr)) if yr else (None, None)
         ivrank = round(100.0 * (cur - lo) / (hi - lo), 1) if yr and hi > lo else None

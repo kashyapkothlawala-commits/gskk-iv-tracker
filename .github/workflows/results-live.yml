@@ -23,6 +23,14 @@ on:
         description: 'Only show this script''s NSE + BSE announcements of the last 7 days (e.g. APOLLOHOSP)'
         type: string
         default: ''
+      updates:
+        description: 'Filled by the Live news run: business updates it saw (SYMBOL,YYYY-MM-DD HH:MM,type;...)'
+        type: string
+        default: ''
+      rebuild:
+        description: 'Rebuild the result pages even when nothing new came'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -33,7 +41,7 @@ concurrency:
 
 jobs:
   watch:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +64,7 @@ jobs:
           DRY_RUN: ${{ (inputs.dry_run || inputs.test_telegram || inputs.symbol != '') && '1' || '' }}
           TEST_TELEGRAM: ${{ inputs.test_telegram && '1' || '' }}
           SHOW_SYMBOL: ${{ inputs.symbol }}
+          UPDATES: ${{ inputs.updates }}
         run: python collector/results_live.py
       - name: Upload to private storage
         if: ${{ !inputs.dry_run && !inputs.test_telegram && inputs.symbol == '' }}
@@ -73,9 +82,9 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python -u collector/build_updates.py
-      # a new result came: rebuild the pages that use result dates (Results, Scanner, Alerts, IV table, Zigzag)
+      # a new result or a new result date came: rebuild the pages that use result dates (Results, Scanner, Alerts, IV table, Zigzag)
       - name: Restore data cache
-        if: ${{ steps.live.outputs.rebuild == 'true' && !inputs.dry_run }}
+        if: ${{ (steps.live.outputs.rebuild == 'true' || inputs.rebuild) && !inputs.dry_run && !inputs.test_telegram && inputs.symbol == '' }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -84,7 +93,7 @@ jobs:
           key: data-${{ github.run_id }}
           restore-keys: data-
       - name: Rebuild pages with the new result
-        if: ${{ steps.live.outputs.rebuild == 'true' && !inputs.dry_run }}
+        if: ${{ (steps.live.outputs.rebuild == 'true' || inputs.rebuild) && !inputs.dry_run && !inputs.test_telegram && inputs.symbol == '' }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -101,7 +110,7 @@ jobs:
           python collector/store.py push
       # keep the pushed data (and its stamp) in the cache, so the next IV run does not download the whole bucket again
       - name: Save data cache
-        if: ${{ steps.live.outputs.rebuild == 'true' && !inputs.dry_run }}
+        if: ${{ (steps.live.outputs.rebuild == 'true' || inputs.rebuild) && !inputs.dry_run && !inputs.test_telegram && inputs.symbol == '' }}
         uses: actions/cache/save@v4
         with:
           path: |
@@ -114,6 +123,7 @@ jobs:
           git config user.name "iv-bot"
           git config user.email "iv-bot@users.noreply.github.com"
           git add data/results_live.csv 2>/dev/null || true
+          git add data/results_upcoming.csv 2>/dev/null || true
           git add data/result_announced.csv 2>/dev/null || true
           git add data/business_updates.csv 2>/dev/null || true
           # without Supabase the site reads the public data folder

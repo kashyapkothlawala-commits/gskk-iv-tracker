@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCX Live IV · GSKK VolEdge</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=5"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=5"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#140c08"><script>if(!sessionStorage.sp){document.documentElement.classList.add("splash");setTimeout(()=>document.documentElement.classList.remove("splash"),3000)}</script>
+<style>
+  #live{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:20px;border:1px solid var(--line);font-weight:700;font-size:13px;font-variant-numeric:tabular-nums}
+  #live i{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+  #live.on{border-color:color-mix(in srgb,var(--up) 50%,var(--line))}#live.on i{background:var(--up);animation:pu 1.8s infinite}#live.bad{border-color:var(--warn)}#live.bad i{background:var(--warn)}
+  @keyframes pu{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--up) 60%,transparent)}70%,100%{box-shadow:0 0 0 8px transparent}}
+  #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(256px,1fr));gap:12px}
+  .cm{text-align:left;padding:12px 14px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:var(--shadow);display:grid;gap:7px;cursor:pointer;min-width:0;line-height:1.3}
+  .cm:hover{border-color:var(--acc);background:var(--card)}.cm:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .cm .a,.cm .b{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.cm .a b{font-size:14.5px;font-weight:800}
+  .cm .b .v{font-size:29px;font-weight:800;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}.cm .b .v small{font-size:12px;font-weight:700;color:var(--mute);letter-spacing:0;margin-left:4px}
+  .cm .c{text-align:right;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}.cm .c small{display:block;font-weight:600;font-size:11.5px;color:var(--mute)}
+  .cm svg{height:38px}.cm .z{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mute);font-weight:600;font-variant-numeric:tabular-nums}.cm .z b:not([class]){color:var(--ink)}
+  .mon{display:inline-block;padding:0 6px;border-radius:5px;font-size:11px;font-weight:800;line-height:17px;background:color-mix(in srgb,var(--acc) 13%,var(--card));color:var(--acc);vertical-align:1px}
+  .qf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}.qf button{font-size:13px;font-weight:600;padding:5px 10px}.qf button b{margin-left:4px;font-weight:800}
+  #t{--c1:168px}#t th,#t td{padding:7px 11px}#t td{font-size:14px}
+  #t thead tr.grp th{top:0;height:28px;padding:4px 11px;font-size:11px;text-align:center;cursor:default;color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--soft));border-bottom:0;letter-spacing:.06em}
+  #t thead tr.cols th{top:28px}#t thead th{z-index:3}#t thead th.sorted{color:var(--acc)}
+  #t .gs{border-left:2px solid color-mix(in srgb,var(--mute) 28%,var(--line))}
+  #t td:first-child,#t th:first-child{min-width:var(--c1);max-width:var(--c1);width:var(--c1)}#t td:first-child{z-index:2}
+  #t td:nth-child(2),#t tr.cols th:nth-child(2),#t tr.grp th:nth-child(2){position:sticky;left:var(--c1);z-index:1;box-shadow:inset -2px 0 0 color-mix(in srgb,var(--mute) 28%,var(--line))}
+  #t thead th:first-child,#t thead tr th:nth-child(2){z-index:5!important}
+  #t td.iv{font-size:15px;font-weight:800;background:color-mix(in srgb,var(--acc) 6%,var(--card))}
+  #t tr.secrow td{position:static;max-width:none;background:color-mix(in srgb,var(--acc) 13%,var(--card))!important;color:var(--acc);font-weight:800;font-size:13px;padding:6px 12px;cursor:default;text-align:left;box-shadow:none}
+  #t tr.secrow span{position:sticky;left:12px}
+  #t thead th .wb{padding:0 6px;font-size:11px;margin-left:3px;line-height:18px;border-radius:5px}#t thead th .wb:first-of-type{margin-left:8px}
+  .na{color:var(--mute);opacity:.55}td.dhi{color:var(--up);font-weight:700}td.dlo{color:var(--down);font-weight:700}
+  .ivp{display:inline-block;min-width:54px;padding:1px 7px;border-radius:6px;font-weight:800;text-align:right}.ivp.hi{background:color-mix(in srgb,var(--down) 15%,var(--card));color:var(--down)}.ivp.lo{background:color-mix(in srgb,var(--up) 15%,var(--card));color:var(--up)}
+  .rng{display:inline-flex;align-items:center;gap:7px}.rng .bar{width:76px;height:8px;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--up) 35%,var(--line)),var(--line) 50%,color-mix(in srgb,var(--down) 35%,var(--line)))}.rng .bar i{top:-3px;width:4px;height:14px;background:var(--ink)}
+  .qb{cursor:help;display:inline-block;margin-left:4px;padding:0 4px;border-radius:4px;font-size:10px;font-weight:800;line-height:14px;vertical-align:2px;background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}.qb.o{background:#b45309;color:#fff}
+  .fl{animation:fl 1.6s ease-out}@keyframes fl{0%,25%{box-shadow:inset 0 0 0 99px color-mix(in srgb,var(--warn) 26%,transparent)}100%{box-shadow:inset 0 0 0 99px transparent}}
+  @media(prefers-reduced-motion:reduce){.fl,#live.on i{animation:none}}
+  #pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}#pop.open{display:flex}
+  #pop #panel{display:block;width:min(1180px,100%);padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}#pop .px{font-size:18px;line-height:1;padding:6px 11px}
+  .kv{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.kv span{border:1px solid var(--line);border-radius:9px;padding:6px 12px;background:var(--soft);font-size:12px;color:var(--mute);font-weight:600}.kv b{display:block;font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+  #vw{display:flex;gap:8px;flex-wrap:wrap}#vw button{font-size:14.5px;font-weight:700;padding:9px 16px}
+  .sc{display:flex;flex-wrap:wrap;gap:12px 22px;padding:12px 14px;border-bottom:1px solid var(--line)}.sc>div{display:grid;gap:5px}.sc .lb{font-size:12px;font-weight:700;color:var(--mute)}.sc .r{display:flex;gap:6px;flex-wrap:wrap}.sc button{font-size:13px;font-weight:600;padding:5px 10px}
+  #sm{width:auto;min-width:100%;border-collapse:separate;border-spacing:0}#sm th,#sm td{padding:5px 9px;text-align:center;font-size:13.5px}#sm thead th{position:static;cursor:default;text-transform:none;letter-spacing:0;font-size:12px;line-height:1.45}
+  #sm thead{position:sticky;top:0;z-index:4}#sm thead th{background:var(--soft)}#sm thead b{display:block;font-size:13px;color:var(--ink)}
+  #sm th:first-child,#sm td:first-child{position:sticky;left:0;z-index:2;min-width:84px;text-align:right;font-weight:800}#sm thead th:first-child{z-index:5;text-align:left;color:var(--mute)}
+  #sm .lv{position:sticky;left:84px;z-index:2;min-width:88px;font-weight:800;font-size:14.5px;background:color-mix(in srgb,var(--acc) 9%,var(--card))!important;box-shadow:inset -2px 0 0 color-mix(in srgb,var(--acc) 45%,var(--line))}#sm thead .lv{z-index:5}#sm thead .lv b{font-size:17px}
+  #sm .nd{border-left:2px solid color-mix(in srgb,var(--mute) 30%,var(--line))}#sm td.at{outline:2px solid var(--acc);outline-offset:-2px;border-radius:5px;font-weight:800}
+  #sm tr.bk td{background:color-mix(in srgb,var(--acc) 13%,var(--card))!important;color:var(--acc);font-weight:800;text-align:left}#sm tr{cursor:default}#sm .st{color:var(--mute);font-weight:600}
+  @media(max-width:860px){.sc{gap:10px}.qf{flex-wrap:nowrap;overflow-x:auto}.qf button{white-space:nowrap;flex:none}#t{--c1:150px}#pop{padding:8px 6px}}
+  @media(max-width:600px){#cards{grid-template-columns:1fr 1fr;gap:8px}.cm{padding:10px}.cm .b .v{font-size:22px}.cm .z{flex-wrap:wrap;gap:0 8px}.cm .c{font-size:12.5px}.cm .c small{display:none}}
+</style></head>
+<body>
+<header><div><h1 data-en="MCX Live IV <span class=&quot;mute&quot; style=&quot;font-weight:500&quot;>· ATM IV of MCX options</span>">MCX લાઇવ IV <span class="mute" style="font-weight:500">· MCX ઓપ્શનની ATM IV</span></h1><div class="sub" id="upd"></div></div>
+<div class="tools"><span id="live"><i></i><span id="lt">…</span></span><button id="dl" data-en="Excel (CSV) download">Excel (CSV) ડાઉનલોડ</button><a class="helpbtn" href="mcx.html#iv" data-en="IV Cycle →">IV સાયકલ →</a></div></header>
+<main>
+<section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
+<div id="vw" style="display:none"></div>
+<section class="card" id="imp" style="display:none"><div class="note" style="font-size:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span id="it" style="flex:1 1 300px"></span><button id="ib" class="on"></button><input type="file" id="if" accept=".json,application/json" hidden></div></section>
+<section class="card" id="sbox" style="display:none"><div class="sc"><div><span class="lb" data-en="Commodity">કોમોડિટી</span><div class="r" id="sn"></div></div><div><span class="lb" data-en="Days">દિવસ</span><div class="r" id="sd"></div></div><div><span class="lb" data-en="Readings">રીડિંગ</span><div class="r" id="sh"></div></div></div>
+  <div class="wrap"><table id="sm"></table></div><div class="note" id="sx"></div></section>
+<div id="cards"></div>
+<section class="card" id="tb" style="display:none"><div class="qf" id="qf"></div><div class="wrap"><table id="t"><thead id="hdr"></thead><tbody id="body"></tbody></table></div><div class="note" id="nt"></div></section>
+</main>
+<div id="pop"><section class="card" id="panel" role="dialog" aria-modal="true" aria-labelledby="pt">
+  <div class="row"><div><h2 id="pt"></h2><div class="sub" id="pi"></div></div><div class="tools"><span class="tools" id="rg"></span><button class="px" id="pc" title="Esc" aria-label="Close">✕</button></div></div>
+  <div class="kv" id="kv"></div><svg id="chart" role="img" aria-label="IV chart"></svg><div class="legend" id="lg"></div>
+  <div class="wrap" style="max-height:none;margin-top:10px"><table class="today" id="hours"></table></div></section></div>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{   // own block: common.js has some of the same names
+// mcx_live.json (now) and mcx_live_hist.json (every hour of every day) come from collector/live_mcx.py. Both are in the private
+// 'owner' bucket and belong to no page of the storage rule, so only the admin can read them.
+const NM={CRUDEOIL:L('Crude Oil','ક્રૂડ ઓઇલ'),CRUDEOILM:L('Crude Oil Mini','ક્રૂડ મિની'),NATURALGAS:L('Natural Gas','નેચરલ ગેસ'),NATGASMINI:L('Natural Gas Mini','નેચરલ ગેસ મિની'),
+  GOLD:L('Gold','સોનું'),GOLDM:L('Gold Mini','સોનું મિની'),SILVER:L('Silver','ચાંદી'),SILVERM:L('Silver Mini','ચાંદી મિની'),COPPER:L('Copper','કોપર'),ZINC:L('Zinc','ઝિંક')};
+const ORD=Object.keys(NM),name=s=>NM[s]||escH(s),ord=s=>{const i=ORD.indexOf(s);return i<0?99:i};
+const SEC=[['e',L('Energy','એનર્જી'),/^(CRUDE|NAT)/],['b',L('Gold & Silver','સોનું-ચાંદી'),/^(GOLD|SILVER)/],['m',L('Metals & others','મેટલ અને અન્ય'),/./]],secOf=s=>SEC.find(x=>x[2].test(s))[0];
+const WINS=[30,60,90,120,252],winTxt=w=>w===252?L('1 Year','1 વર્ષ'):w;
+let D=null,H=null,rows=[],WIN=WINS.includes(+localStorage.mcxwin)?+localStorage.mcxwin:90,qf='all',sk='ord',sd=1,cur=null,rng='today',back=null,seen={};
+const n2=v=>v==null||isNaN(+v)?'<span class="na">–</span>':(+v).toFixed(2),t2=v=>v==null?'–':(+v).toFixed(2);
+const inr=v=>v==null?n2(null):(+v).toLocaleString('en-IN',{minimumFractionDigits:v<10000?2:0,maximumFractionDigits:v<10000?2:0});
+const sg=(v,u='')=>v==null?n2(null):`<b class="${v>0?'up':v<0?'down':'mute'}">${v>0?'+':''}${(+v).toFixed(2)}${u}</b>`;
+const mon=e=>e?`<span class="mon">${+e.slice(8)} ${L('JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC','જાન્યુ ફેબ્રુ માર્ચ એપ્રિલ મે જૂન જુલાઈ ઑગ સપ્ટે ઑક્ટો નવે ડિસે').split(' ')[+e.slice(5,7)-1]}</span>`:'';
+const mm=s=>+s.slice(0,2)*60+ +s.slice(3,5),hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const ist=()=>new Date(Date.now()+330*6e4).toISOString();
+// the IV of a row is old when its last good reading is more than 10 minutes behind the last round
+const late=r=>r.at&&D&&mm(D.t.slice(11,16))-mm(r.at)>10;
+const marks=r=>(r.q==='F'?`<span class="qb" title="${L('The strike nearest to the future had no fair price on both sides. This IV is from strike '+r.k+' next to it.','ફ્યુચરની સૌથી નજીકની સ્ટ્રાઇકમાં બરાબર ભાવ નહોતો. આ IV બાજુની સ્ટ્રાઇક '+r.k+' ની છે.')}">F</span>`:'')+(late(r)?`<span class="qb o" title="${L('No fair option price since then. This is the last good IV.','ત્યાર પછી ઓપ્શનનો બરાબર ભાવ નથી. આ છેલ્લી સાચી IV છે.')}">${r.at}</span>`:'');
+function use(d){D=d;rows=d.rows.map(r=>{const o={...r,ord:ord(r.s),sec:secOf(r.s)};
+  o.chg=o.iv!=null&&o.prev!=null?+(o.iv-o.prev).toFixed(2):null;o.chgpc=o.chg!=null?+(100*o.chg/o.prev).toFixed(2):null;
+  o.nxd=o.nx!=null&&o.nxp!=null?+(o.nx-o.nxp).toFixed(2):null;(o.mv||[]).forEach((v,i)=>o['mv'+i]=v);d.slots.forEach(s=>o['h'+s]=o.day[s]);return o});setWin()}
+function setWin(){rows.forEach(o=>{const x=(o.w||{})[WIN];[o.min,o.avg,o.max,o.wn]=x||[];o.pos=x&&o.iv!=null&&o.max>o.min?(o.iv-o.min)/(o.max-o.min):null})}
+// ---- cards
+function spark(r){const p=r.tk||[];if(p.length<2)return `<svg viewBox="0 0 200 38" aria-hidden="true"><line x1="0" x2="200" y1="19" y2="19" stroke="var(--line)" stroke-dasharray="3 4"/></svg>`;
+  const v=p.map(x=>x[1]).concat(r.prev??[]),lo=Math.min(...v),hi=Math.max(...v),a=540,b=mm(D.end),x=m=>3+(m-a)*194/(b-a),y=q=>hi>lo?4+(hi-q)*30/(hi-lo):19,l=p.at(-1);
+  return `<svg viewBox="0 0 200 38" preserveAspectRatio="none" aria-hidden="true">${r.prev!=null?`<line x1="0" x2="200" y1="${y(r.prev)}" y2="${y(r.prev)}" stroke="var(--mute)" stroke-opacity=".55" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>`:''}<polyline fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${p.map(q=>x(q[0]).toFixed(1)+','+y(q[1]).toFixed(1)).join(' ')}"/><line x1="${x(l[0])}" x2="${x(l[0])}" y1="${y(l[1])}" y2="${y(l[1])}" stroke="var(--acc)" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`}
+const shown=()=>rows.filter(r=>(QF.find(q=>q[0]===qf)||QF[0])[2](r));
+function cards(l){const f=document.activeElement&&document.activeElement.dataset?.c;
+  $('cards').innerHTML=[...l].sort((a,b)=>a.ord-b.ord).map(r=>`<button class="cm" data-c="${escH(r.s)}"><span class="a"><b>${name(r.s)}</b><span>${mon(r.e)}</span></span>
+    <span class="b"><span class="v">${t2(r.iv)}<small>IV</small>${marks(r)}</span><span class="c">${sg(r.chg)}<small>${L('from yesterday','ગઈકાલથી')}</small></span></span>${spark(r)}
+    <span class="z"><span><b>${r.lp==null?'–':inr(r.lp)}</b> ${sg(r.pc,'%')}</span><span title="${L('ATM call + put, in % of the future','ATM કૉલ + પુટ, ફ્યુચરના % માં')}">${L('Straddle','સ્ટ્રેડલ')} <b>${r.bep==null?'–':t2(r.bep)+'%'}</b></span></span></button>`).join('');
+  if(f)$('cards').querySelector(`[data-c="${CSS.escape(f)}"]`)?.focus({preventScroll:true})}
+// ---- table
+const QF=[['all',L('All','બધી'),()=>true],...SEC.map(([k,n])=>[k,n,r=>r.sec===k]),['up',L('IV up today','આજે IV વધી'),r=>r.chg>0],['dn',L('IV down today','આજે IV ઘટી'),r=>r.chg<0],
+  ['hi',L('IV costly (IVP ≥80)','IV મોંઘી (IVP ≥80)'),r=>r.ivp>=80],['lo',L('IV cheap (IVP ≤20)','IV સસ્તી (IVP ≤20)'),r=>r.ivp!=null&&r.ivp<=20]];
+const G={a:()=>'',v:()=>L('IV vs previous day','IV: આગલા દિવસ સામે'),p:()=>L('Future','ફ્યુચર'),s:()=>L('ATM straddle','ATM સ્ટ્રેડલ'),b:()=>L('1 year','1 વર્ષ'),d:()=>L('IV Last days ','IV છેલ્લા દિવસ ')+WINS.map(w=>`<button class="wb ${w===WIN?'on':''}" data-w="${w}">${winTxt(w)}</button>`).join(''),
+  n:()=>L('Next expiry IV','આગલી એક્સપાયરીની IV'),f:()=>L('Average daily move % (days)','રોજનો સરેરાશ મૂવ % (દિવસ)'),c:()=>L('Today, every hour','આજે, દરેક કલાક')};
+const pp=v=>v==null?n2(v):`<span class="ivp ${v>=80?'hi':v<=20?'lo':''}">${n2(v)}</span>`;
+const cols=()=>[['s',L('Commodity','કોમોડિટી'),'a',(v,r)=>`${name(v)} ${mon(r.e)}`],['iv','IV','a',(v,r)=>n2(v)+marks(r),L('Average of the ATM call and put IV, read every minute','ATM કૉલ અને પુટની IV ની સરેરાશ, દર મિનિટે')],
+  ['prev',L('Prev day','આગલો દિવસ'),'v',n2,L('Last IV of the previous day, of the same expiry','આગલા દિવસની છેલ્લી IV, એ જ એક્સપાયરીની')],['chg',L('Change','ફેરફાર'),'v',(v,r)=>v==null?n2(v):sg(v)+` <small class="mute">${r.chgpc>0?'+':''}${n2(r.chgpc)}%</small>`],
+  ['lp',L('Price','ભાવ'),'p',inr],['pc','%','p',v=>sg(v)],['dm',L('Range today %','આજની રેન્જ %'),'p',n2,L('(High − Low) ÷ previous close, today','આજની (High − Low) ÷ આગલો ક્લોઝ')],
+  ['st',L('Premium','પ્રીમિયમ'),'s',inr,L('ATM call + put','ATM કૉલ + પુટ')],['bep','%','s',n2,L('Premium in % of the future: the move needed up to expiry','પ્રીમિયમ ફ્યુચરના % માં: એક્સપાયરી સુધી આટલો મૂવ જોઈએ')],
+  ['ivp','IVP','b',pp,L('On how many % of the days of the last year the IV was lower than now','છેલ્લા 1 વર્ષના કેટલા % દિવસે IV અત્યાર કરતાં ઓછી હતી')],['ivrk','IV Rank','b',pp,L('Where the IV is between the 1-year low (0) and high (100)','1 વર્ષના Low (0) અને High (100) વચ્ચે IV ક્યાં છે')],
+  ['min','Min','d',n2],['avg','Avg','d',n2],['max','Max','d',n2],['pos',L('Range','રેન્જ'),'d',v=>v==null?n2(null):(v=Math.max(0,Math.min(1,v)),`<span class="rng"><span class="bar"><i style="left:calc(${(v*100).toFixed(1)}% - 2px)"></i></span><b>${(v*100).toFixed(0)}%</b></span>`)],
+  ['nxp',L('Prev day','આગલો દિવસ'),'n',n2],['nx',L('Now','અત્યારે'),'n',n2],['nxd',L('Diff','ફરક'),'n',v=>sg(v)],
+  ...[2,5,10,120].map((d,i)=>['mv'+i,d,'f',n2,L('Average of (High − Low) ÷ Close of the last '+d+' days','છેલ્લા '+d+' દિવસનું સરેરાશ (High − Low) ÷ Close')]),...D.slots.map(s=>['h'+s,s,'c',n2])];
+function draw(){const w=$('body').closest('.wrap'),C=cols(),gs=new Set(C.filter((c,i)=>i&&c[2]!==C[i-1][2]).map(c=>c[0])),l=shown();
+  $('qf').innerHTML=QF.map(([k,n,f])=>`<button data-q="${k}" class="${k===qf?'on':''}" aria-pressed="${k===qf}">${n}<b>${rows.filter(f).length}</b></button>`).join('');
+  let g='';for(let i=0;i<C.length;){const k=C[i][2],n=C.filter(c=>c[2]===k).length;g+=k==='a'?'<th></th><th></th>':`<th colspan="${n}" class="gs">${G[k]()}</th>`;i+=n}
+  $('hdr').innerHTML=`<tr class="grp">${g}</tr><tr class="cols">`+C.map(([k,n,,,tip])=>`<th data-k="${k}" class="${gs.has(k)?'gs ':''}${k===sk?'sorted':''}"${tip?` title="${tip}"`:''}>${n}${k===sk?(sd>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';
+  l.sort((a,b)=>{const x=a[sk],y=b[sk];if(x==null)return 1;if(y==null)return -1;return (x>y?1:x<y?-1:0)*sd||a.ord-b.ord});
+  if(sk==='ord')l.sort((a,b)=>SEC.findIndex(x=>x[0]===a.sec)-SEC.findIndex(x=>x[0]===b.sec)||a.ord-b.ord);
+  let last='';const was=seen;seen={};
+  $('body').innerHTML=l.map(r=>{const hv=D.slots.map(s=>r['h'+s]).filter(v=>v!=null),hi=hv.length>2?Math.max(...hv):null,lo=hv.length>2?Math.min(...hv):null;
+    const h=sk==='ord'&&r.sec!==last?`<tr class="secrow"><td colspan="${C.length}"><span>${SEC.find(x=>x[0]===r.sec)[1]}</span></td></tr>`:'';last=r.sec;
+    return h+`<tr data-s="${escH(r.s)}">`+C.map(([k,,,fn])=>{const v=r[k],id=r.s+k,ch=(k==='iv'||k==='lp'||k==='nx'||k==='st')&&was[id]!=null&&was[id]!==v;seen[id]=v;
+      return `<td class="${gs.has(k)?'gs ':''}${k==='iv'?'iv ':''}${ch?'fl ':''}${k[0]==='h'&&hi!==lo&&v!=null?v===hi?'dhi':v===lo?'dlo':'':''}">${fn(v,r)}</td>`}).join('')+'</tr>'}).join('')||`<tr><td colspan="${C.length}">${L('Nothing in this list.','આ લિસ્ટમાં કંઈ નથી.')}</td></tr>`;
+  const few=rows.filter(r=>(r.n||0)<20);
+  $('nt').innerHTML=(few.length?`<b>${L('Min / Avg / Max, IVP and IV Rank start after 20 saved days. Not yet: ','Min / Avg / Max, IVP અને IV Rank 20 દિવસ સેવ થયા પછી ચાલુ થાય છે. હજુ બાકી: ')}</b>${few.map(r=>`${name(r.s)} (${r.n||0})`).join(', ')}.<br>`:'')+L('Days without a reading are not counted, so a period can hold fewer days.<br>','જે દિવસની રીડિંગ નથી તે ગણાતા નથી, એટલે ગાળામાં ઓછા દિવસ હોઈ શકે.<br>')+
+    L('IV is worked out from the option prices and the MCX future the option turns into. The next expiry becomes the main one 4 days before expiry. F = strike next to ATM. An orange time = last good IV, no fair price since. Red / green hour = highest / lowest of the day. Click a row for its chart. Not advice.',
+      'IV ઓપ્શનના ભાવ અને MCX ફ્યુચર પરથી ગણાય છે. એક્સપાયરીના 4 દિવસ પહેલાંથી આગલી એક્સપાયરી મુખ્ય બને છે. F = ATM ની બાજુની સ્ટ્રાઇક. નારંગી સમય = છેલ્લી સાચી IV, ત્યાર પછી બરાબર ભાવ નથી. લાલ / લીલો કલાક = દિવસની સૌથી વધુ / ઓછી. ચાર્ટ માટે લાઇન પર ક્લિક કરો. આ સલાહ નથી.')}
+function state(){if(!D)return;const t=ist(),today=D.t.slice(0,10)===t.slice(0,10),old=(Date.parse(t.slice(0,19)+'Z')-Date.parse(D.t.replace(' ','T')+'Z'))/6e4,on=D.open&&today&&old<5,bad=D.open&&today&&!on;
+  $('live').className=on?'on':bad?'bad':'';$('lt').textContent=on?L('LIVE ','લાઇવ ')+D.t.slice(11,19):bad?L('Delayed, last ','મોડું, છેલ્લે ')+D.t.slice(11,16):L('Closed','બંધ');
+  $('upd').textContent=dmy(D.t)+' '+D.t.slice(11,16)+' IST · '+rows.length+L(' commodities · new IV every minute, 9:00 to '+D.end,' કોમોડિટી · દર મિનિટે નવી IV, 9:00 થી '+D.end)}
+function all(){state();$('cards').style.display=$('tb').style.display=view==='dash'?'':'none';$('sbox').style.display=view==='strike'?'':'none';
+  $('vw').style.display='';$('vw').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.v===view);b.setAttribute('aria-pressed',b.dataset.v===view)});
+  if(view==='dash'){cards(shown());draw()}else strikes();if(cur)popup();offer()}
+// ---- strike-wise table, like the sheets of the MCX AIO Excel: call IV of every strike, below it put IV; one column per reading
+let view=location.hash==='#strike'?'strike':'dash',SM={};const ss=Object.assign({n:'CRUDEOIL',d:'5',h:'two'},JSON.parse(localStorage.mcxss||'{}'));
+$('vw').innerHTML=[['dash',L('IV dashboard','IV ડેશબોર્ડ')],['strike',L('Strike-wise call / put IV','સ્ટ્રાઇક પ્રમાણે કૉલ / પુટ IV')]].map(([k,n])=>`<button data-v="${k}">${n}</button>`).join('');
+$('vw').onclick=e=>{const v=e.target.dataset.v;if(v&&D){view=v;history.replaceState(null,'',location.pathname+(v==='strike'?'#strike':''));all()}};
+const segS=(id,k,l)=>{$(id).innerHTML=l.map(([v,t])=>`<button data-v="${v}" class="${ss[k]===v?'on':''}">${t}</button>`).join('');$(id).onclick=e=>{const v=e.target.dataset.v;if(v){ss[k]=v;localStorage.mcxss=JSON.stringify(ss);strikes()}}};
+function strikes(){if(!rows.some(r=>r.s===ss.n)&&rows.length)ss.n=rows[0].s;const r=rows.find(x=>x.s===ss.n);if(!r)return;
+  segS('sn','n',[...rows].sort((a,b)=>a.ord-b.ord).map(x=>[x.s,name(x.s)]));segS('sd','d',[['1',L('Today','આજે')],['5','5'],['15','15'],['30','30'],['90','90']]);segS('sh','h',[['two',L('First and last of the day','દિવસની પહેલી અને છેલ્લી')],['all',L('Every hour','દરેક કલાક')]]);
+  // asked again when a new hour has been saved
+  const key=D.t.slice(0,10)+Object.keys(r.day).length,c=SM[r.s];if(!c||c.key!==key){SM[r.s]={key,r:c?c.r:{},wait:!c};file('mcx_smile_'+r.s+'.json').then(j=>{SM[r.s]={key,r:j.r}}).catch(()=>{SM[r.s].wait=false}).finally(()=>{if(view==='strike'&&ss.n===r.s)strikes()})}
+  const T=SM[r.s].r,by={};Object.keys(T).sort().forEach(k=>(by[k.slice(0,10)]??=[]).push(k));
+  const ds=Object.keys(by).sort().reverse().slice(0,+ss.d);let C=[];ds.forEach((d,i)=>{let l=by[d].reverse();if(ss.h==='two'&&l.length>2)l=[l[0],l.at(-1)];l.forEach((k,j)=>C.push({k,d,t:k.slice(11),nd:!j,v:T[k]}))});
+  if(ss.d==='1')C=C.filter(c=>c.d===D.t.slice(0,10));
+  const live={v:[r.lp,Math.round((Date.parse(r.e)-Date.parse(D.t.slice(0,10)))/864e5),r.iv,...(r.sm||[{},{}])]},A=[live,...C],P0=r.lp;
+  // the ATM strike of a column: the one nearest to its price, among the strikes of both blocks
+  A.forEach(c=>{const k=[...new Set([...Object.keys(c.v[3]),...Object.keys(c.v[4])])].map(Number);c.at=k.length&&c.v[0]?k.reduce((a,b)=>Math.abs(b-c.v[0])<Math.abs(a-c.v[0])?b:a):null});
+  // no colour against a reading of another expiry (days left unknown in the oldest Excel columns: compared anyway)
+  const end=c=>c.v[1]==null?null:(Date.parse(c.d||D.t.slice(0,10))/864e5+c.v[1]),sameE=(a,b)=>{const x=end(a),y=end(b);return x==null||y==null||Math.abs(x-y)<=3};
+  const row=(b,k)=>{const v=A.map(c=>c.v[b][k]),h=v.filter(x=>x!=null),s=[Math.max(...h),h.reduce((a,x)=>a+x,0)/h.length,Math.min(...h)];
+    return `<tr><td>${(+k).toLocaleString('en-IN')}</td>`+A.map((c,i)=>{const x=v[i],j=v.findIndex((z,q)=>q>i&&z!=null),p=j>0&&sameE(c,A[j])?v[j]:null;return `<td class="${i?'':'lv '}${c.nd?'nd ':''}${x!=null&&+k===c.at?'at ':''}${x==null||p==null||Math.abs(x-p)<.05?'':x>p?'up':'down'}">${x==null?'':x.toFixed(1)}</td>`}).join('')+s.map((x,i)=>`<td class="st ${i?'':'nd'}">${x.toFixed(1)}</td>`).join('')+'</tr>'};
+  const block=(b,t)=>{const k=[...new Set(A.flatMap(c=>Object.keys(c.v[b])))].sort((x,y)=>x-y);return `<tr class="bk"><td>${t}</td><td class="lv"></td><td colspan="${C.length+3}"></td></tr>`+k.map(x=>row(b,x)).join('')};
+  $('sm').innerHTML=`<thead><tr><th>${L('Date','તારીખ')}<br>${L('Time','સમય')}<br>${L('Days left','બાકી દિવસ')}<br>${L('Future','ફ્યુચર')}<br>ATM IV</th>`+A.map((c,i)=>`<th class="${i?'':'lv '}${c.nd?'nd':''}">${i?dmy(c.d).slice(0,5)+'-'+c.d.slice(2,4):D.open?L('LIVE','લાઇવ'):L('Last','છેલ્લી')}<br>${i?c.t:r.at||'–'}<br>${c.v[1]??'–'}<br>${c.v[0]==null?'–':(+c.v[0]).toLocaleString('en-IN',{maximumFractionDigits:c.v[0]<1e4?1:0})}<b>${c.v[2]==null?'–':(+c.v[2]).toFixed(1)}</b></th>`).join('')+
+    ['High','Avg','Low'].map((x,i)=>`<th class="${i?'':'nd'}">${x}</th>`).join('')+`</tr></thead><tbody>${block(3,L('CALL IV','કૉલ IV'))}${block(4,L('PUT IV','પુટ IV'))}</tbody>`;
+  $('sx').innerHTML=(SM[r.s].wait?L('Loading the old readings…','જૂની રીડિંગ આવી રહી છે…')+' ':'')+L('Newest on the left. Green / red = IV higher / lower than the reading before it. Box = strike nearest to the future. High / Avg / Low are of the columns shown. An empty cell = no fair price at that time.','નવી રીડિંગ ડાબી બાજુ. લીલો / લાલ = તેની પહેલાંની રીડિંગ કરતાં IV વધુ / ઓછી. ચોકઠું = ફ્યુચરની સૌથી નજીકની સ્ટ્રાઇક. High / Avg / Low બતાવેલી રીડિંગના છે. ખાલી ખાનું = ત્યારે બરાબર ભાવ નહોતો.')}
+// ---- old readings of the Excel: the admin puts the prepared file in the private uploads folder, the next run of live_mcx.py adds it
+function offer(){const no=['CRUDEOIL','NATURALGAS'].every(s=>{const r=rows.find(x=>x.s===s);return r&&(r.n||0)<200});$('imp').style.display=no&&SB&&ACCESS&&ACCESS.plan==='admin'?'':'none'}
+$('it').textContent=L('Old IV of your MCX AIO Excel is not in yet. Choose the prepared file mcx_excel.json.','તમારી MCX AIO એક્સેલની જૂની IV હજુ આવી નથી. તૈયાર ફાઇલ mcx_excel.json પસંદ કરો.');$('ib').textContent=L('Add old IV','જૂની IV નાખો');
+$('ib').onclick=()=>$('if').click();
+$('if').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=$('ib');b.disabled=true;$('it').textContent=L('Uploading…','અપલોડ થાય છે…');
+  try{const j=JSON.parse(await f.text());if(!j.s||!j.s.CRUDEOIL)throw new Error('file');const {error}=await SB.storage.from('data').upload('uploads/mcx_excel.json',f,{upsert:true,contentType:'application/json'});if(error)throw error;
+    $('it').textContent=L('Uploaded. It shows here after the next data run.','અપલોડ થઈ ગયું. આગલા ડેટા રન પછી અહીં દેખાશે.');b.style.display='none'}
+  catch(x){b.disabled=false;$('it').textContent=x instanceof SyntaxError||x.message==='file'?L('This is not the right file. Choose mcx_excel.json.','આ સાચી ફાઇલ નથી. mcx_excel.json પસંદ કરો.'):L('Could not upload. Try again.','અપલોડ થયું નહીં. ફરી પ્રયત્ન કરો.')}};
+// ---- pop-up: today every 5 minutes, or the saved days
+const RG=[['today',L('Today','આજે')],['30','1M'],['90','3M'],['366','1Y'],['9999',L('All','બધું')]];
+function popup(){const r=rows.find(x=>x.s===cur);if(!r)return;
+  $('pt').innerHTML=name(r.s)+' '+mon(r.e)+' · IV '+t2(r.iv);$('pi').textContent=L('Expiry ','એક્સપાયરી ')+dmy(r.e)+(r.at?L(' · read at ',' · સમય ')+r.at:'');
+  $('rg').innerHTML=RG.map(([k,n])=>`<button data-r="${k}" class="${k===rng?'on':''}">${n}</button>`).join('');
+  $('kv').innerHTML=[['Call IV',t2(r.c)],['Put IV',t2(r.p)],[L('Strike','સ્ટ્રાઇક'),r.k??'–'],[L('Future','ફ્યુચર'),r.lp==null?'–':inr(r.lp)],[L('Straddle','સ્ટ્રેડલ'),r.st==null?'–':inr(r.st)+' ('+t2(r.bep)+'%)'],[L('Next expiry IV','આગલી એક્સપાયરીની IV'),t2(r.nx)],[L('Future OI (lots)','ફ્યુચર OI (લોટ)'),r.oi==null?'–':(+r.oi).toLocaleString('en-IN')]].map(([a,b])=>`<span>${a}<b>${b}</b></span>`).join('');
+  const day=D.t.slice(0,10),days=H&&H.s[r.s]||{};let P;
+  if(rng==='today')P=(r.tk||[]).map(([m,v])=>[hm(m),v]);
+  else{const from=new Date(Date.parse(day)-rng*864e5).toISOString().slice(0,10);P=Object.keys(days).sort().filter(d=>d>=from).flatMap(d=>Object.keys(days[d].r).sort().filter(s=>days[d].r[s][0]!=null).map(s=>[dmy(d)+' '+s,days[d].r[s][0]]))}
+  chart(P,r);
+  const ds=Object.keys(days).sort().reverse().slice(0,10);
+  $('hours').innerHTML=ds.length?`<tr><th>${L('Date','તારીખ')}</th>${D.slots.map(s=>`<th>${s}</th>`).join('')}</tr>`+ds.map(d=>{const q=days[d].r,v=Object.values(q).map(x=>x[0]).filter(x=>x!=null),hi=Math.max(...v),lo=Math.min(...v);
+    return `<tr><td>${dmy(d)}</td>${D.slots.map(s=>{const x=q[s]&&q[s][0];return `<td class="${v.length>2&&x!=null?x===hi?'dhi':x===lo?'dlo':'':''}">${n2(x)}</td>`}).join('')}</tr>`}).join(''):''}
+function chart(P,r){const S=$('chart'),W=S.clientWidth||800,h=300,l=48,R=14,T=12,B=26;S.setAttribute('viewBox',`0 0 ${W} ${h}`);S.onpointermove=S.onpointerleave=null;
+  $('lg').textContent=rng==='today'?L('ATM IV every 5 minutes. Dashed line = last IV of the previous day.','દર 5 મિનિટે ATM IV. તૂટક લાઇન = આગલા દિવસની છેલ્લી IV.'):L('ATM IV of the main expiry, every hour. It moves to the next expiry 4 days before expiry.','મુખ્ય એક્સપાયરીની ATM IV, દર કલાકે. એક્સપાયરીના 4 દિવસ પહેલાં આગલી એક્સપાયરી પર જાય છે.');
+  if(P.length<2){S.innerHTML=`<text x="${W/2}" y="${h/2}" text-anchor="middle" font-size="14" fill="var(--mute)">${L('Not enough readings yet','હજુ પૂરતી રીડિંગ નથી')}</text>`;return}
+  const pv=rng==='today'?r.prev:null,v=P.map(p=>p[1]).concat(pv??[]);let lo=Math.min(...v),hi=Math.max(...v);const pad=(hi-lo)*.1||.5;lo-=pad;hi+=pad;
+  const x=i=>l+i*(W-l-R)/(P.length-1),y=q=>T+(hi-q)*(h-T-B)/(hi-lo);let g='';
+  for(let k=0;k<=4;k++){const q=lo+(hi-lo)*k/4;g+=`<line x1="${l}" x2="${W-R}" y1="${y(q)}" y2="${y(q)}" stroke="var(--line)"/><text x="${l-7}" y="${y(q)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${q.toFixed(2)}</text>`}
+  const m=Math.min(P.length-1,W<600?3:7);for(let k=0;k<=m;k++){const i=Math.round(k*(P.length-1)/m);g+=`<text x="${x(i)}" y="${h-7}" text-anchor="${k?k===m?'end':'middle':'start'}" font-size="11" fill="var(--mute)">${rng==='today'?P[i][0]:P[i][0].slice(0,5)+'-'+P[i][0].slice(8,10)}</text>`}
+  if(pv!=null)g+=`<line x1="${l}" x2="${W-R}" y1="${y(pv)}" y2="${y(pv)}" stroke="var(--mute)" stroke-dasharray="4 4"/>`;
+  g+=`<polyline fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round" points="${P.map((p,i)=>x(i).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}"/><g id="tp"></g>`;S.innerHTML=g;
+  S.onpointermove=e=>{const b=S.getBoundingClientRect(),i=Math.max(0,Math.min(P.length-1,Math.round(((e.clientX-b.left)*W/b.width-l)/(W-l-R)*(P.length-1)))),rt=x(i)>W/2;
+    $('tp').innerHTML=`<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${h-B}" stroke="var(--mute)"/><circle cx="${x(i)}" cy="${y(P[i][1])}" r="5" fill="var(--acc)" stroke="var(--card)" stroke-width="2"/><text x="${x(i)+(rt?-10:10)}" y="${T+14}" text-anchor="${rt?'end':'start'}" font-size="13" font-weight="700" fill="var(--ink)" stroke="var(--card)" stroke-width="4" paint-order="stroke">${P[i][0]} · ${t2(P[i][1])}</text>`};
+  S.onpointerleave=()=>{const t=$('tp');if(t)t.innerHTML=''}}
+let HT='';
+function open(s){cur=s;back=document.activeElement;$('pop').classList.add('open');document.body.style.overflow='hidden';popup();$('pc').focus({preventScroll:true});
+  // the history changes once an hour: asked again only when a new hour is in the live file
+  const k=D.t.slice(0,10)+Math.max(0,...rows.map(r=>Object.keys(r.day).length));if(HT!==k)file('mcx_live_hist.json').then(j=>{H=j;HT=k;if(cur)popup()}).catch(()=>{})}
+function shut(){cur=null;$('pop').classList.remove('open');document.body.style.overflow='';if(back&&back.isConnected)back.focus({preventScroll:true})}
+$('pc').onclick=shut;$('pop').onclick=e=>{if(e.target===$('pop'))shut()};addEventListener('keydown',e=>{if(e.key==='Escape'&&cur)shut()});
+$('rg').onclick=e=>{const v=e.target.dataset.r;if(v){rng=v;popup()}};addEventListener('resize',()=>{if(cur)popup()});
+$('cards').onclick=e=>{const c=e.target.closest('[data-c]');if(c)open(c.dataset.c)};
+$('body').onclick=e=>{const t=e.target.closest('tr[data-s]');if(t)open(t.dataset.s)};
+$('qf').onclick=e=>{const b=e.target.closest('[data-q]');if(b){qf=b.dataset.q;cards(shown());draw()}};
+$('hdr').onclick=e=>{const w=e.target.closest('[data-w]');if(w){WIN=+w.dataset.w;localStorage.mcxwin=WIN;setWin();draw();return}
+  const k=e.target.closest('th')?.dataset.k;if(!k)return;const d0=k==='s'?1:-1;if(sk===k&&sd===-d0){sk='ord';sd=1}else{sd=sk===k?-sd:d0;sk=k}draw()};
+$('dl').onclick=()=>{if(!D)return;const k=['s','e','iv','prev','chg','c','p','k','lp','pc','dm','st','bep','ivp','ivrk','min','avg','max','nxp','nx','nxd','mv0','mv1','mv2','mv3',...D.slots.map(s=>'h'+s)];
+  saveCSV('MCX_IV_'+D.t.slice(0,10)+'.csv',[['Commodity','Expiry','IV','PrevDayIV','Change','CallIV','PutIV','Strike','Future','Future%','RangeToday%','Straddle','Straddle%','IVP','IVRank','Min','Avg','Max','NextPrev','Next','NextDiff','Move2','Move5','Move10','Move120',...D.slots],...rows.map(r=>k.map(x=>r[x]))])};
+const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.json()}
+  const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return JSON.parse(await data.text())};
+let busy=false;
+async function poll(first){if(busy||(!first&&document.hidden))return;
+  // outside MCX hours nothing changes: weekends and before 9:00 / after midnight
+  if(!first&&D&&!D.open){const t=ist(),w=new Date(t).getUTCDay(),h=+t.slice(11,13);if(w===0||w===6||h<9)return}
+  busy=true;try{const d=await file('mcx_live.json');if(!D||d.t!==D.t){use(d);$('msg').style.display='none';all()}else state()}
+  catch(e){if(D)state();else{$('msg').style.display='';$('msg').firstElementChild.textContent=SB&&ACCESS&&ACCESS.plan!=='admin'?L('This page is only for the admin.','આ પેજ ફક્ત એડમિન માટે છે.'):L('No reading yet. The first one comes when MCX opens at 9:00.','હજુ કોઈ રીડિંગ નથી. MCX 9:00 વાગ્યે ખુલે ત્યારે પહેલી રીડિંગ આવશે.')}}
+  busy=false}
+ready.then(()=>{poll(true);setInterval(poll,20e3);document.addEventListener('visibilitychange',()=>poll())});
+}
+</script></body></html>

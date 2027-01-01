@@ -31,6 +31,7 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -182,22 +183,32 @@ class AngelQuotes:
         self.tok = None
         self.tried = 0
         self.vol = {}       # symbol -> running volume today (Volume Spiker)
+        self.fut = {}       # (symbol, expiry) -> futures token (live ban %)
+        self.lock = threading.Lock()    # the ban % is asked from its own thread
+
+    def ready(self):
+        """log in once; False when Angel One cannot be used now"""
+        if not os.environ.get('ANGEL_API_KEY'):
+            return False
+        if self.api is None:
+            if time.time() - self.tried < 600:      # a failed login is tried again after 10 min only
+                return False
+            self.tried = time.time()
+            from fetch_iv import Angel, load_master
+            m = load_master()
+            spot, self.fut = m[2], m[5]
+            api = Angel()
+            api.login()
+            self.api = api
+            self.tok = {t: n for n, t in spot.items() if t and not t.startswith('999')}
+        return True
 
     def quotes(self):
-        if not os.environ.get('ANGEL_API_KEY'):
-            return {}
         try:
-            if self.api is None:
-                if time.time() - self.tried < 600:      # a failed login is tried again after 10 min only
+            with self.lock:
+                if not self.ready():
                     return {}
-                self.tried = time.time()
-                from fetch_iv import Angel, load_master
-                names, _, spot = load_master()[:3]
-                api = Angel()
-                api.login()
-                self.api = api
-                self.tok = {t: n for n, t in spot.items() if t and not t.startswith('999')}
-            fq = self.api.full({'NSE': sorted(self.tok)})
+                fq = self.api.full({'NSE': sorted(self.tok)})
             out = {}
             for t, r in fq.items():
                 q = [num(r.get(k)) for k in ('ltp', 'open', 'high', 'low', 'close')]
@@ -211,6 +222,24 @@ class AngelQuotes:
             log('angel quotes failed:', repr(ex)[:200])
             self.api = None
             return {}
+
+    def fut_oi(self, syms):
+        """{symbol: OI of all its stock futures right now, in shares}; a symbol with a missing quote is left out.
+        From 15:00 on expiry day the expiring contract is not counted, as in NSE's end-of-day file."""
+        now, syms = now_ist(), set(syms)
+        with self.lock:
+            if not self.ready():
+                return {}
+            tok = {t: s for (s, e), t in self.fut.items() if s in syms and (e > now.date() or now.hour < 15)}
+            fq = self.api.full({'NFO': sorted(tok)})
+        out, bad = {}, set()
+        for t, s in tok.items():
+            oi = num((fq.get(t) or {}).get('opnInterest'))
+            if oi is None:
+                bad.add(s)
+            else:
+                out[s] = out.get(s, 0) + oi
+        return {s: v for s, v in out.items() if v > 0 and s not in bad}
 
 
 def load_px(symbols, today):
@@ -712,16 +741,17 @@ def server_live():
     return ok
 
 
-def ban_update():
+def ban_update(angel):
     """F&O ban list and live ban % -> ban_live.json. Runs in its own thread, so a slow NSE never holds up the prices."""
     try:
         import fetch_news
-        d = fetch_news.ban_now(now_ist())
+        d = fetch_news.ban_now(now_ist(), angel.fut_oi)
         if not d:
-            log('ban: no list or no live OI from NSE this time')
+            log('ban: no list from NSE or no live futures OI this time')
             return
         save(BAN, d)
-        log('ban: %d in ban, %d watched, NSE OI of %s' % (len(d['ban']['syms']), len(d['mwpl']['rows']), d['mwpl']['live_t']))
+        log('ban: %d in ban, %d watched, futures OI of %s' % (len(d['ban']['syms']), len(d['mwpl']['rows']), d['mwpl']['live_t']),
+            ' '.join('%s %s>%s' % (r['s'], r['u'], r['lu']) for r in d['mwpl']['rows']))
     except Exception as ex:  # noqa: BLE001
         log('ban failed:', repr(ex)[:200])
 
@@ -779,6 +809,42 @@ def rss_update(fo):
         return None
 
 
+def tell_sales(news, items, now):
+    """one Telegram message for each new headline with sales numbers of an F&O stock, at most one per stock and day"""
+    import alert
+    import fetch_news
+    day = now.strftime('%Y-%m-%d')
+    told = {s for x in news.items.values() if x['c'] == 'mkt' and x['t'][:10] == day and fetch_news.SALES.search(x['h']) for s in x.get('ss') or []}
+    for x in items:
+        new = [s for s in x.get('ss') or [] if s in news.fo and s not in told]
+        if new and x['id'] not in news.items and x['t'][:10] == day and fetch_news.SALES.search(x['h']):
+            told.update(new)
+            alert.send('%s: %s\n%s, %s\nNews headline, not checked with a filing.\n%s' % (', '.join(new), x['h'], x['src'], x['t'][11:16], x['u']), '📊 ')
+
+
+def start_updates(news, now, told):
+    """a company filed a business update: start the "Live results watch" run now. It sends the Telegram message and makes the
+    Business Update Alert page again; its own schedule can be an hour late. told = (symbol, month) already handled"""
+    import business_updates as U
+    if not told:
+        told.update((s, t.strftime('%Y-%m')) for (s, _), v in U.load().items() for t in v)
+        told.add(None)
+    day = (now.date() - dt.timedelta(days=1)).isoformat()
+    new = {}
+    for s, t, k in sorted(U.pick_items([x for x in news.items.values() if x['t'] >= day], news.fo), key=lambda r: r[1]):
+        if (s, t.strftime('%Y-%m')) not in told:
+            new.setdefault((s, t.strftime('%Y-%m')), '%s,%s,%s' % (s, t.strftime('%Y-%m-%d %H:%M'), k))
+    if not new:
+        return
+    told.update(new)
+    log('business update filed:', '; '.join(new.values()))
+    tok, repo = os.environ.get('GH_TOKEN'), os.environ.get('GITHUB_REPOSITORY')
+    if tok and repo and not DRY_RUN:
+        r = requests.post('https://api.github.com/repos/%s/actions/workflows/results-live.yml/dispatches' % repo, json={'ref': 'main', 'inputs': {'updates': ';'.join(new.values())}}, timeout=20,
+                          headers={'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json'})
+        log('results watch started:', r.status_code)
+
+
 def spike_search(sym, fo):
     """a stock just jumped or fell: look for its news on Google News and BSE right away"""
     import fetch_news
@@ -830,7 +896,14 @@ def main():
     if '--news-only' in sys.argv:
         n = News()
         added = n.update(nse, now, pages=6)
-        for x in rss_update(n.fo) or []:
+        got = rss_update(n.fo) or []
+        if not 9 * 60 + 15 <= now.hour * 60 + now.minute <= 15 * 60 + 31 or not market_day(now.date()):      # else the live run tells it
+            tell_sales(n, got, now)
+        try:
+            start_updates(n, now, set())
+        except Exception as ex:  # noqa: BLE001
+            log('business updates:', repr(ex)[:120])
+        for x in got:
             n.put(x, now)
         log('news: +%d, %d kept' % (added, len(n.items)), n.ok)
         save(NEWS, n.dump(now_ist()))
@@ -859,6 +932,7 @@ def main():
     rss_at, rss_job = 0, None
     rss_pool = ThreadPoolExecutor(2)
     spikes, spike_jobs = Spikes(), []
+    told = set()
     writer = True       # False while the live server writes the Market Eye files
     while True:
         now = now_ist()
@@ -927,7 +1001,7 @@ def main():
             rounds += 1
         if (9 * 60 + 15 <= mins or test) and time.time() - ban_at >= BAN_GAP and (ban_job is None or ban_job.done()):
             ban_at = time.time()
-            ban_job = ban_pool.submit(ban_update)
+            ban_job = ban_pool.submit(ban_update, angel)
         # headlines: every RSS_GAP seconds in their own thread; results join the news at the next news round
         if time.time() - rss_at >= RSS_GAP and (rss_job is None or rss_job.done()):
             rss_at = time.time()
@@ -944,6 +1018,7 @@ def main():
             ready_items += j.result()
         if ready_items:
             n0 = len(news.items)
+            tell_sales(news, ready_items, now)
             for x in ready_items:
                 news.put(x, now)
             if len(news.items) > n0:
@@ -952,6 +1027,10 @@ def main():
             next_news = time.time() + NEWS_GAP
             try:
                 added = news.update(nse, now)
+                try:
+                    start_updates(news, now, told)
+                except Exception as ex:  # noqa: BLE001
+                    log('business updates:', repr(ex)[:120])
                 save(NEWS_D, news.delta(now))
                 save(NEWS_CRIT, news.critical(now))
                 if time.time() - news_full_at >= NEWS_FULL_GAP:

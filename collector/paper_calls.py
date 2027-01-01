@@ -32,6 +32,7 @@ SHORT_EM, WING_EM = 0.5, 1.0        # short strikes / hedge distance, in expecte
 TARGET, STOP, HOLD = 0.5, 1.5, 10   # x premium, x premium, trading days
 MAX_DAY, MAX_OPEN, PANIC = 5, 10, 40
 ENTRY_FROM = '14:30'
+MIN_DAYS = 5       # trading days to the option's expiry: near expiry the signal uses next-month IV, the chain does not
 RATE = 0.065
 COST_PREM, COST_SPOT = 0.015, 0.0001   # each way: 1.5 % of all premiums traded + 0.01 % of the share price
 
@@ -170,8 +171,6 @@ def open_new(book, sig, chains, lots, tdays, now):
     today = now.date().isoformat()
     if sig.get('asof') != today:
         return 'nosignal', 0
-    if sig.get('expiry_week'):
-        return 'expiry', 0
     rows = [r for r in sig['rows'] if any(k == RULE for k, _ in r['sig']) and not (r['ban'] or r['doubt'])]
     if not rows:
         return 'nosignal', 0
@@ -182,7 +181,7 @@ def open_new(book, sig, chains, lots, tdays, now):
     # a script that was closed or opened today is not opened again on the same day
     skip = live | {c['s'] for c in book['calls'] if today in (c['t'][:10], (c.get('xt') or '')[:10])}
     n = tried = 0
-    early = False
+    early = near = False
     for r in sorted(rows, key=lambda r: -(r['iv'] / r['rv'] if r.get('rv') else 0)):
         if left <= 0:
             break
@@ -193,7 +192,11 @@ def open_new(book, sig, chains, lots, tdays, now):
         if ch['t'][:10] != today or ch['t'][11:] < ENTRY_FROM or now - at > dt.timedelta(minutes=90):
             early = True
             continue
-        by = exit_day(now.date(), dt.date.fromisoformat(ch['exp']), tdays)
+        exp = dt.date.fromisoformat(ch['exp'])
+        if sum(now.date() < d <= exp for d in tdays) < MIN_DAYS:
+            near = True
+            continue
+        by = exit_day(now.date(), exp, tdays)
         tried += 1
         got = build(ch, r['iv'] / 100) if by else None
         if not got:
@@ -208,7 +211,7 @@ def open_new(book, sig, chains, lots, tdays, now):
                               'c0': rd(c0), 'tg': rd(tg), 'sl': rd(sl), 'mx': rd(mx), 'st': 'O', 'm': []})
         left -= 1
         n += 1
-    return ('ok' if n else 'early' if early and not tried else 'full' if left <= 0 else 'noprice' if tried else 'held'), n
+    return ('ok' if n else 'expiry' if near and not tried else 'early' if early and not tried else 'full' if left <= 0 else 'noprice' if tried else 'held'), n
 
 
 def update(book, now):

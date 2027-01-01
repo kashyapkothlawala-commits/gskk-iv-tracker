@@ -38,6 +38,10 @@
 <section class="card"><h3 class="ch" data-en="Account details">એકાઉન્ટની વિગત</h3><dl id="acc"></dl>
   <div class="note" id="chg"></div></section>
 
+<section class="card"><h3 class="ch" data-en="Page order in the menu">મેનુમાં પેજનો ક્રમ</h3>
+  <div class="acts"><button onclick="NAVO.open()" data-en="↕ Arrange pages">↕ પેજ ગોઠવો</button></div>
+  <div class="note" data-en="Put the pages you use most at the top. This changes only your own menu.">જે પેજ વધુ વાપરો તે ઉપર રાખો. ફક્ત તમારું મેનુ બદલાશે.</div></section>
+
 <section class="card"><h3 class="ch" data-en="Security">સિક્યુરિટી</h3>
   <div class="acts"><button id="pwB" data-en="Change password">પાસવર્ડ બદલો</button><button id="outB" data-en="Logout">લૉગઆઉટ</button></div>
   <form id="pwF" novalidate>
@@ -81,7 +85,7 @@ ready.then(async()=>{
     [L('Status','સ્ટેટસ'),active?`<span class="ok">● ${L('Active','ચાલુ')}</span>`:`<span class="no">● ${L('Expired','પૂરો થયો')}</span>`],
     [L('Member since','મેમ્બર ક્યારથી'),m.added_on?fmtD(m.added_on.slice(0,10)):'—'],
     [L('Valid till','ક્યાં સુધી'),till],
-    [L('Excel / CSV download','Excel / CSV ડાઉનલોડ'),CANDL?`<span class="ok">✓ ${L('Allowed','ચાલુ')}</span>`:`<span class="mute">${L('Not included','શામેલ નથી')}</span>`]])+
+    [L('Excel / CSV download','Excel / CSV ડાઉનલોડ'),CANDL?`<span class="ok">✓ ${L('Allowed','ચાલુ')}</span>`:a.can_iv===true?`<span class="ok">✓ ${L('IV dashboard only','ફક્ત IV ડેશબોર્ડ')}</span>`:`<span class="mute">${L('Not included','શામેલ નથી')}</span>`]])+
     (exp&&left!=null&&left<=7?`<dt></dt><dd class="no" style="font-weight:600">${L('Your plan ends soon. Contact the admin to renew','પ્લાન જલ્દી પૂરો થાય છે. રિન્યૂ કરવા એડમિનનો સંપર્ક કરો')}${CFG.CONTACT?': '+gEsc(CFG.CONTACT):'.'}</dd>`:'');
   // account
   $('acc').innerHTML=rows([
