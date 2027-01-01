@@ -1,0 +1,33 @@
+name: GEX IV check (prints only)
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['collector/check_gex.py', '.github/workflows/gex-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r collector/requirements.txt
+      - name: Download the option chain files only
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        working-directory: collector
+        run: |
+          python - <<'P'
+          import store, json, os
+          from oi_snapshot import safe
+          store.get_files(['oi.json'])
+          names = [r['s'] for r in json.load(open(os.path.join(store.LOCAL, 'oi.json')))['rows']]
+          from concurrent.futures import ThreadPoolExecutor
+          with ThreadPoolExecutor(4) as ex:
+              list(ex.map(lambda n: store.get_files(['chain/%s.json' % safe(n)]), names))
+          P
+      - run: python collector/check_gex.py
