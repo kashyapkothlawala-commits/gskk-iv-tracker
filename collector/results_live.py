@@ -102,7 +102,9 @@ def bse_updates(fo, now):
     try:
         import live_feed
         c2s = bse.code_to_symbol(bse.load_map())
-        rows = live_feed.bse_news(bse.session(), now.date() - dt.timedelta(days=1), now.date(), c2s, pages=40)
+        rows, day = [], now.date()          # BSE answers an empty list for all companies over more than one day
+        for d in (day - dt.timedelta(days=1), day):
+            rows += live_feed.bse_news(bse.session(), d, d, c2s, pages=40)
         ups = business_updates.pick_items(rows, fo)
         print('bse: %d announcements, business updates: %s' % (len(rows), ', '.join('%s %s' % (s, t) for s, t, _ in ups)))
         return ups
