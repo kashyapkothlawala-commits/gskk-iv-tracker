@@ -1,0 +1,38 @@
+name: MTF pivot history
+
+# Fetches the 5-minute candles of GSKK MTF SMART PIVOT ENGINE (mtf/bars.py) once. A run that ends early carries on next time.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/mtf-history.yml']
+  workflow_dispatch:
+    inputs:
+      minutes: {description: 'Most minutes to spend', default: '330'}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mtf-candles
+  cancel-in-progress: false
+
+jobs:
+  candles:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r collector/requirements.txt
+      - name: 5-minute candles
+        env:
+          ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
+          ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
+          ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
+          ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          PYTHONUNBUFFERED: '1'
+        run: python mtf/bars.py history mtf5m ${{ inputs.minutes || '330' }}
