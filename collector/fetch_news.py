@@ -76,6 +76,7 @@ FEEDS = [
     ('Google News', GN % quote('stock market india when:1d')),
     ('Google News', GN % quote('shares fall OR shares plunge OR shares surge NSE when:1d')),
     ('Google News', GN % quote('"same store sales" OR SSSG OR "business update" OR "quarterly update" shares when:1d')),
+    ('Google News', GN % quote('"BSE Ltd" OR "BSE shares" OR ADTO OR "derivatives turnover" OR "premium turnover" OR "options turnover" when:1d')),
     ('Google News', GN % quote('SEBI OR RBI when:2d')),
     ('Google News', GN % quote('war OR missile OR attack OR sanctions OR tariff when:1d')),
     ('Google News', GN % quote('Federal Reserve OR Wall Street OR crude oil when:1d')),
@@ -194,8 +195,8 @@ MARKET_WORDS = re.compile(r'\b(sensex|nifty|stocks?|shares?|markets?|investors?|
 
 
 # numbers of a company before its result. They can come in the news first, days before any filing: on 31-12-2026
-# KALYANKJIL and VMM had such a headline at about 10:00 and nothing at NSE or BSE
-SALES = re.compile(r'same[- ]store sales|\bsssg\b|\b(business|quarterly|operational|sales|q[1-4]( fy ?\d+)?) updates?\b|(below|above|beats?|miss(es)?|cuts?|lowers?|raises?) .{0,20}guidance', re.I)
+# KALYANKJIL and VMM had such a headline at about 10:00 and nothing at NSE or BSE. The turnover of BSE Ltd (ADTO) is never filed
+SALES = re.compile(r'same[- ]store sales|\badto\b|average daily turnover|\b(derivatives?|options?|premium) (premium )?turnover|\bsssg\b|\b(business|quarterly|operational|sales|q[1-4]( fy ?\d+)?) updates?\b|(below|above|beats?|miss(es)?|cuts?|lowers?|raises?) .{0,20}guidance', re.I)
 
 
 def news_level(tags, syms, title):
