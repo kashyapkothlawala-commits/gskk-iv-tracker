@@ -822,6 +822,29 @@ def tell_sales(news, items, now):
             alert.send('%s: %s\n%s, %s\nNews headline, not checked with a filing.\n%s' % (', '.join(new), x['h'], x['src'], x['t'][11:16], x['u']), '📊 ')
 
 
+def start_updates(news, now, told):
+    """a company filed a business update: start the "Live results watch" run now. It sends the Telegram message and makes the
+    Business Update Alert page again; its own schedule can be an hour late. told = (symbol, month) already handled"""
+    import business_updates as U
+    if not told:
+        told.update((s, t.strftime('%Y-%m')) for (s, _), v in U.load().items() for t in v)
+        told.add(None)
+    day = (now.date() - dt.timedelta(days=1)).isoformat()
+    new = {}
+    for s, t, k in sorted(U.pick_items([x for x in news.items.values() if x['t'] >= day], news.fo), key=lambda r: r[1]):
+        if (s, t.strftime('%Y-%m')) not in told:
+            new.setdefault((s, t.strftime('%Y-%m')), '%s,%s,%s' % (s, t.strftime('%Y-%m-%d %H:%M'), k))
+    if not new:
+        return
+    told.update(new)
+    log('business update filed:', '; '.join(new.values()))
+    tok, repo = os.environ.get('GH_TOKEN'), os.environ.get('GITHUB_REPOSITORY')
+    if tok and repo and not DRY_RUN:
+        r = requests.post('https://api.github.com/repos/%s/actions/workflows/results-live.yml/dispatches' % repo, json={'ref': 'main', 'inputs': {'updates': ';'.join(new.values())}}, timeout=20,
+                          headers={'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json'})
+        log('results watch started:', r.status_code)
+
+
 def spike_search(sym, fo):
     """a stock just jumped or fell: look for its news on Google News and BSE right away"""
     import fetch_news
@@ -876,6 +899,10 @@ def main():
         got = rss_update(n.fo) or []
         if not 9 * 60 + 15 <= now.hour * 60 + now.minute <= 15 * 60 + 31 or not market_day(now.date()):      # else the live run tells it
             tell_sales(n, got, now)
+        try:
+            start_updates(n, now, set())
+        except Exception as ex:  # noqa: BLE001
+            log('business updates:', repr(ex)[:120])
         for x in got:
             n.put(x, now)
         log('news: +%d, %d kept' % (added, len(n.items)), n.ok)
@@ -905,6 +932,7 @@ def main():
     rss_at, rss_job = 0, None
     rss_pool = ThreadPoolExecutor(2)
     spikes, spike_jobs = Spikes(), []
+    told = set()
     writer = True       # False while the live server writes the Market Eye files
     while True:
         now = now_ist()
@@ -999,6 +1027,10 @@ def main():
             next_news = time.time() + NEWS_GAP
             try:
                 added = news.update(nse, now)
+                try:
+                    start_updates(news, now, told)
+                except Exception as ex:  # noqa: BLE001
+                    log('business updates:', repr(ex)[:120])
                 save(NEWS_D, news.delta(now))
                 save(NEWS_CRIT, news.critical(now))
                 if time.time() - news_full_at >= NEWS_FULL_GAP:

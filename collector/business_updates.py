@@ -53,6 +53,8 @@ NOISE = re.compile(r'financial results|results? for the|\baudited|earnings (call
 SALES = re.compile(r'sales|monthly business update|press release being issued|titled "?press release|copy of (the )?press release|\b(two|three|four) press releases|\bsells [\d.,]+ (lakh )?units|titled "(january|february|march|april|may|june|july|august|september|october|november|december) 20\d\d"|total month|production volume|wholesale|auto volume|report for the month', re.I)
 # a few publish on the last days of the quarter itself (CUPID on 31-12-2026): only a title that says so
 EARLY = re.compile(r'\bq[1-4]\W*(fy)?\W*\d*\W*(business|operational|sales|quarterly) updates?|quarterly (business |operational |sales )?update', re.I)
+# APLAPOLLO on 01-01-2027: titled "Q3FY27 Performance"
+TITLE = re.compile(r'\bq[1-4]\W*(fy)?\W*\d*\W*(sales )?performance', re.I)
 SKIP = ('Outcome of Board Meeting', 'Investor Presentation', 'Shareholders meeting', 'Credit Rating', 'Record Date', 'Dividend', 'Change in Management', 'Appointment')
 BANKS = re.compile(r'BANK$|BNK$|^SBIN$|^PNB$|FIRSTB$|SFB$')
 
@@ -74,7 +76,7 @@ def classify(sym, day, desc, text, file=''):
         return None
     if sym == 'GODREJPROP':          # the title rarely says more than "Press Release"
         return 'book' if day.day >= 5 and desc == 'Press Release' and re.search(r'press release"|quarter|booking', text, re.I) else None
-    if not (WORDS.search(text) or NAMES.search(name) or desc == 'Monthly Business Updates'):
+    if not (WORDS.search(text) or NAMES.search(name) or desc == 'Monthly Business Updates' or KIND.get(sym) == 'prod' and TITLE.search(text)):
         return None
     return KIND.get(sym) or ('bank' if BANKS.search(sym) else 'oper')
 
@@ -197,6 +199,18 @@ def pick(rows, fo):
         k = classify(s, t.date(), x.get('desc'), x.get('attchmntText'), x.get('attchmntFile')) if s in fo else None
         if k:
             out.append((s, t, k))
+    return out
+
+
+def pick_items(items, fo):
+    """the same among the announcements as live_feed.py reads them (NSE and BSE): COALINDIA filed at BSE only on 01-01-2027"""
+    out = []
+    for x in items or []:
+        if x['s'] in fo and x.get('src') in ('NSE', 'BSE'):
+            t = dt.datetime.strptime(x['t'][:16], '%Y-%m-%d %H:%M')
+            k = classify(x['s'], t.date(), x.get('sub'), x['h'], x.get('u'))
+            if k:
+                out.append((x['s'], t, k))
     return out
 
 

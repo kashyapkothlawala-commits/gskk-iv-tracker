@@ -95,6 +95,19 @@ def bse_part(fo, now):
     return filings, dates
 
 
+def given_updates(text, fo):
+    """"COALINDIA,2027-01-01 12:00,prod;..." from live_feed.py, which also reads BSE (reading all of BSE here takes 10 minutes)"""
+    out = []
+    for x in filter(None, (text or '').split(';')):
+        try:
+            s, t, k = x.split(',')
+            if s in fo and k in business_updates.TYPES:
+                out.append((s, dt.datetime.strptime(t, '%Y-%m-%d %H:%M'), k))
+        except ValueError:
+            print('not an update:', x[:60])
+    return out
+
+
 def tg_token():
     """the secret as pasted: spaces, quotes or a leading 'bot' are removed"""
     t = (os.environ.get('TELEGRAM_BOT_TOKEN') or '').strip().strip('"\'').strip()
@@ -187,7 +200,7 @@ def save_updates(ups):
     if not new:
         return 0
     lines = ['%s: %s, %s' % (html.escape(s), business_updates.TYPES[k], dmy(t.date().isoformat()) + t.strftime(' %H:%M')) for s, t, k in new]
-    print('business_updates.csv: +%d' % len(new))
+    print('business_updates.csv: +%d' % len(new), ', '.join(s for s, _, _ in new))
     telegram('📊 <b>Business update published</b>\n' + '\n'.join(lines))
     return len(new)
 
@@ -207,6 +220,7 @@ def main():
             pass
     nf, nd, ups = nse_part(fo, now)
     bf, bd = bse_part(fo, now)
+    ups += given_updates(os.environ.get('UPDATES'), fo)
     if not (nf or nd or bf or bd):
         raise SystemExit('NSE and BSE gave no data')
     # one item per company per day, with the source(s) where it was filed

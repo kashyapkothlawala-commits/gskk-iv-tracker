@@ -71,6 +71,7 @@ jobs:
           FORCE: ${{ inputs.force && '1' || '' }}
           TELEGRAM_BOT_TOKEN: ${{ (inputs.test_rounds == '' || inputs.test_rounds == '0') && secrets.TELEGRAM_BOT_TOKEN || '' }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}     # starts the results watch when a business update is filed
           PYTHONUNBUFFERED: '1'
         run: python collector/live_feed.py
       - name: Start the next run
