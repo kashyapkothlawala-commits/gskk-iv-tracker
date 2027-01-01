@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import alert  # noqa: E402
 import paper_calls as P  # noqa: E402
 
-PAGE = 'https://kashyapkothlawala-commits.github.io/gskk-iv-tracker/desk.html'
+PAGE = 'https://gskkvoledge.vercel.app/desk.html'
 NEED = {'sell': 20, 'buy': 10}       # closed Tested calls before real money or a verdict on a strategy (same as desk.html)
 NAME = {'sell': 'સેલિંગ', 'buy': 'બાયિંગ'}
 MOOD = {'dear': '🟢 ઓપ્શન મોંઘા છે: હેજ સાથે વેચવાનો દિવસ', 'normal': '🟡 સામાન્ય દિવસ: ફક્ત સૌથી સારા ટ્રેડ',

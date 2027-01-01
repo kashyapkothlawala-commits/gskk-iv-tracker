@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   live:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 225
     steps:
       - name: Note the start time

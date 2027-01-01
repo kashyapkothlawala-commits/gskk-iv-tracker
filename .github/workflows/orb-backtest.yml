@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   backtest:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 140
     steps:
       - uses: actions/checkout@v4

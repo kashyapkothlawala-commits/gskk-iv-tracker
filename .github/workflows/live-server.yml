@@ -2,10 +2,15 @@ name: Live server setup (Oracle)
 
 # Sets up (or updates) the always-on Market Eye server on the Oracle Cloud Always Free VM: see server/README.md.
 # Needs two secrets: VM_HOST (the VM's public IP) and VM_SSH_KEY (the private key file Oracle gave when the VM was made).
-# The Angel One and Supabase secrets already here are copied to the VM. After this, the VM updates its own code
-# from GitHub every morning at 08:50, so this only has to run again when a secret changes.
+# The Angel One and Supabase secrets already here are copied to the VM, with a git copy of the code. After this,
+# server-code.yml keeps that copy new, so this only has to run again when a secret changes.
+# With runner_token it also installs the GitHub runners (server/runners.sh), so every other job runs on the VM for free.
 on:
   workflow_dispatch:
+    inputs:
+      runner_token:
+        description: 'Only after the repository is private: token from Settings > Actions > Runners > New self-hosted runner'
+        default: ''
 
 permissions:
   contents: read
@@ -16,6 +21,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up the VM
         env:
           VM_HOST: ${{ secrets.VM_HOST }}
@@ -28,9 +35,15 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           BRANCH: ${{ github.ref_name }}
+          RUNNER_TOKEN: ${{ inputs.runner_token }}
+          PRIVATE: ${{ github.event.repository.private }}
         run: |
           if [ -z "$VM_HOST" ] || [ -z "$VM_SSH_KEY" ]; then
             echo "::error::Add the VM_HOST and VM_SSH_KEY secrets first (see server/README.md)"; exit 1
+          fi
+          # on a public repository anyone could run a program on the server through a pull request
+          if [ -n "$RUNNER_TOKEN" ] && [ "$PRIVATE" != "true" ]; then
+            echo "::error::Make the repository private first, then run this with the runner token"; exit 1
           fi
           VM_HOST=$(echo "$VM_HOST" | tr -d ' \r\n')
           U=${VM_USER:-ubuntu}
@@ -40,11 +53,15 @@ jobs:
             printf '%s=%s\n' "$k" "$(printenv $k | tr -d '\r\n')"
           done > /tmp/gskk-live.env
           O="-i $HOME/.ssh/vm -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=20"
-          scp $O /tmp/gskk-live.env server/setup.sh "$U@$VM_HOST:/tmp/"
+          git bundle create -q /tmp/gskk.bundle "$BRANCH"
+          scp $O /tmp/gskk-live.env /tmp/gskk.bundle server/setup.sh server/runners.sh "$U@$VM_HOST:/tmp/"
           rm -f /tmp/gskk-live.env
           ssh $O "$U@$VM_HOST" "sudo bash /tmp/setup.sh '$BRANCH'" | tee /tmp/out.txt
           H=$(grep -o 'TUNNEL=https://[^ ]*' /tmp/out.txt | tail -1 | cut -d= -f2)
           if [ -n "$H" ] && [ "$H" != "https://" ]; then
             sleep 10
             echo "Public check: $H/health"; curl -fsS --max-time 20 "$H/health" && echo || echo "(the tunnel can take a minute to answer)"
+          fi
+          if [ -n "$RUNNER_TOKEN" ]; then
+            printf '%s\n' "$RUNNER_TOKEN" | tr -d ' \r' | ssh $O "$U@$VM_HOST" "sudo bash /tmp/runners.sh '$GITHUB_REPOSITORY' 6"
           fi

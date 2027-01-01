@@ -1,0 +1,34 @@
+name: Server code update
+
+# Gives the Oracle server the newest code (a git copy on its own disk), because the repository is private and the
+# server cannot read it from GitHub. live_stream.py takes it from there every weekday at 08:50 IST.
+# Runs only when the jobs run on that server (repository variable RUNNER is set).
+on:
+  push:
+    branches: [main]
+    paths:
+      - collector/**
+      - data/**
+      - server/**
+      - docs/config.js
+  schedule:
+    - cron: '30 2 * * 1-5'   # 08:00 IST: also the data files that the other jobs saved
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-code
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    if: vars.RUNNER != ''
+    runs-on: ${{ vars.RUNNER }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git push --force /srv/gskk.git HEAD:refs/heads/main
