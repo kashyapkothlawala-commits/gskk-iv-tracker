@@ -79,6 +79,7 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **GSKK MTF SMART PIVOT ENGINE**, folder `mtf/`: Hourly, 75 minute, 4 hour, Daily, Weekly, Monthly na pivot, CPR, volume profile, VWAP, swing, ATR level ane temna zone. Level fakt puri thayeli candle parthi, aakho aaglo divas badlata nathi.
 - `bars.py` 5 minute candle Angel mathi (khangi bucket `owner`, `mtf5m/<quarter>.tar`), `engine.py` badhi gantri, `build.py` page no data (bucket `data`: `mtf.json.gz`, `mtf/<SCRIPT>.json.gz`), `backtest.py` + `report.py` test, `test_engine.py` tapas ("level badlay nahi" pan).
 - Workflow *MTF pivot engine* (18:50 IST). Test fari karva: **Run workflow** ma backtest tick. Juna data mate *MTF pivot history*.
+- Test nu parinam (2021-2027, 226 script): level random bhav karta sara nathi, uncho score pan nahi. Page par nu lakhan `mtf/verdict.json` ma chhe.
 - Chart: TradingView Lightweight Charts (Apache 2.0, `docs/lightweight-charts.js`); chart par nu TradingView nu nishan kadhvu nahi.
 
 ## Trade Planner (`planner.html`: admin + jene adhikar aapo e member)
