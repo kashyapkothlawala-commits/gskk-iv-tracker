@@ -62,12 +62,20 @@ const css=`
 @keyframes lvp{50%{opacity:.25}}
 table.lv-eye{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
 table.lv-eye th{position:sticky;top:0;z-index:1;padding:6px 8px;text-align:left}
-table.lv-eye td{padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:700;background:transparent!important}
-table.lv-eye td:first-child{background:transparent!important}
+/* soft panel (no bright white) and plain dark text: colour only on % change and the event badge */
+.lv-list:has(>table.lv-eye){background:color-mix(in srgb,var(--bg) 88%,var(--card))}
+table.lv-eye thead th{background:color-mix(in srgb,var(--bg) 70%,var(--line))}
+table.lv-eye td{padding:5px 8px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);white-space:nowrap;font-weight:600;color:var(--ink);background:transparent!important}
+table.lv-eye td:first-child{background:transparent!important;font-weight:750}
+table.lv-eye tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--card) 35%,transparent)!important}
+table.lv-eye tr.b td:first-child{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--up) 70%,transparent)}
+table.lv-eye tr.s td:first-child{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--down) 70%,transparent)}
 table.lv-eye .num{text-align:right}
-table.lv-eye tr.b td{color:var(--up)} table.lv-eye tr.s td{color:var(--down)}
-table.lv-eye tr.b td.e{background:color-mix(in srgb,var(--up) 9%,transparent)!important}
-table.lv-eye tr.s td.e{background:color-mix(in srgb,var(--down) 9%,transparent)!important}
+table.lv-eye td.p.u{color:var(--up)} table.lv-eye td.p.d{color:var(--down)} table.lv-eye td.e{text-align:left}
+table.lv-eye td.e span{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:.02em}
+table.lv-eye tr.b td.e span{color:var(--up);background:color-mix(in srgb,var(--up) 12%,var(--card))}
+table.lv-eye tr.s td.e span{color:var(--down);background:color-mix(in srgb,var(--down) 12%,var(--card))}
+table.lv-eye td.tm{color:var(--mute);font-weight:500}
 .lv-br{display:flex;gap:10px;font-size:12px;font-weight:700;align-items:center}
 .lv-br .up,.lv-br .down{white-space:nowrap}
 .lv-evp{position:absolute;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:12.5px}
@@ -131,7 +139,7 @@ function drawEye(){document.querySelectorAll('[data-live=eye]').forEach(el=>{con
   const list=[];for(let i=EYE.ev.length-1;i>=0&&list.length<600;i--){const e=EYE.ev[i],c=e[4],b=BULL.includes(c);
     if(!on.has(c)||(sd==='b'&&!b)||(sd==='s'&&b))continue;if(q&&!e[1].includes(q))continue;if(st.grp&&SEG[e[1]]!==st.grp)continue;list.push([e,i])}
   const fresh=EYE._new||0;
-  tb.innerHTML=list.length?list.map(([e,i])=>{const b=BULL.includes(e[4]);return `<tr class="${b?'b':'s'}${['DH','DL'].includes(e[4])?'':' big'}${i>=EYE.ev.length-fresh?' lv-new':''}"><td>${esc(e[1])}</td><td class="num">${f(e[2])}</td><td class="num">${e[3]==null?'':(e[3]>0?'+':'')+e[3].toFixed(2)}</td><td class="e" title="${esc(L(...EVTIP[e[4]]))}">${L(...EV[e[4]]).toUpperCase()}</td><td${e[5]?` class="mute" title="${esc(L('Happened earlier today, before the live watch started; time shown is when it was first seen','લાઇવ વોચ શરૂ થયું એ પહેલાં આજે બન્યું; સમય એ પહેલી વાર જોયાનો'))}"`:''}>${dmy(EYE.day)} ${e[5]?'≤ ':''}${e[0]}</td></tr>`}).join('')
+  tb.innerHTML=list.length?list.map(([e,i])=>{const b=BULL.includes(e[4]);return `<tr class="${b?'b':'s'}${['DH','DL'].includes(e[4])?'':' big'}${i>=EYE.ev.length-fresh?' lv-new':''}"><td>${esc(e[1])}</td><td class="num">${f(e[2])}</td><td class="num p${e[3]>0?' u':e[3]<0?' d':''}">${e[3]==null?'':(e[3]>0?'+':'')+e[3].toFixed(2)}</td><td class="e" title="${esc(L(...EVTIP[e[4]]))}"><span>${L(...EV[e[4]]).toUpperCase()}</span></td><td class="tm"${e[5]?` title="${esc(L('Happened earlier today, before the live watch started; time shown is when it was first seen','લાઇવ વોચ શરૂ થયું એ પહેલાં આજે બન્યું; સમય એ પહેલી વાર જોયાનો'))}"`:''}>${dmy(EYE.day)} ${e[5]?'≤ ':''}${e[0]}</td></tr>`}).join('')
     :`<tr><td colspan="5" class="lv-empty">${L('No events yet for this choice.','આ પસંદગી માટે હજુ કોઈ ઇવેન્ટ નથી.')}</td></tr>`;
   drawBreadth(el,list.length)})}
 // breadth: stocks now at their day high / low, from the latest prices (redrawn every second when live)
