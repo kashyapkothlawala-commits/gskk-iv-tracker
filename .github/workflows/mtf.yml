@@ -1,0 +1,76 @@
+name: MTF pivot engine
+
+# GSKK MTF SMART PIVOT ENGINE (staging, admin only): the day's 5-minute candles, then the data of docs/mtf.html.
+# Runs after the Trade Planner results, because both read candles with the same Angel One account.
+on:
+  push:
+    branches: [main]
+    paths: ['mtf/**', '.github/workflows/mtf.yml']
+  schedule:
+    - cron: '20 13 * * 1-5'   # 18:50 IST
+    - cron: '20 17 * * 1-5'   # 22:50 IST, when the first run did not get everything
+  workflow_dispatch:
+    inputs:
+      backtest: {description: 'Also test all levels on the whole history (about 20 minutes)', type: boolean, default: false}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mtf-build
+  cancel-in-progress: false
+
+env:
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+  PYTHONUNBUFFERED: '1'
+
+jobs:
+  build:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r collector/requirements.txt
+      - run: python mtf/test_engine.py
+      - name: Restore data cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            docs/data
+            .store_mark.json
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - name: Download data from private storage
+        run: python collector/store.py pull
+      - name: Restore candles
+        uses: actions/cache/restore@v4
+        with:
+          path: mtf5m
+          key: mtf5m-${{ github.run_id }}
+          restore-keys: mtf5m-
+      - name: Candles of the day
+        continue-on-error: true
+        env:
+          ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
+          ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
+          ANGEL_PIN: ${{ secrets.ANGEL_PIN }}
+          ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
+        run: python mtf/bars.py today mtf5m
+      - name: Levels and zones
+        run: python mtf/build.py mtf5m
+      - name: Backtest
+        if: ${{ inputs.backtest }}
+        run: |
+          python mtf/bars.py pull mtf5m
+          python mtf/backtest.py run mtf5m bt.npz
+          python mtf/backtest.py show bt.npz
+          python mtf/report.py publish bt.json
+      - name: Save candles
+        uses: actions/cache/save@v4
+        with:
+          path: mtf5m
+          key: mtf5m-${{ github.run_id }}

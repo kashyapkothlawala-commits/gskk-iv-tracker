@@ -75,6 +75,12 @@ mathi laine save kare chhe. Website GitHub Pages par free chale chhe.
 - **Test (NSE 2020-26, `tools/backtest_trapcheck.py`)**: shakyata 2020-23 parthi nakki kari, 2024-26 ma lagbhag e j rahi. Range ni had 2024-26 ma 80 % divas taki. Volume, delivery ane OI umerva thi khas faydo na thayo. Breakout ni sami trade ma kharch pachhi nafo nathi, etle page par buy / sell signal nathi.
 - Data khangi bucket `owner` ma `trapcheck.json`. Adhikar: Admin page par "Breakout Trap Check" tick. Roj daily run ma bane chhe. Turant: *Actions → Build Trap Check → Run workflow*.
 
+## Support / Resistance staging (`mtf.html`: fakt admin, menu ma link nathi)
+- **GSKK MTF SMART PIVOT ENGINE**, folder `mtf/`: Hourly, 75 minute, 4 hour, Daily, Weekly, Monthly na pivot, CPR, volume profile, VWAP, swing, ATR level ane temna zone. Level fakt puri thayeli candle parthi, aakho aaglo divas badlata nathi.
+- `bars.py` 5 minute candle Angel mathi (khangi bucket `owner`, `mtf5m/<quarter>.tar`), `engine.py` badhi gantri, `build.py` page no data (`mtf.json.gz`, `mtf/<SCRIPT>.json.gz`), `backtest.py` + `report.py` test, `test_engine.py` tapas ("level badlay nahi" pan).
+- Workflow *MTF pivot engine* (18:50 IST). Test fari karva: **Run workflow** ma backtest tick. Juna data mate *MTF pivot history*.
+- Chart: TradingView Lightweight Charts (Apache 2.0, `docs/lightweight-charts.js`); chart par nu TradingView nu nishan kadhvu nahi.
+
 ## Trade Planner (`planner.html`: admin + jene adhikar aapo e member)
 - Ek stock (future ke te j divas na share) no plan: entry, SL, target ane vadhuma vadhu ketlu nuksan nakho, etle ketla lot, kharch pachhi nafo / nuksan, ane 3:15 sudhi ma pehla target ke SL aavvani shakyata. **Koi order mukato nathi.**
 - Shakyata = bhav ni koi disha nathi evu mani ne (random walk), stock ni 14 divas ni sarerash range parthi. Kharch: Angel One ni price list (`cost()` page ma; dar badlay to tya badlo).

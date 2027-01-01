@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="author" content="KASHYAP KOTHLAWALA"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GSKK MTF Smart Pivot Engine (staging)</title><link rel="stylesheet" href="common.css"><script>document.documentElement.dataset.theme=localStorage.vt||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+<link rel="icon" type="image/svg+xml" href="logo.svg?v=5">
+<style>
+  .ctl{display:flex;flex-wrap:wrap;gap:12px 22px;padding:14px;align-items:flex-end}
+  .ctl>div{display:grid;gap:5px}.ctl .lb{font-size:12px;font-weight:700;color:var(--mute)}
+  .r{display:flex;gap:6px;flex-wrap:wrap}
+  .tfc{border-color:var(--k);opacity:.5}.tfc::before{content:"";display:inline-block;width:9px;height:9px;border-radius:9px;background:var(--k);margin-right:6px}
+  .tfc.on,.tfc.on:hover{opacity:1;background:color-mix(in srgb,var(--k) 18%,var(--card));color:var(--ink);border-color:var(--k)}
+  .zn{display:inline-grid;justify-items:end;line-height:1.3}.zn small{font-size:11.5px;font-weight:600;color:var(--mute)}
+  .sc{display:inline-block;min-width:30px;text-align:center;padding:1px 6px;border-radius:6px;font-weight:800;font-size:12px;margin-left:6px;background:color-mix(in srgb,var(--k) 22%,var(--card))}
+  .ar{letter-spacing:3px;font-size:13px}.ar b{font-weight:800}
+  .stg{padding:10px 14px;font-size:13.5px;border-left:4px solid var(--warn)}
+  #pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.5);display:none;align-items:flex-start;justify-content:center;padding:18px 14px;overflow:auto}
+  #pop.open{display:flex}#pop #panel{display:block;width:min(1240px,100%);margin:0;padding:0 0 14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  #pop .hd{display:flex;align-items:center;gap:12px;padding:12px 14px;flex-wrap:wrap}#pop h2{margin:0;font-size:18px}#pop .px{margin-left:auto;font-size:17px;padding:5px 11px}
+  #ch{height:min(56vh,520px);margin:10px 14px 0;position:relative}#pop .ctl{padding:4px 14px}
+  #pop h3{font-size:14px;margin:16px 14px 6px}#pop .wrap{max-height:none}#pop tbody tr{cursor:default}
+  .warn{margin:12px 14px 0;padding:9px 12px;border:1px solid var(--warn);border-radius:8px;font-size:13.5px}
+  #set{display:none;padding:10px 14px;gap:8px 18px;flex-wrap:wrap}#set.open{display:flex}#set label{display:flex;gap:6px;align-items:center;font-size:13px}#set input[type=color]{padding:1px;width:34px;height:28px}
+  @media(max-width:600px){#pop{padding:6px}#pop #panel{display:flex;flex-direction:column}#pop .hd{order:-2}#ch{order:-1;height:360px;margin:0 6px 8px}}
+</style></head>
+<body>
+<header><div><h1 data-en="Support & Resistance (staging)">સપોર્ટ અને રેઝિસ્ટન્સ (સ્ટેજિંગ)</h1><div class="sub" id="upd"></div></div>
+<div class="tools"><input id="q" placeholder="સ્ક્રિપ્ટ શોધો…" data-en-ph="Search script…" autocomplete="off"></div></header>
+<main>
+<div id="pop"><section class="card" id="panel"><div class="hd"><h2 id="pt"></h2><div class="sub" id="pi"></div><button class="px" id="pclose" aria-label="Close">✕</button></div>
+  <div class="ctl"><div><span class="lb" data-en="Chart">ચાર્ટ</span><div class="r" id="ctf"></div></div><div><span class="lb" data-en="Show">બતાવો</span><div class="r" id="mode"></div></div></div>
+  <div class="ctl"><div><span class="lb" data-en="Levels of">કયા ટાઇમફ્રેમના લેવલ</span><div class="r" id="ltf"></div></div><div><span class="lb" data-en="Methods">મેથડ</span><div class="r" id="eng"></div></div><div><button id="sb" data-en="Colours and lines">રંગ અને લાઇન</button></div></div>
+  <div id="set"></div><div id="ch"></div><div id="cf"></div>
+  <h3 data-en="All timeframes">બધા ટાઇમફ્રેમ</h3><div class="wrap"><table id="dt"></table></div>
+  <h3 data-en="Zones, highest first">ઝોન, સૌથી ઉપરનો પહેલા</h3><div class="wrap"><table id="zt"></table></div><div class="note" id="znote"></div></section></div>
+<section class="card" id="msg" style="display:none"><div class="note" style="font-size:14px"></div></section>
+<div id="all" style="display:none;gap:16px;min-width:0">
+<section class="card"><div class="stg" id="bt"></div><div class="wrap" id="btw" style="display:none"><table id="btt"></table></div></section>
+<section class="card"><div class="ctl">
+  <div><span class="lb" data-en="Find">શોધો</span><div class="r" id="fk"></div></div>
+  <div><span class="lb" data-en="Timeframe">ટાઇમફ્રેમ</span><div class="r" id="ftf"></div></div>
+  <div><span class="lb" data-en="Least score">ઓછામાં ઓછો સ્કોર</span><select id="fs"><option>40<option>60<option>75<option>90</select></div>
+  <div><span class="lb" data-en="Distance up to">અંતર વધુમાં વધુ</span><select id="fd"><option value=".25">0.25%<option value=".5">0.5%<option value="1">1%<option value="2">2%<option value="99">–</select></div>
+  <div><span class="lb" data-en="Volume">વૉલ્યુમ</span><select id="fv"><option value="0">–<option value="1">1x+<option value="1.5">1.5x+<option value="2">2x+</select></div></div>
+  <div class="wrap"><table id="t"></table></div><div class="note" id="foot"></div></section>
+</div>
+</main>
+<script src="supabase.js"></script><script src="config.js"></script><script src="common.js"></script><script src="lightweight-charts.js"></script>
+<script>
+// GSKK MTF SMART PIVOT ENGINE, staging page: no menu link, admin only. Made by mtf/build.py (bucket 'owner': mtf.json.gz, mtf/<SCRIPT>.json.gz),
+// tested by mtf/backtest.py (mtf_backtest.json). z = [low, high, score, logic, timeframe score, timeframe bits, method bits, levels, state, touches]
+const TF=['1H','75m','4H','D','W','M'],FM=['pivot','volume','vwap','swing','atr'];
+const TN={'1H':L('Hourly','કલાક'),'75m':L('75 Minute','75 મિનિટ'),'4H':L('4 Hour','4 કલાક'),D:L('Daily','રોજ'),W:L('Weekly','અઠવાડિયું'),M:L('Monthly','મહિનો')};
+const FN={pivot:L('Pivots and CPR','પિવોટ અને CPR'),volume:L('Volume Profile','વૉલ્યુમ પ્રોફાઇલ'),vwap:'VWAP',swing:L('Swing high / low','સ્વિંગ હાઈ / લો'),atr:'ATR'};
+const SN={F:L('Fresh','ફ્રેશ'),T:L('Tested','ટેસ્ટેડ'),B:L('Broken','બ્રોકન'),R:L('Retested','રીટેસ્ટેડ')};
+const COL0={'1H':'#3b82f6','75m':'#06b6d4','4H':'#f97316',D:'#ef4444',W:'#a855f7',M:'#d4a017'};
+const S=Object.assign({fk:'sup',ftf:TF.slice(),fs:60,fd:1,fv:0,ct:'15',mode:'strong',ltf:['1H','75m','4H','D','M'],eng:['pivot','volume','vwap','swing'],col:{},w:1,style:0,op:.22},JSON.parse(localStorage.mtf||'{}'));
+const save=()=>{localStorage.mtf=JSON.stringify(S)},col=k=>S.col[k]||COL0[k];
+let G=null,Q=null,A=[],tb=null,cur=null,BT=null,chart=null;
+const inr=v=>(+v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),pc=v=>(v>0?'+':'')+v.toFixed(2)+'%';
+const live=(s,g)=>{const x=Q&&Q.t&&Q.t.slice(0,10)>=G.asof&&Q.q&&Q.q[s];return x&&x[0]&&Math.abs(x[0]/g.c-1)<.3?+x[0]:g.c};
+const bits=(n,k)=>k.filter((_,i)=>n>>i&1);
+const near=(v,p,up)=>{let b=null;for(let i=0;i<v.length;i++)if(G.core[i]&&v[i]!=null&&(up?v[i]>p&&(b==null||v[i]<b):v[i]<p&&(b==null||v[i]>b)))b=v[i];return b};
+function calc(){return Object.entries(G.q).map(([s,g])=>{const p=live(s,g),o={s,g,p};
+  const pick=up=>{let b=null;for(const z of g.z){if(z[2]<S.fs||!bits(z[5],TF).some(k=>S.ftf.includes(k)))continue;
+    const d=z[0]<=p&&p<=z[1]?0:up?(z[0]/p-1)*100:(p/z[1]-1)*100;if(d<0||d===0&&(up?p<(z[0]+z[1])/2?false:true:p>=(z[0]+z[1])/2?false:true))continue;if(!b||d<b.d)b={z,d}}return b};
+  o.S=pick(false);o.R=pick(true);o.sd=o.S?o.S.d:null;o.rd=o.R?o.R.d:null;
+  const t=TF.filter(k=>g.tf[k]&&S.ftf.includes(k)).map(k=>g.tf[k].t);o.al=t.length>1&&t.every(x=>x===1)?1:t.length>1&&t.every(x=>x===-1)?-1:0;o.up=t.filter(x=>x>0).length-t.filter(x=>x<0).length;
+  const lo=['1H','75m','4H'].map(k=>g.tf[k]&&g.tf[k].t),hi=['D','W','M'].map(k=>g.tf[k]&&g.tf[k].t),all=(a,v)=>a.every(x=>x===v);
+  o.cf=all(lo,1)&&hi.includes(-1)||all(lo,-1)&&hi.includes(1);
+  o.nw=TF.filter(k=>S.ftf.includes(k)&&g.tf[k]&&g.tf[k].nw);o.vc=TF.flatMap(k=>S.ftf.includes(k)&&g.tf[k]&&g.tf[k].vc?g.tf[k].vc.map(v=>({k,v,d:p<v[1]?(v[1]/p-1)*100:p>v[2]?(p/v[2]-1)*100:0})):[]).sort((a,b)=>a.d-b.d);
+  return o})}
+const FK={sup:[L('Near support','સપોર્ટ પાસે'),r=>r.S&&r.S.d<=S.fd,'sd',1],res:[L('Near resistance','રેઝિસ્ટન્સ પાસે'),r=>r.R&&r.R.d<=S.fd,'rd',1],up:[L('Trend all up','બધા ટ્રેન્ડ ઉપર'),r=>r.al>0,'s',1],dn:[L('Trend all down','બધા ટ્રેન્ડ નીચે'),r=>r.al<0,'s',1],
+  cf:[L('Trend conflict','ટ્રેન્ડ વિરોધ'),r=>r.cf,'s',1],nw:[L('Narrow CPR','સાંકડો CPR'),r=>r.nw.length,'s',1],vc:[L('Virgin CPR near','વર્જિન CPR પાસે'),r=>r.vc.length&&r.vc[0].d<=S.fd,'s',1],all:[L('All','બધા'),()=>1,'s',1]};
+const score=v=>`<span class="sc" style="--k:var(${v>=75?'--up':v>=60?'--warn':'--mute'})">${v}</span>`;
+const zone=x=>x?`<span class="zn"><span><b>${inr(x.z[0])}–${inr(x.z[1])}</b>${score(x.z[2])}</span><small>${x.d?x.d.toFixed(2)+'% '+L('away','દૂર'):L('price is in it','ભાવ તેમાં છે')} · ${bits(x.z[5],TF).join(' ')}</small></span>`:'–';
+const arrow=(g,k)=>{const t=g.tf[k];return `<b title="${TN[k]}" class="${!t?'mute':t.t>0?'up':t.t<0?'down':'mute'}">${!t?'·':t.t>0?'▲':t.t<0?'▼':'●'}</b>`};
+const COLS=()=>[['s',L('Script','સ્ક્રિપ્ટ'),escH,'l'],['p',L('Price','ભાવ'),inr],['sd',L('Support','સપોર્ટ'),(v,r)=>zone(r.S)],['rd',L('Resistance','રેઝિસ્ટન્સ'),(v,r)=>zone(r.R)],
+  ['up',L('Trend','ટ્રેન્ડ'),(v,r)=>`<span class="ar">${TF.map(k=>arrow(r.g,k)).join('')}</span>`,'',L('In this order: Hourly, 75 Minute, 4 Hour, Daily, Weekly, Monthly','આ ક્રમમાં: કલાક, 75 મિનિટ, 4 કલાક, રોજ, અઠવાડિયું, મહિનો')],
+  ['nw',L('Narrow CPR','સાંકડો CPR'),v=>v.join(' ')||'–'],['vc',L('Virgin CPR','વર્જિન CPR'),v=>v[0]?`<span class="zn"><b>${v[0].k} ${inr(v[0].v[1])}–${inr(v[0].v[2])}</b><small>${v[0].d.toFixed(2)}%</small></span>`:'–'],
+  ['vr',L('Volume','વૉલ્યુમ'),(v,r)=>r.g.vr==null?'–':r.g.vr.toFixed(1)+'x','',L('Volume of the last day against the average of 20 days','છેલ્લા દિવસનું વૉલ્યુમ, 20 દિવસની સરેરાશ સામે')]];
+function rows(){const q=$('q').value.trim().toUpperCase();return A.filter(r=>q?r.s.includes(q):FK[S.fk][1](r)&&(!S.fv||(r.g.vr||0)>=S.fv))}
+function draw(){if(!G)return;A=calc();const R=rows();if(tb)tb.set(R);else tb=table($('t'),COLS(),R,{sort:FK[S.fk][2],dir:1,click:open_});
+  $('foot').textContent=R.length+' '+L('scripts. Click one for the chart. The levels are made from complete candles after the close and stay the same the whole next day; Hourly and 75 Minute levels are therefore from the last candle of ','સ્ક્રિપ્ટ. ચાર્ટ માટે ક્લિક કરો. લેવલ બજાર બંધ થયા પછી પૂરી થયેલી કેન્ડલથી બને છે અને આખો આગલો દિવસ એ જ રહે છે. એટલે કલાક અને 75 મિનિટના લેવલ આ દિવસની છેલ્લી કેન્ડલના છે: ')+dmy(G.asof)+'.';
+  $('upd').textContent=L('Levels from the close of ','આધાર: બંધ ભાવ ')+dmy(G.asof)+(Q&&Q.t&&Q.t.slice(0,10)>=G.asof?L(' · price ',' · ભાવ ')+dmy(Q.t)+' '+Q.t.slice(11,16):'')}
+const chips=(id,list,on,fn,c)=>{$(id).innerHTML=list.map(([k,l])=>`<button data-k="${k}" class="${c?'tfc ':''}${on(k)?'on':''}"${c?` style="--k:${col(k)}"`:''}>${l}</button>`).join('');$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;fn(b.dataset.k);save()}};
+const flip=(a,k)=>{const i=a.indexOf(k);i<0?a.push(k):a.length>1&&a.splice(i,1)};
+function controls(){
+  chips('fk',Object.entries(FK).map(([k,v])=>[k,v[0]]),k=>k===S.fk,k=>{S.fk=k;tb=null;controls();draw()});
+  chips('ftf',TF.map(k=>[k,TN[k]]),k=>S.ftf.includes(k),k=>{flip(S.ftf,k);controls();draw()},1);
+  chips('ctf',[['5','5m'],['15','15m'],['30','30m'],['60','1H'],['75','75m'],['240','4H'],['D','D'],['W','W']],k=>k===S.ct,k=>{S.ct=k;controls();paint(1)});
+  chips('mode',[['single',L('Single','એક')],['multi',L('Multiple','અનેક')],['all',L('All','બધા')],['strong',L('Strong zones only','ફક્ત મજબૂત ઝોન')],['auto',L('Auto','ઓટો')]],k=>k===S.mode,k=>{S.mode=k;if(k==='single')S.ltf=S.ltf.slice(0,1);controls();paint()});
+  chips('ltf',TF.map(k=>[k,TN[k]]),k=>shown().includes(k),k=>{if(S.mode==='single')S.ltf=[k];else{if(S.mode!=='multi'&&S.mode!=='strong'){S.ltf=shown().slice();S.mode='multi'}flip(S.ltf,k)}controls();paint()},1);
+  chips('eng',FM.map(k=>[k,FN[k]]),k=>S.eng.includes(k),k=>{flip(S.eng,k);controls();paint()});
+  $('set').innerHTML=TF.map(k=>`<label><input type="color" data-c="${k}" value="${col(k)}">${TN[k]}</label>`).join('')+`<label>${L('Width','જાડાઈ')}<select data-w="w">${[1,2,3].map(v=>`<option${v===S.w?' selected':''}>${v}`).join('')}</select></label><label>${L('Line','લાઇન')}<select data-w="style">${[L('Solid','સળંગ'),L('Dashed','તૂટક'),L('Dotted','ટપકાં')].map((v,i)=>`<option value="${i}"${i===S.style?' selected':''}>${v}`).join('')}</select></label><label>${L('Zone colour','ઝોનનો રંગ')}<input type="range" data-w="op" min=".05" max=".6" step=".01" value="${S.op}"></label>`}
+$('set').oninput=e=>{const d=e.target.dataset;if(d.c)S.col[d.c]=e.target.value;else S[d.w]=+e.target.value;save();paint()};$('set').onchange=()=>controls();
+$('sb').onclick=()=>$('set').classList.toggle('open');
+const AUTO={5:['1H','75m','4H','D'],15:['1H','75m','4H','D'],30:['4H','D','W'],60:['D','W'],75:['D','W'],240:['D','W','M'],D:['W','M'],W:['M']};
+const shown=()=>S.mode==='all'?TF:S.mode==='auto'?AUTO[S.ct]:S.ltf;
+for(const [id,k] of [['fs','fs'],['fd','fd'],['fv','fv']]){$(id).value=String(S[k]).replace(/^0\./,'.');$(id).onchange=e=>{S[k]=+e.target.value;save();draw()}}
+$('q').oninput=draw;
+
+// ---- chart
+function bars_(c,t){const sec=d=>Date.parse(d+'T00:00:00Z')/1000;
+  if(t==='D'||t==='W'||!c.m){const o=[];let k=null;c.d[0].forEach((d,i)=>{const x=sec(d),w=t==='W'?x-((new Date(x*1000).getUTCDay()+6)%7)*86400:x;
+      if(w===k){const b=o[o.length-1];b.high=Math.max(b.high,c.d[2][i]);b.low=Math.min(b.low,c.d[3][i]);b.close=c.d[4][i]}else o.push({time:w,open:c.d[1][i],high:c.d[2][i],low:c.d[3][i],close:c.d[4][i]});k=w});return o}
+  const n=+t/5,o=[];let k=null;c.m[1].forEach((x,i)=>{const di=Math.floor(x/75),sl=Math.floor(x%75/n),d=String(c.m[0][di]),w=sec(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6))+(555+sl*n*5)*60;
+    if(w===k){const b=o[o.length-1];b.high=Math.max(b.high,c.m[3][i]);b.low=Math.min(b.low,c.m[4][i]);b.close=c.m[5][i]}else o.push({time:w,open:c.m[2][i],high:c.m[3][i],low:c.m[4][i],close:c.m[5][i]});k=w});return o}
+// zones and levels: one drawing on the chart, labels pushed apart so none covers another
+class Marks{constructor(){this.z=[];this.l=[]}attached(p){this.s=p.series;this.up=p.requestUpdate}set(z,l){this.z=z;this.l=l;this.up&&this.up()}
+  autoscaleInfo(){return this.fit&&this.z.length?{priceRange:{minValue:Math.min(...this.z.map(x=>x.lo)),maxValue:Math.max(...this.z.map(x=>x.hi))}}:null}
+  paneViews(){const on=(z,fn)=>({zOrder:()=>z,renderer:()=>({draw:t=>t.useMediaCoordinateSpace(({context:c,mediaSize:m})=>{c.save();fn(c,m,v=>this.s.priceToCoordinate(v));c.restore()})})});
+    return[on('bottom',(c,m,Y)=>{for(const z of this.z){const a=Y(z.hi),b=Y(z.lo);if(a==null||b==null)continue;c.globalAlpha=S.op;c.fillStyle=z.c;c.fillRect(0,a,m.width,Math.max(3,b-a))}
+      c.globalAlpha=.85;c.lineWidth=S.w;c.setLineDash([[],[7,5],[2,4]][S.style]);for(const l of this.l){const y=Y(l.p);if(y==null)continue;c.strokeStyle=l.c;c.beginPath();c.moveTo(0,y);c.lineTo(m.width,y);c.stroke()}}),
+    on('top',(c,m,Y)=>{const H=17,lab=[],sm=m.width<500;c.font='600 11px Inter,sans-serif';c.textBaseline='middle';
+      for(const z of this.z){const a=Y(z.hi),b=Y(z.lo);if(a==null||b==null||a>m.height||b<0)continue;lab.push({y:(a+b)/2,t:sm?z.s:z.t,c:z.c})}
+      // lines that are closer together than a label share one label
+      let g=null;for(const l of [...this.l].sort((a,b)=>b.p-a.p)){const y=Y(l.p);if(y==null||y<0||y>m.height)continue;if(g&&y-g.y0<H){g.it.push(l);g.y=(g.y0+y)/2}else lab.push(g={y,y0:y,it:[l],c:l.c})}
+      for(const l of lab)if(l.it)l.t=l.it.length===1?l.it[0].t:l.it.slice(0,2).map(x=>x.n).join(', ')+(l.it.length>2?' +'+(l.it.length-2):'')+' · '+inr(l.it[l.it.length-1].p)+(l.it[0].p!==l.it[l.it.length-1].p?'–'+inr(l.it[0].p):'');
+      lab.sort((a,b)=>a.y-b.y);let y0=0;for(const l of lab){l.v=Math.max(y0,l.y-H/2);y0=l.v+H}
+      for(let i=lab.length-1;i>=0;i--)lab[i].v=Math.min(lab[i].v,(i===lab.length-1?m.height:lab[i+1].v)-H);
+      const bg=getComputedStyle(document.documentElement).getPropertyValue('--card');
+      for(const l of lab){const w=c.measureText(l.t).width+12;c.globalAlpha=.88;c.fillStyle=bg;c.fillRect(6,l.v+1,w,H-2);c.globalAlpha=1;c.strokeStyle=l.c;c.lineWidth=1;c.strokeRect(6.5,l.v+1.5,w-1,H-3);c.fillStyle=l.c;c.fillText(l.t,12,l.v+H/2+.5)}})]}}
+let CD=null,cs=null,mk=null;
+function paint(fresh){if(!cur||!CD)return;const g=G.q[cur],p=live(cur,g),css=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+  if(fresh||!chart){if(chart)chart.remove();chart=LightweightCharts.createChart($('ch'),{autoSize:true,layout:{background:{color:'transparent'},textColor:css('--mute'),attributionLogo:true},grid:{vertLines:{color:css('--line')},horzLines:{color:css('--line')}},timeScale:{timeVisible:!/[DW]/.test(S.ct),secondsVisible:false,rightOffset:4},rightPriceScale:{borderColor:css('--line')},crosshair:{mode:0}});
+    cs=chart.addSeries(LightweightCharts.CandlestickSeries,{upColor:'#26a69a',downColor:'#ef5350',wickUpColor:'#26a69a',wickDownColor:'#ef5350',borderVisible:false});const b=bars_(CD,S.ct);cs.setData(b);mk=new Marks();cs.attachPrimitive(mk);chart.timeScale().setVisibleLogicalRange({from:b.length-Math.min(b.length,innerWidth<700?60:130),to:b.length+3})}
+  const Z=[],LN=[];
+  if(S.mode==='strong'){for(const z of g.z)if(z[2]>=S.fs&&z[1]>p-3*g.a&&z[0]<p+3*g.a&&bits(z[5],TF).some(k=>S.ltf.includes(k))&&bits(z[6],FM).some(k=>S.eng.includes(k))){const up=(z[0]+z[1])/2>p;Z.push({lo:z[0],hi:z[1],c:up?'#ef4444':'#22a35a',s:`${inr(z[0])}–${inr(z[1])} · ${z[2]}`,t:`${up?L('Resistance','રેઝિસ્ટન્સ'):L('Support','સપોર્ટ')} ${inr(z[0])}–${inr(z[1])} · ${z[2]} · ${bits(z[5],TF).join(' ')} · ${SN[z[8]]}`})}}
+  else for(const k of shown()){const t=g.tf[k];if(!t)continue;let v=t.v.map((x,i)=>({x,i})).filter(o=>o.x!=null&&S.eng.includes(FM[G.fam[o.i]])&&(S.mode==='all'||S.mode==='single'||G.core[o.i])&&Math.abs(o.x-p)<(/[WM]/.test(k)?6:3)*g.a);
+    const n=S.mode==='single'?99:S.mode==='all'?4:3;v=[...v.filter(o=>o.x>=p).sort((a,b)=>a.x-b.x).slice(0,n),...v.filter(o=>o.x<p).sort((a,b)=>b.x-a.x).slice(0,n)];
+    for(const o of v)LN.push({p:o.x,c:col(k),n:`${k} ${G.names[o.i]}`,t:`${k} ${G.names[o.i]} ${inr(o.x)}`})}
+  mk.fit=true;mk.set(Z,LN)}
+async function open_(s){if(!G.q[s])return;cur=s;const g=G.q[s],p=live(s,g);$('pop').classList.add('open');$('pt').textContent=s;
+  $('pi').textContent=inr(p)+' ('+pc((p/(Q&&Q.t&&Q.t.slice(0,10)>G.asof?g.c:g.pc)-1)*100)+') · '+L('levels from ','લેવલનો દિવસ ')+dmy(G.asof);
+  $('cf').innerHTML=(()=>{const t=k=>g.tf[k]?g.tf[k].t:0,u=TF.filter(k=>t(k)>0),d=TF.filter(k=>t(k)<0);return u.length&&d.length?`<div class="warn"><b>${L('Trend conflict','ટ્રેન્ડ વિરોધ')}:</b> ▲ ${u.map(k=>TN[k]).join(', ')} &nbsp; ▼ ${d.map(k=>TN[k]).join(', ')}</div>`:''})();
+  const R=TF.filter(k=>g.tf[k]).map(k=>{const t=g.tf[k],lo=near(t.v,p,false),hi=near(t.v,p,true),z=g.z.filter(z=>z[5]>>TF.indexOf(k)&1).sort((a,b)=>Math.min(Math.abs(a[0]-p),Math.abs(a[1]-p))-Math.min(Math.abs(b[0]-p),Math.abs(b[1]-p)))[0];
+    const ds=[lo&&(p/lo-1)*100,hi&&(hi/p-1)*100].filter(x=>x!=null);return{s:k,o:TF.indexOf(k),t:t.t,P:t.v[0],lo,hi,w:t.w,nw:t.nw,sc:z?z[2]:null,d:ds.length?Math.min(...ds):null,at:t.at}});
+  table($('dt'),[['o',L('Timeframe','ટાઇમફ્રેમ'),(v,r)=>`<span style="color:${col(r.s)}">●</span> ${TN[r.s]}`,'l'],['t',L('Trend','ટ્રેન્ડ'),v=>v>0?`<b class="up">▲ ${L('Up','ઉપર')}</b>`:v<0?`<b class="down">▼ ${L('Down','નીચે')}</b>`:`<b class="mute">● ${L('Sideways','સાઇડવેઝ')}</b>`],['P',L('Central pivot','સેન્ટ્રલ પિવોટ'),inr],
+    ['lo',L('Nearest support','નજીકનો સપોર્ટ'),v=>v==null?'–':inr(v)],['hi',L('Nearest resistance','નજીકનો રેઝિસ્ટન્સ'),v=>v==null?'–':inr(v)],['w',L('CPR width','CPR પહોળાઈ'),(v,r)=>v.toFixed(2)+'%'+(r.nw?' <b class="up">'+L('narrow','સાંકડો')+'</b>':'')],
+    ['rg',L('Market','બજાર'),(v,r)=>r.t?L('Trend','ટ્રેન્ડ'):L('Range','રેન્જ')],['sc',L('Zone score','ઝોન સ્કોર'),v=>v==null?'–':score(v)],['d',L('Distance','અંતર'),v=>v==null?'–':v.toFixed(2)+'%'],['at',L('From candle','કઈ કેન્ડલથી'),v=>dmy(v)+v.slice(10)]],R,{sort:'o'});
+  table($('zt'),[['hi',L('Zone','ઝોન'),(v,r)=>`<b class="${r.up?'down':'up'}">${inr(r.lo)}–${inr(r.hi)}</b>`,'l'],['sc',L('Score','સ્કોર'),score],['lg',L('Logic','લોજિક')],['ts',L('Timeframe','ટાઇમફ્રેમ')],['d',L('Distance','અંતર'),pc],['tf',L('Timeframes','ટાઇમફ્રેમ')],['fm',L('Methods','મેથડ')],['n',L('Confirmations','કન્ફર્મેશન')],['st',L('Last 5 days','છેલ્લા 5 દિવસ'),(v,r)=>SN[v]+(r.k?' '+r.k+'x':'')]],
+    g.z.map(z=>({s:'',lo:z[0],hi:z[1],up:(z[0]+z[1])/2>p,sc:z[2],lg:z[3],ts:z[4],d:((z[0]+z[1])/2/p-1)*100,tf:bits(z[5],TF).join(' '),fm:bits(z[6],FM).map(k=>FN[k]).join(', '),n:bits(z[6],FM).length,st:z[8],k:z[9]})),{sort:'hi',dir:-1});
+  $('znote').textContent=L('The score counts how many different methods and timeframes agree, after removing what random levels would also show. It is not the chance of a profitable trade. Broken = the price crossed the zone in the last 5 days and has not come back to it; Retested = it came back. Confirmations = different method families; all pivot formulas use the same candle and count once.','સ્કોર ગણે છે કે કેટલી અલગ મેથડ અને ટાઇમફ્રેમ સાથે છે, નસીબથી આવતો ભાગ કાઢ્યા પછી. તે નફાની શક્યતા નથી. બ્રોકન = છેલ્લા 5 દિવસમાં ભાવ ઝોનની પાર ગયો અને પાછો અડ્યો નથી; રીટેસ્ટેડ = પાછો અડ્યો. કન્ફર્મેશન = અલગ મેથડના પરિવાર; બધા પિવોટ ફોર્મ્યુલા એક જ કેન્ડલ વાપરે છે એટલે એક જ ગણાય છે.');
+  CD=null;if(chart){chart.remove();chart=null}$('ch').textContent='';try{const c=await unz(await file('mtf/'+s.replace(/&/g,'_')+'.json.gz'));if(cur!==s)return;CD=c;paint(1)}catch(e){$('ch').textContent=L('The chart did not load. Close and open again.','ચાર્ટ ખૂલ્યો નહીં. બંધ કરીને ફરી ખોલો.')}}
+const close_=()=>{$('pop').classList.remove('open');cur=null};$('pclose').onclick=close_;$('pop').onclick=e=>{if(e.target===$('pop'))close_()};addEventListener('keydown',e=>{if(e.key==='Escape')close_()});window.onTheme=()=>paint(1);
+
+// ---- the test
+function test(){const b=BT;if(!b){$('bt').innerHTML=L('<b>Test version, only you can see it.</b> The backtest is still running. Until its result is here, do not trade on these levels.','<b>ટેસ્ટ વર્ઝન, ફક્ત તમને દેખાય છે.</b> બેકટેસ્ટ હજુ ચાલે છે. તેનું પરિણામ અહીં આવે ત્યાં સુધી આ લેવલ પર ટ્રેડ ન કરતા.');return}
+  $('bt').innerHTML=L(b.en||'',b.gu||b.en||'');$('btw').style.display='';
+  table($('btt'),[['o',L('Backtest','બેકટેસ્ટ'),(v,r)=>TN[r.s],'l'],['n',L('Times touched','કેટલી વાર અડ્યો'),v=>v.toLocaleString('en-IN')],['turn',L('Turned at the level','લેવલથી પાછો ફર્યો'),v=>v+'%'],['base',L('Turned at a random price','ગમે તે ભાવથી પાછો ફર્યો'),v=>v+'%'],['edge',L('Real benefit','સાચો ફાયદો'),v=>`<b class="${v>0?'up':'down'}">${v>0?'+':''}${v}</b>`],['false',L('False breakouts','ખોટા બ્રેકઆઉટ'),v=>v+'%'],['net',L('Average trade after costs','ખર્ચ પછી સરેરાશ ટ્રેડ'),v=>`<span class="${v>0?'up':'down'}">${v>0?'+':''}${v}%</span>`]],
+    TF.filter(k=>b.tf[k]).map(k=>({s:k,o:TF.indexOf(k),...b.tf[k].all})),{sort:'o'})}
+
+// ---- load
+const unz=async b=>JSON.parse(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text());
+const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.blob()}
+  const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return data};
+const price=()=>netText('data/live_q.json').then(x=>{Q=JSON.parse(x);draw()}).catch(()=>{});
+(async()=>{await ready;const say=t=>{$('msg').style.display='';$('msg').firstElementChild.textContent=t};
+  try{G=await unz(await file('mtf.json.gz'))}catch(e){say(SB&&ACCESS&&ACCESS.plan!=='admin'?L('This page is only for the admin.','આ પેજ ફક્ત એડમિન માટે છે.'):L('No data yet. The first data comes after "MTF pivot engine" runs in GitHub Actions.','હજુ ડેટા નથી. GitHub Actions માં "MTF pivot engine" ચાલે પછી ડેટા આવશે.'));return}
+  $('all').style.display='grid';controls();draw();try{BT=JSON.parse(await (await file('mtf_backtest.json')).text())}catch(e){}test();price();
+  const h=decodeURIComponent(location.hash.slice(1));if(h)open_(h);
+  setInterval(()=>{if(document.hidden)return;const t=new Date(Date.now()+330*6e4),m=t.getUTCHours()*60+t.getUTCMinutes(),d=t.getUTCDay();if(d>0&&d<6&&m>=550&&m<=940)price()},6e4)})();
+</script></body></html>

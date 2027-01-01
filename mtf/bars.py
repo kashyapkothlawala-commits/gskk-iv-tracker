@@ -261,7 +261,9 @@ def today(folder, minutes=35):
 
 if __name__ == '__main__':
     os.makedirs(sys.argv[2], exist_ok=True)
-    if sys.argv[1] == 'history':
+    if sys.argv[1] == 'pull':                            # every stored quarter that is not in the folder yet (backtest)
+        pull(bucket(), sys.argv[2], quarters(dt.datetime.now(IST).date()))
+    elif sys.argv[1] == 'history':
         history(sys.argv[2], float(sys.argv[3]))
     else:
         today(sys.argv[2])
