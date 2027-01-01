@@ -899,10 +899,10 @@ def main():
         got = rss_update(n.fo) or []
         if not 9 * 60 + 15 <= now.hour * 60 + now.minute <= 15 * 60 + 31 or not market_day(now.date()):      # else the live run tells it
             tell_sales(n, got, now)
-            try:
-                start_updates(n, now, set())
-            except Exception as ex:  # noqa: BLE001
-                log('business updates:', repr(ex)[:120])
+        try:
+            start_updates(n, now, set())
+        except Exception as ex:  # noqa: BLE001
+            log('business updates:', repr(ex)[:120])
         for x in got:
             n.put(x, now)
         log('news: +%d, %d kept' % (added, len(n.items)), n.ok)
