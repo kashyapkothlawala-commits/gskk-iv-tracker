@@ -95,6 +95,22 @@ def bse_part(fo, now):
     return filings, dates
 
 
+def bse_updates(fo, now):
+    """business updates filed at BSE since yesterday: COALINDIA files there first, and not always at NSE"""
+    if business_updates.LAST_DAY + 1 < now.day < 28:
+        return []
+    try:
+        import live_feed
+        c2s = bse.code_to_symbol(bse.load_map())
+        rows = live_feed.bse_news(bse.session(), now.date() - dt.timedelta(days=1), now.date(), c2s, pages=40)
+        ups = business_updates.pick_items(rows, fo)
+        print('bse: %d announcements, business updates: %s' % (len(rows), ', '.join('%s %s' % (s, t) for s, t, _ in ups)))
+        return ups
+    except Exception as e:  # noqa: BLE001
+        print('bse business updates failed', repr(e)[:160])
+        return []
+
+
 def tg_token():
     """the secret as pasted: spaces, quotes or a leading 'bot' are removed"""
     t = (os.environ.get('TELEGRAM_BOT_TOKEN') or '').strip().strip('"\'').strip()
@@ -187,7 +203,7 @@ def save_updates(ups):
     if not new:
         return 0
     lines = ['%s: %s, %s' % (html.escape(s), business_updates.TYPES[k], dmy(t.date().isoformat()) + t.strftime(' %H:%M')) for s, t, k in new]
-    print('business_updates.csv: +%d' % len(new))
+    print('business_updates.csv: +%d' % len(new), ', '.join(s for s, _, _ in new))
     telegram('📊 <b>Business update published</b>\n' + '\n'.join(lines))
     return len(new)
 
@@ -207,6 +223,7 @@ def main():
             pass
     nf, nd, ups = nse_part(fo, now)
     bf, bd = bse_part(fo, now)
+    ups += bse_updates(fo, now)
     if not (nf or nd or bf or bd):
         raise SystemExit('NSE and BSE gave no data')
     # one item per company per day, with the source(s) where it was filed

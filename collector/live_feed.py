@@ -822,6 +822,26 @@ def tell_sales(news, items, now):
             alert.send('%s: %s\n%s, %s\nNews headline, not checked with a filing.\n%s' % (', '.join(new), x['h'], x['src'], x['t'][11:16], x['u']), '📊 ')
 
 
+def start_updates(news, now, told):
+    """a company filed a business update: start the "Live results watch" run now. It sends the Telegram message and makes the
+    Business Update Alert page again; its own schedule can be an hour late. told = (symbol, month) already handled"""
+    import business_updates as U
+    if not told:
+        told.update((s, t.strftime('%Y-%m')) for (s, _), v in U.load().items() for t in v)
+        told.add(None)
+    day = (now.date() - dt.timedelta(days=1)).isoformat()
+    new = {(s, t.strftime('%Y-%m')) for s, t, _ in U.pick_items([x for x in news.items.values() if x['t'] >= day], news.fo)} - told
+    if not new:
+        return
+    told |= new
+    log('business update filed:', ', '.join(sorted(s for s, _ in new)))
+    tok, repo = os.environ.get('GH_TOKEN'), os.environ.get('GITHUB_REPOSITORY')
+    if tok and repo and not DRY_RUN:
+        r = requests.post('https://api.github.com/repos/%s/actions/workflows/results-live.yml/dispatches' % repo, json={'ref': 'main'}, timeout=20,
+                          headers={'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json'})
+        log('results watch started:', r.status_code)
+
+
 def spike_search(sym, fo):
     """a stock just jumped or fell: look for its news on Google News and BSE right away"""
     import fetch_news
@@ -905,6 +925,7 @@ def main():
     rss_at, rss_job = 0, None
     rss_pool = ThreadPoolExecutor(2)
     spikes, spike_jobs = Spikes(), []
+    told = set()
     writer = True       # False while the live server writes the Market Eye files
     while True:
         now = now_ist()
@@ -999,6 +1020,10 @@ def main():
             next_news = time.time() + NEWS_GAP
             try:
                 added = news.update(nse, now)
+                try:
+                    start_updates(news, now, told)
+                except Exception as ex:  # noqa: BLE001
+                    log('business updates:', repr(ex)[:120])
                 save(NEWS_D, news.delta(now))
                 save(NEWS_CRIT, news.critical(now))
                 if time.time() - news_full_at >= NEWS_FULL_GAP:
