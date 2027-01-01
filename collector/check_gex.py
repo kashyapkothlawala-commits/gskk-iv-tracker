@@ -31,6 +31,7 @@ def strip(d, fn):
 def main():
     oi = read(os.path.join(DATA, 'oi.json'))
     print('CHK snapshot', oi['t'])
+    mix, side = [], {}
     buck, signed, cmp_, src, stale_cmp, few = {}, [], [], [], [], 0
     nodrop = ndrop = 0
     for o in oi['rows']:
@@ -57,6 +58,7 @@ def main():
             if ang and our:
                 rel, pts = 100 * abs(our / ang - 1), abs(our - ang)
                 signed.append(100 * (our / ang - 1))
+                side.setdefault(s, []).append(signed[-1])
                 far = abs(r['k'] / fwd - 1) * 100
                 for b in ('all', 'near (within 3% of price)' if far <= 3 else 'middle (3-8%)' if far <= 8 else 'far (over 8%)',
                           'not traded since last slot' if idle else 'traded since last slot'):
@@ -78,11 +80,14 @@ def main():
         na = sum(1 for (a, _), v in zip(kinds, kept) if a == 'angel' and v)
         src.append((o['s'], {a: 100 * b / tot for a, b in w.items()}, na, len(kinds)))
         # GEX with Angel IVs only against GEX with prices only, where Angel covers enough strikes to judge
-        if na >= 10:
+        if na >= 5:
             a = g.script(strip(d, lambda r, s, x: x.update(v=0)))
             b = g.script(strip(d, lambda r, s, x: x.update(iv=None)))
             if a and b:
                 cmp_.append((o['s'], a, b))
+        b = g.script(strip(d, lambda r, s, x: x.update(iv=None)))
+        if b:
+            mix.append((o['s'], full, b))
         # leave out the strikes that did not trade since the last slot
         def noidle(r, s, x):
             old = prev.get('%g' % r['k'])
@@ -97,7 +102,8 @@ def main():
         if b in buck:
             line(b, *buck[b])
     print('CHK signed diff %% (ours vs Angel): median %.2f, p10 %.1f, p90 %.1f' % (S.median(signed), q(signed, .1), q(signed, .9)))
-    for name, c in (('price only vs Angel only', cmp_), ('without idle strikes vs now', stale_cmp)):
+    print('CHK signed by side: call %.1f, put %.1f (median %%)' % (S.median(side['c']), S.median(side['p'])))
+    for name, c in (('price only vs Angel only', cmp_), ('price only vs now (all scripts)', mix), ('without idle strikes vs now', stale_cmp)):
         if not c:
             print('CHK', name, 'no scripts'); continue
         gp = [abs(a['gp'] - b['gp']) for _, a, b in c]
