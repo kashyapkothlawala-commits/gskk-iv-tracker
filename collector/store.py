@@ -71,8 +71,9 @@ def pull():
     if stamp and os.path.exists(MARK) and json.load(open(MARK)).get('stamp') == stamp:
         print('store: cache up to date (%s)' % stamp)
     else:
-        # Excel sheets are only for download: build_sheets.py rebuilds a missing one, so they are not pulled
-        files = [p for p in retry(list_all, b) if p != 'stamp.json' and not p.endswith('.xlsx')]
+        # Excel sheets are only for download: build_sheets.py rebuilds a missing one, so they are not pulled.
+        # uploads/ is the admin's own (an old Excel, the capital of Company Desk): never in the cache
+        files = [p for p in retry(list_all, b) if p != 'stamp.json' and not p.endswith('.xlsx') and not p.startswith('uploads/')]
         def get(p):
             dst = os.path.join(LOCAL, p)
             os.makedirs(os.path.dirname(dst), exist_ok=True)

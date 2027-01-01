@@ -20,11 +20,12 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
-// strategy_calls.json and plan.json are in the private 'owner' bucket. Capital and the real profit / loss are typed here and
-// stay in this browser (localStorage), they are never uploaded. Only Tested strategies are used; nothing places an order.
+// strategy_calls.json and plan.json are in the private 'owner' bucket. The capital is typed once and saved in
+// uploads/desk.json (bucket 'data'; the storage rule lets only the admin write and read it), so that the Telegram message
+// (collector/desk.py) can give the lots. The real profit / loss is optional and stays in this browser. Only Tested strategies are used; nothing places an order.
 let C=null,D=null,err='';
 // selling and buying have their own size, number of open trades and test: risk of one trade in % of the capital, most open, calls needed
-const SIDE={sell:{risk:.2,max:6,need:20,n:L('Selling with a hedge','હેજ સાથે સેલિંગ')},buy:{risk:.1,max:2,need:10,n:L('Premium buying','પ્રીમિયમ બાયિંગ')}};      // need: the same as in collector/desk.py
+const SIDE={sell:{risk:.3,max:4,need:20,n:L('Selling with a hedge','હેજ સાથે સેલિંગ')},buy:{risk:.15,max:2,need:10,n:L('Premium buying','પ્રીમિયમ બાયિંગ')}};      // need: the same as in collector/desk.py
 const DAY=-.5,HALF=-1,STOP=-2,ALL=SIDE.sell.risk*SIDE.sell.max+SIDE.buy.risk*SIDE.buy.max;      // stops in % of the capital
 const K={FLY:L('Straddle sell with hedge','હેજ સાથે સ્ટ્રેડલ સેલ'),CON:L('Iron condor','આયર્ન કોન્ડોર'),BECS:L('Bear call spread','બેર કૉલ સ્પ્રેડ'),EXPW:L('Buy straddle: evening before expiry','સ્ટ્રેડલ બાય: એક્સપાયરીની આગલી સાંજ'),
   EXP2:L('Buy straddle: 2 days before expiry','સ્ટ્રેડલ બાય: એક્સપાયરીના 2 દિવસ પહેલા'),STR:L('Buy straddle: cheap IV','સ્ટ્રેડલ બાય: સસ્તી IV')};
@@ -43,6 +44,7 @@ const lotLoss=c=>c.lot?(c.mx+2*c.c0)*c.lot:null;
 const lots=(c,b)=>{const x=lotLoss(c);return x&&b?Math.floor(b/x):0};
 const legs=c=>c.legs.map(([q,t,k,p])=>`<b class="${q<0?'down':'up'}">${q<0?'SELL':'BUY'}</b> ${f(k)} ${t}E @ ${(+p).toFixed(2)}`).join(' · ');
 const tested=()=>C.calls.filter(c=>!C.rules[c.k][0]);
+let saved='';      // what happened to the capital that was typed
 function audit(){const o={},sd={sell:[],buy:[]};
   for(const c of C.calls)if(K[c.k]&&'TSE'.includes(c.st)&&c.mx){const v=100*c.pnl/c.mx;(o[c.k]=o[c.k]||[]).push(v);if(!C.rules[c.k][0])sd[side(c.k)].push(v)}
   const av=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
@@ -53,7 +55,7 @@ function audit(){const o={},sd={sell:[],buy:[]};
 const sec=(i,t,tag,h)=>`<section class="card"><h2 class="sec">${i} ${t}${tag?` <span class="small">${tag}</span>`:''}</h2><div class="in">${h}</div></section>`;
 function draw(){
   if(!C){$('body').innerHTML=`<section class="card"><div class="note" style="font-size:14px">${err}</div></section>`;return}
-  const R=risk(),A=audit(),open=tested().filter(c=>c.st==='O'),day=T(),out=open.filter(c=>c.by<=day),neu=open.filter(c=>c.t.slice(0,10)===day),off=A.rows.filter(r=>r.off).map(r=>r.k),fresh=D&&D.asof===day;
+  const R=risk(),A=audit(),open=tested().filter(c=>c.st==='O'),day=T(),out=tested().filter(c=>c.st==='O'?c.by<=day:'TSE'.includes(c.st)&&(c.xt||'').slice(0,10)===day),neu=open.filter(c=>c.t.slice(0,10)===day),off=A.rows.filter(r=>r.off).map(r=>r.k),fresh=D&&D.asof===day;
   const used={sell:0,buy:0};open.forEach(c=>{if(!neu.includes(c)&&c.by>day)used[side(c.k)]++});
   // own-money rule: without today's market answer no trade, and nothing is sold while options are cheap
   const why=k=>!fresh||!D.mood?L('no market data of today','આજનો માર્કેટ ડેટા નથી'):k==='sell'&&D.mood==='cheap'?L('options are cheap, selling pays too little','ઓપ્શન સસ્તા છે, વેચવામાં વળતર ઓછું'):'';
@@ -62,7 +64,7 @@ function draw(){
     month:['no',L('STOP: no new trade this month','બંધ: આ મહિને નવો ટ્રેડ નહીં'),L(`The month is at ${pc(R.mon)}. The limit is ${STOP}%.`,`મહિનો ${pc(R.mon)} પર છે. મર્યાદા ${STOP}% છે.`)],
     day:['no',L('No new trade today','આજે નવો ટ્રેડ નહીં'),L(`The day is at ${pc(R.day)}. The limit is ${DAY}%.`,`દિવસ ${pc(R.day)} પર છે. મર્યાદા ${DAY}% છે.`)],
     half:['',L('Half size','અડધી સાઇઝ'),L(`The month is at ${pc(R.mon)}: every new trade at half the risk.`,`મહિનો ${pc(R.mon)} પર છે: દરેક નવો ટ્રેડ અડધા જોખમે.`)],
-    ok:['go',L('New trades allowed, inside the limits','નવા ટ્રેડ લઈ શકાય, મર્યાદામાં'),R.day==null&&R.mon==null?L('Type the real profit / loss below, so that the stops work.','નીચે સાચો નફો / નુકસાન લખો, તો જ સ્ટોપ કામ કરશે.'):'']}[R.s];
+    ok:['go',L('New trades allowed, inside the limits','નવા ટ્રેડ લઈ શકાય, મર્યાદામાં'),'']}[R.s];
   const paper=['sell','buy'].map(k=>{const a=A[k],q=SIDE[k];return `<b>${q.n}:</b> `+(a.pass?L('the paper condition is met. Real money is your decision.','પેપરની શરત પૂરી થઈ. સાચા પૈસાનો નિર્ણય તમારો.'):L(`only paper for now, ${a.n} calls finished, ${q.need} needed${a.n>=q.need?', and the average is a loss':''}.`,`હમણાં ફક્ત પેપર, ${a.n} કૉલ પૂરા થયા, ${q.need} જોઈએ${a.n>=q.need?', અને સરેરાશ નુકસાનમાં છે':''}.`))}).join('<br>');
   const inp=(k,l)=>`<label>${l}<input id="i-${k}" data-k="${k}" type="number" inputmode="numeric" step="any" value="${escH(st[k])}"></label>`;
   const kp=a=>`<div class="kp">${a.map(([l,v,c])=>`<div>${l}<b class="${c||''}">${v}</b></div>`).join('')}</div>`;
@@ -71,22 +73,26 @@ function draw(){
   const mood={dear:['🟢',L('Options are dear: a day to sell with a hedge.','ઓપ્શન મોંઘા છે: હેજ સાથે વેચવાનો દિવસ.')],normal:['🟡',L('Average day: only the best trades.','સામાન્ય દિવસ: ફક્ત સૌથી સારા ટ્રેડ.')],cheap:['🔴',L('Options are cheap: stay out of selling.','ઓપ્શન સસ્તા છે: વેચવાથી દૂર રહો.')]}[D&&D.mood];
   $('upd').textContent=L('Calls updated ','કૉલ અપડેટ ')+dmy(C.updated)+' '+C.updated.slice(11);
   $('body').innerHTML=`<section class="top ${top[0]}"><h2>${top[1]}</h2><p>${top[2]}</p><p style="margin-top:8px">${paper}</p></section>
-  <section class="card"><h2 class="sec">✍ ${L('Fill in','લખો')}</h2><div class="set">${inp('cap',L('Capital (₹)','કેપિટલ (₹)'))}${inp('day',L("Today's real profit / loss (₹, loss with −)",'આજનો સાચો નફો / નુકસાન (₹, નુકસાન માટે −)'))}${inp('mon',L('Real profit / loss of this month (₹)','આ મહિનાનો સાચો નફો / નુકસાન (₹)'))}</div><div class="note">${L('Saved only in this browser. It is not sent anywhere.','ફક્ત આ બ્રાઉઝરમાં સેવ થાય છે. ક્યાંય મોકલાતું નથી.')}</div></section>
+  <section class="card"><h2 class="sec">✍ ${L('Fill in','લખો')}</h2><div class="set">${inp('cap',L('Your own capital for NSE / BSE (₹), only once','NSE / BSE માટે તમારું પોતાનું કેપિટલ (₹), ફક્ત એક વાર'))}</div><details><summary class="note" style="cursor:pointer">${L('Real profit / loss (optional, for the day and month stop)','સાચો નફો / નુકસાન (મરજિયાત, દિવસ અને મહિનાના સ્ટોપ માટે)')}</summary><div class="set">${inp('day',L("Today's real profit / loss (₹, loss with −)",'આજનો સાચો નફો / નુકસાન (₹, નુકસાન માટે −)'))}${inp('mon',L('Real profit / loss of this month (₹)','આ મહિનાનો સાચો નફો / નુકસાન (₹)'))}</div></details><div class="note">${saved||L('The capital is saved privately: only the admin can read it. Everything for the day comes on Telegram at about 2:45 PM.','કેપિટલ ખાનગી રીતે સેવ થાય છે: ફક્ત એડમિન વાંચી શકે. દિવસનું બધું આશરે 2:45 વાગ્યે Telegram પર આવે છે.')}</div></section>
   ${sec('🛡',L('Risk Desk','રિસ્ક ડેસ્ક'),'',R.s==='set'?L('Waiting for the capital.','કેપિટલ લખવાનું બાકી છે.'):kp([...['sell','buy'].map(k=>[`${SIDE[k].n}: ${L('most to lose in one trade','એક ટ્રેડમાં વધુમાં વધુ નુકસાન')}`,`${rs(R.bud(k))} × ${SIDE[k].max}`]),[L('All open trades lose fully','બધા ખુલ્લા ટ્રેડ પૂરા હારે તો'),rs(-R.cap*ALL/100),'down'],[L('Day stop','દિવસનો સ્ટોપ'),rs(R.cap*DAY/100)],[L('Half size from','અડધી સાઇઝ ક્યારથી'),rs(R.cap*HALF/100)],[L('Month stop','મહિનાનો સ્ટોપ'),rs(R.cap*STOP/100)]]))}
   ${sec('🌐',L('Market Desk','માર્કેટ ડેસ્ક'),D?dmy(D.asof):'',`${mood?`${mood[0]} <b>${mood[1]}</b>${fresh?'':` <span class="small">${L('(not of today)','(આજનું નથી)')}</span>`}`:L('No market answer. Without data, no trade.','માર્કેટનો જવાબ નથી. ડેટા વગર ટ્રેડ નહીં.')}${D&&D.last?`<br>⏳ ${L("Last days of the series: do not sell this month's ATM options.",'સિરીઝના છેલ્લા દિવસો: આ મહિનાના ATM ઓપ્શન ન વેચો.')}`:''}<br><a href="plan.html">${L("Full plan of the day",'આજનો પૂરો પ્લાન')} →</a>`)}
   ${sec('🎯',L('Strategy Desk','સ્ટ્રેટેજી ડેસ્ક'),L('only Tested calls of today','ફક્ત આજના Tested કૉલ'),(take.length&&R.s!=='set'&&!take.some(t=>t.n)?`<b class="down">${L('No trade today: none of the calls passes our own-money rule.','આજે ટ્રેડ નહીં: એક પણ કૉલ પોતાના પૈસાના નિયમમાં પાસ નથી.')}</b>`:'')+(take.length?take.map(({c,n,full,k})=>`<div class="one"><div><b>${escH(c.s)}</b> · ${K[c.k]||escH(c.k)} · ${R.s==='set'?'':n?`<b class="up">${n} ${L('lot','લોટ')}</b>, ${L('most to lose','વધુમાં વધુ નુકસાન')} ${rs(n*lotLoss(c))}`:`<b class="down">${L('Skip','છોડી દો')}</b>: ${off.includes(c.k)?L('Audit has stopped this strategy','ઓડિટે આ સ્ટ્રેટેજી બંધ કરી છે'):why(k)||(!R.bud(k)?L('Risk Desk has stopped new trades','રિસ્ક ડેસ્કે નવા ટ્રેડ બંધ કર્યા છે'):full?L('too many are open','ખુલ્લા ટ્રેડની મર્યાદા પૂરી'):L(`1 lot can lose ${rs(lotLoss(c))}, above the limit`,`1 લોટમાં ${rs(lotLoss(c))} નુકસાન થઈ શકે, મર્યાદાથી વધુ`))}`}</div><div class="small">${legs(c)}</div><div class="small">${L('Entry till 3:40 PM, exit by ','એન્ટ્રી 3:40 સુધી, બહાર ')}${dmy(c.by)}</div></div>`).join(''):`<b>${L('No new trade.','નવો ટ્રેડ નથી.')}</b> ${C.entry===day?L('No script met the Tested rules today. Not trading is also a decision.','આજે કોઈ સ્ક્રિપ્ટમાં Tested નિયમ લાગુ પડ્યો નથી. ટ્રેડ ન કરવો એ પણ નિર્ણય છે.'):L('New calls come at about 2:45 PM on market days.','નવા કૉલ બજારના દિવસે આશરે 2:45 વાગ્યે આવે છે.')}`))}
-  ${sec('📌',L('Position Desk','પોઝિશન ડેસ્ક'),L('paper','પેપર'),(out.length?`<b>${L('Close by 3:25 PM','3:25 સુધીમાં બંધ કરો')}: ${out.length}</b>${pos(out,()=>L('close today','આજે બંધ કરો'))}`:`<b>${L('Nothing to close today.','આજે કંઈ બંધ કરવાનું નથી.')}</b>`)+pos(open.filter(c=>c.by>day&&!neu.includes(c)),c=>L(`hold till ${dmy(c.by)}`,`${dmy(c.by)} સુધી રાખો`)))}
+  ${sec('📌',L('Position Desk','પોઝિશન ડેસ્ક'),L('paper','પેપર'),(out.length?`<b>${L('Close by 3:25 PM','3:25 સુધીમાં બંધ કરો')}: ${out.length}</b>${pos(out,c=>({T:L('target hit, close','ટાર્ગેટ આવ્યો, બંધ કરો'),S:L('stop loss hit, close','સ્ટોપલોસ આવ્યો, બંધ કરો')})[c.st]||L('close today','આજે બંધ કરો'))}`:`<b>${L('Nothing to close today.','આજે કંઈ બંધ કરવાનું નથી.')}</b>`)+pos(open.filter(c=>c.by>day&&!neu.includes(c)),c=>L(`hold till ${dmy(c.by)}`,`${dmy(c.by)} સુધી રાખો`)))}
   ${sec('🔍',L('Audit Desk','ઓડિટ ડેસ્ક'),L('live record against the old test','લાઇવ રેકોર્ડ સામે જૂનો ટેસ્ટ'),`<div class="wrap"><table id="au"></table></div><div class="small" style="margin-top:8px">${L(`Average result in % of the most a trade can lose, after estimated costs. Under 20 calls (10 for buying) nothing can be judged. The old test used the years on which the rules were chosen, so expect less.`,`સરેરાશ પરિણામ, ટ્રેડના વધુમાં વધુ નુકસાનના %, અંદાજિત ખર્ચ પછી. 20 થી ઓછા કૉલ (બાયિંગમાં 10) પર કંઈ કહી ન શકાય. જૂના ટેસ્ટના વર્ષો જોઈને જ નિયમ નક્કી થયા છે, એટલે ઓછું ધારો.`)}</div>`)}
   <div class="note">${L('Paper calls by fixed rules, from past data. No profit is promised and no order is placed. The decision is always yours.','જૂના ડેટા પરથી નક્કી નિયમના પેપર કૉલ. નફાની ગેરંટી નથી અને કોઈ ઓર્ડર મુકાતો નથી. નિર્ણય હંમેશા તમારો.')}</div>`;
   table($('au'),[['side',L('Side','બાજુ'),v=>v==='sell'?L('Sell','સેલ'):L('Buy','બાય'),'l'],['k',L('Strategy','સ્ટ્રેટેજી'),(v,r)=>`<b>${K[v]}</b>${r.trial?` <span class="small">${L('trial, only to watch','ટ્રાયલ, ફક્ત જોવા')}</span>`:''}`,'l'],['n',L('Calls','કૉલ')],['win',L('Won','જીત'),v=>v==null?'–':Math.round(v)+'%'],['avg',L('Live average','લાઇવ સરેરાશ'),v=>v==null?'–':`<span class="${col(v)}">${pc(v)}</span>`],['bt',L('Old test','જૂનો ટેસ્ટ'),v=>v==null?'–':pc(v)],
     ['off',L('Verdict','નિર્ણય'),(v,r)=>v?`<b class="down">⛔ ${L('Stop','બંધ')}</b>`:r.n<r.need?L('Too few','હજુ ઓછા'):`<b class="up">✓ ${L('Go on','ચાલુ')}</b>`]],A.rows,{sort:'side',dir:-1});
 }
-$('body').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;st[k]=e.target.value;st.d=T();localStorage.desk=JSON.stringify(st);draw()});
+$('body').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;st[k]=e.target.value;st.d=T();localStorage.desk=JSON.stringify(st);if(k==='cap')save();draw()});
+async function save(){const cap=num(st.cap);if(!SB||!cap||cap<=0)return;
+  const {error}=await SB.storage.from('data').upload('uploads/desk.json',new Blob([JSON.stringify({cap})],{type:'application/json'}),{upsert:true,contentType:'application/json',cacheControl:'0'});
+  saved=error?`<b class="down">${L('The capital could not be saved for Telegram. Try again.','કેપિટલ Telegram માટે સેવ ન થયું. ફરી પ્રયત્ન કરો.')}</b>`:`<b class="up">✓ ${L('Saved. You need not type it again.','સેવ થઈ ગયું. ફરી લખવાની જરૂર નથી.')}</b>`;draw()}
 const file=async n=>{if(!SB){const r=await fetch('data/'+n);if(!r.ok)throw new Error(n);return r.json()}
   const {data,error}=await SB.storage.from('owner').download(n,{cacheNonce:Date.now()});if(error)throw error;return JSON.parse(await data.text())};
 (async()=>{await ready;
   if(SB&&ACCESS&&ACCESS.plan!=='admin'){err=L('This page is only for the admin.','આ પેજ ફક્ત એડમિન માટે છે.');draw();return}
   try{C=await file('strategy_calls.json')}catch(e){err=L('The calls could not be loaded. Open the page again.','કૉલ લોડ ન થયા. પેજ ફરી ખોલો.')}
   try{D=await file('plan.json')}catch(e){}
+  if(SB)try{const {data,error}=await SB.storage.from('data').download('uploads/desk.json',{cacheNonce:Date.now()});if(data&&!error)st.cap=JSON.parse(await data.text()).cap}catch(e){}
   draw()})();
 </script></body></html>
