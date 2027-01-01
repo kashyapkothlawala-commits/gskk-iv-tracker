@@ -20,7 +20,8 @@ from oi_snapshot import CHAIN_DIR, DATA, read, safe
 CR = 1e7
 YEAR = 365 * 86400.0
 MIN_T = 3600 / YEAR      # one hour: gamma has no limit at the moment of expiry
-MIN_IV = 5               # strikes with an IV needed before a script is shown
+MIN_IV = 3               # strikes with an IV needed before a script is shown
+MAX_BASIS = 0.03         # a futures price further than this from spot is an old trade: spot is used
 
 
 def greeks(fwd, k, iv, t):
@@ -31,13 +32,49 @@ def greeks(fwd, k, iv, t):
     return pdf / (fwd * sd), fwd * pdf * math.sqrt(t) / 100.0
 
 
-def strike_iv(row, fwd):
-    """IV of a strike: the out-of-the-money side first (it trades more), else the other side."""
+def price(side, fwd, k, iv, t):
+    """Black-76 price of a call ('c') or put ('p')"""
+    sd = iv / 100.0 * math.sqrt(t)
+    d1 = math.log(fwd / k) / sd + sd / 2
+    n = lambda x: 0.5 * (1 + math.erf(x / math.sqrt(2)))
+    call = fwd * n(d1) - k * n(d1 - sd)
+    return call if side == 'c' else call - fwd + k
+
+
+def price_iv(side, ltp, fwd, k, t):
+    """IV that gives this option price (bisection); None when no IV from 1 to 300 does"""
+    lo, hi = 1.0, 300.0
+    if not price(side, fwd, k, lo, t) < ltp < price(side, fwd, k, hi, t):
+        return None
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if price(side, fwd, k, mid, t) < ltp:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def strike_iv(row, fwd, t):
+    """IV of a strike: the out-of-the-money side first (it trades more), else the other side.
+    Angel's greeks give an IV for only a few strikes early in a new expiry (01-01-2027: 42 of 193
+    scripts had 5), so a strike without one takes it from its own price when it traded today."""
     for side in (('c', 'p') if row['k'] >= fwd else ('p', 'c')):
-        iv = (row.get(side) or {}).get('iv')
-        if iv and 1 < iv < 300:
+        x = row.get(side) or {}
+        iv = x.get('iv')
+        otm = (side == 'c') == (row['k'] >= fwd)     # in the money, a slightly old price gives a very wrong IV
+        if not (iv and 1 < iv < 300):
+            iv = price_iv(side, x['l'], fwd, row['k'], t) if otm and x.get('l') and x.get('v') else None
+        if iv:
             return iv
     return None
+
+
+def drop_odd(ivs):
+    """leave out IVs more than double or less than half the script's middle IV (an old trade or a bad reading)"""
+    have = sorted(v for v in ivs if v)
+    mid = have[len(have) // 2] if have else 0
+    return [v if v and mid / 2 <= v <= mid * 2 else None for v in ivs]
 
 
 def fill(ks, ivs):
@@ -64,12 +101,14 @@ def script(d):
     if not spot or not rows:
         return None
     fwd = (d.get('fut') or {}).get('l') or spot
-    ivs = [strike_iv(r, fwd) for r in rows]
-    if sum(1 for v in ivs if v) < min(MIN_IV, len(rows)):
-        return None
+    if abs(fwd / spot - 1) > MAX_BASIS:
+        fwd = spot
     now = dt.datetime.strptime(d['t'][:16].replace('T', ' '), '%Y-%m-%d %H:%M')
     end = dt.datetime.strptime(d['exp'], '%Y-%m-%d') + dt.timedelta(hours=15, minutes=30)
     t = max(MIN_T, (end - now).total_seconds() / YEAR)
+    ivs = drop_odd([strike_iv(r, fwd, t) for r in rows])
+    if sum(1 for v in ivs if v) < min(MIN_IV, len(rows)):
+        return None
     out = []
     for r, iv in zip(rows, fill([r['k'] for r in rows], ivs)):
         g, v = greeks(fwd, r['k'], iv, t)
