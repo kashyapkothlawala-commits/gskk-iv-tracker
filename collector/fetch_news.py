@@ -195,8 +195,8 @@ MARKET_WORDS = re.compile(r'\b(sensex|nifty|stocks?|shares?|markets?|investors?|
 
 
 # numbers of a company before its result. They can come in the news first, days before any filing: on 31-12-2026
-# KALYANKJIL and VMM had such a headline at about 10:00 and nothing at NSE or BSE
-SALES = re.compile(r'same[- ]store sales|\bsssg\b|\b(business|quarterly|operational|sales|q[1-4]( fy ?\d+)?) updates?\b|(below|above|beats?|miss(es)?|cuts?|lowers?|raises?) .{0,20}guidance', re.I)
+# KALYANKJIL and VMM had such a headline at about 10:00 and nothing at NSE or BSE. The turnover of BSE Ltd (ADTO) is never filed
+SALES = re.compile(r'same[- ]store sales|\badto\b|average daily turnover|\b(derivatives?|options?|premium) (premium )?turnover|\bsssg\b|\b(business|quarterly|operational|sales|q[1-4]( fy ?\d+)?) updates?\b|(below|above|beats?|miss(es)?|cuts?|lowers?|raises?) .{0,20}guidance', re.I)
 
 
 def news_level(tags, syms, title):
